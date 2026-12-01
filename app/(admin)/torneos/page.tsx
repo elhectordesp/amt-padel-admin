@@ -213,7 +213,8 @@ export default function TorneosPage() {
         </button>
       ),
       cell: ({ row }) => {
-        const tierDisplay = resolveTier(row.original.spaTier, row.original.tier);
+        // Una rueda no puntúa en el circuito: su nivel (el del alta) no se enseña
+        const tierDisplay = row.original.kind === "RUEDA" ? null : resolveTier(row.original.spaTier, row.original.tier);
         return (
           <div>
             <div className="flex items-center gap-2">
@@ -436,7 +437,7 @@ export default function TorneosPage() {
               ) : (
                 table.getRowModel().rows.map((row) => {
                   const t = row.original;
-                  const tierDisplay = resolveTier(t.spaTier, t.tier);
+                  const tierDisplay = t.kind === "RUEDA" ? null : resolveTier(t.spaTier, t.tier);
                   const total = t.categories.reduce((s, c) => s + c.totalSpots, 0);
                   const reg   = t.categories.reduce((s, c) => s + c.occupiedCount, 0);
                   const pct   = total > 0 ? Math.round((reg / total) * 100) : 0;

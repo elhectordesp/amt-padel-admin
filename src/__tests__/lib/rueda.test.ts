@@ -1,11 +1,60 @@
 import { describe, it, expect } from "vitest";
 import {
   formatPlayerPrice,
+  normalizeRuedaRules,
   pairPriceFromPlayerText,
   playerPriceCents,
   playerPriceText,
+  ruedaAllowsDraw,
   ruedaCloneDates,
+  ruedaMaxRounds,
+  ruedaRankingOptions,
+  ruedaScoringNeedsTarget,
 } from "@/lib/utils/rueda";
+
+describe("reglas que ofrece cada formato", () => {
+  it("el empate solo en la americana", () => {
+    expect(ruedaAllowsDraw("AMERICANA")).toBe(true);
+    expect(ruedaAllowsDraw("POZO")).toBe(false);
+  });
+
+  it("la clasificación por pista final solo en el pozo", () => {
+    expect(ruedaRankingOptions("AMERICANA").map((o) => o.value)).toEqual(["SCORE", "WINS_THEN_SCORE"]);
+    expect(ruedaRankingOptions("POZO").map((o) => o.value)).toEqual(["SCORE", "WINS_THEN_SCORE", "FINAL_COURT"]);
+  });
+
+  it("el objetivo del marcador solo con puntos o juegos a N", () => {
+    expect(ruedaScoringNeedsTarget("TIMED_GAMES")).toBe(false);
+    expect(ruedaScoringNeedsTarget("POINTS_TO")).toBe(true);
+    expect(ruedaScoringNeedsTarget("GAMES_TO")).toBe(true);
+  });
+
+  it("al pasar a pozo se va el empate; al pasar a americana se va la pista final", () => {
+    expect(normalizeRuedaRules({ format: "POZO", allowDraw: true, ranking: "SCORE" })).toEqual({ format: "POZO", allowDraw: false, ranking: "SCORE" });
+    expect(normalizeRuedaRules({ format: "AMERICANA", allowDraw: false, ranking: "FINAL_COURT" })).toEqual({ format: "AMERICANA", allowDraw: false, ranking: "SCORE" });
+  });
+
+  it("lo que el formato admite se conserva", () => {
+    expect(normalizeRuedaRules({ format: "AMERICANA", allowDraw: true, ranking: "WINS_THEN_SCORE" })).toEqual({ format: "AMERICANA", allowDraw: true, ranking: "WINS_THEN_SCORE" });
+    expect(normalizeRuedaRules({ format: "POZO", allowDraw: false, ranking: "FINAL_COURT" })).toEqual({ format: "POZO", allowDraw: false, ranking: "FINAL_COURT" });
+  });
+
+  it("conserva los demás campos", () => {
+    const rules = { format: "POZO" as const, allowDraw: true, ranking: "SCORE" as const, name: "x" };
+    expect(normalizeRuedaRules(rules).name).toBe("x");
+  });
+});
+
+describe("rondas que caben", () => {
+  const at = (hhmm: string) => new Date(`2026-12-04T${hhmm}:00.000Z`);
+
+  it("la fórmula del back: el hueco entre el inicio y el fin, entre los minutos por ronda, redondeado hacia abajo", () => {
+    expect(ruedaMaxRounds(at("17:00"), at("19:00"), 20)).toBe(6);
+    expect(ruedaMaxRounds(at("17:00"), at("19:00"), 25)).toBe(4);
+    expect(ruedaMaxRounds(at("17:00"), at("19:00"), 120)).toBe(1);
+    expect(ruedaMaxRounds(at("17:00"), at("17:10"), 15)).toBe(0);
+  });
+});
 
 describe("precio por jugador", () => {
   it("el back guarda euros enteros por pareja: el jugador paga la mitad", () => {

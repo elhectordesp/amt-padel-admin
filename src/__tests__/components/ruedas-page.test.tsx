@@ -77,8 +77,9 @@ describe("Listado de ruedas", () => {
     // El alta de una rueda es femenina: /ruedas/nueva, no /ruedas/nuevo
     expect(screen.getAllByRole("link", { name: /Nueva rueda/ })[0]).toHaveAttribute("href", "/ruedas/nueva");
     expect(screen.getAllByRole("link", { name: /Ver/ })[0]).toHaveAttribute("href", "/ruedas/r1");
-    // Sin la papelera de torneos
+    // Sin la papelera de torneos y sin el nivel del circuito (una rueda no puntúa)
     expect(screen.queryByText("papelera")).toBeNull();
+    expect(screen.queryByText("OPEN")).toBeNull();
     // Y no se cuentan en parejas: las plazas de una rueda son jugadores
     expect(screen.getAllByText(/6\/16 jugadores/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/parejas/)).toBeNull();
@@ -100,6 +101,8 @@ describe("Listado de ruedas", () => {
     expect(screen.queryByText("Pozo de los viernes")).toBeNull();
     expect(screen.getAllByRole("link", { name: /Nuevo torneo/ })[0]).toHaveAttribute("href", "/torneos/nuevo");
     expect(screen.getByText("papelera")).toBeInTheDocument();
+    // Un torneo conserva el nivel del circuito
+    expect(screen.getAllByText("OPEN").length).toBeGreaterThan(0);
   });
 
   it("/ligas no pide ni enseña las ruedas", async () => {
