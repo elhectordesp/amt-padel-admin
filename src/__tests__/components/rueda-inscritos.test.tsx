@@ -398,6 +398,35 @@ describe("RuedaInscritos", () => {
       expect(screen.getByText("modal-cobrar-pareja s1 por-jugador")).toBeInTheDocument();
     });
 
+    it("con todo pagado, «Cobrar pareja» pasa a secundario (sin el dorado); con algo por pagar, sigue destacado", () => {
+      const paid = { paid: true, partnerPayment: { paid: true } };
+      renderInscritos({
+        registrations: [
+          reg("p1", "Ana López", { partnerId: "u-bea", partner: { name: "Bea Ruiz" }, partnerPayment: { paid: false } }),
+          reg("p2", "Inés Cano", { partnerId: "u-hugo", partner: { name: "Hugo Ríos" }, ...paid }),
+          reg("p3", "Julia Mena", { partnerId: "u-kiko", partner: { name: "Kiko Gil" }, paid: true, partnerPayment: { paid: false } }),
+          reg("s1", "Carlos Gil", { paid: true }),
+          reg("s2", "Diana Soto"),
+        ],
+      });
+      const cobrar = (name: string, button: string | RegExp) =>
+        within(screen.getByText(name, { selector: "p" }).closest("tr")!).getByRole("button", { name: button });
+      const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
+
+      // Nadie ha pagado, o solo uno de los dos: sigue destacado
+      expect(highlighted(cobrar("Ana López", /Cobrar pareja/))).toBe(true);
+      expect(highlighted(cobrar("Julia Mena", /Cobrar pareja/))).toBe(true);
+      // Los dos pagados: secundario, con su borde, pero el botón sigue ahí y abre el cobro
+      const done = cobrar("Inés Cano", /Cobrar pareja/);
+      expect(highlighted(done)).toBe(false);
+      expect(done).toHaveClass("border");
+      fireEvent.click(done);
+      expect(screen.getByText("modal-cobrar-pareja p2 por-jugador")).toBeInTheDocument();
+      // Un suelto, igual: pagado, secundario; sin pagar, destacado
+      expect(highlighted(cobrar("Carlos Gil", "Cobrar"))).toBe(false);
+      expect(highlighted(cobrar("Diana Soto", "Cobrar"))).toBe(true);
+    });
+
     it("sin permiso de caja no se cobra", () => {
       renderInscritos({ canCash: false });
       expect(screen.queryByRole("button", { name: /Cobrar/ })).toBeNull();

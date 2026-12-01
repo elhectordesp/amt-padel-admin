@@ -26,6 +26,7 @@ import {
   roundsOpenOnLoad,
   ruedaAutomaticEvent,
   ruedaPairNamer,
+  unusedCourtsNotice,
   validateRuedaScore,
 } from "../../../lib/utils/rueda-rounds";
 
@@ -253,6 +254,36 @@ describe("las pistas y las parejas de la vista", () => {
     expect(courtsUsedAtStart(4, 5)).toBe(2);
     expect(courtsUsedAtStart(2, 9)).toBe(2);
     expect(courtsUsedAtStart(3, 2)).toBe(1);
+  });
+
+  describe("las pistas que no se usarán al empezar", () => {
+    const court = (courtId: string, position: number, active = true) => ({ courtId, name: `Pista ${position}`, position, active });
+    const pairs = (n: number): any[] => Array.from({ length: n }, (_, i) => ({
+      registrationId: `r${i}`, status: "CONFIRMED", solo: false, players: [],
+    }));
+
+    it("con 3 parejas en 2 pistas, la segunda queda bloqueada sin usarse (el caso de la prueba local)", () => {
+      const notice = unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: pairs(3) });
+      expect(notice).toBe(
+        "Con 3 parejas solo se usa 1 pista: Pista 2 queda bloqueada en el calendario toda la rueda sin jugarse en ella. "
+        + "Si no la quieres, quítala en «Pistas» antes de empezar.",
+      );
+    });
+
+    it("varias sobrantes, en plural y por orden", () => {
+      const notice = unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2), court("c3", 3), court("c4", 4)], pairs: pairs(4) });
+      expect(notice).toBe(
+        "Con 4 parejas solo se usan 2 pistas: Pista 3, Pista 4 quedan bloqueadas en el calendario toda la rueda sin jugarse en ellas. "
+        + "Si no las quieres, quítalas en «Pistas» antes de empezar.",
+      );
+    });
+
+    it("sin aviso si se usan todas; las dadas de baja no cuentan; solo cuentan las parejas confirmadas y completas", () => {
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: pairs(4) })).toBeNull();
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2), court("c3", 3, false)], pairs: pairs(4) })).toBeNull();
+      const mixed = [...pairs(2), { registrationId: "p", status: "PENDING", solo: false, players: [] }, { registrationId: "s", status: "CONFIRMED", solo: true, players: [] }] as any[];
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: mixed })).toMatch(/^Con 2 parejas solo se usa 1 pista: Pista 2 queda/);
+    });
   });
 });
 

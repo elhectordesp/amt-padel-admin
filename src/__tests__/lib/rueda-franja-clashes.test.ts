@@ -1,8 +1,8 @@
 /**
  * Lo que choca con las pistas de una rueda (el `details` del 409
  * COURT_BLOCK_HAS_CONFLICTS): se reconoce solo ese error y se ordena por hora,
- * con la pista por su nombre, la hora en la zona del club, el cliente si viene
- * y el enlace al calendario de ese día.
+ * con la pista por su nombre, la hora en la zona del club y el enlace al
+ * calendario de ese día.
  */
 import { describe, it, expect } from "vitest";
 import { ApiError } from "../../../lib/api";
@@ -70,13 +70,6 @@ describe("franjaClashRows", () => {
     const [canarias] = rowsOf(late, "Atlantic/Canary");
     expect(canarias.time).toBe("23:30–00:30");
     expect(canarias.calendarHref).toBe("/mi-club/reservas/calendario?fecha=2026-12-04");
-  });
-
-  it("el cliente solo sale si viene (y sin espacios de más)", () => {
-    const withCustomer = { ...DETAILS.bookings[0], customerName: "  Ana López " };
-    expect(rowsOf({ ...DETAILS, bookings: [withCustomer] }).find((r) => r.kind === "booking")?.customer).toBe("Ana López");
-    expect(rowsOf(DETAILS).find((r) => r.kind === "booking")?.customer).toBeNull();
-    expect(rowsOf({ ...DETAILS, bookings: [{ ...DETAILS.bookings[0], customerName: "  " }] }).find((r) => r.kind === "booking")?.customer).toBeNull();
   });
 
   it("una pista que no se conoce sale como «Pista», no vacía", () => {

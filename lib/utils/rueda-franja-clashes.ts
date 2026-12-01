@@ -22,8 +22,6 @@ export interface FranjaClashes {
     courtId:   string;
     startsAt:  string;
     endsAt:    string;
-    /** El back no manda nombres ni contactos hoy; si algún día manda el cliente, se enseña. */
-    customerName?: string | null;
   }[];
   blocks: { id: string; courtId: string; label: string; startsAt: string; endsAt: string }[];
   matches: { id: string; courtId: string; label: string; startsAt: string; endsAt: string; tournamentId: string | null }[];
@@ -57,7 +55,6 @@ export interface FranjaClashRow {
   dayLabel: string;
   /** La hora, en la zona del club: «18:00–19:30». */
   time:     string;
-  customer: string | null;
   /** El calendario de reservas de ese día. */
   calendarHref: string;
 }
@@ -78,7 +75,6 @@ export function franjaClashRows(
     key: string,
     title: string,
     c: { courtId: string; startsAt: string; endsAt: string },
-    customer: string | null = null,
   ): FranjaClashRow => ({
     key,
     kind,
@@ -86,11 +82,10 @@ export function franjaClashRows(
     court:    courtName(c.courtId),
     dayLabel: formatInTimeZone(c.startsAt, timeZone, { weekday: "short", day: "numeric", month: "short" }),
     time:     `${zonedTime(c.startsAt, timeZone)}–${zonedTime(c.endsAt, timeZone)}`,
-    customer,
     calendarHref: calendarDayLink(zonedDayKey(c.startsAt, timeZone)),
   });
   const items = [
-    ...clashes.bookings.map((b) => ({ at: b.startsAt, value: row("booking", `booking-${b.id}`, `Reserva ${b.shortCode}`, b, b.customerName?.trim() || null) })),
+    ...clashes.bookings.map((b) => ({ at: b.startsAt, value: row("booking", `booking-${b.id}`, `Reserva ${b.shortCode}`, b) })),
     ...clashes.blocks.map((b) => ({ at: b.startsAt, value: row("block", `block-${b.id}`, b.label, b) })),
     ...clashes.matches.map((m) => ({ at: m.startsAt, value: row("match", `match-${m.id}`, m.label, m) })),
   ];

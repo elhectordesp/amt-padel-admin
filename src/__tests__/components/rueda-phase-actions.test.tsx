@@ -285,6 +285,47 @@ describe("RuedaPhaseActions — Empezar", () => {
   });
 });
 
+describe("RuedaPhaseActions — Empezar con pistas que no se usarán", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.restoreAllMocks());
+
+  // 3 parejas: caben 1 partido, así que la Lateral (la segunda de las 2 activas) no se usa
+  const THREE = PAIRS.slice(0, 3);
+  const NOTICE = "Con 3 parejas solo se usa 1 pista: Lateral queda bloqueada en el calendario toda la rueda sin jugarse en ella. Si no la quieres, quítala en «Pistas» antes de empezar.";
+
+  it("la americana automática avisa de qué pista queda bloqueada sin usarse y de que se quita en «Pistas»", () => {
+    renderActions(view({ config: { ...view().config, format: "AMERICANA" }, pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Empezar" })).toBeEnabled();
+  });
+
+  it("el pozo automático, también", () => {
+    renderActions(view({ pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Empezar con esta ronda" })).toBeInTheDocument();
+  });
+
+  it("con las rondas a mano, también", () => {
+    renderActions(view({ config: { ...view().config, roundsMode: "MANUAL" }, pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+  });
+
+  it("si se usan todas las pistas, no avisa de nada", () => {
+    renderActions(view());
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().queryByText(/bloqueada/)).toBeNull();
+  });
+
+  it("las dadas de baja no cuentan: no salen como bloqueadas aunque no se usen", () => {
+    renderActions(view({ pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().queryByText(/Vieja/)).toBeNull();
+  });
+});
+
 describe("RuedaPhaseActions — Terminar y Reabrir", () => {
   beforeEach(() => vi.clearAllMocks());
 

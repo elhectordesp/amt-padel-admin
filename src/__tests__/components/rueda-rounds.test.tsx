@@ -134,6 +134,18 @@ describe("RuedaRounds — la tarjeta de ronda", () => {
     expect(items.map((li) => li.textContent)).toEqual(["1. Inés Cano / Jorge Rey", "2. Ana López / Bea Ruiz"]);
   });
 
+  it.each([
+    ["terminada (fase)", { phase: "FINISHED" }, {}],
+    ["terminada (estado)", {}, { status: "FINISHED" }],
+    ["cancelada", {}, { status: "CANCELLED" }],
+  ])("una rueda %s no enseña la cola: nadie va a entrar en una próxima ronda", (_name, viewOver, tournamentOver) => {
+    renderRounds(view({ queue: ["re", "ra"], ...viewOver }), {}, { ...TOURNAMENT, ...tournamentOver });
+    expect(screen.queryByRole("heading", { name: "Cola del pozo" })).toBeNull();
+    expect(screen.queryByText(/La primera entra en la próxima ronda/)).toBeNull();
+    // Las rondas ya jugadas siguen ahí
+    expect(round(1).getByText("2 de 2 resultados")).toBeInTheDocument();
+  });
+
   it("la americana: «Descansan» y sin cola", () => {
     renderRounds(view({ config: { ...view().config, format: "AMERICANA" }, queue: [] }));
     expect(screen.queryByRole("heading", { name: "Cola del pozo" })).toBeNull();

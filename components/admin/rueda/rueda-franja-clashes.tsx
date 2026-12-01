@@ -15,8 +15,9 @@ interface ListProps {
 
 /**
  * Lo que ya ocupa las pistas de la rueda a su hora (el `details` del 409
- * COURT_BLOCK_HAS_CONFLICTS): código o nombre, pista, día y hora, el cliente si
- * se sabe y un enlace al calendario de ese día. El enlace se abre en otra
+ * COURT_BLOCK_HAS_CONFLICTS): código o nombre, pista, día y hora y un enlace al
+ * calendario de ese día (el back no manda nombres de clientes: el código de la
+ * reserva se busca en el calendario). El enlace se abre en otra
  * pestaña: quien crea o cambia la rueda no pierde lo que lleva escrito.
  */
 export function RuedaFranjaClashes({ clashes, courtNames, timeZone }: ListProps) {
@@ -26,10 +27,7 @@ export function RuedaFranjaClashes({ clashes, courtNames, timeZone }: ListProps)
       {rows.map((row) => (
         <li key={row.key} className="flex items-start justify-between gap-3 rounded-md border border-border bg-secondary/40 px-3 py-2 text-xs">
           <div className="min-w-0">
-            <p className="font-medium text-foreground">
-              {row.title}
-              {row.customer && <span className="font-normal text-muted-foreground"> · {row.customer}</span>}
-            </p>
+            <p className="font-medium text-foreground">{row.title}</p>
             <p className="text-muted-foreground">{row.court} · {row.dayLabel} · {row.time}</p>
           </div>
           <Link

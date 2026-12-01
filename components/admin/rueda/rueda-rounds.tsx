@@ -94,6 +94,8 @@ export function RuedaRounds({ tournament, view, canEdit, canResults, onShowRegis
   }
 
   const live = view.phase === "RUEDA" && !cancelled;
+  // Terminada o cancelada: nadie va a entrar en una próxima ronda, y la cola ya no tiene sentido
+  const over = cancelled || tournament.status === "FINISHED" || view.phase === "FINISHED";
   const current = currentRound(view);
   const courtIds = activeCourtIds(view);
   const next = canEdit && live ? nextManualRound(view) : null;
@@ -123,7 +125,7 @@ export function RuedaRounds({ tournament, view, canEdit, canResults, onShowRegis
         </p>
       )}
 
-      {view.queue.length > 0 && (
+      {!over && view.queue.length > 0 && (
         <div className="bg-card border border-border rounded-lg px-4 py-3">
           <h3 className="text-xs font-semibold text-muted-foreground">Cola del pozo</h3>
           <p className="text-[11px] text-muted-foreground">La primera entra en la próxima ronda.</p>
