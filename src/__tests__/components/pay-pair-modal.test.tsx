@@ -141,3 +141,39 @@ describe("PayPairModal", () => {
     expect(screen.getByRole("button", { name: "Cobrar" })).toBeInTheDocument();
   });
 });
+
+describe("PayPairModal — en una rueda (por jugador)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    bizum.receivers = undefined;
+  });
+
+  function renderRueda(registration: any) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <PayPairModal registration={registration} tournamentId="t1" clubId="c1" perPlayer onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("enseña el precio de un jugador y no el de la pareja", () => {
+    renderRueda(reg());
+    expect(screen.getByText("15,00 €")).toBeInTheDocument();
+    expect(screen.getByText(/Precio por jugador/)).toBeInTheDocument();
+    expect(screen.queryByText(/Precio de la inscripción/)).toBeNull();
+  });
+
+  it("un suelto se cobra él solo, con su mitad", async () => {
+    vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: false, status: "CONFIRMED" });
+    renderRueda(reg({ status: "CONFIRMED", partnerId: null, partner: null, partnerPayment: null }));
+
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: /Ana López/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    await waitFor(() => expect(adminService.registrations.payPair).toHaveBeenCalledWith("reg-1", {
+      players: ["titular"], paymentMethod: "CASH", paidAmountCents: 1500, titularId: "u-ana",
+    }));
+  });
+});

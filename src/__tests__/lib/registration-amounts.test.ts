@@ -40,6 +40,17 @@ describe('pairAmount — precio por pareja, pago por jugador', () => {
   it('el pago del titular no cuenta por el compañero', () => {
     expect(pairAmount(reg({ paid: true, partnerPayment: { paid: false } })).paid).toBe(15);
   });
+
+  describe('en una rueda (por jugador)', () => {
+    it('una pareja vale lo mismo: su precio, que son los dos jugadores', () => {
+      expect(pairAmount(reg({ paid: true }), { perPlayer: true })).toEqual({ paid: 15, total: 30 });
+    });
+
+    it('un suelto debe solo su mitad: no queda pendiente la de un compañero que no tiene', () => {
+      expect(pairAmount(solo(), { perPlayer: true })).toEqual({ paid: 0, total: 15 });
+      expect(pairAmount(solo({ paid: true }), { perPlayer: true })).toEqual({ paid: 15, total: 15 });
+    });
+  });
 });
 
 describe('isUnpaidPair — el filtro «Sin pagar»', () => {
@@ -89,6 +100,17 @@ describe('paymentTotals — el resumen de cobros del torneo', () => {
 
   it('sin parejas, todo a cero', () => {
     expect(paymentTotals([])).toEqual({ collected: 0, pending: 0, total: 0 });
+  });
+
+  it('en una rueda, un suelto suma solo su mitad: los sueltos no inflan lo pendiente', () => {
+    const pairs = groupByPair([
+      reg({ paid: true, partnerPayment: { paid: true } }), // 30 de 30
+      solo({ paid: true }),                                // 15 de 15
+      solo(),                                              // 0 de 15
+    ]);
+    expect(paymentTotals(pairs, { perPlayer: true })).toEqual({ collected: 45, pending: 15, total: 60 });
+    // Como torneo, cada suelto debería la pareja entera
+    expect(paymentTotals(pairs)).toEqual({ collected: 45, pending: 45, total: 90 });
   });
 });
 

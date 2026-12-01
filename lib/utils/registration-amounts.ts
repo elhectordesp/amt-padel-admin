@@ -22,11 +22,22 @@ export interface PaymentTotals {
   total:     number;
 }
 
+/**
+ * Cómo se cuenta lo que vale una inscripción sin compañero: en un torneo, la
+ * pareja entera (su mitad queda pendiente: la pagará quien entre); en una
+ * rueda (`perPlayer`), solo la de su jugador, porque se apunta cada jugador y
+ * se juntan los sueltos antes de empezar.
+ */
+export interface AmountOptions {
+  perPlayer?: boolean;
+}
+
 /** Lo que vale la inscripción (el precio de su categoría) y lo que han pagado sus jugadores. */
-export function pairAmount(reg: AdminRegistration): PairAmount {
-  const total = reg.category.price;
-  const paidPlayers = pairPlayers(reg).filter(({ payment }) => payment.paid).length;
-  return { paid: (total / 2) * paidPlayers, total };
+export function pairAmount(reg: AdminRegistration, { perPlayer = false }: AmountOptions = {}): PairAmount {
+  const players = pairPlayers(reg);
+  const share = reg.category.price / 2;
+  const paidPlayers = players.filter(({ payment }) => payment.paid).length;
+  return { paid: share * paidPlayers, total: perPlayer ? share * players.length : reg.category.price };
 }
 
 /**
@@ -48,12 +59,12 @@ export function isUnpaidPair(pair: Pick<PairRegistration, "status" | "primary">)
 }
 
 /** Lo cobrado, lo pendiente y el total del torneo: las parejas con plaza. */
-export function paymentTotals(pairs: Pick<PairRegistration, "status" | "primary">[]): PaymentTotals {
+export function paymentTotals(pairs: Pick<PairRegistration, "status" | "primary">[], options: AmountOptions = {}): PaymentTotals {
   let collected = 0;
   let total = 0;
   for (const pair of pairs) {
     if (!hasSpot(pair.status)) continue;
-    const amount = pairAmount(pair.primary);
+    const amount = pairAmount(pair.primary, options);
     collected += amount.paid;
     total += amount.total;
   }

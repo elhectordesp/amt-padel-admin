@@ -15,7 +15,7 @@ import type {
   SupportMessage, SupportStatus,
   Court, TournamentCourt, CourtBlock, CourtBlockKind,
   AuditLogEntry, PlayerRegistrationEntry, RegistrationAvailability,
-  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload,
+  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload, RuedaView,
 } from "@/types";
 import type {
   TournamentPreparation, PublishAndNotifyResult, AvailabilityHeatmap,
@@ -36,6 +36,15 @@ export const registrationsQK = {
   all:  ["registrations"] as const,
   list: (tournamentId: string) => ["registrations", tournamentId] as const,
 };
+
+/**
+ * La vista de una rueda (B2.1). Cuelga de la clave de las inscripciones a
+ * propósito: al invalidar esas (un cobro, un alta, una pareja nueva), la vista
+ * —que cuenta parejas, sueltos y lo que impide empezar— se vuelve a pedir
+ * también, sin que cada modal de inscripciones tenga que saber de ruedas. Con
+ * `exact` se invalida solo la lista.
+ */
+export const ruedaViewQK = (tournamentId: string) => [...registrationsQK.list(tournamentId), "rueda"] as const;
 
 /** Las opciones de torneo de un club: las edita Opciones de torneo y las lee el asistente. */
 export const clubTournamentConfigQK = (clubId: string) => ["club-tournament-config", clubId] as const;
@@ -571,6 +580,27 @@ export const adminService = {
       api.patch(`/admin/tournaments/${tournamentId}/categories/${categoryId}`, data).then(r => r.data),
     remove: (tournamentId: string, categoryId: string, force?: boolean) =>
       api.delete(`/admin/tournaments/${tournamentId}/categories/${categoryId}`, force ? { params: { force: true } } : undefined).then(r => r.data),
+  },
+
+  /**
+   * Una rueda (americana y pozo). Las rutas que escriben devuelven la vista
+   * entera: con ella se repinta la ficha sin pedirla otra vez.
+   */
+  rueda: {
+    view:      (tournamentId: string) =>
+      api.get<RuedaView>(`/admin/tournaments/${tournamentId}/rueda`).then((r) => r.data),
+    /** Ordena las pistas (la primera es la de arriba). Solo antes de empezar. */
+    setCourts: (tournamentId: string, courtIds: string[]) =>
+      api.put<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/courts`, { courtIds }).then((r) => r.data),
+    /** Junta parejas de sueltos, todas o ninguna (de 1 a 50). Solo antes de empezar. */
+    joinPairs: (tournamentId: string, pairs: [string, string][]) =>
+      api.post<RuedaView>(
+        `/admin/tournaments/${tournamentId}/rueda/pairs/join`,
+        { pairs: pairs.map((registrationIds) => ({ registrationIds })) },
+      ).then((r) => r.data),
+    /** Separa una pareja en dos sueltos. Solo antes de empezar. */
+    splitPair: (registrationId: string) =>
+      api.post<RuedaView>(`/admin/registrations/${registrationId}/rueda-split`).then((r) => r.data),
   },
 
   schedule: {

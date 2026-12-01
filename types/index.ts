@@ -301,10 +301,14 @@ export interface CreateRuedaPayload {
 /** La fase de la rueda en su vista: antes de empezar, jugándose o terminada. */
 export type RuedaPhase = "REGISTRATION" | "RUEDA" | "FINISHED";
 
-/** Una pareja de la rueda (viva: pendiente o confirmada); `solo`, sin compañero todavía. */
+/**
+ * Una pareja de la rueda: las vivas (pendientes y confirmadas) y las que ya
+ * juegan algún partido (una rueda cancelada tiene partidos de inscripciones
+ * canceladas); `solo`, sin compañero todavía. La lista de espera no sale.
+ */
 export interface RuedaPair {
   registrationId: string;
-  status:         Extract<RegistrationStatus, "PENDING" | "CONFIRMED">;
+  status:         RegistrationStatus;
   solo:           boolean;
   players:        { id: string; name: string }[];
 }
@@ -359,8 +363,8 @@ export interface RuedaView {
   phase:        RuedaPhase;
   roundMinutes: number;
   maxRounds:    number;
-  /** En orden. */
-  courts:       { courtId: string; name: string; position: number }[];
+  /** En orden. `active: false`: una pista que el club dio de baja (no se usa al empezar). */
+  courts:       { courtId: string; name: string; position: number; active: boolean }[];
   pairs:        RuedaPair[];
   rounds:       RuedaRound[];
   /** En el pozo, la cola de espera en orden; si no, vacía. */

@@ -10,6 +10,7 @@ import { AmountField, PaymentMethodPicker } from "@/components/admin/payment-fie
 import { adminService, registrationsQK } from "@/lib/services/admin";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { centsToEurosInput, eurosToCents, playerShareCents } from "@/lib/utils/payment-methods";
+import { formatEuros } from "@/lib/utils/registration-amounts";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration } from "@/types";
 
@@ -22,6 +23,8 @@ interface Props {
   tournamentId: string;
   /** El club del torneo: con el módulo Cuentas, un Bizum pregunta a qué móvil llegó cada pago. */
   clubId?:      string | null;
+  /** Una rueda se cobra por jugador: el precio que se enseña es el de un jugador, no el de la pareja. */
+  perPlayer?:   boolean;
   onClose: () => void;
 }
 
@@ -30,7 +33,7 @@ interface Props {
  * método y confirma la pareja en un paso. Corregir el pago de un solo jugador
  * sigue siendo el modal de «Estado de pago».
  */
-export default function PayPairModal({ registration, tournamentId, clubId = null, onClose }: Props) {
+export default function PayPairModal({ registration, tournamentId, clubId = null, perPlayer = false, onClose }: Props) {
   const players = pairPlayers(registration);
   const qc = useQueryClient();
   const bizumReceivers = useBizumReceivers(clubId);
@@ -102,7 +105,9 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
           <div className="min-w-0">
             <h2 className="font-heading text-lg text-foreground">Cobrar pareja</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Precio de la inscripción: <strong className="text-foreground">{price} €</strong>
+              {perPlayer
+                ? <>Precio por jugador: <strong className="text-foreground">{formatEuros(price / 2)}</strong></>
+                : <>Precio de la inscripción: <strong className="text-foreground">{price} €</strong></>}
             </p>
           </div>
           <button onClick={close} disabled={saveMut.isPending} aria-label="Cerrar" className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-40">
