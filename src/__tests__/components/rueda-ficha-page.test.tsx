@@ -22,7 +22,28 @@ vi.mock("@/lib/use-restore-tournament", () => ({ useRestoreTournament: () => ({ 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Cada pestaña tiene sus propios tests: aquí, que la ficha las monta con lo que recibe
 vi.mock("@/components/admin/rueda/rueda-inscritos", () => ({
-  RuedaInscritos: ({ registrations, view }: any) => <div>inscritos: {registrations.length} ({view.phase})</div>,
+  RuedaInscritos: ({ registrations, view, highlight }: any) => (
+    <div>inscritos: {registrations.length} ({view.phase}){highlight?.length ? ` marcadas: ${highlight.join(",")}` : ""}</div>
+  ),
+}));
+vi.mock("@/components/admin/rueda/rueda-rounds", () => ({
+  RuedaRounds: ({ canEdit, canResults, onShowRegistrations }: any) => (
+    <div>
+      rondas: {canEdit ? "edita" : "no edita"} / {canResults ? "resultados" : "sin resultados"}
+      <button onClick={() => onShowRegistrations(["r8", "r9"])}>ver-sueltos</button>
+    </div>
+  ),
+}));
+vi.mock("@/components/admin/rueda/rueda-standings", () => ({
+  RuedaStandings: ({ view }: any) => <div>clasificacion: {view.phase}</div>,
+}));
+vi.mock("@/components/admin/rueda/rueda-phase-actions", () => ({
+  RuedaPhaseActions: ({ canEdit, view, onShowRegistrations }: any) => (
+    <div>
+      acciones: {canEdit ? "con permiso" : "sin permiso"} ({view.phase})
+      <button onClick={() => onShowRegistrations(["r1"])}>ver-desde-cabecera</button>
+    </div>
+  ),
 }));
 vi.mock("@/components/admin/rueda/rueda-courts", () => ({
   RuedaCourts: ({ editable }: any) => <div>pistas: {editable ? "editables" : "fijas"}</div>,
@@ -104,12 +125,49 @@ describe("Ficha de la rueda", () => {
   it("las pestañas son las secciones de la rueda; empieza en los inscritos, con lo que ocupa plaza contado", async () => {
     renderPage();
     expect(await screen.findByText("inscritos: 3 (REGISTRATION)")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inscritos (2)", "Pistas", "Ajustes"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inscritos (2)", "Pistas", "Rondas", "Clasificación", "Ajustes"]);
 
     fireEvent.click(screen.getByRole("tab", { name: "Pistas" }));
     expect(screen.getByText("pistas: editables")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Rondas" }));
+    expect(screen.getByText(/rondas: edita \/ resultados/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Clasificación" }));
+    expect(screen.getByText("clasificacion: REGISTRATION")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Ajustes" }));
     expect(screen.getByText("ajustes: con permiso")).toBeInTheDocument();
+  });
+
+  it("sin elegir pestaña, abre en la que toca según la fase: antes de empezar, los inscritos; en juego, las rondas", async () => {
+    getView.mockResolvedValue(view({ phase: "RUEDA" }));
+    renderPage();
+    expect(await screen.findByText(/rondas: edita/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Rondas" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/^inscritos:/)).toBeNull();
+    // Elegir una pestaña la mantiene, aunque la fase cambie
+    fireEvent.click(screen.getByRole("tab", { name: /^Inscritos/ }));
+    expect(screen.getByText(/^inscritos:/)).toBeInTheDocument();
+  });
+
+  it("la cabecera lleva las acciones de fase (empezar, terminar, reabrir), con el permiso y la vista", async () => {
+    renderPage();
+    expect(await screen.findByText("acciones: con permiso (REGISTRATION)")).toBeInTheDocument();
+  });
+
+  it("lo que impide empezar lleva a los inscritos con esas inscripciones marcadas, desde las rondas o desde la cabecera", async () => {
+    getView.mockResolvedValue(view({ phase: "REGISTRATION" }));
+    renderPage();
+    fireEvent.click(await screen.findByRole("tab", { name: "Rondas" }));
+    fireEvent.click(screen.getByRole("button", { name: "ver-sueltos" }));
+    expect(screen.getByRole("tab", { name: /^Inscritos/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/marcadas: r8,r9/)).toBeInTheDocument();
+
+    // Al cambiar de pestaña se quitan las marcas
+    fireEvent.click(screen.getByRole("tab", { name: "Pistas" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Inscritos/ }));
+    expect(screen.queryByText(/marcadas:/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "ver-desde-cabecera" }));
+    expect(screen.getByText(/marcadas: r1/)).toBeInTheDocument();
   });
 
   it("empezada la rueda, las pistas ya no se ordenan", async () => {

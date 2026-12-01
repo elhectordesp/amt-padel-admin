@@ -180,6 +180,13 @@ export default function EditarTorneoPage() {
   const base   = tournamentsBase(tournament?.kind);
   const word   = kindWord(tournament?.kind);
 
+  // Una rueda se edita en su ficha (pestaña Ajustes): este formulario es de torneos y de ligas,
+  // y el back rechazaría casi todo lo que cambia. Un enlace que la abre por aquí pasa a su ficha
+  const isRueda = tournament?.kind === "RUEDA";
+  useEffect(() => {
+    if (isRueda) router.replace(`${base}/${id}`);
+  }, [isRueda, base, id, router]);
+
   const original = useRef<Original | null>(null);
   const schema = useMemo(() => makeSchema(original), []);
   const { register, handleSubmit, reset, watch, setValue, setError, formState: { errors, isDirty, dirtyFields } } = useForm<FormData>({
@@ -261,7 +268,7 @@ export default function EditarTorneoPage() {
     },
   });
 
-  if (isLoading) {
+  if (isLoading || isRueda) {
     return (
       <div className="flex flex-col min-h-full">
         <Header title="Editar torneo" />

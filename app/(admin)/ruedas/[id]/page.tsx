@@ -8,6 +8,7 @@ import { ChevronLeft } from "lucide-react";
 import { ErrorState } from "@/components/admin/error-state";
 import { Header } from "@/components/admin/header";
 import { RuedaHeader } from "@/components/admin/rueda/rueda-header";
+import { RuedaPhaseActions } from "@/components/admin/rueda/rueda-phase-actions";
 import { RUEDA_SECTIONS, type RuedaFichaContext } from "@/components/admin/rueda/rueda-sections";
 import { REGISTRATION_PAYMENT_AREAS } from "@/lib/club-permissions";
 import { tournamentsBase } from "@/lib/league";
@@ -21,15 +22,17 @@ import { useClubAccess } from "@/lib/use-club-access";
  * los cobros)— y cada pestaña es una sección de RUEDA_SECTIONS. Las rutas de la
  * rueda que escriben devuelven su vista, y con ella se repinta sin recargar.
  *
- * Para añadir las rondas, los resultados, la clasificación o las acciones de
- * fase (empezar, terminar, reabrir): una entrada en RUEDA_SECTIONS y, para las
- * acciones, `actions` de la cabecera.
+ * Las acciones de fase (empezar, terminar, reabrir) van en `actions` de la
+ * cabecera. La pestaña con la que se abre depende de la fase: antes de empezar,
+ * los inscritos; ya empezada, las rondas.
  */
 export default function RuedaFichaPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const access = useClubAccess();
-  const [tab, setTab] = useState(RUEDA_SECTIONS[0].key);
+  // Sin elegir pestaña, la que toca según la fase; las inscripciones marcadas, las que impiden empezar
+  const [tab, setTab] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<string[]>([]);
 
   const tournamentQuery = useQuery({
     queryKey: ["tournament", id],
@@ -113,8 +116,11 @@ export default function RuedaFichaPage() {
     canEdit,
     canResults,
     canCash,
+    showRegistrations: (ids) => { setHighlight(ids); setTab("inscritos"); },
+    highlight,
   };
-  const section = RUEDA_SECTIONS.find((s) => s.key === tab) ?? RUEDA_SECTIONS[0];
+  const activeTab = tab ?? (view.phase === "REGISTRATION" ? "inscritos" : "rondas");
+  const section = RUEDA_SECTIONS.find((s) => s.key === activeTab) ?? RUEDA_SECTIONS[0];
 
   return (
     <div className="flex flex-col min-h-full">
@@ -130,7 +136,19 @@ export default function RuedaFichaPage() {
           <span className="text-foreground">{tournament.name}</span>
         </div>
 
-        <RuedaHeader tournament={tournament} view={view} canEdit={canEdit} />
+        <RuedaHeader
+          tournament={tournament}
+          view={view}
+          canEdit={canEdit}
+          actions={(
+            <RuedaPhaseActions
+              tournament={tournament}
+              view={view}
+              canEdit={canEdit}
+              onShowRegistrations={ctx.showRegistrations}
+            />
+          )}
+        />
 
         <div className="overflow-x-auto no-scrollbar scroll-mask-x border-b border-border">
           <div role="tablist" className="flex items-center gap-0 w-max min-w-full">
@@ -139,7 +157,7 @@ export default function RuedaFichaPage() {
                 key={s.key}
                 role="tab"
                 aria-selected={section.key === s.key}
-                onClick={() => setTab(s.key)}
+                onClick={() => { setTab(s.key); setHighlight([]); }}
                 className={`whitespace-nowrap px-5 py-3 text-sm font-medium border-b-2 transition-colors -mb-px ${
                   section.key === s.key
                     ? "border-[#D4AF37] text-[#D4AF37]"

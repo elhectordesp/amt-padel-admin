@@ -23,6 +23,8 @@ interface Props extends RuedaRowActions {
   waitPosition?: number;
   /** Con casilla (los sueltos, que se eligen para juntarlos). */
   selection?: { selected: boolean; onToggle: () => void };
+  /** Señalada: es una de las que impiden empezar la rueda. */
+  highlighted?: boolean;
   /** Puede cambiar las inscripciones (confirmar, anular, poner o quitar pareja). */
   canEdit:   boolean;
   /** Puede cobrar. */
@@ -32,6 +34,9 @@ interface Props extends RuedaRowActions {
   /** Hay una acción en curso con esta inscripción. */
   busy:      boolean;
 }
+
+/** El `id` de la fila de una inscripción: a donde lleva la vista el enlace desde lo que impide empezar. */
+export const registrationRowId = (registrationId: string) => `rueda-reg-${registrationId}`;
 
 function StatusBadge({ status }: { status: AdminRegistration["status"] }) {
   const cfg = REGISTRATION_STATUS_CONFIG[status];
@@ -47,7 +52,7 @@ function StatusBadge({ status }: { status: AdminRegistration["status"] }) {
  * tiene jornadas), más «Separar». Empezada la rueda solo queda cobrar.
  */
 export function RuedaRegistrationRow({
-  reg, waitPosition, selection, canEdit, canCash, locked, busy,
+  reg, waitPosition, selection, highlighted, canEdit, canCash, locked, busy,
   onPay, onPayPair, onConfirm, onCancel, onPartner, onSplit,
 }: Props) {
   const paired = !!reg.partnerId;
@@ -55,7 +60,15 @@ export function RuedaRegistrationRow({
   const waiting = reg.status === "WAITLIST";
   const edit = canEdit && !locked;
   return (
-    <tr className={`border-b border-border last:border-0 transition-colors ${selection?.selected ? "bg-[rgba(212,175,55,0.04)]" : "hover:bg-secondary/30"}`}>
+    <tr
+      id={registrationRowId(reg.id)}
+      data-highlighted={highlighted || undefined}
+      className={`border-b border-border last:border-0 transition-colors ${
+        highlighted
+          ? "bg-[rgba(212,175,55,0.1)] outline outline-1 -outline-offset-1 outline-[#D4AF37]/60"
+          : selection?.selected ? "bg-[rgba(212,175,55,0.04)]" : "hover:bg-secondary/30"
+      }`}
+    >
       {selection !== undefined && (
         <td className="px-4 py-3.5 w-10">
           <input

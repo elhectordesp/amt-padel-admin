@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Shuffle, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +11,7 @@ import PayPairModal from "@/components/admin/pay-pair-modal";
 import PaymentModal from "@/components/admin/payment-modal";
 import ReplacePartnerModal from "@/components/admin/replace-partner-modal";
 import { RuedaRandomPairsDialog } from "@/components/admin/rueda/rueda-random-pairs-dialog";
-import { RuedaRegistrationRow } from "@/components/admin/rueda/rueda-registration-row";
+import { RuedaRegistrationRow, registrationRowId } from "@/components/admin/rueda/rueda-registration-row";
 import { adminService, invalidateRegistrations, registrationsQK, ruedaViewQK } from "@/lib/services/admin";
 import { needsForce } from "@/lib/utils/registration-force";
 import { type PaymentPlayer } from "@/lib/utils/registration-pairs";
@@ -32,6 +32,8 @@ interface Props {
   canEdit:       boolean;
   /** Puede cobrar. */
   canCash:       boolean;
+  /** Inscripciones marcadas (las que impiden empezar, venidas de las rondas): se señalan y se lleva la vista a ellas. */
+  highlight?:    string[];
 }
 
 /** Lo que se pide confirmar antes de hacerlo: separar una pareja o anular una inscripción. */
@@ -67,10 +69,16 @@ function Section({ title, hint, actions, children }: { title: string; hint?: str
  * Lo que escribe en la rueda (juntar, separar) devuelve su vista y con ella se
  * repinta, sin volver a pedirla.
  */
-export function RuedaInscritos({ tournament, view, registrations, canEdit, canCash }: Props) {
+export function RuedaInscritos({ tournament, view, registrations, canEdit, canCash, highlight = [] }: Props) {
   const qc = useQueryClient();
   const id = tournament.id;
   const locked = view.phase !== "REGISTRATION";
+
+  // Se llega aquí desde lo que impide empezar: la vista va a la primera inscripción señalada
+  const firstHighlighted = highlight[0];
+  useEffect(() => {
+    if (firstHighlighted) document.getElementById(registrationRowId(firstHighlighted))?.scrollIntoView?.({ block: "center" });
+  }, [firstHighlighted]);
 
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [randomOpen, setRandomOpen] = useState(false);
@@ -168,6 +176,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
       reg={reg}
       waitPosition={extra.waitPosition}
       selection={extra.selectable ? { selected: picked.includes(reg.id), onToggle: () => toggle(reg.id) } : undefined}
+      highlighted={highlight.includes(reg.id)}
       canEdit={canEdit}
       canCash={canCash}
       locked={locked}

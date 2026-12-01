@@ -15,7 +15,7 @@ import type {
   SupportMessage, SupportStatus,
   Court, TournamentCourt, CourtBlock, CourtBlockKind,
   AuditLogEntry, PlayerRegistrationEntry, RegistrationAvailability,
-  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload, RuedaView,
+  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload, RuedaView, RuedaRoundMatchInput,
 } from "@/types";
 import type {
   TournamentPreparation, PublishAndNotifyResult, AvailabilityHeatmap,
@@ -601,6 +601,31 @@ export const adminService = {
     /** Separa una pareja en dos sueltos. Solo antes de empezar. */
     splitPair: (registrationId: string) =>
       api.post<RuedaView>(`/admin/registrations/${registrationId}/rueda-split`).then((r) => r.data),
+    /**
+     * Empieza la rueda. `firstRound`: la ronda 1 puesta a mano (obligatoria con las
+     * rondas a mano; opcional en el pozo automático, que si no la sortea; la
+     * americana automática no la admite). Con algo que lo impide, 409 con el primer bloqueo.
+     */
+    start: (tournamentId: string, firstRound?: RuedaRoundMatchInput[]) =>
+      api.post<RuedaView>(
+        `/admin/tournaments/${tournamentId}/rueda/start`,
+        firstRound ? { firstRound } : {},
+      ).then((r) => r.data),
+    /** Pone las parejas de cada pista en una ronda; las que no salen, descansan. */
+    setRound: (tournamentId: string, round: number, matches: RuedaRoundMatchInput[]) =>
+      api.put<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/rounds/${round}`, { matches }).then((r) => r.data),
+    /** Apunta (o corrige) el resultado de un partido. */
+    setResult: (matchId: string, score1: number, score2: number) =>
+      api.patch<RuedaView>(`/admin/matches/${matchId}/rueda-result`, { score1, score2 }).then((r) => r.data),
+    /** Borra el resultado de un partido: vuelve a quedar por jugar. */
+    clearResult: (matchId: string) =>
+      api.delete<RuedaView>(`/admin/matches/${matchId}/rueda-result`).then((r) => r.data),
+    /** Termina la rueda: los partidos sin resultado se cancelan. */
+    finish: (tournamentId: string) =>
+      api.post<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/finish`).then((r) => r.data),
+    /** Reabre una rueda terminada para corregirla. */
+    reopen: (tournamentId: string) =>
+      api.post<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/reopen`).then((r) => r.data),
   },
 
   schedule: {

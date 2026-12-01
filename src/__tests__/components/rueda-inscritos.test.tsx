@@ -330,6 +330,29 @@ describe("RuedaInscritos", () => {
     });
   });
 
+  describe("las que impiden empezar", () => {
+    it("se señalan y la vista va a la primera", () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderInscritos({ highlight: ["s2", "s3"] });
+      const row = (name: string) => screen.getByText(name).closest("tr")!;
+      expect(row("Diana Soto")).toHaveAttribute("data-highlighted", "true");
+      expect(row("Elena Mora")).toHaveAttribute("data-highlighted", "true");
+      expect(row("Carlos Gil")).not.toHaveAttribute("data-highlighted");
+      expect(row("Diana Soto")).toHaveAttribute("id", "rueda-reg-s2");
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.contexts[0]).toBe(row("Diana Soto"));
+    });
+
+    it("sin ninguna señalada no se mueve la vista", () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderInscritos();
+      expect(document.querySelector("[data-highlighted]")).toBeNull();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+  });
+
   it("«Inscribir» abre el alta de los de siempre", () => {
     renderInscritos();
     fireEvent.click(screen.getByRole("button", { name: /Inscribir/ }));

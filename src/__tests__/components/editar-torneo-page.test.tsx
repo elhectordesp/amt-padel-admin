@@ -11,9 +11,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // por defecto de findBy
 const WAIT = { timeout: 5000 };
 
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "t-1" }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace }),
 }));
 vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: "admin", clubId: null }),
@@ -237,5 +238,26 @@ describe("Editar torneo — descripción, normas y lo que ven los jugadores (B5-
     fireEvent.click(saveButton());
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), WAIT);
     expect(update.mock.calls[0][1]).toMatchObject({ hideFromAppAfterDays: 0, description: null, rules: null });
+  });
+});
+
+describe("Editar torneo con una rueda", { timeout: 30_000 }, () => {
+  beforeEach(() => {
+    update.mockClear();
+    replace.mockClear();
+  });
+
+  it("una rueda no se edita aquí: pasa a su ficha y no enseña el formulario", async () => {
+    vi.mocked(adminService.tournaments.adminDetail).mockResolvedValueOnce({ ...CANARY_TOURNAMENT, kind: "RUEDA" } as never);
+    renderPage();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/ruedas/t-1"), WAIT);
+    expect(screen.queryByRole("button", { name: /Guardar cambios/ })).toBeNull();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("un torneo se queda en el formulario", async () => {
+    renderPage();
+    await screen.findByDisplayValue("2026-11-10T20:00", {}, WAIT);
+    expect(replace).not.toHaveBeenCalled();
   });
 });

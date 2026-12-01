@@ -357,6 +357,12 @@ export interface RuedaStartBlocker {
   registrationIds?: string[];
 }
 
+/** Un partido de una ronda puesta a mano (o la ronda 1 al empezar): la pista y sus dos parejas, por inscripción. */
+export interface RuedaRoundMatchInput {
+  courtId:         string;
+  registrationIds: [string, string];
+}
+
 /** La vista de la rueda (`GET /admin/tournaments/:id/rueda`): con ella se repinta la ficha entera. */
 export interface RuedaView {
   config:       RuedaRules;
