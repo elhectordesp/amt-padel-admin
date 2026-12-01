@@ -5,10 +5,13 @@ import { useMutation } from "@tanstack/react-query";
 import { Flag, Play, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { RuedaFranjaClashesDialog } from "@/components/admin/rueda/rueda-franja-clashes";
 import { RuedaStartDialog } from "@/components/admin/rueda/rueda-start-dialog";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService } from "@/lib/services/admin";
+import { franjaClashesOf, type FranjaClashes } from "@/lib/utils/rueda-franja-clashes";
 import { matchesWithoutResult, ruedaWriteKey } from "@/lib/utils/rueda-rounds";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { RuedaView, Tournament } from "@/types";
 
 interface Props {
@@ -34,6 +37,8 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
   const id = tournament.id;
   const sync = useRuedaSync(id);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // Al reabrir, lo que ya ocupa sus pistas (el 409 lo lista): en un diálogo que no se va solo
+  const [clashes, setClashes] = useState<{ message: string; list: FranjaClashes } | null>(null);
 
   const finishMut = useMutation({
     mutationKey: ruedaWriteKey(id),
@@ -61,7 +66,9 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
     onError: (err: Error) => {
       sync.failed(err);
       setDialog(null);
-      toast.error(err.message || "No se pudo reabrir la rueda");
+      const list = franjaClashesOf(err);
+      if (list) setClashes({ message: err.message, list });
+      else toast.error(err.message || "No se pudo reabrir la rueda");
     },
   });
 
@@ -119,6 +126,15 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
         onClose={() => setDialog(null)}
         onConfirm={() => reopenMut.mutate()}
       />
+      {clashes && (
+        <RuedaFranjaClashesDialog
+          message={clashes.message}
+          clashes={clashes.list}
+          courtNames={new Map(view.courts.map((c) => [c.courtId, c.name]))}
+          timeZone={tournamentTimeZone(tournament)}
+          onClose={() => setClashes(null)}
+        />
+      )}
     </>
   );
 }

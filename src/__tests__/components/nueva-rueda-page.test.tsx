@@ -301,6 +301,56 @@ describe("Nueva rueda", () => {
       await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/ruedas/r-new"), WAIT);
     });
 
+    describe("si algo ya ocupa sus pistas (409 COURT_BLOCK_HAS_CONFLICTS)", () => {
+      const MESSAGE = "En el horario de la rueda hay pistas ya ocupadas (1 reserva y 1 bloqueo). La rueda no anula nada: cambia la hora o las pistas de la rueda, o libera esas pistas";
+      // 17:30 a 19:00 UTC son las 18:30 a 20:00 en Madrid (invierno)
+      const DETAILS = {
+        bookings: [{ id: "b1", shortCode: "AB12", courtId: "k2", startsAt: "2099-12-04T17:30:00.000Z", endsAt: "2099-12-04T19:00:00.000Z" }],
+        blocks:   [{ id: "x1", courtId: "k1", label: "Mantenimiento", startsAt: "2099-12-04T17:00:00.000Z", endsAt: "2099-12-04T18:00:00.000Z" }],
+        matches:  [],
+      };
+
+      it("enseña la lista en un diálogo: código, pista por nombre, hora del club y enlace al calendario de ese día", async () => {
+        create.mockRejectedValueOnce(new ApiError(MESSAGE, 409, "COURT_BLOCK_HAS_CONFLICTS", DETAILS));
+        await renderFilled();
+        submit();
+
+        const d = within(await screen.findByRole("dialog", {}, WAIT));
+        expect(d.getByRole("alert")).toHaveTextContent(MESSAGE);
+        const items = d.getAllByRole("listitem");
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveTextContent("Mantenimiento");
+        expect(items[0]).toHaveTextContent(/Pista 1 · .*4 dic.* · 18:00–19:00/);
+        expect(items[1]).toHaveTextContent("Reserva AB12");
+        expect(items[1]).toHaveTextContent(/Pista 2 · .*4 dic.* · 18:30–20:00/);
+        const link = within(items[1]).getByRole("link");
+        expect(link).toHaveAttribute("href", "/mi-club/reservas/calendario?fecha=2099-12-04");
+        // En otra pestaña: lo escrito en el formulario no se pierde
+        expect(link).toHaveAttribute("target", "_blank");
+        expect(nav.push).not.toHaveBeenCalled();
+      });
+
+      it("se cierra con «Cerrar» y el formulario sigue como estaba, para corregirlo", async () => {
+        create.mockRejectedValueOnce(new ApiError(MESSAGE, 409, "COURT_BLOCK_HAS_CONFLICTS", DETAILS));
+        await renderFilled();
+        submit();
+
+        const dialog = await screen.findByRole("dialog", {}, WAIT);
+        fireEvent.click(within(dialog).getAllByRole("button", { name: "Cerrar" })[1]);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(field("Nombre")).toHaveValue("Pozo de los viernes");
+        expect(screen.getByRole("button", { name: "Crear rueda" })).toBeEnabled();
+      });
+
+      it("otro 409 sin esa lista no abre ningún diálogo: solo el mensaje", async () => {
+        create.mockRejectedValueOnce(new ApiError("Ya hay una rueda así", 409, "TOURNAMENT_DUPLICATE"));
+        await renderFilled();
+        submit();
+        expect(await screen.findByText("Ya hay una rueda así", {}, WAIT)).toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+    });
+
     it("sin respuesta clara puede haberse creado: avisa y reintentar pide confirmar", async () => {
       create.mockRejectedValueOnce(new ApiError("Error de conexión"));
       await renderFilled();

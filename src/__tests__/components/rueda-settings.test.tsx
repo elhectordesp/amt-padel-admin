@@ -206,6 +206,29 @@ describe("RuedaSettings — antes de empezar", () => {
     expect(saveSettings()).toBeEnabled();
   });
 
+  it("si al cambiar el horario ya hay algo en las pistas (409 con la lista), sale en un diálogo con su pista y su hora, no en un aviso", async () => {
+    const message = "En el horario de la rueda hay pistas ya ocupadas (1 reserva). La rueda no anula nada: cambia la hora o las pistas de la rueda, o libera esas pistas";
+    updateTournament.mockRejectedValue(new ApiError(message, 409, "COURT_BLOCK_HAS_CONFLICTS", {
+      bookings: [{ id: "b1", shortCode: "AB12", courtId: "c2", startsAt: "2026-12-04T17:30:00.000Z", endsAt: "2026-12-04T19:00:00.000Z" }],
+      blocks: [], matches: [],
+    }));
+    renderSettings(view({ courts: [{ courtId: "c1", name: "Central", position: 1, active: true }, { courtId: "c2", name: "Lateral", position: 2, active: true }] }));
+    type("Fin", "21:00");
+    fireEvent.click(saveSettings());
+
+    const d = within(await screen.findByRole("dialog", { name: "Las pistas ya están ocupadas" }));
+    expect(d.getByRole("alert")).toHaveTextContent(message);
+    const [item] = d.getAllByRole("listitem");
+    expect(item).toHaveTextContent("Reserva AB12");
+    expect(item).toHaveTextContent(/Lateral · .*4 dic.* · 18:30–20:00/);
+    expect(within(item).getByRole("link")).toHaveAttribute("href", "/mi-club/reservas/calendario?fecha=2026-12-04");
+    expect(toast.error).not.toHaveBeenCalled();
+    // Lo escrito se queda para corregirlo
+    fireEvent.click(d.getAllByRole("button", { name: "Cerrar" })[1]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(field("Fin")).toHaveValue("21:00");
+  });
+
   it("reducir las plazas por debajo de los inscritos pregunta antes y repite con «force»", async () => {
     updateCategory
       .mockRejectedValueOnce(new ApiError("Ya hay 8 jugadores que ocupan plaza y quieres dejar 6 plazas. Confirma para reducirlas igualmente (quedará sobrecupo).", 400))

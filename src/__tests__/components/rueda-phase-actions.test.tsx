@@ -349,6 +349,51 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(reopened);
   });
 
+  describe("reabrir con las pistas ocupadas (409 COURT_BLOCK_HAS_CONFLICTS)", () => {
+    const MESSAGE = "En el horario de la rueda hay pistas ya ocupadas (1 reserva). Reabrir no anula nada: libera esas pistas para poder reabrir la rueda";
+    // Terminada, la rueda soltó sus pistas y alguien reservó la Lateral: 17:30 UTC son las 18:30 en Madrid
+    const DETAILS = {
+      bookings: [{ id: "b1", shortCode: "AB12", courtId: "c2", startsAt: "2026-12-04T17:30:00.000Z", endsAt: "2026-12-04T19:00:00.000Z" }],
+      blocks: [], matches: [],
+    };
+    const reopenRejected = async () => {
+      reopen.mockRejectedValue(new ApiError(MESSAGE, 409, "COURT_BLOCK_HAS_CONFLICTS", DETAILS));
+      renderActions(withRoundsInPlay({ phase: "FINISHED" }), TOURNAMENT({ status: "FINISHED" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+      fireEvent.click(dialog().getByRole("button", { name: "Reabrir" }));
+    };
+
+    it("enseña la reserva que estorba (código, pista, hora y enlace al día) en un diálogo, no en un aviso", async () => {
+      await reopenRejected();
+
+      const d = within(await screen.findByRole("dialog", { name: "Las pistas ya están ocupadas" }));
+      expect(d.getByRole("alert")).toHaveTextContent(MESSAGE);
+      const [item] = d.getAllByRole("listitem");
+      expect(item).toHaveTextContent("Reserva AB12");
+      expect(item).toHaveTextContent(/Lateral · .*4 dic.* · 18:30–20:00/);
+      expect(within(item).getByRole("link")).toHaveAttribute("href", "/mi-club/reservas/calendario?fecha=2026-12-04");
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("se queda abierto hasta cerrarlo, y la rueda sigue terminada", async () => {
+      await reopenRejected();
+      const shown = await screen.findByRole("dialog", { name: "Las pistas ya están ocupadas" });
+      fireEvent.click(within(shown).getAllByRole("button", { name: "Cerrar" })[1]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(reopen).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button", { name: "Reabrir" })).toBeInTheDocument();
+    });
+
+    it("un 409 que no es de pistas sigue siendo un aviso, sin diálogo", async () => {
+      reopen.mockRejectedValue(new ApiError("La rueda no está terminada", 409, "RUEDA_NOT_FINISHED"));
+      renderActions(withRoundsInPlay({ phase: "FINISHED" }), TOURNAMENT({ status: "FINISHED" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+      fireEvent.click(dialog().getByRole("button", { name: "Reabrir" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La rueda no está terminada"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+
   it("al cambiar de fase, el torneo (su estado) y el listado se vuelven a pedir", async () => {
     finish.mockResolvedValue(withRoundsInPlay({ phase: "FINISHED" }));
     renderActions(withRoundsInPlay(), TOURNAMENT({ status: "ONGOING" }));
