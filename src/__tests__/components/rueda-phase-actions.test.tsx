@@ -296,7 +296,7 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     expect(finish).not.toHaveBeenCalled();
     const d = dialog();
     expect(d.getByRole("heading", { name: "Terminar la rueda" })).toBeInTheDocument();
-    expect(d.getByText(/Hay 2 partidos sin resultado: al terminar se cancelan/)).toBeInTheDocument();
+    expect(d.getByText(/Hay 2 partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas/)).toBeInTheDocument();
     fireEvent.click(d.getByRole("button", { name: "Terminar" }));
 
     await waitFor(() => expect(finish).toHaveBeenCalledWith("t1"));
@@ -305,12 +305,12 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(finished);
   });
 
-  it("con un solo partido sin jugar, lo dice en singular, y «Cancelar» no termina nada", () => {
+  it("con un solo partido sin jugar, lo dice en singular («se cancela»), y «Cancelar» no termina nada", () => {
     const one = withRoundsInPlay();
     one.rounds[0].matches[1] = match("m2", "c2", "rc", "rd", [6, 1]);
     renderActions(one, TOURNAMENT({ status: "ONGOING" }));
     fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
-    expect(dialog().getByText(/Hay 1 partido sin resultado: al terminar se cancelan/)).toBeInTheDocument();
+    expect(dialog().getByText(/Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista\./)).toBeInTheDocument();
     fireEvent.click(dialog().getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(finish).not.toHaveBeenCalled();
@@ -322,6 +322,13 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     renderActions(played, TOURNAMENT({ status: "ONGOING" }));
     fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
     expect(dialog().getByText(/Todos los partidos tienen resultado/)).toBeInTheDocument();
+  });
+
+  it("avisa de que terminar libera las pistas que quedan sin jugar y que, si alguien las reserva, habrá que liberarlas antes de reabrir", () => {
+    renderActions(withRoundsInPlay(), TOURNAMENT({ status: "ONGOING" }));
+    fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
+    expect(dialog().getByText(/al terminar se liberan las pistas que queden sin jugar y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir/)).toBeInTheDocument();
+    expect(dialog().getByText(/Podrás reabrir la rueda para corregirla/)).toBeInTheDocument();
   });
 
   it("si el back lo rechaza, el mensaje sale como aviso y el diálogo se cierra", async () => {

@@ -178,6 +178,22 @@ export function matchesWithoutResult(view: Pick<RuedaView, "rounds">): number {
 }
 
 /**
+ * Lo que dice el diálogo de terminar la rueda: qué pasa con los `unplayed`
+ * partidos sin resultado (concuerda en singular y plural), que se puede reabrir
+ * y que las pistas que queden sin jugar se liberan: pueden reservarse y, si
+ * alguien lo hace, habrá que liberarlas antes de reabrir.
+ */
+export function finishRuedaMessage(unplayed: number): string {
+  const matches = unplayed === 1
+    ? "Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista."
+    : unplayed > 1
+      ? `Hay ${unplayed} partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas.`
+      : "Todos los partidos tienen resultado.";
+  return `${matches} Podrás reabrir la rueda para corregirla, pero al terminar se liberan las pistas que queden sin jugar `
+    + "y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir.";
+}
+
+/**
  * Lo que el back hizo solo al guardar un resultado, para decírselo al
  * trabajador: terminó la rueda (se completó la última ronda) o montó la ronda
  * siguiente del pozo. Null si no cambió nada de eso.

@@ -10,7 +10,7 @@ import { RuedaStartDialog } from "@/components/admin/rueda/rueda-start-dialog";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService } from "@/lib/services/admin";
 import { franjaClashesOf, type FranjaClashes } from "@/lib/utils/rueda-franja-clashes";
-import { matchesWithoutResult, ruedaWriteKey } from "@/lib/utils/rueda-rounds";
+import { finishRuedaMessage, matchesWithoutResult, ruedaWriteKey } from "@/lib/utils/rueda-rounds";
 import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { RuedaView, Tournament } from "@/types";
 
@@ -24,8 +24,6 @@ interface Props {
 }
 
 type Dialog = "start" | "finish" | "reopen";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * Las acciones de la rueda que dependen de su fase, para la cabecera:
@@ -109,9 +107,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
       <ConfirmModal
         open={dialog === "finish"}
         title="Terminar la rueda"
-        description={unplayed > 0
-          ? `Hay ${plural(unplayed, "partido sin resultado", "partidos sin resultado")}: al terminar se cancelan y dejan de ocupar la pista. Podrás reabrir la rueda para corregirla.`
-          : "Todos los partidos tienen resultado. Podrás reabrir la rueda para corregirla."}
+        description={finishRuedaMessage(unplayed)}
         confirmLabel="Terminar"
         loading={finishMut.isPending}
         onClose={() => setDialog(null)}

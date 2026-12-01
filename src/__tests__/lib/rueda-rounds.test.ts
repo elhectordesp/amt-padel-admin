@@ -14,6 +14,7 @@ import {
   draftMatches,
   draftProblem,
   emptyDraft,
+  finishRuedaMessage,
   matchesWithoutResult,
   nextManualRound,
   parseScoreInput,
@@ -198,6 +199,26 @@ describe("cuándo se edita una ronda (B2.6)", () => {
   it("los partidos sin resultado, que es lo que terminar cancela", () => {
     expect(matchesWithoutResult(view({ rounds: [r1, r2, r3] }))).toBe(2);
     expect(matchesWithoutResult(view({ rounds: [r1] }))).toBe(0);
+  });
+
+  describe("el diálogo de terminar", () => {
+    it("concuerda: un partido «se cancela y deja de ocupar su pista»; varios, «se cancelan y dejan de ocupar sus pistas»", () => {
+      expect(finishRuedaMessage(1)).toMatch(/^Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista\./);
+      expect(finishRuedaMessage(3)).toMatch(/^Hay 3 partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas\./);
+    });
+
+    it("sin partidos pendientes no cancela nada", () => {
+      expect(finishRuedaMessage(0)).toMatch(/^Todos los partidos tienen resultado\./);
+      expect(finishRuedaMessage(0)).not.toMatch(/cancel/);
+    });
+
+    it("siempre avisa de que las pistas que queden sin jugar se liberan y de qué pasa si alguien las reserva", () => {
+      for (const n of [0, 1, 4]) {
+        expect(finishRuedaMessage(n)).toContain(
+          "al terminar se liberan las pistas que queden sin jugar y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir.",
+        );
+      }
+    });
   });
 
   it("lo que el back hizo solo al guardar: terminar la rueda o montar la ronda siguiente", () => {
