@@ -5,21 +5,21 @@
  * Un torneo sigue con sus pestañas de siempre.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const WAIT = { timeout: 5000 };
 
-const nav = vi.hoisted(() => ({ pathname: "/ligas/l-1" }));
+const nav = vi.hoisted(() => ({ pathname: "/ligas/l-1", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "l-1" }),
   usePathname: () => nav.pathname,
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: nav.replace }),
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
-const state = vi.hoisted(() => ({ kind: "LEAGUE" as "LEAGUE" | "TOURNAMENT", status: "ONGOING" }));
+const state = vi.hoisted(() => ({ kind: "LEAGUE" as "LEAGUE" | "TOURNAMENT" | "RUEDA", status: "ONGOING" }));
 const setResult = vi.hoisted(() => vi.fn());
 // Qué áreas del club puede escribir quien tiene la sesión (por defecto, todas)
 const writable = vi.hoisted(() => ({ tournaments: true, results: true, cash: true }));
@@ -120,6 +120,7 @@ describe("Ficha de una liga", { timeout: 30_000 }, () => {
     state.kind = "LEAGUE";
     state.status = "ONGOING";
     nav.pathname = "/ligas/l-1";
+    nav.replace.mockReset();
     writable.tournaments = true;
     writable.results = true;
     writable.cash = true;
@@ -190,6 +191,41 @@ describe("Ficha de una liga", { timeout: 30_000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: "Crear partido" }, WAIT));
     expect(await screen.findByLabelText("Jornada", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByLabelText("Hora (opcional)")).not.toBeInTheDocument();
+  });
+
+  describe("la ficha de cada tipo cuelga de su raíz", () => {
+    it("una rueda abierta por /torneos/:id (un enlace del calendario) o por /ligas/:id pasa a /ruedas/:id", async () => {
+      state.kind = "RUEDA";
+      nav.pathname = "/torneos/l-1";
+      renderPage();
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ruedas/l-1"), WAIT);
+    });
+
+    it("una rueda conserva lo que sigue a su id", async () => {
+      state.kind = "RUEDA";
+      nav.pathname = "/ligas/l-1/editar";
+      renderPage();
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ruedas/l-1/editar"), WAIT);
+    });
+
+    it("una liga abierta por /torneos/:id y un torneo abierto por /ligas/:id siguen pasando a la suya", async () => {
+      nav.pathname = "/torneos/l-1";
+      const first = render(<QueryClientProvider client={new QueryClient()}><TorneoDetailPage /></QueryClientProvider>);
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ligas/l-1"), WAIT);
+      first.unmount();
+
+      nav.replace.mockReset();
+      state.kind = "TOURNAMENT";
+      nav.pathname = "/ligas/l-1";
+      renderPage();
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/torneos/l-1"), WAIT);
+    });
+
+    it("en su propia raíz, no se mueve", async () => {
+      renderPage();
+      await screen.findByRole("button", { name: "Jornadas" }, WAIT);
+      expect(nav.replace).not.toHaveBeenCalled();
+    });
   });
 
   describe("sin permiso de escritura (rol del club en solo lectura)", () => {

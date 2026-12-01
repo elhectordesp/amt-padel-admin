@@ -54,6 +54,7 @@ export function DeletedTournaments() {
                   <p className="text-sm font-medium text-foreground truncate">
                     {t.name}
                     {t.kind === "LEAGUE" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Liga</span>}
+                    {t.kind === "RUEDA" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Rueda</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t.club.name} · {formatDateRange(t.startDate, t.endDate)} · {TOURNAMENT_STATUS_LABEL[t.status] ?? t.status}

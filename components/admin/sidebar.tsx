@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Trophy, Users, BarChart3, LineChart,
   Building2, Landmark, Calendar, DollarSign, Settings, LogOut,
   ChevronLeft, ChevronRight, Menu, X, Handshake, MessageSquare, CalendarRange,
-  History, Contact, CalendarDays, Wallet, UsersRound, Megaphone, Medal, GraduationCap, Scale, Repeat,
+  History, Contact, CalendarDays, Wallet, UsersRound, Megaphone, Medal, GraduationCap, Scale, Repeat, Shuffle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { LogoutModal } from "@/components/admin/logout-modal";
@@ -24,7 +24,8 @@ const NAV = [
   { href: "/dashboard",     icon: LayoutDashboard, label: "Dashboard"     },
   { href: "/torneos",       icon: Trophy,           label: "Torneos"       },
   { href: "/ligas",         icon: Medal,            label: "Ligas"         },
-  { href: "/jugadores",     icon: Users,            label: "Jugadores"     },
+  { href: "/ruedas",        icon: Shuffle,          label: "Ruedas"        },
+  { href: "/jugadores",    icon: Users,            label: "Jugadores"     },
   { href: "/rankings",      icon: BarChart3,        label: "Rankings"      },
   { href: "/estadisticas",  icon: LineChart,        label: "Estadísticas"  },
   { href: "/inscripciones", icon: Building2,        label: "Inscripciones" },
@@ -51,6 +52,7 @@ const CLUB_NAV: { href: string; icon: typeof Trophy; label: string; area?: ClubA
   { href: "/mi-club/escuela",              icon: GraduationCap,   label: "Escuela",        area: "school"    },
   { href: "/torneos",                     icon: Trophy,          label: "Torneos",        area: "tournaments" },
   { href: "/ligas",                        icon: Medal,           label: "Ligas",          area: "tournaments" },
+  { href: "/ruedas",                       icon: Shuffle,         label: "Ruedas",         area: "tournaments" },
   { href: "/mi-club/cuentas",              icon: Scale,           label: "Cuentas",        area: "accounts", needsAccounts: true },
   { href: "/mi-club",                      icon: Landmark,        label: "Mi club",        area: "settings"  },
   { href: "/mi-club/equipo",               icon: UsersRound,      label: "Equipo",         area: "staff"     },

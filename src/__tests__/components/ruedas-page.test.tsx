@@ -1,0 +1,160 @@
+/**
+ * Listado de ruedas (`/ruedas`): es el de torneos con kind=RUEDA. Cada pantalla
+ * pide lo suyo (el back, sin tipo, solo devuelve torneos): las ruedas no salen
+ * en el listado de torneos ni en el de ligas, y sus enlaces cuelgan de /ruedas.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+const nav = vi.hoisted(() => ({ pathname: "/ruedas", push: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, replace: vi.fn() }),
+  usePathname: () => nav.pathname,
+}));
+vi.mock("@/lib/use-role", () => ({ useRole: () => ({ role: "admin", clubId: null }) }));
+vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
+vi.mock("@/components/admin/deleted-tournaments", () => ({ DeletedTournaments: () => <p>papelera</p> }));
+
+const base = {
+  tier: "BRONZE",
+  status: "DRAFT",
+  club: { id: "c1", name: "Club Madrid", city: "Madrid" },
+  timezone: "Europe/Madrid",
+  startDate: "2099-12-01T00:00:00.000Z",
+  endDate: "2100-03-01T00:00:00.000Z",
+  categories: [],
+};
+const list = vi.fn(async () => [{ ...base, id: "t1", name: "Open de primavera", kind: "TOURNAMENT" }]);
+const listLeagues = vi.fn(async () => [{ ...base, id: "l1", name: "Liga de invierno", kind: "LEAGUE" }]);
+const listRuedas = vi.fn(async () => [
+  {
+    ...base,
+    id: "r1",
+    name: "Pozo de los viernes",
+    kind: "RUEDA",
+    // 18:00 a 20:00 en Madrid (invierno)
+    startDate: "2026-12-04T17:00:00.000Z",
+    endDate: "2026-12-04T19:00:00.000Z",
+    categories: [{ id: "k1", gender: "G", level: "4a", totalSpots: 16, occupiedCount: 6, confirmedCount: 6, waitlistCount: 0 }],
+  },
+]);
+const duplicate = vi.fn(async () => ({ id: "r2", kind: "RUEDA" }));
+vi.mock("@/lib/services/admin", () => ({
+  adminService: {
+    tournaments: {
+      list: () => list(),
+      listLeagues: () => listLeagues(),
+      listRuedas: () => listRuedas(),
+      duplicate: (...args: unknown[]) => (duplicate as (...a: unknown[]) => unknown)(...args),
+    },
+  },
+}));
+
+import TorneosPage from "../../../app/(admin)/torneos/page";
+import RuedasPage from "../../../app/(admin)/ruedas/page";
+
+function renderPage(Page: () => React.ReactElement = TorneosPage) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <Page />
+    </QueryClientProvider>,
+  );
+}
+
+describe("Listado de ruedas", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("/ruedas es el listado de torneos: lista solo las ruedas, con su botón y sus enlaces en /ruedas", async () => {
+    nav.pathname = "/ruedas";
+    renderPage(RuedasPage);
+    expect((await screen.findAllByText("Pozo de los viernes")).length).toBeGreaterThan(0);
+    expect(listRuedas).toHaveBeenCalledTimes(1);
+    expect(list).not.toHaveBeenCalled();
+    expect(listLeagues).not.toHaveBeenCalled();
+    expect(screen.getByText("Ruedas")).toBeInTheDocument();
+    // El alta de una rueda es femenina: /ruedas/nueva, no /ruedas/nuevo
+    expect(screen.getAllByRole("link", { name: /Nueva rueda/ })[0]).toHaveAttribute("href", "/ruedas/nueva");
+    expect(screen.getAllByRole("link", { name: /Ver/ })[0]).toHaveAttribute("href", "/ruedas/r1");
+    // Sin la papelera de torneos
+    expect(screen.queryByText("papelera")).toBeNull();
+    // Y no se cuentan en parejas: las plazas de una rueda son jugadores
+    expect(screen.getAllByText(/6\/16 jugadores/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/parejas/)).toBeNull();
+  });
+
+  it("buscar rueda, no torneo", async () => {
+    nav.pathname = "/ruedas";
+    renderPage();
+    await screen.findAllByText("Pozo de los viernes");
+    expect(screen.getByPlaceholderText("Buscar rueda o sede...")).toBeInTheDocument();
+  });
+
+  it("/torneos no pide ni enseña las ruedas", async () => {
+    nav.pathname = "/torneos";
+    renderPage();
+    expect((await screen.findAllByText("Open de primavera")).length).toBeGreaterThan(0);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(listRuedas).not.toHaveBeenCalled();
+    expect(screen.queryByText("Pozo de los viernes")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /Nuevo torneo/ })[0]).toHaveAttribute("href", "/torneos/nuevo");
+    expect(screen.getByText("papelera")).toBeInTheDocument();
+  });
+
+  it("/ligas no pide ni enseña las ruedas", async () => {
+    nav.pathname = "/ligas";
+    renderPage();
+    expect((await screen.findAllByText("Liga de invierno")).length).toBeGreaterThan(0);
+    expect(listLeagues).toHaveBeenCalledTimes(1);
+    expect(listRuedas).not.toHaveBeenCalled();
+    expect(screen.queryByText("Pozo de los viernes")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /Nueva liga/ })[0]).toHaveAttribute("href", "/ligas/nuevo");
+  });
+
+  it("clonar una rueda cambia el día y conserva su hora de inicio y de fin", async () => {
+    nav.pathname = "/ruedas";
+    renderPage();
+    await screen.findAllByText("Pozo de los viernes");
+    fireEvent.click(screen.getAllByTitle("Clonar rueda")[0]);
+
+    expect(await screen.findByText("Clonar rueda", { selector: "h2" })).toBeInTheDocument();
+    // Un solo día: no hay fecha de fin
+    expect(screen.getByText("Día de la nueva rueda")).toBeInTheDocument();
+    expect(screen.queryByText("Fecha fin")).toBeNull();
+    const dates = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    expect(dates).toHaveLength(1);
+    fireEvent.change(dates[0], { target: { value: "2026-12-11" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clonar" }));
+
+    await waitFor(() => expect(duplicate).toHaveBeenCalledTimes(1));
+    expect(duplicate).toHaveBeenCalledWith("r1", {
+      name: "Pozo de los viernes (Copia)",
+      startDate: "2026-12-11T17:00:00.000Z",
+      endDate: "2026-12-11T19:00:00.000Z",
+    });
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/ruedas/r2"));
+  });
+
+  it("clonar una rueda sin indicar el día no manda fechas (el back la pasa un año)", async () => {
+    nav.pathname = "/ruedas";
+    renderPage();
+    await screen.findAllByText("Pozo de los viernes");
+    fireEvent.click(screen.getAllByTitle("Clonar rueda")[0]);
+    await screen.findByText("Clonar rueda", { selector: "h2" });
+    fireEvent.click(screen.getByRole("button", { name: "Clonar" }));
+    await waitFor(() => expect(duplicate).toHaveBeenCalledTimes(1));
+    expect(duplicate).toHaveBeenCalledWith("r1", { name: "Pozo de los viernes (Copia)", startDate: undefined, endDate: undefined });
+  });
+
+  it("clonar un torneo sigue pidiendo fecha de inicio y de fin", async () => {
+    nav.pathname = "/torneos";
+    renderPage();
+    await screen.findAllByText("Open de primavera");
+    fireEvent.click(screen.getAllByTitle("Clonar torneo")[0]);
+    await screen.findByText("Clonar torneo", { selector: "h2" });
+    expect(screen.getByText("Fecha inicio")).toBeInTheDocument();
+    expect(screen.getByText("Fecha fin")).toBeInTheDocument();
+    expect(document.querySelectorAll('input[type="date"]')).toHaveLength(2);
+  });
+});

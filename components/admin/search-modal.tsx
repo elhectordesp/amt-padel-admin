@@ -52,8 +52,9 @@ export function SearchModal() {
   // Los torneos solo los lee quien tiene el área (el entrenador de un club no)
   const access = useClubAccess();
   const { data: tournaments = [] } = useQuery({
-    queryKey: ["tournaments", "all"],
-    queryFn:  adminService.tournaments.listAll,
+    // Con las ruedas, que no están en «all» (Inscripciones y Resultados no las usan)
+    queryKey: ["tournaments", "search"],
+    queryFn:  adminService.tournaments.listEveryKind,
     enabled:  open && (!isClub(role) || access.can("tournaments")),
   });
 
@@ -77,8 +78,8 @@ export function SearchModal() {
       .map((t) => ({
         type: "tournament", id: t.id,
         title: t.name,
-        // Las ligas, con su etiqueta y su propia ficha
-        sub:   `${t.kind === "LEAGUE" ? "Liga · " : ""}${formatDateRange(t.startDate, t.endDate)} · ${t.club?.name ?? ""}`,
+        // Las ligas y las ruedas, con su etiqueta y su propia ficha
+        sub:   `${t.kind === "LEAGUE" ? "Liga · " : t.kind === "RUEDA" ? "Rueda · " : ""}${formatDateRange(t.startDate, t.endDate)} · ${t.club?.name ?? ""}`,
         href:  `${tournamentsBase(t.kind)}/${t.id}`,
       }));
 

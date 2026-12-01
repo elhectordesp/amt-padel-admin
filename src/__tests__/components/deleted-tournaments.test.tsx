@@ -48,6 +48,21 @@ describe("DeletedTournaments", () => {
     return { invalidate };
   }
 
+  it("una liga y una rueda llevan su etiqueta; un torneo, ninguna", async () => {
+    const row = { status: "OPEN", startDate: "2026-04-10T00:00:00.000Z", endDate: "2026-04-12T00:00:00.000Z", deletedAt: "2026-10-27T09:30:00.000Z", club: { id: "club-1", name: "Club Norte" } };
+    tournamentsMock.deleted.mockResolvedValue([
+      { ...row, id: "t-1", name: "Open de primavera", kind: "TOURNAMENT" },
+      { ...row, id: "l-1", name: "Liga de invierno", kind: "LEAGUE" },
+      { ...row, id: "r-1", name: "Pozo de los viernes", kind: "RUEDA" },
+    ]);
+    openSection();
+
+    const item = async (name: string) => (await screen.findByText(name)).closest("li")!;
+    expect(within(await item("Pozo de los viernes")).getByText("Rueda")).toBeInTheDocument();
+    expect(within(await item("Liga de invierno")).getByText("Liga")).toBeInTheDocument();
+    expect(within(await item("Open de primavera")).queryByText(/^(Liga|Rueda)$/)).toBeNull();
+  });
+
   it("no pide nada hasta abrirla; abierta, lista los borrados y restaura", async () => {
     const { invalidate } = openSection();
 

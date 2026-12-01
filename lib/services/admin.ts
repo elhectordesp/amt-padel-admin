@@ -222,10 +222,16 @@ export const adminService = {
       api.get<Tournament[]>("/admin/tournaments", { params: { kind: "LEAGUE" } }).then((r) =>
         (r.data ?? []).map((t) => ({ ...t, status: t.status?.toUpperCase() as Tournament["status"] }))
       ),
+    /** Las ruedas (americana y pozo): sin `kind`, el back solo devuelve torneos. */
+    listRuedas: () =>
+      api.get<Tournament[]>("/admin/tournaments", { params: { kind: "RUEDA" } }).then((r) =>
+        (r.data ?? []).map((t) => ({ ...t, status: t.status?.toUpperCase() as Tournament["status"] }))
+      ),
     /**
      * Torneos y ligas juntos, con su `kind` (los torneos, aunque el back no lo
-     * mande, `TOURNAMENT`): para los selectores de Inscripciones, Resultados y
-     * el buscador, que sirven para los dos tipos.
+     * mande, `TOURNAMENT`): para los selectores de Inscripciones y Resultados,
+     * que sirven para los dos tipos. Sin ruedas: sus inscripciones y sus
+     * resultados se llevan en su ficha (el back rechaza los de torneo).
      */
     listAll: () =>
       Promise.all([adminService.tournaments.list(), adminService.tournaments.listLeagues()]).then(
@@ -233,6 +239,11 @@ export const adminService = {
           ...tournaments.map((t) => ({ ...t, kind: t.kind ?? ("TOURNAMENT" as const) })),
           ...leagues,
         ],
+      ),
+    /** Todo lo que se puede abrir: los de `listAll` y las ruedas. Para el buscador. */
+    listEveryKind: () =>
+      Promise.all([adminService.tournaments.listAll(), adminService.tournaments.listRuedas()]).then(
+        ([tournaments, ruedas]) => [...tournaments, ...ruedas],
       ),
     detail: (id: string) =>
       api.get<Tournament>(`/tournaments/${id}`).then((r) =>
