@@ -175,9 +175,15 @@ export interface CourtBlockConflicts {
   matches:  { id: string; label: string; startsAt: string; endsAt: string; tournamentId: string | null }[];
 }
 
-/** Lo que ocupa una pista en un tramo: un bloqueo del club o un partido de torneo. */
+/**
+ * Tipo de lo que ocupa una pista: el de un bloqueo o «RUEDA», que no es un bloqueo
+ * (no se crea a mano): una rueda ocupa sus pistas de su inicio a su fin mientras no termina.
+ */
+export type CourtOccupationKind = CourtBlockKind | "RUEDA";
+
+/** Lo que ocupa una pista en un tramo: un bloqueo del club, un partido de torneo o una rueda. */
 export interface CourtOccupation {
-  kind:         CourtBlockKind;
+  kind:         CourtOccupationKind;
   courtId:      string;
   startsAt:     string; // ISO
   endsAt:       string; // ISO

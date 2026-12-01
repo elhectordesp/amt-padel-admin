@@ -52,7 +52,7 @@ import {
   type DayPeriod,
 } from "@/lib/utils/booking-day-grid";
 import { activeParticipants, bookingCapacity } from "@/lib/utils/booking-participants";
-import { occupationKindInfo } from "@/lib/utils/court-occupation";
+import { occupationHref, occupationKindInfo } from "@/lib/utils/court-occupation";
 import { OccupationLegendItems } from "@/components/admin/occupation-legend";
 import {
   addDaysToKey,
@@ -731,8 +731,9 @@ function WeekOccupationBlock({ occupation: o, timeZone }: { occupation: CourtOcc
   );
   const className = `block rounded px-2 py-1 text-xs ${info.className}`;
   const title = `${info.label} · ${o.label} · ${hours}`;
-  return o.source === "MATCH" && o.tournamentId ? (
-    <Link href={`/torneos/${o.tournamentId}`} className={`${className} transition-opacity hover:opacity-80`} title={title}>
+  const href = occupationHref(o);
+  return href ? (
+    <Link href={href} className={`${className} transition-opacity hover:opacity-80`} title={title}>
       {body}
     </Link>
   ) : (

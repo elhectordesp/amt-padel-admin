@@ -41,7 +41,7 @@ import {
 import { bookingHolder, isUnpaid } from "@/lib/utils/booking-labels";
 import { partsDebtLabel, partsOpenDebtCents } from "@/lib/utils/booking-parts";
 import { isFixedBooking } from "@/lib/utils/booking-series";
-import { occupationKindInfo } from "@/lib/utils/court-occupation";
+import { occupationHref, occupationKindInfo } from "@/lib/utils/court-occupation";
 import { activeParticipants, bookingCapacity } from "@/lib/utils/booking-participants";
 import { zonedTime, zonedToDate } from "@/lib/utils/time-zone";
 import type { Booking } from "@/types/bookings";
@@ -186,6 +186,7 @@ export function ReservasDayGrid({
                     const first = !(above?.kind === "blocked" && above.occupation === o);
                     const text = first ? `${info.label} · ${o.label}` : "";
                     const hours = `${zonedTime(o.startsAt, timeZone)}–${zonedTime(o.endsAt, timeZone)}`;
+                    const href = occupationHref(o);
                     return (
                       <td
                         key={c.id}
@@ -194,9 +195,9 @@ export function ReservasDayGrid({
                         }`}
                         title={`${info.label} · ${o.label} · ${hours}`}
                       >
-                        {o.source === "MATCH" && o.tournamentId ? (
+                        {href ? (
                           <Link
-                            href={`/torneos/${o.tournamentId}`}
+                            href={href}
                             className={`block ${slotHeight} truncate px-2 ${slotLeading} underline-offset-2 hover:underline`}
                           >
                             {text}
