@@ -120,7 +120,7 @@ describe("Ficha de la rueda", () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "Pozo de los viernes", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("RUEDA")).toBeInTheDocument();
-    expect(screen.getByText("Abierto")).toBeInTheDocument();
+    expect(screen.getByText("Abierta")).toBeInTheDocument();
     expect(screen.getByText("Viernes, 4 de diciembre · 18:00 – 20:00")).toBeInTheDocument();
     expect(screen.getByText(/Pozo · A 6 juegos · Rondas automáticas/)).toBeInTheDocument();
     expect(screen.getByText("6 de 16")).toBeInTheDocument();

@@ -3,7 +3,7 @@
 // migrar a Turborepo con packages/shared-types y packages/design-tokens.
 // Bloqueante conocido: Metro bundler de React Native tiene soporte experimental de monorepos
 // — configurar watchFolders + extraNodeModules en metro.config.js antes de migrar.
-import type { CategoryLevel, Gender, Player, RegistrationStatus, TournamentStatus, TournamentTier } from "@/types";
+import type { CategoryLevel, Gender, Player, RegistrationStatus, TournamentKind, TournamentStatus, TournamentTier } from "@/types";
 
 export const CATEGORY_LABEL: Record<CategoryLevel, string> = {
   "1a":        "1ª",
@@ -141,6 +141,26 @@ export const TOURNAMENT_STATUS_LABEL: Record<TournamentStatus, string> = {
   FINISHED:  "Finalizado",
   CANCELLED: "Cancelado",
 };
+
+/**
+ * El estado de una rueda: en femenino y con las palabras de una rueda (que no
+ * se sortea ni se programa). «Empezada» es lo que sale al darle a empezar
+ * (SCHEDULED) y «En juego», con la primera ronda en marcha (ONGOING). Sin
+ * «Sorteo»: una rueda no pasa por él, y si algún día llega, vale el de torneos.
+ */
+export const RUEDA_STATUS_LABEL: Partial<Record<TournamentStatus, string>> = {
+  DRAFT:     "Borrador",
+  OPEN:      "Abierta",
+  SCHEDULED: "Empezada",
+  ONGOING:   "En juego",
+  FINISHED:  "Terminada",
+  CANCELLED: "Cancelada",
+};
+
+/** La etiqueta del estado, según lo que sea: las ruedas, con las suyas; torneos y ligas, con las de siempre. */
+export function tournamentStatusLabel(status: TournamentStatus, kind?: TournamentKind | null): string {
+  return (kind === "RUEDA" ? RUEDA_STATUS_LABEL[status] : undefined) ?? TOURNAMENT_STATUS_LABEL[status] ?? status;
+}
 
 export const TOURNAMENT_STATUS_COLOR: Record<TournamentStatus, string> = {
   DRAFT:     "text-blue-400 bg-blue-400/10 border-blue-400/30",

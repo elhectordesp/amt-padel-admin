@@ -180,6 +180,27 @@ describe("PayPairModal — en una rueda (por jugador)", () => {
     expect(screen.getByRole("heading", { name: "Cobrar pareja" })).toBeInTheDocument();
   });
 
+  it("un suelto pendiente: el aviso y el toast no hablan de la pareja", async () => {
+    vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
+    renderRueda(reg({ status: "PENDING", partnerId: null, partner: null, partnerPayment: null }));
+
+    expect(screen.getByText("Al guardar, queda confirmado.")).toBeInTheDocument();
+    expect(screen.queryByText(/la pareja queda confirmada/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cobrar y confirmar/ }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado y confirmado"));
+  });
+
+  it("una pareja de una rueda sigue diciendo «la pareja queda confirmada»", async () => {
+    vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
+    renderRueda(reg());
+
+    expect(screen.getByText("Al guardar, la pareja queda confirmada.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cobrar y confirmar/ }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado y pareja confirmada"));
+  });
+
   it("un suelto se cobra él solo, con su mitad", async () => {
     vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: false, status: "CONFIRMED" });
     renderRueda(reg({ status: "CONFIRMED", partnerId: null, partner: null, partnerPayment: null }));

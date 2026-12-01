@@ -34,7 +34,7 @@ export const RUEDA_SCORING_OPTIONS: { value: RuedaScoring; label: string; help: 
 
 export const RUEDA_RANKING_OPTIONS: { value: RuedaRanking; label: string; help: string; formats: readonly RuedaFormat[] }[] = [
   { value: "SCORE",           label: "Por juegos o puntos", help: "Gana quien suma más; a igualdad, la diferencia.", formats: ["AMERICANA", "POZO"] },
-  { value: "WINS_THEN_SCORE", label: "Por victorias",       help: "Primero las victorias y, a igualdad, los juegos o puntos.", formats: ["AMERICANA", "POZO"] },
+  { value: "WINS_THEN_SCORE", label: "Por victorias",       help: "Primero las victorias, después los empates y, a igualdad, los juegos o puntos.", formats: ["AMERICANA", "POZO"] },
   { value: "FINAL_COURT",     label: "Por la pista final",  help: "Cuenta la pista en la que se acaba la última ronda completa.", formats: ["POZO"] },
 ];
 

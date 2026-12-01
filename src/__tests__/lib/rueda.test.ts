@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  RUEDA_RANKING_OPTIONS,
   formatPlayerPrice,
   normalizeRuedaRules,
   pairPriceFromPlayerText,
@@ -21,6 +22,12 @@ describe("reglas que ofrece cada formato", () => {
   it("la clasificación por pista final solo en el pozo", () => {
     expect(ruedaRankingOptions("AMERICANA").map((o) => o.value)).toEqual(["SCORE", "WINS_THEN_SCORE"]);
     expect(ruedaRankingOptions("POZO").map((o) => o.value)).toEqual(["SCORE", "WINS_THEN_SCORE", "FINAL_COURT"]);
+  });
+
+  it("«Por victorias» dice lo que hace el back: victorias, luego empates y, a igualdad, juegos o puntos", () => {
+    expect(RUEDA_RANKING_OPTIONS.find((o) => o.value === "WINS_THEN_SCORE")?.help).toBe(
+      "Primero las victorias, después los empates y, a igualdad, los juegos o puntos.",
+    );
   });
 
   it("el objetivo del marcador solo con puntos o juegos a N", () => {

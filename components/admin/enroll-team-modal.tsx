@@ -6,7 +6,7 @@ import { X, Search, Plus, UserPlus, AlertTriangle, Loader2, Check } from "lucide
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { adminService, invalidateRegistrations, registrationsQK } from "@/lib/services/admin";
-import { CATEGORY_LABEL_SHORT as LEVEL_LABEL, LEVELS, TOURNAMENT_STATUS_LABEL, levelLabel, playerGender, playerGenderLabel } from "@/lib/constants";
+import { CATEGORY_LABEL_SHORT as LEVEL_LABEL, LEVELS, tournamentStatusLabel, levelLabel, playerGender, playerGenderLabel } from "@/lib/constants";
 import { invitationNotice } from "@/lib/player-invite";
 import { categoryLabel, genderRejection, genderRejectionNotice, genderSearchHint, searchGendersFor } from "@/lib/category-gender";
 import { isClub, useRole } from "@/lib/use-role";
@@ -365,6 +365,10 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const [skipPlayerNotices, setSkipPlayerNotices] = useState(false);
 
   const selectedCategory = tournament.categories?.find((c) => c.id === categoryId);
+  // En una rueda se «inscribe» (una pareja o un suelto) y se habla de la rueda; torneos y ligas, de la pareja
+  const isRueda = tournament.kind === "RUEDA";
+  // Con una sola categoría no hay nada que elegir: se usa esa
+  const singleCategory = (tournament.categories?.length ?? 0) === 1;
   const isNotOpen = !["OPEN", "DRAW", "SCHEDULED"].includes(tournament.status ?? "");
 
   const enrollMut = useMutation({
@@ -380,7 +384,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
         throw err;
       }
     },
-    onSuccess: async (res, { collect: collectNow }) => {
+    onSuccess: async (res, { collect: collectNow, data }) => {
       // La lista y las plazas (las páginas ya no lo hacen al cerrar)
       invalidateRegistrations(qc, tournament.id);
       const hasSchedule = (tournament.schedule?.length ?? 0) > 0;
@@ -390,9 +394,19 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
         : undefined;
 
       if (res.movedToWaitlist) {
-        toast.warning("La categoría está llena o tiene cola: la pareja va a la lista de espera.", { action });
+        toast.warning(
+          isRueda
+            ? `La rueda está llena o tiene cola: ${data.noPartner ? "el suelto va" : "la pareja va"} a la lista de espera.`
+            : "La categoría está llena o tiene cola: la pareja va a la lista de espera.",
+          { action },
+        );
       } else {
-        toast.success("Pareja inscrita correctamente.", { action });
+        toast.success(
+          !isRueda ? "Pareja inscrita correctamente."
+            : data.noPartner ? "Suelto inscrito en la rueda: se juntará con otro antes de empezar."
+            : "Pareja inscrita en la rueda.",
+          { action },
+        );
       }
       if (!collectNow) {
         onClose();
@@ -459,7 +473,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="min-w-0">
-            <h2 className="font-heading text-lg text-foreground">Inscribir pareja</h2>
+            <h2 className="font-heading text-lg text-foreground">{isRueda ? "Inscribir" : "Inscribir pareja"}</h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">{tournament.name}</p>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground">
@@ -473,30 +487,32 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
             <div className="flex items-start gap-2 bg-yellow-400/10 border border-yellow-400/30 rounded-md px-3 py-2.5">
               <AlertTriangle size={14} className="text-yellow-400 mt-0.5 shrink-0" />
               <p className="text-xs text-yellow-400">
-                El torneo está <strong>«{TOURNAMENT_STATUS_LABEL[tournament.status] ?? tournament.status}»</strong>. La inscripción se creará igualmente.
+                {isRueda ? "La rueda está" : "El torneo está"} <strong>«{tournamentStatusLabel(tournament.status, tournament.kind)}»</strong>. La inscripción se creará igualmente.
               </p>
             </div>
           )}
 
-          {/* Category selector */}
-          <div>
-            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">
-              Categoría
-            </label>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full h-9 px-3 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
-            >
-              <option value="">Selecciona categoría…</option>
-              {(tournament.categories ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {categoryLabel(c, "full")}
-                  {" "}({c.occupiedCount}/{c.totalSpots} plazas{c.waitlistCount > 0 ? `, ${c.waitlistCount} en espera` : ""})
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Category selector: con una sola categoría no se pide */}
+          {!singleCategory && (
+            <div>
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">
+                Categoría
+              </label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full h-9 px-3 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
+              >
+                <option value="">Selecciona categoría…</option>
+                {(tournament.categories ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {categoryLabel(c, "full")}
+                    {" "}({c.occupiedCount}/{c.totalSpots} plazas{c.waitlistCount > 0 ? `, ${c.waitlistCount} en espera` : ""})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Player 1 */}
           <PlayerSlotSection
@@ -596,7 +612,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
             className="flex items-center gap-2 px-5 py-2 rounded-md bg-[#D4AF37] hover:bg-[#C49F2A] disabled:opacity-50 text-[#0C0C0C] text-sm font-semibold transition-colors"
           >
             {enrollMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
-            Inscribir pareja
+            {isRueda ? "Inscribir" : "Inscribir pareja"}
           </button>
         </div>
       </div>

@@ -40,7 +40,7 @@ describe("RuedaStandings", () => {
   it("americana sin empates: sin columna de empatados ni de pista final", () => {
     render(<RuedaStandings view={view()} />);
     expect(headers()).toEqual(["Pos.", "Pareja", "Jug.", "Gan.", "A favor", "En contra", "Dif."]);
-    expect(screen.getByText(/Por victorias: Primero las victorias/)).toBeInTheDocument();
+    expect(screen.getByText("Por victorias: Primero las victorias, después los empates y, a igualdad, los juegos o puntos.")).toBeInTheDocument();
   });
 
   it("las filas, en el orden del back, con el puesto compartido (1-2-2) y la diferencia con su signo", () => {

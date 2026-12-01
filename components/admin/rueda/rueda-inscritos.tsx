@@ -21,7 +21,9 @@ import { cancelledCollected, cancelledWithPayment } from "@/lib/utils/rueda-canc
 import { ruedaFrozenNotice } from "@/lib/utils/rueda-ficha";
 import {
   isLiveRegistration,
+  joinedMessage,
   pairedRegistrations,
+  pendingJoined,
   soloRegistrations,
   waitlistRegistrations,
 } from "@/lib/utils/rueda-pairing";
@@ -122,7 +124,11 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
       await afterWrite(next);
       setPicked([]);
       setRandomOpen(false);
-      toast.success(pairIds.length === 1 ? "Pareja formada" : `${pairIds.length} parejas formadas`);
+      // El back confirma la pareja solo si lo estaban los dos: si no, el aviso lo dice
+      const pending = pendingJoined(next, pairIds);
+      const message = joinedMessage(pairIds.length, pending);
+      if (pending > 0) toast.warning(message);
+      else toast.success(message);
     },
     // El back dice qué pareja falla («Pareja 2: …»): el mensaje, tal cual
     // Con el diálogo abierto el mensaje sale en él, junto a las parejas que hay que retocar

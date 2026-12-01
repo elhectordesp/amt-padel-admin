@@ -63,6 +63,18 @@ describe("DeletedTournaments", () => {
     expect(within(await item("Open de primavera")).queryByText(/^(Liga|Rueda)$/)).toBeNull();
   });
 
+  it("el estado de una rueda va en femenino y con sus palabras; el de un torneo, el de siempre", async () => {
+    const row = { startDate: "2026-04-10T00:00:00.000Z", endDate: "2026-04-12T00:00:00.000Z", deletedAt: "2026-10-27T09:30:00.000Z", club: { id: "club-1", name: "Club Norte" } };
+    tournamentsMock.deleted.mockResolvedValue([
+      { ...row, id: "t-1", name: "Open de primavera", kind: "TOURNAMENT", status: "ONGOING" },
+      { ...row, id: "r-1", name: "Pozo de los viernes", kind: "RUEDA", status: "ONGOING" },
+    ]);
+    openSection();
+
+    expect(await screen.findByText(/Club Norte · .* · En juego$/)).toBeInTheDocument();
+    expect(screen.getByText(/Club Norte · .* · En curso$/)).toBeInTheDocument();
+  });
+
   it("no pide nada hasta abrirla; abierta, lista los borrados y restaura", async () => {
     const { invalidate } = openSection();
 

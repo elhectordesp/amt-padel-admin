@@ -6,7 +6,7 @@ import { Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { ErrorState } from "@/components/admin/error-state";
 import { adminService } from "@/lib/services/admin";
 import { useRestoreTournament } from "@/lib/use-restore-tournament";
-import { TOURNAMENT_STATUS_LABEL } from "@/lib/constants";
+import { tournamentStatusLabel } from "@/lib/constants";
 import { formatDateRange } from "@/lib/utils/formatDateRange";
 import { formatInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 
@@ -57,7 +57,7 @@ export function DeletedTournaments() {
                     {t.kind === "RUEDA" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Rueda</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t.club.name} · {formatDateRange(t.startDate, t.endDate)} · {TOURNAMENT_STATUS_LABEL[t.status] ?? t.status}
+                    {t.club.name} · {formatDateRange(t.startDate, t.endDate)} · {tournamentStatusLabel(t.status, t.kind)}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {/* El instante del borrado, en hora de España como el resto del historial */}

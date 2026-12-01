@@ -173,7 +173,7 @@ describe("RuedaInscritos", () => {
 
   describe("juntar dos sueltos", () => {
     it("con dos elegidos, una llamada con esas dos inscripciones; repinta con la vista que devuelve", async () => {
-      const next = view({ pairs: [{ registrationId: "s1" }] });
+      const next = view({ pairs: [{ registrationId: "s1", status: "CONFIRMED", solo: false }] });
       join.mockResolvedValue(next);
       renderInscritos();
       const juntar = screen.getByRole("button", { name: /Juntar/ });
@@ -190,6 +190,20 @@ describe("RuedaInscritos", () => {
       // Sin pedirla otra vez: la vista que devolvió la ruta
       await waitFor(() => expect(qc.getQueryData(ruedaViewQK("t1"))).toBe(next));
       expect(toast.success).toHaveBeenCalledWith("Pareja formada");
+      expect(toast.warning).not.toHaveBeenCalled();
+    });
+
+    it("si la pareja queda pendiente (uno no estaba confirmado), el aviso lo dice en vez de un «Pareja formada» a secas", async () => {
+      join.mockResolvedValue(view({ pairs: [{ registrationId: "s1", status: "PENDING", solo: false }] }));
+      renderInscritos();
+      // Carlos (confirmado) y Diana (pendiente)
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Diana Soto"));
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(toast.warning).mock.calls[0][0]).toMatch(/^Pareja formada, pero queda pendiente\./);
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("con tres elegidos no se puede juntar: son de dos en dos", () => {
@@ -231,7 +245,7 @@ describe("RuedaInscritos", () => {
     });
 
     it("un elegido que se anula (deja de ser suelto) tampoco se manda al juntar", async () => {
-      join.mockResolvedValue(view());
+      join.mockResolvedValue(view({ pairs: [{ registrationId: "s1", status: "PENDING", solo: false }] }));
       const { rerender } = renderInscritos();
       fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
       fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
@@ -241,7 +255,7 @@ describe("RuedaInscritos", () => {
       // Carlos y Diana: dos sueltos de verdad, sin Elena
       fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
       await waitFor(() => expect(join).toHaveBeenCalledWith("t1", [["s1", "s2"]]));
-      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pareja formada"));
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/^Pareja formada, pero queda pendiente/)));
     });
   });
 
@@ -265,7 +279,11 @@ describe("RuedaInscritos", () => {
     });
 
     it("se retoca (quien estaba en ese sitio pasa al del otro) y una sola llamada junta todas", async () => {
-      join.mockResolvedValue(view());
+      // s1-s4 (los dos confirmados) queda confirmada; s3-s2 (Diana, pendiente), pendiente
+      join.mockResolvedValue(view({ pairs: [
+        { registrationId: "s1", status: "CONFIRMED", solo: false },
+        { registrationId: "s3", status: "PENDING", solo: false },
+      ] }));
       renderInscritos({ registrations: [...REGS, reg("s4", "Hugo Ríos")] });
       const dialog = openDialog();
       expect(dialog.getByText("Pareja 2")).toBeInTheDocument();
@@ -279,7 +297,7 @@ describe("RuedaInscritos", () => {
       await waitFor(() => expect(join).toHaveBeenCalledTimes(1));
       expect(join).toHaveBeenCalledWith("t1", [["s1", "s4"], ["s3", "s2"]]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(toast.success).toHaveBeenCalledWith("2 parejas formadas");
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/^2 parejas formadas; 1 queda pendiente\./));
     });
 
     it("barajar de nuevo cambia la propuesta", () => {

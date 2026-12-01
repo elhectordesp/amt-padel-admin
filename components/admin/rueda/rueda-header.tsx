@@ -7,7 +7,7 @@ import { Ban, Copy, Globe, Loader2, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
-import { TOURNAMENT_STATUS_COLOR, TOURNAMENT_STATUS_LABEL } from "@/lib/constants";
+import { TOURNAMENT_STATUS_COLOR, tournamentStatusLabel } from "@/lib/constants";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { formatPlayerPrice } from "@/lib/utils/rueda";
 import { ruedaRulesSummary, ruedaWhenText } from "@/lib/utils/rueda-ficha";
@@ -127,7 +127,7 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
               RUEDA
             </span>
             <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${TOURNAMENT_STATUS_COLOR[tournament.status]}`}>
-              {TOURNAMENT_STATUS_LABEL[tournament.status]}
+              {tournamentStatusLabel(tournament.status, "RUEDA")}
             </span>
           </div>
           <div className="flex items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground flex-wrap">

@@ -47,6 +47,8 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
 
   const status = registration.status;
   const confirmsOnSave = status === "PENDING";
+  // Un suelto de una rueda se cobra solo: los textos no hablan de «la pareja»
+  const single = perPlayer && players.length === 1;
   const price = registration.category.price;
   // Lo cobrado a cada jugador marcado; sin tocar, la mitad del precio de la pareja
   const [amount, setAmount] = useState(centsToEurosInput(playerShareCents(price)));
@@ -67,7 +69,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
       }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
-      if (res.confirmed) toast.success("Cobrado y pareja confirmada");
+      if (res.confirmed) toast.success(single ? "Cobrado y confirmado" : "Cobrado y pareja confirmada");
       else if (status === "WAITLIST") toast.success("Cobrado. Sigue en la lista de espera");
       else if (confirmsOnSave) toast.warning("Cobrado, pero la pareja sigue pendiente: este torneo exige que paguen los dos para confirmar");
       else toast.success("Cobrado");
@@ -103,7 +105,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
       <div className="relative w-full max-w-sm bg-card border border-border rounded-xl shadow-2xl flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="min-w-0">
-            <h2 className="font-heading text-lg text-foreground">{perPlayer && players.length === 1 ? "Cobrar" : "Cobrar pareja"}</h2>
+            <h2 className="font-heading text-lg text-foreground">{single ? "Cobrar" : "Cobrar pareja"}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {perPlayer
                 ? <>Precio por jugador: <strong className="text-foreground">{formatEuros(price / 2)}</strong></>
@@ -153,7 +155,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
           <AmountField label="Importe por jugador" value={amount} onChange={setAmount} invalid={cents === null} disabled={saveMut.isPending} />
 
           {confirmsOnSave && (
-            <p className="text-xs text-muted-foreground">Al guardar, la pareja queda confirmada.</p>
+            <p className="text-xs text-muted-foreground">{single ? "Al guardar, queda confirmado." : "Al guardar, la pareja queda confirmada."}</p>
           )}
           {status === "WAITLIST" && (
             <p className="text-xs text-yellow-400">

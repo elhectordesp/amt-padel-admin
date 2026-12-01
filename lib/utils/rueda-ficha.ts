@@ -50,6 +50,11 @@ export function ruedaFrozenNotice(status: TournamentStatus, phase: RuedaPhase): 
   return why && `${why}: las inscripciones no cambian. Los cobros se pueden hacer siempre.`;
 }
 
+/** El día en que se juega, en la zona del torneo, para el listado: «4 dic 2026». Una rueda es de un solo día. */
+export function ruedaDayText(startDate: string, timeZone: string): string {
+  return formatInTimeZone(startDate, timeZone, { day: "numeric", month: "short", year: "numeric" });
+}
+
 /** Cuándo se juega, en la zona del torneo: «Jueves, 4 de diciembre · 18:00 – 20:00». */
 export function ruedaWhenText(startDate: string, endDate: string, timeZone: string): string {
   const day = capitalizeFirst(formatInTimeZone(startDate, timeZone, { weekday: "long", day: "numeric", month: "long" }));

@@ -305,7 +305,8 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
     if (collect) fireEvent.click(screen.getByRole("checkbox", { name: "Cobrar al inscribir" }));
-    fireEvent.click(screen.getByRole("button", { name: /Inscribir pareja/ }));
+    // «Inscribir pareja» en torneos y ligas; «Inscribir» en una rueda
+    fireEvent.click(screen.getByRole("button", { name: /^Inscribir( pareja)?$/ }));
   }
 
   it("«Pago recibido» ya no existe: viene «Cobrar al inscribir», desmarcada", () => {
@@ -412,5 +413,135 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     expect(enroll.mock.calls[0][1]).toMatchObject({ status: "CONFIRMED" });
     expect(enroll.mock.calls[1][1]).toMatchObject({ status: "PENDING" });
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe("EnrollTeamModal — en una rueda", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const RUEDA: any = { id: "r1", name: "Pozo del viernes", kind: "RUEDA", status: "OPEN", categories: [category("c-g", "G")] };
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    list.mockImplementation(async () => ({ data: [LUIS, CARLA] }) as any);
+  });
+
+  /** Elige a Luis (jugador 1) y, si hay pareja, a Carla (jugador 2). */
+  async function pickPlayers({ pair }: { pair: boolean }) {
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Luis Mora/ }));
+    if (pair) {
+      fireEvent.change(searchBoxes()[1], { target: { value: "Car" } });
+      fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    } else {
+      fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    }
+  }
+
+  it("el título y el botón dicen «Inscribir»; un torneo sigue diciendo «Inscribir pareja»", () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}><EnrollTeamModal tournament={RUEDA} onClose={vi.fn()} /></QueryClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Inscribir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inscribir" })).toBeInTheDocument();
+    expect(screen.queryByText("Inscribir pareja")).toBeNull();
+    unmount();
+
+    renderModal();
+    expect(screen.getByRole("heading", { name: "Inscribir pareja" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inscribir pareja" })).toBeInTheDocument();
+  });
+
+  it("una rueda sin abrir avisa de «La rueda» y con el estado de una rueda; un torneo, de «El torneo»", () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}><EnrollTeamModal tournament={{ ...RUEDA, status: "DRAFT" }} onClose={vi.fn()} /></QueryClientProvider>,
+    );
+    expect(screen.getByText(/^La rueda está/)).toHaveTextContent("La rueda está «Borrador». La inscripción se creará igualmente.");
+    unmount();
+
+    renderModal({ ...TOURNAMENT, status: "DRAFT" });
+    expect(screen.getByText(/^El torneo está/)).toHaveTextContent("El torneo está «Borrador». La inscripción se creará igualmente.");
+  });
+
+  it("el aviso de éxito de una pareja dice que es de la rueda", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(RUEDA);
+    await pickPlayers({ pair: true });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita en la rueda.", expect.anything());
+  });
+
+  it("el de un suelto dice que se juntará con otro, no «Pareja inscrita»", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(RUEDA);
+    await pickPlayers({ pair: false });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Suelto inscrito en la rueda: se juntará con otro antes de empezar.", expect.anything());
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin plaza, el suelto y la pareja van a la lista de espera de la rueda, no de la categoría", async () => {
+    enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
+    renderModal(RUEDA);
+    await pickPlayers({ pair: false });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(
+      "La rueda está llena o tiene cola: el suelto va a la lista de espera.", expect.anything(),
+    ));
+  });
+
+  it("un torneo conserva sus avisos de siempre", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal();
+    pickCategory("c-g");
+    await pickPlayers({ pair: true });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", expect.anything());
+  });
+});
+
+describe("EnrollTeamModal — con una sola categoría", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    list.mockImplementation(async () => ({ data: [CARLA] }) as any);
+  });
+
+  it.each([
+    ["una rueda", { id: "r1", name: "Pozo", kind: "RUEDA", status: "OPEN", categories: [category("c-g", "G")] }],
+    ["un torneo", { id: "t9", name: "Open", kind: "TOURNAMENT", status: "OPEN", categories: [category("c-f", "F")] }],
+  ])("%s: no se pide elegirla y se inscribe en esa", async (_name, tournament) => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(tournament);
+
+    expect(screen.queryByText("Categoría")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    // Las plazas de esa categoría se siguen viendo
+    expect(screen.getByText("Plazas ocupadas: 0 / 8")).toBeInTheDocument();
+
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Inscribir( pareja)?$/ }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(enroll.mock.calls[0][1]).toMatchObject({ categoryId: tournament.categories[0].id, player1Id: "u-carla", noPartner: true });
+  });
+
+  it("con varias, sí: el selector sigue ahí", () => {
+    renderModal();
+    expect(screen.getByText("Categoría")).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox").length).toBeGreaterThan(0);
   });
 });
