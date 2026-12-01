@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Search, Plus, UserPlus, AlertTriangle, Loader2, Check } from "lucide-react";
 import { toast } from "sonner";
-import { adminService, invalidateRegistrations } from "@/lib/services/admin";
+import { ApiError } from "@/lib/api";
+import { adminService, invalidateRegistrations, registrationsQK } from "@/lib/services/admin";
 import { CATEGORY_LABEL_SHORT as LEVEL_LABEL, LEVELS, TOURNAMENT_STATUS_LABEL, levelLabel, playerGender, playerGenderLabel } from "@/lib/constants";
 import { invitationNotice } from "@/lib/player-invite";
 import { categoryLabel, genderRejection, genderRejectionNotice, genderSearchHint, searchGendersFor } from "@/lib/category-gender";
 import { isClub, useRole } from "@/lib/use-role";
 import MissingGenderPicker from "@/components/admin/missing-gender-picker";
+import PayPairModal from "@/components/admin/pay-pair-modal";
 import { searchPlayersForCategory } from "@/lib/utils/eligible-players";
-import type { Player, Tournament, AdminEnrollTeamPayload, CategoryLevel, CreatePlayerPayload, Gender } from "@/types";
+import type { AdminRegistration, Player, Tournament, AdminEnrollTeamPayload, CategoryLevel, CreatePlayerPayload, Gender } from "@/types";
 
 interface Props {
   tournament: Tournament;
@@ -356,7 +358,9 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const [noPartner,   setNoPartner]   = useState(false);
   const [categoryId,  setCategoryId]  = useState(tournament.categories?.[0]?.id ?? "");
   const [status,      setStatus]      = useState<"PENDING" | "CONFIRMED">("PENDING");
-  const [paid,        setPaid]        = useState(false);
+  // Tras inscribir, se abre el cobro de siempre sobre la inscripción nueva
+  const [collect,     setCollect]     = useState(false);
+  const [toCollect,   setToCollect]   = useState<AdminRegistration | null>(null);
   const [forceEnroll, setForceEnroll] = useState(false);
   const [skipPlayerNotices, setSkipPlayerNotices] = useState(false);
 
@@ -364,9 +368,19 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const isNotOpen = !["OPEN", "DRAW", "SCHEDULED"].includes(tournament.status ?? "");
 
   const enrollMut = useMutation({
-    mutationFn: (data: AdminEnrollTeamPayload) =>
-      adminService.registrations.enroll(tournament.id, data),
-    onSuccess: (res) => {
+    mutationFn: async ({ data, collect: collectNow }: { data: AdminEnrollTeamPayload; collect: boolean }) => {
+      try {
+        return await adminService.registrations.enroll(tournament.id, data);
+      } catch (err) {
+        // Un torneo que exige el pago no deja confirmar antes de cobrar: con «Cobrar al inscribir» se
+        // inscribe pendiente y el cobro que se abre a continuación la confirma («Cobrar y confirmar»)
+        if (collectNow && data.status === "CONFIRMED" && err instanceof ApiError && err.code === "PAYMENT_REQUIRED_TO_CONFIRM") {
+          return adminService.registrations.enroll(tournament.id, { ...data, status: "PENDING" });
+        }
+        throw err;
+      }
+    },
+    onSuccess: async (res, { collect: collectNow }) => {
       // La lista y las plazas (las páginas ya no lo hacen al cerrar)
       invalidateRegistrations(qc, tournament.id);
       const hasSchedule = (tournament.schedule?.length ?? 0) > 0;
@@ -380,7 +394,24 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
       } else {
         toast.success("Pareja inscrita correctamente.", { action });
       }
-      onClose();
+      if (!collectNow) {
+        onClose();
+        return;
+      }
+      // La respuesta del alta es la fila a secas (sin los jugadores ni el precio que enseña el cobro): se
+      // pide la lista, la misma que pintan las páginas, y de ella sale la inscripción nueva
+      const registrations = await qc.fetchQuery<AdminRegistration[]>({
+        queryKey: registrationsQK.list(tournament.id),
+        queryFn:  () => adminService.registrations.list(tournament.id),
+        staleTime: 0,
+      }).catch(() => null);
+      const created = registrations?.find((r) => r.id === regId);
+      if (created) {
+        setToCollect(created);
+      } else {
+        toast.warning("No se pudo abrir el cobro: cóbrala desde la lista de inscritos.");
+        onClose();
+      }
     },
     // El interceptor de la API rechaza con Error(mensaje del back)
     onError: (err: Error) => {
@@ -394,16 +425,32 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
     if (!categoryId) { toast.error("Selecciona una categoría"); return; }
 
     enrollMut.mutate({
-      categoryId,
-      player1Id:  slot1.player.id,
-      player2Id:  noPartner ? undefined : slot2.player?.id,
-      noPartner:  noPartner || undefined,
-      status,
-      paid,
-      forceEnroll: forceEnroll || undefined,
-      skipPlayerNotices: skipPlayerNotices || undefined,
+      collect,
+      data: {
+        categoryId,
+        player1Id:  slot1.player.id,
+        player2Id:  noPartner ? undefined : slot2.player?.id,
+        noPartner:  noPartner || undefined,
+        status,
+        forceEnroll: forceEnroll || undefined,
+        skipPlayerNotices: skipPlayerNotices || undefined,
+      },
     });
   };
+
+  // Inscrita: el cobro de siempre (con método, socio de Bizum y caja) sobre la inscripción nueva. Cerrarlo,
+  // cobrando o no, cierra también el alta: la inscripción ya está hecha
+  if (toCollect) {
+    return (
+      <PayPairModal
+        registration={toCollect}
+        tournamentId={tournament.id}
+        clubId={tournament.club?.id}
+        perPlayer={tournament.kind === "RUEDA"}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -508,9 +555,9 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
             </div>
             <div className="space-y-2">
               <label className="flex items-center gap-2 cursor-pointer select-none mt-5">
-                <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)}
+                <input type="checkbox" checked={collect} onChange={(e) => setCollect(e.target.checked)}
                   className="w-4 h-4 rounded border-border bg-secondary accent-[#D4AF37]" />
-                <span className="text-sm text-foreground">{noPartner ? "Pago recibido" : "Pago recibido (de los dos)"}</span>
+                <span className="text-sm text-foreground">Cobrar al inscribir</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input type="checkbox" checked={forceEnroll} onChange={(e) => setForceEnroll(e.target.checked)}
