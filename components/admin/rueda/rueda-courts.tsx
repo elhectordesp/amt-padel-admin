@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Loader2, Save, X } from "lucide-react";
 import { toast } from "sonner";
+import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { moveCourt } from "@/lib/utils/rueda-form";
 import type { RuedaView } from "@/types";
@@ -19,10 +20,12 @@ interface Props {
  * Las pistas de la rueda en su orden (la primera, la de arriba del pozo). Se
  * cambia con las flechas y se guarda de una vez, solo antes de empezar. Una
  * pista que el club dio de baja no se puede dejar en el orden (el back pide
- * pistas activas): se quita aquí para poder guardar.
+ * pistas activas): se quita aquí para poder guardar. Si el back responde con un
+ * 409, la rueda ya no es la que se ve y se vuelve a pedir.
  */
 export function RuedaCourts({ tournamentId, view, editable }: Props) {
   const qc = useQueryClient();
+  const sync = useRuedaSync(tournamentId);
   const saved = view.courts.map((c) => c.courtId);
   const [draft, setDraft] = useState<string[] | null>(null);
   const order = draft ?? saved;
@@ -39,7 +42,10 @@ export function RuedaCourts({ tournamentId, view, editable }: Props) {
       setDraft(null);
       toast.success("Orden de las pistas guardado");
     },
-    onError: (err: Error) => toast.error(err.message || "No se pudo guardar el orden de las pistas"),
+    onError: (err: Error) => {
+      sync.failed(err);
+      toast.error(err.message || "No se pudo guardar el orden de las pistas");
+    },
   });
 
   return (

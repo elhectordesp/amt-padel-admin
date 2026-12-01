@@ -81,13 +81,14 @@ const view = (over: Record<string, unknown> = {}): any => ({
 });
 
 let qc: QueryClient;
+const inscritos = (props: Record<string, unknown> = {}) => (
+  <QueryClientProvider client={qc}>
+    <RuedaInscritos tournament={TOURNAMENT} view={view()} registrations={REGS} canEdit canCash {...props} />
+  </QueryClientProvider>
+);
 function renderInscritos(props: Record<string, unknown> = {}) {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(
-    <QueryClientProvider client={qc}>
-      <RuedaInscritos tournament={TOURNAMENT} view={view()} registrations={REGS} canEdit canCash {...props} />
-    </QueryClientProvider>,
-  );
+  return render(inscritos(props));
 }
 
 const section = (title: RegExp) => within(screen.getByRole("heading", { name: title }).closest("section")!);
@@ -116,7 +117,7 @@ describe("RuedaInscritos", () => {
       renderInscritos({ registrations: [reg("s1", "Carlos Gil", { paid: true })] });
       expect(screen.getByText(/5 de 16 plazas ocupadas \(jugadores\)/)).toBeInTheDocument();
       // 15 € por pareja = 7,50 € por jugador: pagado y total de un jugador
-      expect(screen.getByTitle("Pagado / total de la pareja")).toHaveTextContent("7,50 € / 7,50 €");
+      expect(screen.getByTitle("Pagado / total del jugador")).toHaveTextContent("7,50 € / 7,50 €");
       expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Pendiente 0,00 €");
     });
   });
@@ -155,6 +156,43 @@ describe("RuedaInscritos", () => {
       fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
       fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Pareja 1: \"Carlos Gil\" ya tiene pareja"));
+    });
+
+    it("un elegido que deja de ser suelto (otro lo juntó) sale de lo elegido: no se cuenta, no se manda y no vuelve solo", async () => {
+      const { rerender } = renderInscritos();
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
+      const juntar = screen.getByRole("button", { name: /Juntar/ });
+      expect(juntar).toHaveTextContent("Juntar (2/2)");
+      expect(juntar).toBeEnabled();
+
+      // Al volver a pedir la lista, Carlos ya tiene pareja
+      const withPartner = REGS.map((r) => (r.id === "s1" ? { ...r, partnerId: "u-xavi", partner: { name: "Xavi Mora" } } : r));
+      rerender(inscritos({ registrations: withPartner }));
+      expect(screen.getByRole("button", { name: /Juntar/ })).toHaveTextContent("Juntar (1/2)");
+      expect(screen.getByRole("button", { name: /Juntar/ })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+      expect(join).not.toHaveBeenCalled();
+
+      // Si Carlos vuelve a quedar suelto, no sale elegido de antes
+      rerender(inscritos());
+      expect(screen.getByLabelText("Elegir a Carlos Gil")).not.toBeChecked();
+      expect(screen.getByLabelText("Elegir a Elena Mora")).toBeChecked();
+      expect(screen.getByRole("button", { name: /Juntar/ })).toHaveTextContent("Juntar (1/2)");
+    });
+
+    it("un elegido que se anula (deja de ser suelto) tampoco se manda al juntar", async () => {
+      join.mockResolvedValue(view());
+      const { rerender } = renderInscritos();
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
+      rerender(inscritos({ registrations: REGS.map((r) => (r.id === "s3" ? { ...r, status: "CANCELLED" } : r)) }));
+      expect(screen.getByRole("button", { name: /Juntar/ })).toBeDisabled();
+      fireEvent.click(screen.getByLabelText("Elegir a Diana Soto"));
+      // Carlos y Diana: dos sueltos de verdad, sin Elena
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+      await waitFor(() => expect(join).toHaveBeenCalledWith("t1", [["s1", "s2"]]));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pareja formada"));
     });
   });
 
@@ -315,6 +353,87 @@ describe("RuedaInscritos", () => {
       expect(bulkStatus).not.toHaveBeenCalled();
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Anular" }));
       await waitFor(() => expect(bulkStatus).toHaveBeenCalledWith(["s3"], "CANCELLED", undefined));
+    });
+  });
+
+  describe("si el back responde con un 409, la rueda ya no es la que se ve: se vuelve a pedir su vista", () => {
+    const viewRefetch = { queryKey: ruedaViewQK("t1"), exact: true };
+    const conflict = new ApiError("La rueda ya ha empezado", 409, "RUEDA_ALREADY_STARTED");
+    let invalidate: ReturnType<typeof vi.spyOn>;
+    const arm = (props: Record<string, unknown> = {}) => {
+      renderInscritos(props);
+      invalidate = vi.spyOn(qc, "invalidateQueries");
+    };
+
+    it("al juntar", async () => {
+      join.mockRejectedValue(conflict);
+      arm();
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+      expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado");
+    });
+
+    it("al emparejar al azar (con el diálogo abierto)", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0.999);
+      join.mockRejectedValue(conflict);
+      arm();
+      fireEvent.click(screen.getByRole("button", { name: /Emparejar al azar/ }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Juntar la pareja" }));
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+    });
+
+    it("al separar", async () => {
+      split.mockRejectedValue(conflict);
+      arm();
+      fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Separar" }));
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+    });
+
+    it("al confirmar o anular", async () => {
+      bulkStatus.mockRejectedValue(conflict);
+      arm();
+      fireEvent.click(screen.getByTitle("Confirmar la inscripción de Diana Soto"));
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+      expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado");
+    });
+
+    it("si no es un 409 no se vuelve a pedir (el mensaje basta)", async () => {
+      join.mockRejectedValue(new ApiError("Pareja 1: \"Carlos Gil\" ya tiene pareja", 400, "RUEDA_JOIN_INVALID"));
+      split.mockRejectedValue(new ApiError("No se pudo", 400));
+      bulkStatus.mockRejectedValue(new ApiError("No se pudo", 500));
+      arm();
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByTitle("Confirmar la inscripción de Diana Soto"));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+      fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Separar" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
+      expect(invalidate).not.toHaveBeenCalledWith(viewRefetch);
+    });
+
+    it("la pregunta «¿Confirmar igualmente?» (categoría llena) no es un conflicto: no se repite la vista", async () => {
+      bulkStatus.mockRejectedValue(new ApiError("La categoría está llena. Confirma para forzar.", 409, "CATEGORY_FULL"));
+      arm();
+      fireEvent.click(screen.getByTitle("Confirmar la inscripción de Diana Soto"));
+      expect(await screen.findByText("¿Confirmar igualmente?")).toBeInTheDocument();
+      expect(invalidate).not.toHaveBeenCalledWith(viewRefetch);
+    });
+  });
+
+  describe.each(["CANCELLED", "FINISHED"])("con la rueda %s (aunque no hubiera empezado)", (status) => {
+    it("no se juntan, separan, confirman, anulan ni inscriben; se sigue cobrando", () => {
+      renderInscritos({ tournament: { ...TOURNAMENT, status } });
+      for (const name of [/Juntar/, /Emparejar al azar/, /Separar/, /Confirmar/, /Anular/, /Inscribir/, /compañero/]) {
+        expect(screen.queryByRole("button", { name }), String(name)).toBeNull();
+      }
+      expect(screen.queryByLabelText("Elegir a Carlos Gil")).toBeNull();
+      expect(screen.getAllByRole("button", { name: /Cobrar/ }).length).toBeGreaterThan(0);
     });
   });
 

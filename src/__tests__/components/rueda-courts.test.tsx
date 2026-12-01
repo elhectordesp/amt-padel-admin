@@ -92,6 +92,22 @@ describe("RuedaCourts", () => {
     expect(names()).toEqual(["Pista 2", "Pista 1", "Pista 3"]);
   });
 
+  it("con un 409 la rueda ya no es la que se ve y se vuelve a pedir su vista; con otro error, no", async () => {
+    renderCourts();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    fireEvent.click(screen.getByRole("button", { name: "Subir Pista 2" }));
+
+    setCourts.mockRejectedValueOnce(new ApiError("No se pudo guardar", 400, "RUEDA_COURTS_INVALID"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar orden" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo guardar"));
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ruedaViewQK("t1"), exact: true });
+
+    setCourts.mockRejectedValueOnce(new ApiError("La rueda ya ha empezado", 409, "RUEDA_ALREADY_STARTED"));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar orden" }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ruedaViewQK("t1"), exact: true }));
+    expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado");
+  });
+
   it("una pista que el club dio de baja hay que quitarla para poder guardar el orden", async () => {
     setCourts.mockResolvedValue(view());
     renderCourts(view({ courts: [court("c1", "Pista 1", 1), court("c2", "Pista vieja", 2, false), court("c3", "Pista 3", 3)] }));

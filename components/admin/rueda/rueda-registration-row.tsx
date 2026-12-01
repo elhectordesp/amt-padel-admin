@@ -29,7 +29,7 @@ interface Props extends RuedaRowActions {
   canEdit:   boolean;
   /** Puede cobrar. */
   canCash:   boolean;
-  /** La rueda ya ha empezado: las inscripciones no cambian, solo se cobran. */
+  /** Las inscripciones ya no cambian, solo se cobran: la rueda ha empezado o está cancelada o terminada. */
   locked:    boolean;
   /** Hay una acción en curso con esta inscripción. */
   busy:      boolean;

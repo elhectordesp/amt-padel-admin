@@ -128,6 +128,18 @@ export function currentRound(view: RuedaView): number | null {
   return view.rounds.find((r) => !roundIsComplete(r))?.round ?? null;
 }
 
+/**
+ * Las rondas que salen abiertas al pintar la ficha: las sin completar cuya hora
+ * ya ha llegado y, si no hay ninguna, la primera sin completar. Las completas
+ * salen recogidas. La americana automática monta todas sus rondas al empezar:
+ * abrir todas las incompletas enterraría la que toca. `now`, en milisegundos.
+ */
+export function roundsOpenOnLoad(rounds: readonly RuedaRound[], now: number): Set<number> {
+  const incomplete = rounds.filter((r) => !roundIsComplete(r));
+  const started = incomplete.filter((r) => Date.parse(r.startsAt) <= now);
+  return new Set((started.length > 0 ? started : incomplete.slice(0, 1)).map((r) => r.round));
+}
+
 const lastRoundNumber = (view: Pick<RuedaView, "rounds">): number =>
   view.rounds.reduce((max, r) => Math.max(max, r.round), 0);
 

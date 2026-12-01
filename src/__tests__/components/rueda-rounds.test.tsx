@@ -7,7 +7,7 @@
  * ronda» y, a mano, «Ronda siguiente». Todo se repinta con la vista que
  * devuelve el back, sin recargar.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 
@@ -427,6 +427,53 @@ describe("RuedaRounds — editar ronda y ronda siguiente", () => {
       renderRounds();
       expect(screen.queryByRole("button", { name: "Ronda siguiente" })).toBeNull();
     });
+  });
+});
+
+describe("RuedaRounds — qué rondas salen abiertas", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
+
+  // La americana automática monta todas sus rondas al empezar: la 1 jugada y las otras tres por jugar, cada 20 minutos
+  const roundAt = (n: number, startsAt: string, played = false) => ({
+    round: n, startsAt, resting: ["rc"],
+    matches: [match(`am${n}`, "c1", "ra", "rb", played ? [6, 3] : null)],
+  });
+  const R1 = roundAt(1, "2026-12-04T17:00:00.000Z", true);
+  const R2 = roundAt(2, "2026-12-04T17:20:00.000Z");
+  const R3 = roundAt(3, "2026-12-04T17:40:00.000Z");
+  const R4 = roundAt(4, "2026-12-04T18:00:00.000Z");
+  const americana = (rounds: any[]) => view({ config: { ...view().config, format: "AMERICANA" }, queue: [], maxRounds: 4, rounds });
+  const now = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+  };
+  const expanded = (n: number) => round(n).getByRole("button", { name: new RegExp(`^Ronda ${n}`) }).getAttribute("aria-expanded");
+
+  it("abiertas las incompletas cuya hora ya ha llegado; la completa y las futuras, recogidas", () => {
+    now("2026-12-04T17:45:00.000Z"); // la 2 y la 3 ya tocan; la 4, no
+    renderRounds(americana([R1, R2, R3, R4]));
+    expect([1, 2, 3, 4].map(expanded)).toEqual(["false", "true", "true", "false"]);
+  });
+
+  it("si aún no ha llegado la hora de ninguna, solo la primera que falta", () => {
+    now("2026-12-04T16:00:00.000Z");
+    renderRounds(americana([R1, R2, R3, R4]));
+    expect([1, 2, 3, 4].map(expanded)).toEqual(["false", "true", "false", "false"]);
+  });
+
+  it("una ronda que se completa al apuntar su último resultado sigue abierta", async () => {
+    now("2026-12-04T16:00:00.000Z");
+    setResult.mockResolvedValue(americana([R1, roundAt(2, R2.startsAt, true), R3, R4]));
+    renderRounds(americana([R1, R2, R3, R4]));
+    const r2 = round(2);
+    type(score(r2, "Ana López / Bea Ruiz"), "6");
+    type(score(r2, "Carlos Gil / Diana Soto"), "2");
+    fireEvent.click(r2.getAllByRole("button", { name: "Guardar" })[0]);
+    await waitFor(() => expect(setResult).toHaveBeenCalledWith("am2", 6, 2));
+    expect(await round(2).findByText("Jugado")).toBeInTheDocument();
+    // La 2 sigue abierta y la que ahora falta (la 3) no se abre sola
+    expect([1, 2, 3, 4].map(expanded)).toEqual(["false", "true", "false", "false"]);
   });
 });
 

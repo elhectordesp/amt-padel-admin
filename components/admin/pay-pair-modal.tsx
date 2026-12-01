@@ -103,7 +103,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
       <div className="relative w-full max-w-sm bg-card border border-border rounded-xl shadow-2xl flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="min-w-0">
-            <h2 className="font-heading text-lg text-foreground">Cobrar pareja</h2>
+            <h2 className="font-heading text-lg text-foreground">{perPlayer && players.length === 1 ? "Cobrar" : "Cobrar pareja"}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {perPlayer
                 ? <>Precio por jugador: <strong className="text-foreground">{formatEuros(price / 2)}</strong></>

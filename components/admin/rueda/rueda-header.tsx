@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { Copy, Globe, Loader2, MapPin, Trash2 } from "lucide-react";
+import { Ban, Copy, Globe, Loader2, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
@@ -19,7 +19,7 @@ import type { RuedaView, Tournament } from "@/types";
 interface Props {
   tournament: Tournament;
   view:       RuedaView;
-  /** Puede cambiar la rueda (publicarla, duplicarla, borrarla). */
+  /** Puede cambiar la rueda (publicarla, cancelarla, duplicarla, borrarla). */
   canEdit:    boolean;
   /**
    * Las acciones de la rueda que van con las de siempre: empezar, terminar y
@@ -39,9 +39,9 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 
 /**
  * La cabecera de la ficha: nombre, estado, cuándo y dónde, las cifras de la
- * rueda y sus acciones: publicar (un borrador), duplicar y eliminar. Las que
- * dependen de la fase de la rueda (empezar, terminar y reabrir) entran por
- * `actions`.
+ * rueda y sus acciones: publicar (un borrador), cancelar, duplicar y eliminar.
+ * Las que dependen de la fase de la rueda (empezar, terminar y reabrir) entran
+ * por `actions`.
  */
 export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
   const qc = useQueryClient();
@@ -52,7 +52,7 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
   const timeZone = tournamentTimeZone(tournament);
   const category = tournament.categories[0];
 
-  const [confirm, setConfirm] = useState<"publish" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"publish" | "cancel" | "delete" | null>(null);
   const [cloning, setCloning] = useState(false);
   // «Confirma para…» del back al borrar una rueda en curso o con inscripciones: se pregunta una vez más
   const [forceDelete, setForceDelete] = useState<string | null>(null);
@@ -69,6 +69,24 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
     onError: (err: Error) => {
       setConfirm(null);
       toast.error(err.message || "No se pudo publicar la rueda");
+    },
+  });
+
+  // Se cancela desde aquí (Editar lleva a la ficha), también con la rueda empezada;
+  // una ya cancelada o terminada no
+  const canCancel = canEdit && tournament.status !== "CANCELLED" && tournament.status !== "FINISHED";
+  const cancelMut = useMutation({
+    mutationFn: () => adminService.tournaments.update(id, { status: "CANCELLED" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["tournament", id] });
+      qc.invalidateQueries({ queryKey: ruedaViewQK(id), exact: true });
+      qc.invalidateQueries({ queryKey: ["tournaments"] });
+      toast.success("Rueda cancelada");
+      setConfirm(null);
+    },
+    onError: (err: Error) => {
+      setConfirm(null);
+      toast.error(err.message || "No se pudo cancelar la rueda");
     },
   });
 
@@ -134,6 +152,16 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
               Publicar
             </button>
           )}
+          {canCancel && (
+            <button
+              onClick={() => setConfirm("cancel")}
+              disabled={cancelMut.isPending}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 disabled:opacity-60 transition-colors"
+            >
+              {cancelMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14} />}
+              Cancelar rueda
+            </button>
+          )}
           {canEdit && (
             <>
               <button
@@ -172,6 +200,17 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
         loading={publishMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => publishMut.mutate()}
+      />
+      <ConfirmModal
+        open={confirm === "cancel"}
+        title="Cancelar la rueda"
+        description={`¿Cancelar «${tournament.name}»? No se puede deshacer. Los partidos que no tengan resultado se quedan sin jugar y los cobros no se tocan.`}
+        confirmLabel="Cancelar rueda"
+        cancelLabel="No cancelar"
+        danger
+        loading={cancelMut.isPending}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => cancelMut.mutate()}
       />
       <ConfirmModal
         open={confirm === "delete"}

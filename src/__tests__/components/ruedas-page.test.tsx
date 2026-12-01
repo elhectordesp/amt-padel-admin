@@ -115,20 +115,21 @@ describe("Listado de ruedas", () => {
     expect(screen.getAllByRole("link", { name: /Nueva liga/ })[0]).toHaveAttribute("href", "/ligas/nuevo");
   });
 
-  it("clonar una rueda cambia el día y conserva su hora de inicio y de fin", async () => {
+  // Una sola regla para duplicar una rueda: la de su ficha (RuedaCloneDialog), con el día obligatorio
+  it("duplicar una rueda desde el listado abre el diálogo de la rueda: cambia el día y conserva su hora de inicio y de fin", async () => {
     nav.pathname = "/ruedas";
     renderPage();
     await screen.findAllByText("Pozo de los viernes");
     fireEvent.click(screen.getAllByTitle("Clonar rueda")[0]);
 
-    expect(await screen.findByText("Clonar rueda", { selector: "h2" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Duplicar la rueda" })).toBeInTheDocument();
     // Un solo día: no hay fecha de fin
-    expect(screen.getByText("Día de la nueva rueda")).toBeInTheDocument();
+    expect(screen.getByLabelText("Día de la nueva rueda")).toBeInTheDocument();
     expect(screen.queryByText("Fecha fin")).toBeNull();
     const dates = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
     expect(dates).toHaveLength(1);
     fireEvent.change(dates[0], { target: { value: "2026-12-11" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clonar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicar" }));
 
     await waitFor(() => expect(duplicate).toHaveBeenCalledTimes(1));
     expect(duplicate).toHaveBeenCalledWith("r1", {
@@ -139,15 +140,17 @@ describe("Listado de ruedas", () => {
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/ruedas/r2"));
   });
 
-  it("clonar una rueda sin indicar el día no manda fechas (el back la pasa un año)", async () => {
+  it("sin el día no se duplica una rueda: el botón queda apagado (no se manda sin fechas para que el back la pase un año)", async () => {
     nav.pathname = "/ruedas";
     renderPage();
     await screen.findAllByText("Pozo de los viernes");
     fireEvent.click(screen.getAllByTitle("Clonar rueda")[0]);
-    await screen.findByText("Clonar rueda", { selector: "h2" });
-    fireEvent.click(screen.getByRole("button", { name: "Clonar" }));
-    await waitFor(() => expect(duplicate).toHaveBeenCalledTimes(1));
-    expect(duplicate).toHaveBeenCalledWith("r1", { name: "Pozo de los viernes (Copia)", startDate: undefined, endDate: undefined });
+    await screen.findByRole("heading", { name: "Duplicar la rueda" });
+    const submit = screen.getByRole("button", { name: "Duplicar" });
+    expect(submit).toBeDisabled();
+    fireEvent.click(submit);
+    fireEvent.submit(submit.closest("form")!);
+    expect(duplicate).not.toHaveBeenCalled();
   });
 
   it("clonar un torneo sigue pidiendo fecha de inicio y de fin", async () => {
@@ -159,5 +162,20 @@ describe("Listado de ruedas", () => {
     expect(screen.getByText("Fecha inicio")).toBeInTheDocument();
     expect(screen.getByText("Fecha fin")).toBeInTheDocument();
     expect(document.querySelectorAll('input[type="date"]')).toHaveLength(2);
+    // Y sigue sin ser el de una rueda
+    expect(screen.queryByRole("heading", { name: "Duplicar la rueda" })).toBeNull();
+  });
+
+  it("clonar una liga sigue con las fechas de siempre", async () => {
+    nav.pathname = "/ligas";
+    renderPage();
+    await screen.findAllByText("Liga de invierno");
+    fireEvent.click(screen.getAllByTitle("Clonar liga")[0]);
+    await screen.findByText("Clonar liga", { selector: "h2" });
+    expect(screen.getByText("Fecha inicio")).toBeInTheDocument();
+    expect(screen.getByText("Fecha fin")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clonar" }));
+    await waitFor(() => expect(duplicate).toHaveBeenCalledTimes(1));
+    expect(duplicate).toHaveBeenCalledWith("l1", { name: "Liga de invierno (Copia)", startDate: undefined, endDate: undefined });
   });
 });

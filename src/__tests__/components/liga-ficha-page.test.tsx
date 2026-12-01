@@ -201,11 +201,19 @@ describe("Ficha de una liga", { timeout: 30_000 }, () => {
       await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ruedas/l-1"), WAIT);
     });
 
-    it("una rueda conserva lo que sigue a su id", async () => {
+    it("una rueda va a su ficha sin lo que sigue a su id: no existe /ruedas/:id/editar (se edita en Ajustes)", async () => {
       state.kind = "RUEDA";
       nav.pathname = "/ligas/l-1/editar";
       renderPage();
-      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ruedas/l-1/editar"), WAIT);
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/ruedas/l-1"), WAIT);
+      expect(nav.replace).not.toHaveBeenCalledWith("/ruedas/l-1/editar");
+    });
+
+    it("una liga y un torneo siguen conservando lo que sigue a su id (su «editar» existe en los dos)", async () => {
+      state.kind = "TOURNAMENT";
+      nav.pathname = "/ligas/l-1/editar";
+      renderPage();
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/torneos/l-1/editar"), WAIT);
     });
 
     it("una liga abierta por /torneos/:id y un torneo abierto por /ligas/:id siguen pasando a la suya", async () => {

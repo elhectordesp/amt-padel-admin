@@ -12,6 +12,7 @@ import PaymentModal from "@/components/admin/payment-modal";
 import ReplacePartnerModal from "@/components/admin/replace-partner-modal";
 import { RuedaRandomPairsDialog } from "@/components/admin/rueda/rueda-random-pairs-dialog";
 import { RuedaRegistrationRow, registrationRowId } from "@/components/admin/rueda/rueda-registration-row";
+import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService, invalidateRegistrations, registrationsQK, ruedaViewQK } from "@/lib/services/admin";
 import { needsForce } from "@/lib/utils/registration-force";
 import { type PaymentPlayer } from "@/lib/utils/registration-pairs";
@@ -67,12 +68,16 @@ function Section({ title, hint, actions, children }: { title: string; hint?: str
  * cambio de compañero son los de torneos; en una rueda el precio es por
  * jugador. Empezada la rueda, las inscripciones ya no cambian: solo se cobra.
  * Lo que escribe en la rueda (juntar, separar) devuelve su vista y con ella se
- * repinta, sin volver a pedirla.
+ * repinta, sin volver a pedirla; si el back responde con un 409, la rueda ya no
+ * es la que se ve y se vuelve a pedir.
  */
 export function RuedaInscritos({ tournament, view, registrations, canEdit, canCash, highlight = [] }: Props) {
   const qc = useQueryClient();
   const id = tournament.id;
+  const sync = useRuedaSync(id);
   const locked = view.phase !== "REGISTRATION";
+  // Una rueda cancelada o terminada tampoco cambia sus inscripciones, aunque no hubiera empezado
+  const frozen = locked || tournament.status === "CANCELLED" || tournament.status === "FINISHED";
 
   // Se llega aquí desde lo que impide empezar: la vista va a la primera inscripción señalada
   const firstHighlighted = highlight[0];
@@ -116,6 +121,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
     // El back dice qué pareja falla («Pareja 2: …»): el mensaje, tal cual
     // Con el diálogo abierto el mensaje sale en él, junto a las parejas que hay que retocar
     onError: (err: Error) => {
+      sync.failed(err);
       if (!randomOpen) toast.error(err.message || "No se pudo juntar las parejas");
     },
   });
@@ -128,6 +134,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
       toast.success(`Pareja separada: ${reg.user.name} y ${reg.partner?.name ?? "su compañero"} vuelven a estar sueltos`);
     },
     onError: (err: Error) => {
+      sync.failed(err);
       setPending(null);
       toast.error(err.message || "No se pudo separar la pareja");
     },
@@ -147,6 +154,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
         setPending({ kind: "force", reg, status, message: err.message });
         return;
       }
+      sync.failed(err);
       setPending(null);
       toast.error(err.message || "No se pudo cambiar la inscripción");
     },
@@ -155,6 +163,11 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
   // Juntar y separar tocan varias inscripciones: mientras tanto, ninguna fila se mueve
   const writing = joinMut.isPending || splitMut.isPending;
   const busy = (reg: AdminRegistration) => writing || (statusMut.isPending && statusMut.variables?.reg.id === reg.id);
+
+  // Solo se juntan sueltos: el elegido que deja de serlo (otro lo juntó, se anuló o pasó a la espera
+  // con la lista que se vuelve a pedir) sale de lo elegido, para que ni se cuente ni se mande
+  const soloIds = new Set(solos.map((s) => s.id));
+  if (picked.some((regId) => !soloIds.has(regId))) setPicked(picked.filter((regId) => soloIds.has(regId)));
 
   const toggle = (regId: string) =>
     setPicked((prev) => (prev.includes(regId) ? prev.filter((x) => x !== regId) : [...prev, regId]));
@@ -179,7 +192,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
       highlighted={highlight.includes(reg.id)}
       canEdit={canEdit}
       canCash={canCash}
-      locked={locked}
+      locked={frozen}
       busy={busy(reg)}
       {...rowActions}
     />
@@ -200,8 +213,8 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
   const spotsLine = category
     ? `${category.occupiedCount} de ${category.totalSpots} plazas ocupadas (jugadores)`
     : null;
-  const canEnroll = canEdit && !locked && tournament.status !== "CANCELLED" && tournament.status !== "FINISHED";
-  const editable = canEdit && !locked;
+  const canEnroll = canEdit && !frozen;
+  const editable = canEdit && !frozen;
 
   return (
     <div className="space-y-4">

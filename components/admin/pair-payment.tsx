@@ -26,6 +26,8 @@ export function PairPayment({
   perPlayer?:   boolean;
 }) {
   const amount = pairAmount(registration, { perPlayer });
+  // Un suelto de una rueda es un solo jugador: lo suyo no es «de la pareja»
+  const totalOf = perPlayer && !registration.partnerId ? "del jugador" : "de la pareja";
   return (
     // min-w-0: dentro de una fila flex, sin él no se recorta el nombre y empuja lo de al lado
     <div className="flex flex-col items-start gap-0.5 min-w-0">
@@ -51,7 +53,7 @@ export function PairPayment({
           </button>
         );
       })}
-      <span className="text-[10px] text-muted-foreground whitespace-nowrap" title="Pagado / total de la pareja">
+      <span className="text-[10px] text-muted-foreground whitespace-nowrap" title={`Pagado / total ${totalOf}`}>
         {formatEuros(amount.paid)} / {formatEuros(amount.total)}
       </span>
     </div>

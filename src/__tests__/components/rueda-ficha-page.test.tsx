@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * La ficha de una rueda (`/ruedas/:id`): una página propia con su cabecera
- * (estado y publicar, duplicar y eliminar), sus pestañas y los tres datos que la
+ * (estado y publicar, cancelar, duplicar y eliminar), sus pestañas y los tres datos que la
  * alimentan (el torneo, la rueda y las inscripciones). Un torneo abierto por
  * esta ruta pasa a su ficha.
  */
@@ -17,7 +17,11 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock("@/lib/use-role", () => ({ useRole: () => ({ role: "admin", clubId: null }) }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: () => true }) }));
+// Quien escribe «torneos» (por defecto sí) puede cambiar la rueda; el resto, solo verla
+const access = vi.hoisted(() => ({ write: true }));
+vi.mock("@/lib/use-club-access", () => ({
+  useClubAccess: () => ({ roles: null, can: (_area: string, level: "read" | "write" = "read") => level === "read" || access.write }),
+}));
 vi.mock("@/lib/use-restore-tournament", () => ({ useRestoreTournament: () => ({ mutate: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Cada pestaña tiene sus propios tests: aquí, que la ficha las monta con lo que recibe
@@ -55,7 +59,7 @@ vi.mock("@/components/admin/rueda/rueda-clone-dialog", () => ({ RuedaCloneDialog
 
 vi.mock("@/lib/services/admin", () => ({
   adminService: {
-    tournaments: { adminDetail: vi.fn(), publish: vi.fn(), delete: vi.fn() },
+    tournaments: { adminDetail: vi.fn(), publish: vi.fn(), update: vi.fn(), delete: vi.fn() },
     rueda: { view: vi.fn() },
     registrations: { list: vi.fn() },
   },
@@ -69,6 +73,7 @@ import { toast } from "sonner";
 
 const adminDetail = vi.mocked(adminService.tournaments.adminDetail);
 const publish = vi.mocked(adminService.tournaments.publish);
+const update = vi.mocked(adminService.tournaments.update);
 const del = vi.mocked(adminService.tournaments.delete);
 const getView = vi.mocked(adminService.rueda.view);
 const listRegs = vi.mocked(adminService.registrations.list);
@@ -105,6 +110,7 @@ describe("Ficha de la rueda", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     nav.id = "t1";
+    access.write = true;
     adminDetail.mockResolvedValue(tournament());
     getView.mockResolvedValue(view());
     listRegs.mockResolvedValue([{ id: "r1", status: "CONFIRMED" }, { id: "r2", status: "WAITLIST" }, { id: "r3", status: "PENDING" }] as any);
@@ -122,10 +128,12 @@ describe("Ficha de la rueda", () => {
     expect(screen.getByText("Caben 6")).toBeInTheDocument();
   });
 
-  it("las pestañas son las secciones de la rueda; empieza en los inscritos, con lo que ocupa plaza contado", async () => {
+  it("las pestañas son las secciones de la rueda; empieza en los inscritos, que cuenta jugadores con plaza, como la cabecera", async () => {
     renderPage();
     expect(await screen.findByText("inscritos: 3 (REGISTRATION)")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inscritos (2)", "Pistas", "Rondas", "Clasificación", "Ajustes"]);
+    // La cabecera dice «6 de 16»: la pestaña cuenta esos mismos 6 jugadores, no las 2 inscripciones con plaza
+    expect(screen.getByText("6 de 16")).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Inscritos (6 jugadores)", "Pistas", "Rondas", "Clasificación", "Ajustes"]);
 
     fireEvent.click(screen.getByRole("tab", { name: "Pistas" }));
     expect(screen.getByText("pistas: editables")).toBeInTheDocument();
@@ -192,6 +200,79 @@ describe("Ficha de la rueda", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Pozo de los viernes", level: 2 });
     expect(screen.queryByRole("button", { name: "Publicar" })).toBeNull();
+  });
+
+  describe("cancelar la rueda", () => {
+    it("pide confirmar, dice qué pasa con los partidos y los cobros, y cancela con PATCH status CANCELLED", async () => {
+      update.mockResolvedValue({} as any);
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
+      expect(update).not.toHaveBeenCalled();
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText(/No se puede deshacer/)).toBeInTheDocument();
+      expect(dialog.getByText(/los partidos que no tengan resultado se quedan sin jugar/i)).toBeInTheDocument();
+      expect(dialog.getByText(/los cobros no se tocan/)).toBeInTheDocument();
+      const loads = adminDetail.mock.calls.length;
+      fireEvent.click(dialog.getByRole("button", { name: "Cancelar rueda" }));
+
+      await waitFor(() => expect(update).toHaveBeenCalledWith("t1", { status: "CANCELLED" }));
+      expect(update).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Rueda cancelada"));
+      // La ficha vuelve a pedir el torneo: ya sale cancelado
+      await waitFor(() => expect(adminDetail.mock.calls.length).toBeGreaterThan(loads));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("«No cancelar» cierra sin hacer nada", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "No cancelar" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("si el back lo rechaza, enseña su mensaje y cierra la confirmación", async () => {
+      update.mockRejectedValue(new Error("La rueda ya está terminada"));
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar rueda" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La rueda ya está terminada"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("también con la rueda empezada (es el único sitio donde se cancela)", async () => {
+      adminDetail.mockResolvedValue(tournament({ status: "ONGOING" }));
+      getView.mockResolvedValue(view({ phase: "RUEDA" }));
+      renderPage();
+      expect(await screen.findByRole("button", { name: "Cancelar rueda" })).toBeInTheDocument();
+    });
+
+    it("un borrador también se puede cancelar", async () => {
+      adminDetail.mockResolvedValue(tournament({ status: "DRAFT" }));
+      renderPage();
+      expect(await screen.findByRole("button", { name: "Cancelar rueda" })).toBeInTheDocument();
+    });
+
+    it.each(["CANCELLED", "FINISHED"])("con la rueda %s no se ofrece", async (status) => {
+      adminDetail.mockResolvedValue(tournament({ status }));
+      renderPage();
+      await screen.findByRole("heading", { name: "Pozo de los viernes", level: 2 });
+      expect(screen.queryByRole("button", { name: "Cancelar rueda" })).toBeNull();
+    });
+
+    it("sin permiso de escritura no se ofrece", async () => {
+      access.write = false;
+      renderPage();
+      await screen.findByRole("heading", { name: "Pozo de los viernes", level: 2 });
+      expect(screen.queryByRole("button", { name: "Cancelar rueda" })).toBeNull();
+    });
+
+    it("no hay «Cerrar inscripciones»: la rueda no lo tiene", async () => {
+      renderPage();
+      await screen.findByRole("button", { name: "Cancelar rueda" });
+      expect(screen.queryByRole("button", { name: /Cerrar inscripciones/ })).toBeNull();
+    });
   });
 
   it("duplicar abre el diálogo de la copia", async () => {

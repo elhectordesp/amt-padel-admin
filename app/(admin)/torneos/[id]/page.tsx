@@ -1614,7 +1614,9 @@ export default function TorneoDetailPage() {
     const other    = (["/torneos", "/ligas"] as const).filter((b) => b !== own).map((b) => `${b}/${id}`)
       .find((o) => pathname === o || pathname.startsWith(`${o}/`));
     if (other) {
-      router.replace(pathname.replace(other, expected));
+      // Una rueda no tiene más rutas que su ficha (no hay /ruedas/:id/editar: se edita en Ajustes):
+      // lo que siga a su id no se conserva. Una liga y un torneo sí, que su «editar» existe en los dos
+      router.replace(own === "/ruedas" ? expected : pathname.replace(other, expected));
     }
   }, [tournament, pathname, id, router]);
 

@@ -17,7 +17,7 @@ import {
   emptyDraft,
   matchHasResult,
   nextManualRound,
-  roundIsComplete,
+  roundsOpenOnLoad,
   ruedaPairNamer,
   ruedaWriteKey,
 } from "@/lib/utils/rueda-rounds";
@@ -50,10 +50,11 @@ function roundHours(round: RuedaRound, minutes: number, timeZone: string): strin
 /**
  * Las rondas de la rueda: una tarjeta por ronda con su hora, cada pista en su
  * orden (la de arriba, primero) con el partido «pareja contra pareja» y su
- * marcador, y las parejas que descansan. Las completas salen recogidas (con un
- * clic se abren); la que toca jugar, marcada. «Editar ronda» donde lo permite
- * B2.6 y, con las rondas a mano, «Ronda siguiente». Antes de empezar, dice qué
- * falta.
+ * marcador, y las parejas que descansan. Salen abiertas las sin completar cuya
+ * hora ya ha llegado (o, si no hay ninguna, la primera que falta) y recogidas
+ * las demás (con un clic se abren); la que toca jugar, marcada. «Editar ronda»
+ * donde lo permite B2.6 y, con las rondas a mano, «Ronda siguiente». Antes de
+ * empezar, dice qué falta.
  */
 export function RuedaRounds({ tournament, view, canEdit, canResults, onShowRegistrations }: Props) {
   const id = tournament.id;
@@ -189,8 +190,9 @@ interface CardProps {
 }
 
 function RoundCard({ tournament, view, round, hours, current, editableResults, onEdit }: CardProps) {
-  // Las completas salen recogidas; una que se completa al apuntar su último resultado sigue abierta
-  const [open, setOpen] = useState(() => !roundIsComplete(round));
+  // Salen abiertas las que ya tocan jugar (o la primera que falta); una que se completa
+  // al apuntar su último resultado sigue abierta: el estado solo se calcula al pintarla
+  const [open, setOpen] = useState(() => roundsOpenOnLoad(view.rounds, Date.now()).has(round.round));
   const nameOf = ruedaPairNamer(view);
   const played = round.matches.filter(matchHasResult).length;
 

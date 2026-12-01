@@ -75,6 +75,11 @@ describe("PayPairModal", () => {
     }));
   });
 
+  it("el título es «Cobrar pareja», también sin compañero: solo una rueda (por jugador) lo cambia", () => {
+    renderModal(reg({ partnerId: null, partner: null, partnerPayment: null }));
+    expect(screen.getByRole("heading", { name: "Cobrar pareja" })).toBeInTheDocument();
+  });
+
   it("enseña el precio, marca a los dos y no guarda sin método", () => {
     renderModal(reg());
 
@@ -150,7 +155,7 @@ describe("PayPairModal — en una rueda (por jugador)", () => {
 
   function renderRueda(registration: any) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    return render(
       <QueryClientProvider client={qc}>
         <PayPairModal registration={registration} tournamentId="t1" clubId="c1" perPlayer onClose={vi.fn()} />
       </QueryClientProvider>,
@@ -162,6 +167,17 @@ describe("PayPairModal — en una rueda (por jugador)", () => {
     expect(screen.getByText("15,00 €")).toBeInTheDocument();
     expect(screen.getByText(/Precio por jugador/)).toBeInTheDocument();
     expect(screen.queryByText(/Precio de la inscripción/)).toBeNull();
+  });
+
+  it("el título: «Cobrar» para un suelto y «Cobrar pareja» para una pareja", () => {
+    const solo = { status: "CONFIRMED", partnerId: null, partner: null, partnerPayment: null };
+    const { unmount } = renderRueda(reg(solo));
+    expect(screen.getByRole("heading", { name: "Cobrar" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Cobrar pareja" })).toBeNull();
+    unmount();
+
+    renderRueda(reg());
+    expect(screen.getByRole("heading", { name: "Cobrar pareja" })).toBeInTheDocument();
   });
 
   it("un suelto se cobra él solo, con su mitad", async () => {

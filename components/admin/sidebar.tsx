@@ -25,7 +25,7 @@ const NAV = [
   { href: "/torneos",       icon: Trophy,           label: "Torneos"       },
   { href: "/ligas",         icon: Medal,            label: "Ligas"         },
   { href: "/ruedas",        icon: Shuffle,          label: "Ruedas"        },
-  { href: "/jugadores",    icon: Users,            label: "Jugadores"     },
+  { href: "/jugadores",     icon: Users,            label: "Jugadores"     },
   { href: "/rankings",      icon: BarChart3,        label: "Rankings"      },
   { href: "/estadisticas",  icon: LineChart,        label: "Estadísticas"  },
   { href: "/inscripciones", icon: Building2,        label: "Inscripciones" },

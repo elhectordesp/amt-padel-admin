@@ -6,7 +6,6 @@ import { RuedaInscritos } from "@/components/admin/rueda/rueda-inscritos";
 import { RuedaRounds } from "@/components/admin/rueda/rueda-rounds";
 import { RuedaSettings } from "@/components/admin/rueda/rueda-settings";
 import { RuedaStandings } from "@/components/admin/rueda/rueda-standings";
-import { isLiveRegistration } from "@/lib/utils/rueda-pairing";
 import type { AdminRegistration, RuedaView, Tournament } from "@/types";
 
 /** Lo que la ficha le da a cada una de sus secciones. */
@@ -71,7 +70,11 @@ function Inscritos(ctx: RuedaFichaContext) {
 export const RUEDA_SECTIONS: RuedaSection[] = [
   {
     key:    "inscritos",
-    label:  ({ registrations }) => `Inscritos (${registrations.isLoading ? "…" : registrations.data.filter(isLiveRegistration).length})`,
+    // Jugadores con plaza, como en la cabecera (una pareja son dos): contar inscripciones daba otra cifra
+    label:  ({ tournament }) => {
+      const players = tournament.categories[0]?.occupiedCount;
+      return players === undefined ? "Inscritos" : `Inscritos (${players} ${players === 1 ? "jugador" : "jugadores"})`;
+    },
     render: (ctx) => <Inscritos {...ctx} />,
   },
   {

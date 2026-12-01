@@ -22,7 +22,7 @@ import { DeletedTournaments } from "@/components/admin/deleted-tournaments";
 import { useRole } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
 import { kindWord, tournamentsBase, useRouteKind } from "@/lib/league";
-import { ruedaCloneDates } from "@/lib/utils/rueda";
+import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
 
 type FilterStatus = "all" | TournamentStatus;
 
@@ -64,7 +64,6 @@ function CloneTournamentModal({
   const word = kindWord(tournament.kind);
   const text = KIND_TEXT[tournament.kind ?? "TOURNAMENT"];
   const base = tournamentsBase(tournament.kind);
-  const rueda = tournament.kind === "RUEDA";
   const nameRef      = useRef<HTMLInputElement>(null);
   const startDateRef = useRef<HTMLInputElement>(null);
   const endDateRef   = useRef<HTMLInputElement>(null);
@@ -84,10 +83,7 @@ function CloneTournamentModal({
     const name      = nameRef.current?.value.trim() || undefined;
     const startDate = startDateRef.current?.value || undefined;
     const endDate   = endDateRef.current?.value || undefined;
-    // Las fechas de una rueda son instantes (la hora de la primera ronda): la
-    // copia conserva su hora de inicio y de fin y solo cambia el día
-    const ruedaDates = rueda && startDate ? ruedaCloneDates(tournament, startDate) : null;
-    mutate(ruedaDates ? { name, ...ruedaDates } : { name, startDate, endDate });
+    mutate({ name, startDate, endDate });
   };
 
   return (
@@ -111,32 +107,27 @@ function CloneTournamentModal({
             />
           </div>
 
-          <div className={rueda ? undefined : "grid grid-cols-2 gap-3"}>
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">{rueda ? "Día de la nueva rueda" : "Fecha inicio"}</label>
+              <label className="text-xs font-medium text-muted-foreground">Fecha inicio</label>
               <input
                 ref={startDateRef}
                 type="date"
                 className="w-full px-3 py-2 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:border-[#D4AF37] transition-colors"
               />
             </div>
-            {/* Una rueda se juega en un solo día */}
-            {!rueda && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Fecha fin</label>
-                <input
-                  ref={endDateRef}
-                  type="date"
-                  className="w-full px-3 py-2 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:border-[#D4AF37] transition-colors"
-                />
-              </div>
-            )}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Fecha fin</label>
+              <input
+                ref={endDateRef}
+                type="date"
+                className="w-full px-3 py-2 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:border-[#D4AF37] transition-colors"
+              />
+            </div>
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            {rueda
-              ? "Conserva la hora de inicio y de fin de la original. Si no indicas el día, se aplicará un desplazamiento de +1 año."
-              : "Si no indicas fechas, se aplicará un desplazamiento de +1 año."}
+            Si no indicas fechas, se aplicará un desplazamiento de +1 año.
           </p>
 
           {error && (
@@ -549,9 +540,10 @@ export default function TorneosPage() {
         {role === "admin" && kind === "TOURNAMENT" && <DeletedTournaments />}
       </div>
 
-      {cloning && (
-        <CloneTournamentModal tournament={cloning} onClose={() => setCloning(null)} />
-      )}
+      {/* Una rueda se duplica con su diálogo (el día es obligatorio); torneos y ligas, con las fechas de siempre */}
+      {cloning && (cloning.kind === "RUEDA"
+        ? <RuedaCloneDialog tournament={cloning} onClose={() => setCloning(null)} />
+        : <CloneTournamentModal tournament={cloning} onClose={() => setCloning(null)} />)}
     </div>
   );
 }

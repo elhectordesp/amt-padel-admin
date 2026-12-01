@@ -22,6 +22,7 @@ import {
   proposeFirstRound,
   rebuildsNextRound,
   restingFromDraft,
+  roundsOpenOnLoad,
   ruedaAutomaticEvent,
   ruedaPairNamer,
   validateRuedaScore,
@@ -153,6 +154,37 @@ describe("cuándo se edita una ronda (B2.6)", () => {
     expect(currentRound(view({ rounds: [r1, r2, r3] }))).toBe(2);
     expect(currentRound(view({ rounds: [r1] }))).toBeNull(); // todas completas
     expect(currentRound(view({ phase: "FINISHED", rounds: [r2] }))).toBeNull();
+  });
+
+  describe("las rondas que salen abiertas", () => {
+    const at = (n: number, startsAt: string, played: boolean) =>
+      ({ ...round(n, [match(`m${n}`, "c1", "a", "b", played ? [6, 3] : null)]), startsAt });
+    const R1 = at(1, "2026-12-04T17:00:00.000Z", true);
+    const R2 = at(2, "2026-12-04T17:20:00.000Z", false);
+    const R3 = at(3, "2026-12-04T17:40:00.000Z", false);
+    const R4 = at(4, "2026-12-04T18:00:00.000Z", false);
+    const at1745 = Date.parse("2026-12-04T17:45:00.000Z");
+
+    it("las incompletas cuya hora ya ha llegado; las futuras y las completas, recogidas", () => {
+      // 17:45: la 2 y la 3 ya tocan; la 4, no; la 1 está completa
+      expect([...roundsOpenOnLoad([R1, R2, R3, R4], at1745)]).toEqual([2, 3]);
+    });
+
+    it("si no ha llegado la hora de ninguna, solo la primera incompleta", () => {
+      expect([...roundsOpenOnLoad([R1, R2, R3, R4], Date.parse("2026-12-04T16:00:00.000Z"))]).toEqual([2]);
+      // La hora de comienzo cuenta: a las 17:20 en punto, la 2 ya ha llegado
+      expect([...roundsOpenOnLoad([R1, R2, R3, R4], Date.parse(R2.startsAt))]).toEqual([2]);
+    });
+
+    it("sin ninguna incompleta, ninguna abierta", () => {
+      expect(roundsOpenOnLoad([R1, at(2, "2026-12-04T17:20:00.000Z", true)], at1745).size).toBe(0);
+      expect(roundsOpenOnLoad([], at1745).size).toBe(0);
+    });
+
+    it("una ronda sin partidos cuenta como incompleta", () => {
+      const empty = { ...round(2, []), startsAt: R2.startsAt };
+      expect([...roundsOpenOnLoad([R1, empty], at1745)]).toEqual([2]);
+    });
   });
 
   it("corregir un resultado vuelve a montar la ronda siguiente solo en el pozo automático con ronda siguiente", () => {
