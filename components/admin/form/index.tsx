@@ -6,15 +6,17 @@ import type { TournamentTier } from "@/types";
 
 // ── Field ─────────────────────────────────────────────────────────────────
 export function Field({
-  label, error, children,
+  label, error, htmlFor, children,
 }: {
   label: string;
   error?: string;
+  /** El `id` del campo que nombra (sin él, la etiqueta no lo señala). */
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="space-y-1.5">
-      <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{label}</label>
+      <label htmlFor={htmlFor} className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{label}</label>
       {children}
       {error && <p data-field-error className="text-xs text-destructive">{error}</p>}
     </div>

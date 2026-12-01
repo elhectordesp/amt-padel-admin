@@ -5,8 +5,9 @@ export type Gender             = "M" | "F";
 export type CategoryGender     = "M" | "F" | "MX" | "G" | "J";
 export type SponsorScope       = "CIRCUIT" | "TOURNAMENT" | "REGIONAL";
 export type CategoryLevel      = "1a" | "2a" | "3a" | "4a" | "5a" | "6a" | "iniciacion";
-// Una liga es un torneo con fase de grupos larga y cuadro final (el `kind` del back)
-export type TournamentKind     = "TOURNAMENT" | "LEAGUE";
+// Una liga es un torneo con fase de grupos larga y cuadro final; una rueda
+// (americana o pozo), un día de rondas sobre pistas (el `kind` del back)
+export type TournamentKind     = "TOURNAMENT" | "LEAGUE" | "RUEDA";
 export type TournamentStatus   = "DRAFT" | "OPEN" | "DRAW" | "SCHEDULED" | "ONGOING" | "FINISHED" | "CANCELLED";
 export type TournamentTier     = "PLATINUM" | "GOLD" | "SILVER" | "BRONZE";
 export type RegistrationStatus = "PENDING" | "CONFIRMED" | "WAITLIST" | "CANCELLED";
@@ -174,9 +175,15 @@ export interface CourtBlockConflicts {
   matches:  { id: string; label: string; startsAt: string; endsAt: string; tournamentId: string | null }[];
 }
 
-/** Lo que ocupa una pista en un tramo: un bloqueo del club o un partido de torneo. */
+/**
+ * Tipo de lo que ocupa una pista: el de un bloqueo o «RUEDA», que no es un bloqueo
+ * (no se crea a mano): una rueda ocupa sus pistas de su inicio a su fin mientras no termina.
+ */
+export type CourtOccupationKind = CourtBlockKind | "RUEDA";
+
+/** Lo que ocupa una pista en un tramo: un bloqueo del club, un partido de torneo o una rueda. */
 export interface CourtOccupation {
-  kind:         CourtBlockKind;
+  kind:         CourtOccupationKind;
   courtId:      string;
   startsAt:     string; // ISO
   endsAt:       string; // ISO
@@ -255,6 +262,127 @@ export interface Tournament {
   showClubInsteadOfCourt?: boolean;
   // Días tras el último del torneo para quitarlo del listado de la app (null: nunca)
   hideFromAppAfterDays?:   number | null;
+  /** Solo en una rueda (`GET /admin/tournaments/:id`): sus reglas y sus pistas en orden. */
+  ruedaConfig?: RuedaConfig | null;
+}
+
+// ── Ruedas (americana y pozo) ────────────────────────────────────────────────
+// Los enums del back (`RuedaFormat`, `RuedaScoring`, `RuedaRanking` y
+// `RuedaRoundsMode`); sus textos y reglas, en lib/utils/rueda.ts
+
+export type RuedaFormat      = "AMERICANA" | "POZO";
+export type RuedaScoring     = "TIMED_GAMES" | "POINTS_TO" | "GAMES_TO";
+export type RuedaRanking     = "SCORE" | "WINS_THEN_SCORE" | "FINAL_COURT";
+export type RuedaRoundsMode  = "AUTO" | "MANUAL";
+
+/** Las reglas de una rueda (la `config` de su vista). */
+export interface RuedaRules {
+  format:        RuedaFormat;
+  scoring:       RuedaScoring;
+  /** 1-99 con puntos o juegos a N; null con juegos por tiempo. */
+  scoringTarget: number | null;
+  /** Solo en la americana. */
+  allowDraw:     boolean;
+  ranking:       RuedaRanking;
+  roundsMode:    RuedaRoundsMode;
+}
+
+/** Lo que el detalle del torneo trae de una rueda: sus reglas y las pistas del club en orden (1 = la de arriba). */
+export interface RuedaConfig extends RuedaRules {
+  courtIds: string[];
+}
+
+/** Las reglas de una rueda al crearla: lo que no se dice, lo pone el back (juegos por tiempo, por puntuación, rondas automáticas). */
+export interface CreateRuedaPayload {
+  format:         RuedaFormat;
+  scoring?:       RuedaScoring;
+  scoringTarget?: number;
+  allowDraw?:     boolean;
+  ranking?:       RuedaRanking;
+  roundsMode?:    RuedaRoundsMode;
+  /** Las pistas del club en orden, al menos una. */
+  courtIds:       string[];
+}
+
+/** La fase de la rueda en su vista: antes de empezar, jugándose o terminada. */
+export type RuedaPhase = "REGISTRATION" | "RUEDA" | "FINISHED";
+
+/**
+ * Una pareja de la rueda: las vivas (pendientes y confirmadas) y las que ya
+ * juegan algún partido (una rueda cancelada tiene partidos de inscripciones
+ * canceladas); `solo`, sin compañero todavía. La lista de espera no sale.
+ */
+export interface RuedaPair {
+  registrationId: string;
+  status:         RegistrationStatus;
+  solo:           boolean;
+  players:        { id: string; name: string }[];
+}
+
+/** Un partido de una ronda: cada pareja, por su inscripción. */
+export interface RuedaMatch {
+  id:            string;
+  courtId:       string;
+  /** Posición de la pista en el orden de la rueda (1 = la de arriba). */
+  courtPosition: number;
+  team1:         string;
+  team2:         string;
+  score1:        number | null;
+  score2:        number | null;
+  winner:        1 | 2 | null;
+  status:        string;
+}
+
+export interface RuedaRound {
+  round:    number;
+  startsAt: string;
+  matches:  RuedaMatch[];
+  /** Las parejas que descansan en la ronda. */
+  resting:  string[];
+}
+
+export interface RuedaStanding {
+  /** Null si ninguna pareja ha terminado un partido; las empatadas comparten puesto (1-2-2-4). */
+  position:      number | null;
+  registrationId: string;
+  played:        number;
+  wins:          number;
+  draws:         number;
+  losses:        number;
+  scoreFor:      number;
+  scoreAgainst:  number;
+  diff:          number;
+  /** La pista en que acaba (pozo); null si descansa o espera. */
+  finalCourt:    number | null;
+}
+
+/** Lo que impide empezar la rueda (`RUEDA_SOLOS_PENDING`, `RUEDA_PENDING_REGISTRATIONS`, `RUEDA_NOT_ENOUGH_PAIRS` o `RUEDA_NO_COURTS`). */
+export interface RuedaStartBlocker {
+  code:             string;
+  message:          string;
+  registrationIds?: string[];
+}
+
+/** Un partido de una ronda puesta a mano (o la ronda 1 al empezar): la pista y sus dos parejas, por inscripción. */
+export interface RuedaRoundMatchInput {
+  courtId:         string;
+  registrationIds: [string, string];
+}
+
+/** La vista de la rueda (`GET /admin/tournaments/:id/rueda`): con ella se repinta la ficha entera. */
+export interface RuedaView {
+  config:       RuedaRules;
+  phase:        RuedaPhase;
+  roundMinutes: number;
+  maxRounds:    number;
+  /** En orden. `active: false`: una pista que el club dio de baja (no se usa al empezar). */
+  courts:       { courtId: string; name: string; position: number; active: boolean }[];
+  pairs:        RuedaPair[];
+  rounds:       RuedaRound[];
+  /** En el pozo, la cola de espera en orden; si no, vacía. */
+  queue:        string[];
+  standings:    RuedaStanding[];
+  start:        { canStart: boolean; blockers: RuedaStartBlocker[] };
 }
 
 /**
@@ -730,9 +858,11 @@ export interface CreateTournamentPayload {
   imageUrl?:   string;
   startDate:   string;
   endDate:     string;
-  /** Sin él, un torneo. Una liga exige `groupsEndDate`. */
+  /** Sin él, un torneo. Una liga exige `groupsEndDate`; una rueda, `rueda` (y empieza y acaba el mismo día, con hora). */
   kind?:       TournamentKind;
   groupsEndDate?: string;
+  /** Solo en una rueda: sus reglas y sus pistas en orden. */
+  rueda?:      CreateRuedaPayload;
   prize?:      string;
   tier:        TournamentTier;
   format?:     string;

@@ -15,7 +15,7 @@ import type {
   SupportMessage, SupportStatus,
   Court, TournamentCourt, CourtBlock, CourtBlockKind,
   AuditLogEntry, PlayerRegistrationEntry, RegistrationAvailability,
-  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload,
+  DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload, RuedaView, RuedaRoundMatchInput,
 } from "@/types";
 import type {
   TournamentPreparation, PublishAndNotifyResult, AvailabilityHeatmap,
@@ -36,6 +36,15 @@ export const registrationsQK = {
   all:  ["registrations"] as const,
   list: (tournamentId: string) => ["registrations", tournamentId] as const,
 };
+
+/**
+ * La vista de una rueda (B2.1). Cuelga de la clave de las inscripciones a
+ * propósito: al invalidar esas (un cobro, un alta, una pareja nueva), la vista
+ * —que cuenta parejas, sueltos y lo que impide empezar— se vuelve a pedir
+ * también, sin que cada modal de inscripciones tenga que saber de ruedas. Con
+ * `exact` se invalida solo la lista.
+ */
+export const ruedaViewQK = (tournamentId: string) => [...registrationsQK.list(tournamentId), "rueda"] as const;
 
 /** Las opciones de torneo de un club: las edita Opciones de torneo y las lee el asistente. */
 export const clubTournamentConfigQK = (clubId: string) => ["club-tournament-config", clubId] as const;
@@ -222,10 +231,16 @@ export const adminService = {
       api.get<Tournament[]>("/admin/tournaments", { params: { kind: "LEAGUE" } }).then((r) =>
         (r.data ?? []).map((t) => ({ ...t, status: t.status?.toUpperCase() as Tournament["status"] }))
       ),
+    /** Las ruedas (americana y pozo): sin `kind`, el back solo devuelve torneos. */
+    listRuedas: () =>
+      api.get<Tournament[]>("/admin/tournaments", { params: { kind: "RUEDA" } }).then((r) =>
+        (r.data ?? []).map((t) => ({ ...t, status: t.status?.toUpperCase() as Tournament["status"] }))
+      ),
     /**
      * Torneos y ligas juntos, con su `kind` (los torneos, aunque el back no lo
-     * mande, `TOURNAMENT`): para los selectores de Inscripciones, Resultados y
-     * el buscador, que sirven para los dos tipos.
+     * mande, `TOURNAMENT`): para los selectores de Inscripciones y Resultados,
+     * que sirven para los dos tipos. Sin ruedas: sus inscripciones y sus
+     * resultados se llevan en su ficha (el back rechaza los de torneo).
      */
     listAll: () =>
       Promise.all([adminService.tournaments.list(), adminService.tournaments.listLeagues()]).then(
@@ -233,6 +248,11 @@ export const adminService = {
           ...tournaments.map((t) => ({ ...t, kind: t.kind ?? ("TOURNAMENT" as const) })),
           ...leagues,
         ],
+      ),
+    /** Todo lo que se puede abrir: los de `listAll` y las ruedas. Para el buscador. */
+    listEveryKind: () =>
+      Promise.all([adminService.tournaments.listAll(), adminService.tournaments.listRuedas()]).then(
+        ([tournaments, ruedas]) => [...tournaments, ...ruedas],
       ),
     detail: (id: string) =>
       api.get<Tournament>(`/tournaments/${id}`).then((r) =>
@@ -560,6 +580,52 @@ export const adminService = {
       api.patch(`/admin/tournaments/${tournamentId}/categories/${categoryId}`, data).then(r => r.data),
     remove: (tournamentId: string, categoryId: string, force?: boolean) =>
       api.delete(`/admin/tournaments/${tournamentId}/categories/${categoryId}`, force ? { params: { force: true } } : undefined).then(r => r.data),
+  },
+
+  /**
+   * Una rueda (americana y pozo). Las rutas que escriben devuelven la vista
+   * entera: con ella se repinta la ficha sin pedirla otra vez.
+   */
+  rueda: {
+    view:      (tournamentId: string) =>
+      api.get<RuedaView>(`/admin/tournaments/${tournamentId}/rueda`).then((r) => r.data),
+    /** Ordena las pistas (la primera es la de arriba). Solo antes de empezar. */
+    setCourts: (tournamentId: string, courtIds: string[]) =>
+      api.put<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/courts`, { courtIds }).then((r) => r.data),
+    /** Junta parejas de sueltos, todas o ninguna (de 1 a 50). Solo antes de empezar. */
+    joinPairs: (tournamentId: string, pairs: [string, string][]) =>
+      api.post<RuedaView>(
+        `/admin/tournaments/${tournamentId}/rueda/pairs/join`,
+        { pairs: pairs.map((registrationIds) => ({ registrationIds })) },
+      ).then((r) => r.data),
+    /** Separa una pareja en dos sueltos. Solo antes de empezar. */
+    splitPair: (registrationId: string) =>
+      api.post<RuedaView>(`/admin/registrations/${registrationId}/rueda-split`).then((r) => r.data),
+    /**
+     * Empieza la rueda. `firstRound`: la ronda 1 puesta a mano (obligatoria con las
+     * rondas a mano; opcional en el pozo automático, que si no la sortea; la
+     * americana automática no la admite). Con algo que lo impide, 409 con el primer bloqueo.
+     */
+    start: (tournamentId: string, firstRound?: RuedaRoundMatchInput[]) =>
+      api.post<RuedaView>(
+        `/admin/tournaments/${tournamentId}/rueda/start`,
+        firstRound ? { firstRound } : {},
+      ).then((r) => r.data),
+    /** Pone las parejas de cada pista en una ronda; las que no salen, descansan. */
+    setRound: (tournamentId: string, round: number, matches: RuedaRoundMatchInput[]) =>
+      api.put<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/rounds/${round}`, { matches }).then((r) => r.data),
+    /** Apunta (o corrige) el resultado de un partido. */
+    setResult: (matchId: string, score1: number, score2: number) =>
+      api.patch<RuedaView>(`/admin/matches/${matchId}/rueda-result`, { score1, score2 }).then((r) => r.data),
+    /** Borra el resultado de un partido: vuelve a quedar por jugar. */
+    clearResult: (matchId: string) =>
+      api.delete<RuedaView>(`/admin/matches/${matchId}/rueda-result`).then((r) => r.data),
+    /** Termina la rueda: los partidos sin resultado se cancelan. */
+    finish: (tournamentId: string) =>
+      api.post<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/finish`).then((r) => r.data),
+    /** Reabre una rueda terminada para corregirla. */
+    reopen: (tournamentId: string) =>
+      api.post<RuedaView>(`/admin/tournaments/${tournamentId}/rueda/reopen`).then((r) => r.data),
   },
 
   schedule: {

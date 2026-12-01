@@ -89,6 +89,47 @@ describe('adminService', () => {
     });
   });
 
+  // Cada listado pide su tipo: el back, sin `kind`, solo devuelve torneos. Las
+  // ruedas no salen en el de torneos ni en el de ligas, ni en los selectores de
+  // Inscripciones y Resultados (`listAll`)
+  describe('tournaments: las ruedas, aparte', () => {
+    const byKind = async (_url: string, config?: { params?: { kind?: string } }) => {
+      const kind = config?.params?.kind;
+      if (kind === 'RUEDA') return { data: [{ id: 'r1', status: 'open', name: 'Rueda', kind: 'RUEDA' }] };
+      if (kind === 'LEAGUE') return { data: [{ id: 'l1', status: 'open', name: 'Liga', kind: 'LEAGUE' }] };
+      return { data: [{ id: 't1', status: 'open', name: 'Torneo' }] };
+    };
+
+    it('listRuedas pide kind=RUEDA y normaliza el estado', async () => {
+      mockGet.mockImplementation(byKind);
+      const result = await adminService.tournaments.listRuedas();
+      expect(mockGet).toHaveBeenCalledTimes(1);
+      expect(mockGet).toHaveBeenCalledWith('/admin/tournaments', { params: { kind: 'RUEDA' } });
+      expect(result.map((t) => [t.id, t.kind, t.status])).toEqual([['r1', 'RUEDA', 'OPEN']]);
+    });
+
+    it('list y listLeagues no piden ruedas', async () => {
+      mockGet.mockImplementation(byKind);
+      const torneos = await adminService.tournaments.list();
+      const ligas = await adminService.tournaments.listLeagues();
+      expect(mockGet).toHaveBeenNthCalledWith(1, '/admin/tournaments');
+      expect(mockGet).toHaveBeenNthCalledWith(2, '/admin/tournaments', { params: { kind: 'LEAGUE' } });
+      expect([...torneos, ...ligas].some((t) => t.kind === 'RUEDA')).toBe(false);
+    });
+
+    it('listAll (Inscripciones y Resultados) no pide ruedas; listEveryKind (el buscador) sí', async () => {
+      mockGet.mockImplementation(byKind);
+      const all = await adminService.tournaments.listAll();
+      expect(all.map((t) => t.kind)).toEqual(['TOURNAMENT', 'LEAGUE']);
+      expect(mockGet).not.toHaveBeenCalledWith('/admin/tournaments', { params: { kind: 'RUEDA' } });
+
+      mockGet.mockClear();
+      const every = await adminService.tournaments.listEveryKind();
+      expect(every.map((t) => [t.id, t.kind])).toEqual([['t1', 'TOURNAMENT'], ['l1', 'LEAGUE'], ['r1', 'RUEDA']]);
+      expect(mockGet).toHaveBeenCalledWith('/admin/tournaments', { params: { kind: 'RUEDA' } });
+    });
+  });
+
   describe('tournaments.detail', () => {
     it('normaliza status a mayúsculas', async () => {
       mockGet.mockResolvedValueOnce({ data: { id: 't1', status: 'scheduled' } });

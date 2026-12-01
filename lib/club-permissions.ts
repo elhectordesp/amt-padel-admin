@@ -117,7 +117,7 @@ export function areaForPath(pathname: string): ClubArea | null {
   if (under("/mi-club/clientes") || under("/mi-club/mensajes")) return "customers";
   // Patrocinadores: el back los lee y los escribe con «tournaments»
   if (
-    under("/mi-club/torneos") || under("/torneos") || under("/ligas") || under("/inscripciones") ||
+    under("/mi-club/torneos") || under("/torneos") || under("/ligas") || under("/ruedas") || under("/inscripciones") ||
     under("/patrocinadores")
   ) return "tournaments";
   if (under("/resultados")) return "results";

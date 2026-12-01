@@ -72,3 +72,27 @@ describe('PairPayment', () => {
     expect(screen.getByTitle('Pagado / total de la pareja')).toHaveTextContent('15,00 € / 30,00 €');
   });
 });
+
+describe('PairPayment — en una rueda (por jugador)', () => {
+  it('un suelto debe solo su mitad: pagado y total son los de un jugador, y el título no habla de la pareja', () => {
+    render(<PairPayment registration={registration({ partnerId: null, partner: null, partnerPayment: null })} onEdit={vi.fn()} perPlayer />);
+    expect(screen.getByTitle('Pagado / total del jugador')).toHaveTextContent('15,00 € / 15,00 €');
+    expect(screen.queryByTitle('Pagado / total de la pareja')).toBeNull();
+  });
+
+  it('un suelto sin pagar: nada pagado de su mitad, no de la pareja entera', () => {
+    render(<PairPayment registration={registration({ paid: false, partnerId: null, partner: null, partnerPayment: null })} onEdit={vi.fn()} perPlayer />);
+    expect(screen.getByTitle('Pagado / total del jugador')).toHaveTextContent('0,00 € / 15,00 €');
+  });
+
+  it('sin perPlayer (torneos), una inscripción sin compañero sigue diciendo «de la pareja»', () => {
+    render(<PairPayment registration={registration({ partnerId: null, partner: null, partnerPayment: null })} onEdit={vi.fn()} />);
+    expect(screen.getByTitle('Pagado / total de la pareja')).toBeInTheDocument();
+    expect(screen.queryByTitle('Pagado / total del jugador')).toBeNull();
+  });
+
+  it('una pareja es como siempre: la mitad por cada jugador que ha pagado', () => {
+    render(<PairPayment registration={registration()} onEdit={vi.fn()} perPlayer />);
+    expect(screen.getByTitle('Pagado / total de la pareja')).toHaveTextContent('15,00 € / 30,00 €');
+  });
+});

@@ -1,13 +1,13 @@
 /**
- * Qué ocupa una pista además de las reservas (bloqueos del club y partidos de
- * torneo): nombre, color y orden de cada tipo. Lo usan el calendario (Día y
- * Semana, con su leyenda) y el formulario de bloqueos.
+ * Qué ocupa una pista además de las reservas (bloqueos del club, partidos de
+ * torneo y ruedas): nombre, color y orden de cada tipo. Lo usan el calendario
+ * (Día y Semana, con su leyenda) y el formulario de bloqueos.
  */
 
-import type { CourtBlockKind } from "@/types";
+import type { CourtBlockKind, CourtOccupation, CourtOccupationKind } from "@/types";
 
-export interface OccupationKindInfo {
-  value: CourtBlockKind;
+export interface OccupationKindInfo<K extends CourtOccupationKind = CourtBlockKind> {
+  value: K;
   label: string;
   /** Fondo y texto del bloque en el calendario. */
   className: string;
@@ -54,9 +54,28 @@ export const OCCUPATION_KINDS: OccupationKindInfo[] = [
   },
 ];
 
-const BY_KIND = new Map(OCCUPATION_KINDS.map((k) => [k.value, k]));
+/** Una rueda no es un tipo de bloqueo (no sale en el formulario): ocupa sus pistas mientras dura. */
+const RUEDA_KIND: OccupationKindInfo<"RUEDA"> = {
+  value: "RUEDA",
+  label: "Rueda",
+  className: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
+  swatch: "border-amber-500/50 bg-amber-500/20",
+};
+
+/** La leyenda del calendario: los tipos de bloqueo y, tras las ligas, las ruedas. */
+export const OCCUPATION_LEGEND: OccupationKindInfo<CourtOccupationKind>[] = OCCUPATION_KINDS.flatMap(
+  (k): OccupationKindInfo<CourtOccupationKind>[] => (k.value === "LEAGUE" ? [k, RUEDA_KIND] : [k]),
+);
+
+const BY_KIND = new Map(OCCUPATION_LEGEND.map((k) => [k.value, k]));
 
 /** Un bloqueo sin tipo (de antes de que existiera) es «Otro». */
-export function occupationKindInfo(kind: CourtBlockKind | null | undefined): OccupationKindInfo {
+export function occupationKindInfo(kind: CourtOccupationKind | null | undefined): OccupationKindInfo<CourtOccupationKind> {
   return BY_KIND.get(kind ?? "OTHER") ?? BY_KIND.get("OTHER")!;
+}
+
+/** A dónde lleva en el calendario: un partido o una rueda, a su ficha; un bloqueo, a ningún sitio. */
+export function occupationHref(o: Pick<CourtOccupation, "kind" | "source" | "tournamentId">): string | null {
+  if (o.source !== "MATCH" || !o.tournamentId) return null;
+  return `${o.kind === "RUEDA" ? "/ruedas" : "/torneos"}/${o.tournamentId}`;
 }

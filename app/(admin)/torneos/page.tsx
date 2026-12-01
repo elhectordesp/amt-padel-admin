@@ -13,7 +13,7 @@ import Link from "next/link";
 import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
 import { TOURNAMENT_STATUS_LABEL, TOURNAMENT_STATUS_COLOR, resolveTier } from "@/lib/constants";
-import type { Tournament, TournamentStatus } from "@/types";
+import type { Tournament, TournamentKind, TournamentStatus } from "@/types";
 import { formatDateRange } from "@/lib/utils/formatDateRange";
 import { matchesSearch } from "@/lib/utils/search";
 import { clampPage } from "@/lib/utils/pagination";
@@ -22,8 +22,28 @@ import { DeletedTournaments } from "@/components/admin/deleted-tournaments";
 import { useRole } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
 import { kindWord, tournamentsBase, useRouteKind } from "@/lib/league";
+import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
 
 type FilterStatus = "all" | TournamentStatus;
+
+/** Los textos de cada tipo en el listado y en el diálogo de clonar. */
+const KIND_TEXT: Record<TournamentKind, {
+  title:   string; // la cabecera
+  column:  string; // la columna del nombre
+  plural:  string;
+  create:  string; // el botón de crear
+  /** Tras la raíz, la pantalla de crear (la de una rueda es femenina: «nueva»). */
+  newPath: "nuevo" | "nueva";
+  the:     string;
+  theNew:  string;
+  nameOf:  string;
+  /** Lo que se cuenta en «Inscritos»: parejas, salvo en una rueda (jugadores). */
+  unit:    string;
+}> = {
+  TOURNAMENT: { title: "Torneos", column: "Torneo", plural: "torneos", create: "Nuevo torneo", newPath: "nuevo", the: "el torneo", theNew: "el nuevo torneo", nameOf: "Nombre del torneo", unit: "parejas" },
+  LEAGUE:     { title: "Ligas",   column: "Liga",   plural: "ligas",   create: "Nueva liga",   newPath: "nuevo", the: "la liga",   theNew: "la nueva liga",   nameOf: "Nombre de la liga", unit: "parejas" },
+  RUEDA:      { title: "Ruedas",  column: "Rueda",  plural: "ruedas",  create: "Nueva rueda",  newPath: "nueva", the: "la rueda",  theNew: "la nueva rueda",  nameOf: "Nombre de la rueda", unit: "jugadores" },
+};
 
 function SortIcon({ column }: { column: { getIsSorted: () => false | "asc" | "desc" } }) {
   const sorted = column.getIsSorted();
@@ -42,6 +62,7 @@ function CloneTournamentModal({
   const queryClient = useQueryClient();
   const router = useRouter();
   const word = kindWord(tournament.kind);
+  const text = KIND_TEXT[tournament.kind ?? "TOURNAMENT"];
   const base = tournamentsBase(tournament.kind);
   const nameRef      = useRef<HTMLInputElement>(null);
   const startDateRef = useRef<HTMLInputElement>(null);
@@ -77,11 +98,11 @@ function CloneTournamentModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Nombre de {word === "liga" ? "la nueva liga" : "el nuevo torneo"}</label>
+            <label className="text-xs font-medium text-muted-foreground">Nombre de {text.theNew}</label>
             <input
               ref={nameRef}
               defaultValue={`${tournament.name} (Copia)`}
-              placeholder={`Nombre de${word === "liga" ? " la liga" : "l torneo"}`}
+              placeholder={text.nameOf}
               className="w-full px-3 py-2 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:border-[#D4AF37] transition-colors"
             />
           </div>
@@ -110,7 +131,7 @@ function CloneTournamentModal({
           </p>
 
           {error && (
-            <p className="text-xs text-red-400">{(error as Error).message ?? `Error al clonar ${word === "liga" ? "la liga" : "el torneo"}`}</p>
+            <p className="text-xs text-red-400">{(error as Error).message ?? `Error al clonar ${text.the}`}</p>
           )}
 
           <div className="flex gap-3 pt-1">
@@ -136,14 +157,14 @@ function CloneTournamentModal({
   );
 }
 
-// También es la pantalla de Ligas (`/ligas`, que la reexporta): la ruta decide
-// el tipo
+// También es la pantalla de Ligas (`/ligas`) y la de Ruedas (`/ruedas`), que la
+// reexportan: la ruta decide el tipo
 export default function TorneosPage() {
   const router = useRouter();
   const kind = useRouteKind();
   const base = tournamentsBase(kind);
   const word = kindWord(kind);
-  const isLeague = kind === "LEAGUE";
+  const text = KIND_TEXT[kind];
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
   const { page, setPage, pageSize, setPageSize } = usePagination();
@@ -153,9 +174,12 @@ export default function TorneosPage() {
   // Crear y clonar son de quien escribe «tournaments»; el resto del equipo solo lo ve
   const canEdit = useClubAccess().can("tournaments", "write");
 
+  // Cada pantalla pide lo suyo: el back, sin tipo, solo devuelve torneos
   const { data: all = [], isLoading } = useQuery({
-    queryKey: isLeague ? ["tournaments", "leagues"] : ["tournaments"],
-    queryFn:  isLeague ? adminService.tournaments.listLeagues : adminService.tournaments.list,
+    queryKey: kind === "RUEDA" ? ["tournaments", "ruedas"] : kind === "LEAGUE" ? ["tournaments", "leagues"] : ["tournaments"],
+    queryFn:  kind === "RUEDA"
+      ? adminService.tournaments.listRuedas
+      : kind === "LEAGUE" ? adminService.tournaments.listLeagues : adminService.tournaments.list,
   });
 
   // El buscador mira el nombre, la sede y su ciudad, sin tildes (P3-4, P3-6):
@@ -176,11 +200,12 @@ export default function TorneosPage() {
           className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
           onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
         >
-          {isLeague ? "Liga" : "Torneo"} <SortIcon column={column} />
+          {text.column} <SortIcon column={column} />
         </button>
       ),
       cell: ({ row }) => {
-        const tierDisplay = resolveTier(row.original.spaTier, row.original.tier);
+        // Una rueda no puntúa en el circuito: su nivel (el del alta) no se enseña
+        const tierDisplay = row.original.kind === "RUEDA" ? null : resolveTier(row.original.spaTier, row.original.tier);
         return (
           <div>
             <div className="flex items-center gap-2">
@@ -317,7 +342,7 @@ export default function TorneosPage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <Header title={isLeague ? "Ligas" : "Torneos"} />
+      <Header title={text.title} />
 
       <div className="flex-1 p-4 sm:p-6 space-y-4 sm:space-y-5">
         {/* Top bar */}
@@ -357,11 +382,11 @@ export default function TorneosPage() {
             {/* Create button — visible para quien puede crear */}
             {canEdit && (
               <Link
-                href={`${base}/nuevo`}
+                href={`${base}/${text.newPath}`}
                 className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold hover:bg-[#C49F2A] transition-colors shrink-0"
               >
                 <Plus size={15} />
-                <span className="hidden sm:inline">{isLeague ? "Nueva liga" : "Nuevo torneo"}</span>
+                <span className="hidden sm:inline">{text.create}</span>
                 <span className="sm:hidden">Nuevo</span>
               </Link>
             )}
@@ -398,12 +423,12 @@ export default function TorneosPage() {
             <div className="sm:hidden space-y-2">
               {table.getRowModel().rows.length === 0 ? (
                 <div className="text-center py-12 text-sm text-muted-foreground bg-card border border-border rounded-lg">
-                  {isLeague ? "No se encontraron ligas" : "No se encontraron torneos"}
+                  No se encontraron {text.plural}
                 </div>
               ) : (
                 table.getRowModel().rows.map((row) => {
                   const t = row.original;
-                  const tierDisplay = resolveTier(t.spaTier, t.tier);
+                  const tierDisplay = t.kind === "RUEDA" ? null : resolveTier(t.spaTier, t.tier);
                   const total = t.categories.reduce((s, c) => s + c.totalSpots, 0);
                   const reg   = t.categories.reduce((s, c) => s + c.occupiedCount, 0);
                   const pct   = total > 0 ? Math.round((reg / total) * 100) : 0;
@@ -446,7 +471,7 @@ export default function TorneosPage() {
                       <div className="flex items-center justify-between mt-2.5 text-xs text-muted-foreground">
                         <span>{formatDateRange(t.startDate, t.endDate)}</span>
                         <div className="flex items-center gap-2">
-                          <span>{reg}/{total} parejas</span>
+                          <span>{reg}/{total} {text.unit}</span>
                           <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
                             <div className="h-full bg-[#D4AF37] rounded-full" style={{ width: `${pct}%` }} />
                           </div>
@@ -477,7 +502,7 @@ export default function TorneosPage() {
                     {table.getRowModel().rows.length === 0 ? (
                       <tr>
                         <td colSpan={columns.length} className="text-center py-12 text-sm text-muted-foreground">
-                          {isLeague ? "No se encontraron ligas" : "No se encontraron torneos"}
+                          No se encontraron {text.plural}
                         </td>
                       </tr>
                     ) : (
@@ -506,18 +531,19 @@ export default function TorneosPage() {
               total={data.length}
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
-              itemLabel={isLeague ? "ligas" : "torneos"}
+              itemLabel={text.plural}
             />
           </>
         )}
 
         {/* Restaurar lo borrado: solo AMT puede (D12) */}
-        {role === "admin" && !isLeague && <DeletedTournaments />}
+        {role === "admin" && kind === "TOURNAMENT" && <DeletedTournaments />}
       </div>
 
-      {cloning && (
-        <CloneTournamentModal tournament={cloning} onClose={() => setCloning(null)} />
-      )}
+      {/* Una rueda se duplica con su diálogo (el día es obligatorio); torneos y ligas, con las fechas de siempre */}
+      {cloning && (cloning.kind === "RUEDA"
+        ? <RuedaCloneDialog tournament={cloning} onClose={() => setCloning(null)} />
+        : <CloneTournamentModal tournament={cloning} onClose={() => setCloning(null)} />)}
     </div>
   );
 }

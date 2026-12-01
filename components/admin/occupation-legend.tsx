@@ -4,12 +4,12 @@
  * lista de la leyenda.
  */
 
-import { OCCUPATION_KINDS } from "@/lib/utils/court-occupation";
+import { OCCUPATION_LEGEND } from "@/lib/utils/court-occupation";
 
 export function OccupationLegendItems() {
   return (
     <>
-      {OCCUPATION_KINDS.map((k) => (
+      {OCCUPATION_LEGEND.map((k) => (
         <li key={k.value} className="flex items-center gap-1.5">
           <span className={`h-3 w-5 rounded-sm border ${k.swatch}`} /> {k.label}
         </li>

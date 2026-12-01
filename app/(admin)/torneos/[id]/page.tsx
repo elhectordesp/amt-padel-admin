@@ -1607,10 +1607,16 @@ export default function TorneoDetailPage() {
   const word     = kindWord(tournament?.kind);
   useEffect(() => {
     if (!tournament) return;
-    const expected = `${tournamentsBase(tournament.kind)}/${id}`;
-    const other    = tournamentsBase(tournament.kind) === "/ligas" ? `/torneos/${id}` : `/ligas/${id}`;
-    if (pathname === other || pathname.startsWith(`${other}/`)) {
-      router.replace(pathname.replace(other, expected));
+    // Una rueda tiene su propia ficha (/ruedas/:id): un enlace que la abre por
+    // aquí (el calendario, un aviso) pasa a ella
+    const own      = tournamentsBase(tournament.kind);
+    const expected = `${own}/${id}`;
+    const other    = (["/torneos", "/ligas"] as const).filter((b) => b !== own).map((b) => `${b}/${id}`)
+      .find((o) => pathname === o || pathname.startsWith(`${o}/`));
+    if (other) {
+      // Una rueda no tiene más rutas que su ficha (no hay /ruedas/:id/editar: se edita en Ajustes):
+      // lo que siga a su id no se conserva. Una liga y un torneo sí, que su «editar» existe en los dos
+      router.replace(own === "/ruedas" ? expected : pathname.replace(other, expected));
     }
   }, [tournament, pathname, id, router]);
 
