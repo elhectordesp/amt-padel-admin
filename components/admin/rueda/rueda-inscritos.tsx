@@ -10,12 +10,15 @@ import { PaymentTotals } from "@/components/admin/payment-totals";
 import PayPairModal from "@/components/admin/pay-pair-modal";
 import PaymentModal from "@/components/admin/payment-modal";
 import ReplacePartnerModal from "@/components/admin/replace-partner-modal";
+import { RuedaCancelledPayments } from "@/components/admin/rueda/rueda-cancelled-payments";
 import { RuedaRandomPairsDialog } from "@/components/admin/rueda/rueda-random-pairs-dialog";
 import { RuedaRegistrationRow, registrationRowId } from "@/components/admin/rueda/rueda-registration-row";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService, invalidateRegistrations, registrationsQK, ruedaViewQK } from "@/lib/services/admin";
 import { needsForce } from "@/lib/utils/registration-force";
 import { type PaymentPlayer } from "@/lib/utils/registration-pairs";
+import { cancelledCollected, cancelledWithPayment } from "@/lib/utils/rueda-cancelled";
+import { ruedaFrozenNotice } from "@/lib/utils/rueda-ficha";
 import {
   isLiveRegistration,
   pairedRegistrations,
@@ -78,6 +81,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
   const locked = view.phase !== "REGISTRATION";
   // Una rueda cancelada o terminada tampoco cambia sus inscripciones, aunque no hubiera empezado
   const frozen = locked || tournament.status === "CANCELLED" || tournament.status === "FINISHED";
+  const frozenNotice = ruedaFrozenNotice(tournament.status, view.phase);
 
   // Se llega aquí desde lo que impide empezar: la vista va a la primera inscripción señalada
   const firstHighlighted = highlight[0];
@@ -96,6 +100,8 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
   const pairs    = pairedRegistrations(registrations);
   const solos    = soloRegistrations(registrations);
   const waiting  = waitlistRegistrations(registrations);
+  // Anuladas, pero con dinero cobrado: se siguen enseñando y su cobro cuenta en «Cobrado»
+  const cancelledPaid = cancelledWithPayment(registrations);
   const live     = registrations.filter(isLiveRegistration);
   const category = tournament.categories[0];
   const mixed    = category?.gender === "MX";
@@ -225,7 +231,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
             {waiting.length > 0 && <span className="text-muted-foreground"> · {waiting.length} en espera</span>}
           </p>
           {spotsLine && <p className="text-xs text-muted-foreground">{spotsLine}. Una pareja ocupa dos plazas y un suelto, una.</p>}
-          <PaymentTotals pairs={totals} perPlayer />
+          <PaymentTotals pairs={totals} perPlayer cancelledCollected={cancelledCollected(cancelledPaid)} />
         </div>
         {canEnroll && (
           <button
@@ -237,9 +243,9 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
         )}
       </div>
 
-      {locked && (
+      {frozenNotice && (
         <p className="text-xs text-muted-foreground bg-secondary/60 border border-border rounded-md px-3 py-2">
-          La rueda ya ha empezado: las inscripciones no cambian. Los cobros se pueden hacer siempre.
+          {frozenNotice}
         </p>
       )}
 
@@ -299,6 +305,15 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
               <tbody>{waiting.map((reg, i) => row(reg, { waitPosition: i + 1 }))}</tbody>
             </table>
           </div>
+        </Section>
+      )}
+
+      {cancelledPaid.length > 0 && (
+        <Section
+          title={`Anuladas con cobro (${cancelledPaid.length})`}
+          hint="Ya no ocupan plaza, pero pagaron. La rueda no devuelve nada sola: ese dinero sigue en la caja y, si hay que devolverlo, se hace aparte."
+        >
+          <RuedaCancelledPayments registrations={cancelledPaid} />
         </Section>
       )}
 

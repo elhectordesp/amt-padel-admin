@@ -98,7 +98,7 @@ describe("RuedaInscritos", () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe("el reparto", () => {
-    it("parejas, sueltos y lista de espera, cada uno en su sitio; las canceladas no salen", () => {
+    it("parejas, sueltos y lista de espera, cada uno en su sitio; las canceladas sin cobro no salen", () => {
       renderInscritos();
       expect(section(/^Parejas/).getByText("Ana López")).toBeInTheDocument();
       expect(section(/^Parejas/).getByText("Bea Ruiz")).toBeInTheDocument();
@@ -119,6 +119,55 @@ describe("RuedaInscritos", () => {
       // 15 € por pareja = 7,50 € por jugador: pagado y total de un jugador
       expect(screen.getByTitle("Pagado / total del jugador")).toHaveTextContent("7,50 € / 7,50 €");
       expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Pendiente 0,00 €");
+    });
+  });
+
+  describe("las anuladas con cobro", () => {
+    // Ines y Hugo: él pagó 7,50 € por Bizum y ella quedó marcada sin importe (su mitad: 7,50 €)
+    const CANCELLED_PAID = reg("x2", "Hugo Ríos", {
+      status: "CANCELLED", paid: true, paymentMethod: "BIZUM", paidAmountCents: 750,
+      partnerId: "u-ines", partner: { name: "Inés Cano" }, partnerPayment: { paid: true },
+    });
+
+    it("salen en su sección, con quién pagó, cuánto y cómo; las anuladas sin cobro siguen sin salir", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      const anuladas = section(/^Anuladas con cobro \(1\)/);
+      const row = anuladas.getByText("Hugo Ríos", { selector: "p" }).closest("tr")!;
+      expect(within(row).getByText("Inés Cano", { selector: "p" })).toBeInTheDocument();
+      const lines = within(row).getAllByRole("listitem").map((li) => li.textContent);
+      expect(lines).toEqual([
+        "Hugo Ríos · 7,50 € · Bizum",
+        "Inés Cano · 7,50 € (importe sin anotar) · Sin método",
+      ]);
+      // La anulada sin cobro (Gema Vidal) sigue fuera
+      expect(screen.queryByText("Gema Vidal")).toBeNull();
+      // No cuenta como pareja ni ocupa plaza en el recuento
+      expect(screen.getByText(/1 pareja · 3 sueltos/)).toBeInTheDocument();
+    });
+
+    it("dice que la rueda no devuelve nada sola", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      expect(screen.getByText(/La rueda no devuelve nada sola/)).toBeInTheDocument();
+    });
+
+    it("«Cobrado» las cuenta; lo pendiente y el total no cambian", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      const totals = screen.getByRole("group", { name: "Cobros de la rueda" });
+      expect(totals).toHaveTextContent("Cobrado 15,00 € (con 15,00 € de anuladas)");
+      expect(totals).toHaveTextContent("Pendiente 37,50 €");
+      expect(totals).toHaveTextContent("Total 37,50 €");
+    });
+
+    it("sin ninguna anulada con cobro no hay sección y «Cobrado» no dice nada de anuladas", () => {
+      renderInscritos();
+      expect(screen.queryByRole("heading", { name: /Anuladas con cobro/ })).toBeNull();
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).not.toHaveTextContent(/anuladas/);
+    });
+
+    it("solo se leen: sin botones para cobrar ni cambiar nada", () => {
+      renderInscritos({ registrations: [CANCELLED_PAID] });
+      const row = section(/^Anuladas con cobro/).getByText("Hugo Ríos", { selector: "p" }).closest("tr")!;
+      expect(within(row).queryByRole("button")).toBeNull();
     });
   });
 
@@ -426,7 +475,16 @@ describe("RuedaInscritos", () => {
     });
   });
 
-  describe.each(["CANCELLED", "FINISHED"])("con la rueda %s (aunque no hubiera empezado)", (status) => {
+  describe.each([
+    ["CANCELLED", "La rueda está cancelada: las inscripciones no cambian"],
+    ["FINISHED", "La rueda ha terminado: las inscripciones no cambian"],
+  ])("con la rueda %s (aunque no hubiera empezado)", (status, notice) => {
+    it("el aviso dice lo que toca a su estado, no que ha empezado", () => {
+      renderInscritos({ tournament: { ...TOURNAMENT, status } });
+      expect(screen.getByText(new RegExp(notice))).toBeInTheDocument();
+      expect(screen.queryByText(/ya ha empezado/)).toBeNull();
+    });
+
     it("no se juntan, separan, confirman, anulan ni inscriben; se sigue cobrando", () => {
       renderInscritos({ tournament: { ...TOURNAMENT, status } });
       for (const name of [/Juntar/, /Emparejar al azar/, /Separar/, /Confirmar/, /Anular/, /Inscribir/, /compañero/]) {
