@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CreditCard, Unlink, UserPlus, Users, X } from "lucide-react";
+import { Check, CreditCard, Unlink, UserPlus, X } from "lucide-react";
 import { PairPayment } from "@/components/admin/pair-payment";
 import { REGISTRATION_STATUS_CONFIG } from "@/lib/constants";
 import { pendingInviteLabel, type PaymentPlayer } from "@/lib/utils/registration-pairs";
@@ -12,7 +12,7 @@ export interface RuedaRowActions {
   onPayPair:   (reg: AdminRegistration) => void;
   onConfirm:   (reg: AdminRegistration) => void;
   onCancel:    (reg: AdminRegistration) => void;
-  /** Poner o cambiar al compañero. */
+  /** Poner compañero a un suelto. */
   onPartner:   (reg: AdminRegistration) => void;
   onSplit:     (reg: AdminRegistration) => void;
 }
@@ -125,15 +125,17 @@ export function RuedaRegistrationRow({
               <Unlink size={13} /> Separar
             </button>
           )}
-          {edit && (
+          {/* Solo a un suelto: cambiar el compañero de una pareja borraría el pago del que sale
+              (va en la inscripción de su compañero). Una pareja se separa y se junta con quien toque */}
+          {edit && !paired && (
             <button
               onClick={() => onPartner(reg)}
               disabled={busy}
-              title={paired ? "Cambiar compañero" : "Poner compañero"}
-              aria-label={paired ? `Cambiar el compañero de ${reg.user.name}` : `Poner compañero a ${reg.user.name}`}
+              title="Poner compañero"
+              aria-label={`Poner compañero a ${reg.user.name}`}
               className="p-2 sm:p-1.5 rounded-md hover:bg-purple-400/10 text-muted-foreground hover:text-purple-400 transition-colors disabled:opacity-50"
             >
-              {paired ? <Users size={14} /> : <UserPlus size={14} />}
+              <UserPlus size={14} />
             </button>
           )}
           {edit && (

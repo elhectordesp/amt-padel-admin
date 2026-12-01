@@ -254,6 +254,16 @@ describe("RuedaInscritos", () => {
       expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Pareja separada"));
     });
 
+    it("a una pareja no se le cambia el compañero (borraría el pago del que sale): se separa; a un suelto sí se le pone", () => {
+      renderInscritos();
+      const pair = section(/^Parejas/).getByText("Ana López").closest("tr")!;
+      expect(within(pair).queryByRole("button", { name: /compañero/ })).toBeNull();
+      expect(within(pair).getByRole("button", { name: /Separar/ })).toBeInTheDocument();
+      const solo = section(/^Sueltos/).getByText("Carlos Gil").closest("tr")!;
+      fireEvent.click(within(solo).getByRole("button", { name: "Poner compañero a Carlos Gil" }));
+      expect(screen.getByText("modal-compañero s1")).toBeInTheDocument();
+    });
+
     it("solo las parejas se separan: un suelto no tiene el botón", () => {
       renderInscritos();
       const row = section(/^Sueltos/).getByText("Carlos Gil").closest("tr")!;
