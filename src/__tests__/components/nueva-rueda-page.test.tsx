@@ -161,6 +161,14 @@ describe("Nueva rueda", () => {
   });
 
   describe("rondas que caben", () => {
+    it("«Minutos por ronda» va en su propia fila: junto a Inicio y Fin su etiqueta se partía en dos líneas y descuadraba el campo", async () => {
+      await renderFilled();
+      const ownRow = (label: string) => field(label).closest("div.sm\\:col-span-2");
+      expect(ownRow("Minutos por ronda")).not.toBeNull();
+      expect(ownRow("Inicio")).toBeNull();
+      expect(ownRow("Fin")).toBeNull();
+    });
+
     it("avisa de cuántas caben con el horario y los minutos por ronda", async () => {
       await renderFilled();
       // 18:00 a 20:00 con rondas de 20 minutos

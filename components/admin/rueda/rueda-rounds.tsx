@@ -203,23 +203,26 @@ function RoundCard({ tournament, view, round, hours, current, editableResults, o
       aria-label={`Ronda ${round.round}`}
       className={`bg-card border rounded-lg overflow-hidden ${current ? "border-[#D4AF37]/60" : "border-border"}`}
     >
-      <div className="flex items-center gap-2 px-4 py-2.5">
-        <h3 className="min-w-0 flex-1 font-heading text-base text-foreground">
+      {/* Con «Editar ronda» a la derecha, en el móvil el título se quedaba con unos 170 px y cada dato se
+          partía en su propia columna («Ronda / 2», «En / juego»): ahora cada dato va entero (sin partirse) y,
+          si no caben todos, pasan a otra línea; el botón de editar baja a la suya en vez de apretar al título */}
+      <div className="flex flex-wrap items-center gap-x-2 px-4 py-2.5">
+        <h3 className="min-w-0 grow basis-56 font-heading text-base text-foreground">
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="flex w-full min-h-11 items-center gap-2 text-left"
+            className="flex w-full min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 text-left"
           >
             <ChevronDown size={16} className={`shrink-0 text-muted-foreground transition-transform ${open ? "" : "-rotate-90"}`} />
-            <span>Ronda {round.round}</span>
-            <span className="text-sm font-normal text-muted-foreground">{hours}</span>
+            <span className="whitespace-nowrap">Ronda {round.round}</span>
+            <span className="whitespace-nowrap text-sm font-normal text-muted-foreground">{hours}</span>
             {current && (
-              <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/40">
+              <span className="inline-flex whitespace-nowrap px-2 py-0.5 rounded-full text-[10px] font-bold border text-[#D4AF37] bg-[#D4AF37]/10 border-[#D4AF37]/40">
                 En juego
               </span>
             )}
-            <span className="ml-auto text-xs font-normal text-muted-foreground">
+            <span className="ml-auto whitespace-nowrap text-xs font-normal text-muted-foreground">
               {played} de {round.matches.length} {round.matches.length === 1 ? "resultado" : "resultados"}
             </span>
           </button>
@@ -228,7 +231,7 @@ function RoundCard({ tournament, view, round, hours, current, editableResults, o
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex shrink-0 items-center gap-1.5 h-11 px-3 rounded-md border border-border text-sm text-foreground hover:bg-secondary transition-colors"
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 h-11 px-3 rounded-md border border-border text-sm text-foreground hover:bg-secondary transition-colors"
           >
             <Pencil size={14} /> Editar ronda
           </button>

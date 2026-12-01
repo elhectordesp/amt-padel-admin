@@ -77,7 +77,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
   const canReopen = view.phase === "FINISHED" && status !== "CANCELLED";
   const unplayed  = matchesWithoutResult(view);
 
-  const button = "inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold transition-colors";
+  const button = "inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-2 rounded-md text-sm font-semibold transition-colors";
   return (
     <>
       {canStart && (

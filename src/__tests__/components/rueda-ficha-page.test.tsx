@@ -248,6 +248,16 @@ describe("Ficha de la rueda", () => {
       expect(await screen.findByRole("button", { name: "Cancelar rueda" })).toBeInTheDocument();
     });
 
+    it("en el móvil se queda en «Cancelar» para que las acciones quepan en una fila; el nombre accesible sigue siendo «Cancelar rueda»", async () => {
+      renderPage();
+      const button = await screen.findByRole("button", { name: "Cancelar rueda" });
+      expect(button).toHaveTextContent("Cancelar rueda");
+      // «rueda» es lo único que se oculta en pantallas estrechas
+      const hidden = button.querySelector("span.max-sm\\:hidden");
+      expect(hidden).toHaveTextContent("rueda");
+      expect(button.textContent?.replace(hidden!.textContent!, "").trim()).toBe("Cancelar");
+    });
+
     it("un borrador también se puede cancelar", async () => {
       adminDetail.mockResolvedValue(tournament({ status: "DRAFT" }));
       renderPage();

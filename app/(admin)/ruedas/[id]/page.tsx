@@ -10,6 +10,7 @@ import { Header } from "@/components/admin/header";
 import { RuedaHeader } from "@/components/admin/rueda/rueda-header";
 import { RuedaPhaseActions } from "@/components/admin/rueda/rueda-phase-actions";
 import { RUEDA_SECTIONS, type RuedaFichaContext } from "@/components/admin/rueda/rueda-sections";
+import { RuedaTabs } from "@/components/admin/rueda/rueda-tabs";
 import { REGISTRATION_PAYMENT_AREAS } from "@/lib/club-permissions";
 import { tournamentsBase } from "@/lib/league";
 import { adminService, registrationsQK, ruedaViewQK } from "@/lib/services/admin";
@@ -150,25 +151,11 @@ export default function RuedaFichaPage() {
           )}
         />
 
-        <div className="overflow-x-auto no-scrollbar scroll-mask-x border-b border-border">
-          <div role="tablist" className="flex items-center gap-0 w-max min-w-full">
-            {RUEDA_SECTIONS.map((s) => (
-              <button
-                key={s.key}
-                role="tab"
-                aria-selected={section.key === s.key}
-                onClick={() => { setTab(s.key); setHighlight([]); }}
-                className={`whitespace-nowrap px-5 py-3 text-sm font-medium border-b-2 transition-colors -mb-px ${
-                  section.key === s.key
-                    ? "border-[#D4AF37] text-[#D4AF37]"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {s.label(ctx)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <RuedaTabs
+          tabs={RUEDA_SECTIONS.map((s) => ({ key: s.key, label: s.label(ctx) }))}
+          active={section.key}
+          onSelect={(key) => { setTab(key); setHighlight([]); }}
+        />
 
         <div role="tabpanel">{section.render(ctx)}</div>
       </div>

@@ -341,8 +341,8 @@ export default function NuevaRuedaPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             <Section title="Día y rondas" hint="Una rueda se juega en un solo día.">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
                   <Field label="Día" htmlFor={id("day")} error={shown("day")}>
                     <Input id={id("day")} type="date" value={form.day} onChange={(e) => set("day", e.target.value)} />
                   </Field>
@@ -358,18 +358,21 @@ export default function NuevaRuedaPage() {
                 <Field label="Fin" htmlFor={id("end")} error={endNotAfterStart ? issues.endTime : shown("endTime")}>
                   <Input id={id("end")} type="time" value={form.endTime} onChange={(e) => set("endTime", e.target.value)} />
                 </Field>
-                <Field label="Minutos por ronda" htmlFor={id("minutes")} error={rounds === 0 ? undefined : shown("roundMinutes")}>
-                  <Input
-                    id={id("minutes")}
-                    type="number"
-                    inputMode="numeric"
-                    min={ROUND_MINUTES_MIN}
-                    max={ROUND_MINUTES_MAX}
-                    step={5}
-                    value={form.roundMinutes}
-                    onChange={(e) => set("roundMinutes", e.target.value)}
-                  />
-                </Field>
+                {/* En su propia fila: su etiqueta es larga y, junto a Inicio y Fin, se parte en dos líneas y descuadra el campo */}
+                <div className="sm:col-span-2">
+                  <Field label="Minutos por ronda" htmlFor={id("minutes")} error={rounds === 0 ? undefined : shown("roundMinutes")}>
+                    <Input
+                      id={id("minutes")}
+                      type="number"
+                      inputMode="numeric"
+                      min={ROUND_MINUTES_MIN}
+                      max={ROUND_MINUTES_MAX}
+                      step={5}
+                      value={form.roundMinutes}
+                      onChange={(e) => set("roundMinutes", e.target.value)}
+                    />
+                  </Field>
+                </div>
               </div>
               {timeZone !== DEFAULT_TIME_ZONE && (
                 <p className="text-xs text-muted-foreground">Las horas son las de {timeZoneLabel(timeZone)}.</p>

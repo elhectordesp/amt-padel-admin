@@ -112,6 +112,20 @@ describe("RuedaRounds — la tarjeta de ronda", () => {
     expect(r2.getByText("0 de 2 resultados")).toBeInTheDocument();
   });
 
+  it("en el móvil, cada dato del título de la ronda va entero (no se parte en columnas) y «Editar ronda» baja a su línea si no cabe", () => {
+    renderRounds();
+    const r2 = round(2);
+    // «Ronda / 2», «18:20 – / 18:40», «En / juego» y «0 de 2 / resultados» se partían: ninguno puede
+    for (const text of ["Ronda 2", "18:20 – 18:40", "En juego", "0 de 2 resultados"]) {
+      expect(r2.getByText(text)).toHaveClass("whitespace-nowrap");
+    }
+    // El título puede pasar a otra línea y el botón de editar se alinea a la derecha, esté en la suya o no
+    const title = r2.getByRole("heading", { name: /Ronda 2/ });
+    expect(title.parentElement).toHaveClass("flex-wrap");
+    expect(title.querySelector("button")).toHaveClass("flex-wrap");
+    expect(r2.getByRole("button", { name: "Editar ronda" })).toHaveClass("ml-auto");
+  });
+
   it("la que toca jugar sale marcada y la completa, recogida (con un clic se abre)", () => {
     renderRounds();
     expect(round(2).getByText("En juego")).toBeInTheDocument();

@@ -9,6 +9,7 @@ import {
   OCCUPATION_LEGEND,
   occupationHref,
   occupationKindInfo,
+  occupationText,
 } from "@/lib/utils/court-occupation";
 
 describe("court-occupation", () => {
@@ -16,6 +17,26 @@ describe("court-occupation", () => {
     const info = occupationKindInfo("RUEDA");
     expect(info.label).toBe("Rueda");
     expect(info.className).not.toBe(occupationKindInfo("OTHER").className);
+  });
+
+  it("el color de una rueda no es el de ningún otro tipo ni el ámbar de una reserva abierta", () => {
+    const rueda = occupationKindInfo("RUEDA");
+    for (const k of OCCUPATION_KINDS) {
+      expect(rueda.className).not.toBe(k.className);
+      expect(rueda.swatch).not.toBe(k.swatch);
+    }
+    expect(rueda.className + rueda.swatch).not.toMatch(/amber/);
+  });
+
+  it("el texto: «Tipo · motivo»; en una rueda el motivo no repite su fase", () => {
+    expect(occupationText({ kind: "RUEDA", label: "Pozo QA viernes · Rueda" })).toBe("Rueda · Pozo QA viernes");
+    // Sin la fase (si el back deja de mandarla), tal cual
+    expect(occupationText({ kind: "RUEDA", label: "Pozo QA viernes" })).toBe("Rueda · Pozo QA viernes");
+    // Un partido de torneo conserva su ronda; un bloqueo, su motivo
+    expect(occupationText({ kind: "TOURNAMENT", label: "Open de Otoño · Cuartos" })).toBe("Torneo · Open de Otoño · Cuartos");
+    expect(occupationText({ kind: "MAINTENANCE", label: "Cambio de césped" })).toBe("Mantenimiento · Cambio de césped");
+    // El nombre de un torneo que acaba en «Rueda» no se toca
+    expect(occupationText({ kind: "TOURNAMENT", label: "Gran Rueda · Final" })).toBe("Torneo · Gran Rueda · Final");
   });
 
   it("sale en la leyenda tras las ligas, pero no entre los tipos de bloqueo del formulario", () => {

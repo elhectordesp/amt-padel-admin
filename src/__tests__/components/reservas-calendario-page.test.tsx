@@ -199,6 +199,26 @@ describe("Calendario de reservas — vista Día", () => {
     });
   });
 
+  it("una rueda dice «Rueda · Nombre» (sin repetir la fase), lleva a su ficha y no se confunde con «Abierta»", async () => {
+    svc.occupations.list.mockResolvedValue([
+      {
+        kind: "RUEDA", courtId: "p1", startsAt: "2026-10-25T15:00:00Z", endsAt: "2026-10-25T17:00:00Z",
+        label: "Pozo QA viernes · Rueda", source: "MATCH", refId: "r1", tournamentId: "r1",
+      },
+    ]);
+    renderPage();
+
+    const rueda = await screen.findByRole("link", { name: "Rueda · Pozo QA viernes" });
+    expect(rueda).toHaveAttribute("href", "/ruedas/r1");
+    expect(rueda.closest("td")).toHaveAttribute("title", "Rueda · Pozo QA viernes · 16:00–18:00");
+    // Ni el color ni la leyenda son los de una reserva abierta (ámbar)
+    expect(rueda.closest("td")!.className).not.toMatch(/amber/);
+    const legend = screen.getByRole("list", { name: "Leyenda" });
+    const swatch = (name: string) => within(legend).getByText(name).querySelector("span")!.className;
+    expect(swatch("Rueda")).not.toBe(swatch("Abierta"));
+    expect(swatch("Rueda")).not.toMatch(/amber/);
+  });
+
   it("pulsar un hueco libre abre el alta con esa pista y esa hora", async () => {
     renderPage();
     fireEvent.click(await screen.findByLabelText("Crear reserva en Pista 2 a las 18:00"));
