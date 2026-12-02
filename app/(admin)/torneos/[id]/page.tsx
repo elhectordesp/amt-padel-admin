@@ -50,6 +50,7 @@ import { useClubAccess } from "@/lib/use-club-access";
 import { REGISTRATION_PAYMENT_AREAS } from "@/lib/club-permissions";
 import { useRestoreTournament } from "@/lib/use-restore-tournament";
 import { useGroupsLockedPrompt } from "@/lib/use-groups-locked-prompt";
+import { isDeleteBlockedByPayments } from "@/lib/utils/delete-blocked";
 import { TournamentPushPanel, DRAFT_MESSAGES_HINT } from "@/components/admin/tournament-push-panel";
 import { ErrorState } from "@/components/admin/error-state";
 import { CustomSelect } from "@/components/admin/form";
@@ -127,6 +128,8 @@ const AUDIT_ACTION_LABELS: Record<string, { label: string; color: string }> = {
   GROUP_MEMBERS_UPDATED:          { label: "Grupo actualizado",       color: "text-teal-400 bg-teal-400/10 border-teal-400/30"     },
   PREMIOS_CATEGORIA_ACTUALIZADOS: { label: "Premios actualizados",    color: "text-yellow-400 bg-yellow-400/10 border-yellow-400/30" },
   MENSAJE_INSCRITOS_ENVIADO:      { label: "Mensaje a inscritos",     color: "text-purple-400 bg-purple-400/10 border-purple-400/30" },
+  // Un cobro que pasa de una inscripción anulada a la que se cobra (la caja no cambia)
+  COBRO_TRASPASADO:               { label: "Cobro traspasado",        color: "text-orange-400 bg-orange-400/10 border-orange-400/30" },
 };
 
 function AuditActionBadge({ action, resource }: { action: string; resource: string }) {
@@ -1523,6 +1526,8 @@ export default function TorneoDetailPage() {
   const [bracketFormat,      setBracketFormat]      = useState("");
   const [cuadroCatId,        setCuadroCatId]        = useState("");
   const [showDeleteModal,    setShowDeleteModal]    = useState(false);
+  // Borrar un torneo o una categoría con cobros: el mensaje del back, en un aviso que no se va solo
+  const [deleteBlocked,       setDeleteBlocked]      = useState<string | null>(null);
   const [bracketPreview,     setBracketPreview]     = useState<{ groups: PreviewGroup[]; totalMatches: number; isGroups: boolean } | null>(null);
   const [loadingPreview,     setLoadingPreview]     = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false); // Bloque 1
@@ -1754,6 +1759,12 @@ export default function TorneoDetailPage() {
     },
     onError: (err: Error, force) => {
       const msg: string = err?.message ?? "";
+      // Con cobros no se borra, ni forzándolo: se dice qué hacer, sin «¿Eliminarlo de todas formas?»
+      if (isDeleteBlockedByPayments(err)) {
+        setShowDeleteModal(false);
+        setDeleteBlocked(msg);
+        return;
+      }
       // "Confirma para…" → torneo en curso/finalizado o con inscripciones (soft-delete, recuperable).
       if (!force && /Confirma para/i.test(msg) &&
           typeof window !== "undefined" &&
@@ -2176,6 +2187,13 @@ export default function TorneoDetailPage() {
     },
     onError: (err: Error, variables) => {
       const msg: string = err?.message ?? "";
+      // Con cobros no se borra, ni forzándola: se dice qué hacer, sin «Borrar todo»
+      if (isDeleteBlockedByPayments(err)) {
+        setDeleteCatId(null);
+        setCascadeCat(null);
+        setDeleteBlocked(msg);
+        return;
+      }
       // "Confirma para…" → la categoría tiene inscripciones/partidos: se
       // pregunta en el panel qué se borra con ella (antes, un confirm del
       // navegador detrás de un modal que decía que no se podía)
@@ -4700,6 +4718,7 @@ export default function TorneoDetailPage() {
       <ReplacePartnerModal
         registration={replaceReg}
         tournamentId={id}
+        timeZone={tournamentTimeZone(tournament)}
         onClose={() => setReplaceReg(null)}
       />
     )}
@@ -4710,6 +4729,7 @@ export default function TorneoDetailPage() {
         player={paymentOf.player}
         tournamentId={id}
         clubId={tournament?.club?.id}
+        timeZone={tournamentTimeZone(tournament)}
         onClose={() => setPaymentOf(null)}
       />
     )}
@@ -4719,6 +4739,7 @@ export default function TorneoDetailPage() {
         registration={payPairOf}
         tournamentId={id}
         clubId={tournament?.club?.id}
+        timeZone={tournamentTimeZone(tournament)}
         onClose={() => setPayPairOf(null)}
       />
     )}
@@ -4820,6 +4841,16 @@ export default function TorneoDetailPage() {
       loading={deleteCatMut.isPending}
       onClose={() => setDeleteCatId(null)}
       onConfirm={() => { if (deleteCatId) deleteCatMut.mutate({ catId: deleteCatId }); }}
+    />
+
+    <ConfirmModal
+      open={deleteBlocked !== null}
+      title="No se puede eliminar"
+      description={deleteBlocked ?? ""}
+      cancelLabel="Entendido"
+      hideConfirm
+      onClose={() => setDeleteBlocked(null)}
+      onConfirm={() => setDeleteBlocked(null)}
     />
 
     <ConfirmModal

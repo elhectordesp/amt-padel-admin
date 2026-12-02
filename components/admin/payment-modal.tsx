@@ -6,12 +6,15 @@ import { X, Loader2, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
+import { CancelledPaymentDialog } from "@/components/admin/cancelled-payment-dialog";
 import { AmountField, PaymentMethodPicker } from "@/components/admin/payment-fields";
 import { adminService, registrationsQK } from "@/lib/services/admin";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
+import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import { localDayKey } from "@/lib/utils/date-keys";
 import { centsToEurosInput, eurosToCents, playerShareCents } from "@/lib/utils/payment-methods";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
+import { DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 import type { AdminRegistration } from "@/types";
 
 /** Lo que dice la API cuando la inscripción cambió desde que se abrió el modal. */
@@ -25,6 +28,8 @@ interface Props {
   tournamentId: string;
   /** El club del torneo: con el módulo Cuentas, un Bizum pregunta a qué móvil llegó. */
   clubId?:      string | null;
+  /** La zona del torneo, para el día de un cobro que ya consta en una inscripción anulada. */
+  timeZone?:    string;
   onClose: () => void;
 }
 
@@ -33,7 +38,7 @@ interface Props {
 // con el día anterior)
 const toDateInput = (d: string | null | undefined) => (d ? localDayKey(new Date(d)) : "");
 
-export default function PaymentModal({ registration, player, tournamentId, clubId = null, onClose }: Props) {
+export default function PaymentModal({ registration, player, tournamentId, clubId = null, timeZone = DEFAULT_TIME_ZONE, onClose }: Props) {
   const who = pairPlayers(registration).find((p) => p.player === player);
   const current = who?.payment;
   const [paid,   setPaid]   = useState(current?.paid ?? false);
@@ -58,9 +63,11 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
   const incomplete = paid && (method === "" || cents === null || (askReceiver && receiver === undefined));
   const [note,   setNote]   = useState<string>(current?.paymentNote ?? "");
   const qc = useQueryClient();
+  // Si ese jugador ya pagó en una inscripción anulada del torneo, el back lo avisa antes de cobrarle otra vez
+  const cancelledPrompt = useCancelledPaymentPrompt();
 
   const saveMut = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ confirmNewPayment }: { confirmNewPayment?: boolean } = {}) =>
       adminService.registrations.updatePayment(registration.id, {
         paid,
         // Sin pagar, sin método ni fecha (no los de un pago que se desmarca)
@@ -72,6 +79,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
         paymentNote:   note.trim() || undefined,
         player,
         playerId:      who?.id ?? "",
+        ...(confirmNewPayment ? { confirmNewPayment: true } : {}),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
@@ -79,6 +87,19 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
       onClose();
     },
     onError: (err: Error) => {
+      // El diálogo ofrece traspasar ese cobro o cobrar igualmente: no es un aviso que se pierda
+      // El cobro traspasado ya deja pagado este lado: no hay nada que repetir
+      const transferredDone = () => {
+        qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
+        toast.success("Cobro traspasado");
+        onClose();
+      };
+      if (cancelledPrompt.onError(err, {
+        registrationId: registration.id,
+        onTransferred:  transferredDone,
+        // Si este lado ya se traspasó, cobrar igualmente reescribiría ese cobro con los datos de hoy
+        onChargeAnyway: (transferred) => (transferred.includes(player) ? transferredDone() : saveMut.mutate({ confirmNewPayment: true })),
+      })) return;
       toast.error(err.message || "Error al actualizar el pago");
       // Si la inscripción cambió entretanto (otra pareja, sin pareja o ya no
       // está), con la de antes cada reintento fallaría igual: se cierra y se
@@ -176,7 +197,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
             Cancelar
           </button>
           <button
-            onClick={() => saveMut.mutate()}
+            onClick={() => saveMut.mutate({})}
             disabled={saveMut.isPending || !who || incomplete}
             className="flex-1 py-2 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold hover:bg-[#C49F2A] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
           >
@@ -188,6 +209,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
           </button>
         </div>
       </div>
+      <CancelledPaymentDialog prompt={cancelledPrompt.pending} timeZone={timeZone} onClose={cancelledPrompt.close} />
     </div>
   );
 }

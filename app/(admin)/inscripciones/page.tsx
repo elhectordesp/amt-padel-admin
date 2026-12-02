@@ -31,6 +31,7 @@ import { matchesSearch } from "@/lib/utils/search";
 import { paginate } from "@/lib/utils/pagination";
 import { Pagination, usePagination } from "@/components/admin/pagination";
 import { isActiveTournamentStatus } from "@/lib/utils/dashboard-tournaments";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { AdminRegistration, CategoryLevel, RegistrationStatus, Tournament } from "@/types";
 
 // Tooltip del botón confirmar según el estado actual de la inscripción
@@ -295,6 +296,7 @@ function InscripcionesContent({ tournamentId }: { tournamentId: string }) {
         <ReplacePartnerModal
           registration={replaceReg}
           tournamentId={tournamentId}
+          timeZone={tournamentTimeZone(selectedTournament)}
           onClose={() => setReplaceReg(null)}
         />
       )}
@@ -305,6 +307,7 @@ function InscripcionesContent({ tournamentId }: { tournamentId: string }) {
           player={paymentOf.player}
           tournamentId={tournamentId}
           clubId={tournaments.find((t) => t.id === tournamentId)?.club?.id}
+          timeZone={tournamentTimeZone(selectedTournament)}
           onClose={() => setPaymentOf(null)}
         />
       )}

@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CreditCard, ExternalLink, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { CancelledPaymentDialog } from "@/components/admin/cancelled-payment-dialog";
 import { ClubDebtPayAll, ClubDebtPayDialog, DebtItemPill } from "@/components/admin/club-debt-pay";
 import CollectModal from "@/components/admin/collect-modal";
 import { ErrorState } from "@/components/admin/error-state";
@@ -17,6 +19,7 @@ import { cashQK, cashService, type DebtItem } from "@/lib/services/cash";
 import { clubVouchersQK } from "@/lib/services/club-vouchers";
 import { invalidateSchoolBilling } from "@/lib/services/school-billing";
 import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
+import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import { useClubAccess } from "@/lib/use-club-access";
 import { formatCents } from "@/lib/utils/booking-price";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
@@ -50,12 +53,16 @@ const AREA_OF: Record<DebtItem["source"], "bookings" | "cash" | "school"> = {
 /**
  * Cobra una reserva o un jugador de una inscripción, con el método y el importe
  * elegidos. Un Bizum de reserva lleva a qué móvil llegó (módulo Cuentas).
+ * `confirmNewPayment`: cobrar una inscripción aunque ese jugador ya tenga un
+ * cobro en una anulada del torneo (sin él, el back rechaza con
+ * PAYMENT_IN_CANCELLED_REGISTRATION).
  */
 export function collectDebt(
   item: CounterDebt,
   method: CounterPaymentMethod,
   amountCents: number,
   bizumPartnerId?: string | null,
+  confirmNewPayment?: boolean,
 ) {
   return item.source === "BOOKING"
     ? bookingsService.bookings.markPaid(item.refId, {
@@ -70,6 +77,7 @@ export function collectDebt(
         ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
         player: item.slot ?? "titular",
         playerId: item.playerId ?? "",
+        ...(confirmNewPayment ? { confirmNewPayment: true } : {}),
       });
 }
 
@@ -80,6 +88,8 @@ export function CajaDebts({ clubId, timeZone }: Props) {
   // Cada cobro va al área que lo escribe en el back
   const canCollect = (item: DebtItem) => can(AREA_OF[item.source], "write");
   const [collecting, setCollecting] = useState<{ person: string; customerId: string | null; item: DebtItem } | null>(null);
+  // Un jugador que ya pagó en una inscripción anulada del torneo: el back lo avisa antes de cobrarle otra vez
+  const cancelledPrompt = useCancelledPaymentPrompt();
   // Con el módulo Cuentas, un Bizum pregunta a qué móvil llegó (los socios activos)
   const accountsOn = useAccountsEnabled(clubId);
   const partners = useQuery({
@@ -92,6 +102,12 @@ export function CajaDebts({ clubId, timeZone }: Props) {
     queryKey: cashQK.debts(clubId),
     queryFn: () => cashService.debts(clubId),
   });
+
+  const refreshAfterCollect = () => {
+    qc.invalidateQueries({ queryKey: cashQK.all(clubId) });
+    qc.invalidateQueries({ queryKey: ["bookings", "list"] });
+    qc.invalidateQueries({ queryKey: ["registrations"] });
+  };
 
   if (query.isError) return <ErrorState title="No se pudo cargar lo pendiente" onRetry={() => query.refetch()} />;
   if (!query.data) return <Loader2 className="mx-auto my-10 h-6 w-6 animate-spin text-muted-foreground" />;
@@ -166,11 +182,35 @@ export function CajaDebts({ clubId, timeZone }: Props) {
           bizumReceivers={accountsOn && partners.data ? partners.data.filter((p) => p.active) : undefined}
           onSubmit={(method, amountCents, bizumPartnerId) =>
             collectDebt(collecting.item as CounterDebt, method, amountCents, bizumPartnerId)}
-          onDone={() => {
-            qc.invalidateQueries({ queryKey: cashQK.all(clubId) });
-            qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-            qc.invalidateQueries({ queryKey: ["registrations"] });
+          onSubmitError={(err, { method, amountCents, bizumPartnerId }) => {
+            const item = collecting.item as CounterDebt;
+            // El cobro traspasado ya deja pagado a ese jugador: no hay nada que repetir
+            const transferredDone = () => {
+              refreshAfterCollect();
+              toast.success("Cobro traspasado");
+              setCollecting(null);
+            };
+            return cancelledPrompt.onError(err, {
+              registrationId: item.refId,
+              onTransferred:  transferredDone,
+              onChargeAnyway: (transferred) => {
+                // Si ese lado ya se traspasó, cobrar igualmente reescribiría ese cobro con los datos de hoy
+                if (transferred.includes(item.slot ?? "titular")) {
+                  transferredDone();
+                  return;
+                }
+                collectDebt(item, method, amountCents, bizumPartnerId, true).then(
+                  () => {
+                    refreshAfterCollect();
+                    toast.success("Cobrado");
+                    setCollecting(null);
+                  },
+                  (e: Error) => toast.error(e.message || "No se pudo cobrar"),
+                );
+              },
+            });
           }}
+          onDone={refreshAfterCollect}
           onClose={() => setCollecting(null)}
         />
       )}
@@ -232,6 +272,7 @@ export function CajaDebts({ clubId, timeZone }: Props) {
           onClose={() => setCollecting(null)}
         />
       )}
+      <CancelledPaymentDialog prompt={cancelledPrompt.pending} timeZone={timeZone} onClose={cancelledPrompt.close} />
     </div>
   );
 }

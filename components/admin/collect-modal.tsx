@@ -29,6 +29,12 @@ interface Props {
   bizumReceivers?: ClubPartner[];
   /** Hace el cobro; si falla, el modal sigue abierto con lo escrito. */
   onSubmit:     (method: CounterPaymentMethod, amountCents: number, bizumPartnerId?: string | null) => Promise<unknown>;
+  /**
+   * Un cobro rechazado que quien abre el modal atiende por su cuenta (p. ej.
+   * con un diálogo que ofrece otra salida): con `true`, el modal no avisa del
+   * error. Recibe lo que se intentó cobrar.
+   */
+  onSubmitError?: (err: Error, submitted: { method: CounterPaymentMethod; amountCents: number; bizumPartnerId?: string | null }) => boolean;
   /** Tras cobrar: recargar lo que corresponda. */
   onDone:       () => void;
   onClose:      () => void;
@@ -40,7 +46,7 @@ interface Props {
  * caja; el modal de «Estado de pago» y «Cobrar pareja» llevan los mismos
  * campos (payment-fields.tsx).
  */
-export default function CollectModal({ title, subtitle, defaultCents, maxCents, bizumReceivers, onSubmit, onDone, onClose }: Props) {
+export default function CollectModal({ title, subtitle, defaultCents, maxCents, bizumReceivers, onSubmit, onSubmitError, onDone, onClose }: Props) {
   const [method, setMethod] = useState<CounterPaymentMethod | "">("");
   const [amount, setAmount] = useState(centsToEurosInput(defaultCents));
   const [receiver, setReceiver] = useState<BizumReceiver>(undefined);
@@ -58,7 +64,15 @@ export default function CollectModal({ title, subtitle, defaultCents, maxCents, 
       onDone();
       onClose();
     },
-    onError: (err: Error) => toast.error(err.message || "No se pudo cobrar"),
+    onError: (err: Error) => {
+      const submitted = {
+        method:      method as CounterPaymentMethod,
+        amountCents: cents as number,
+        ...(askReceiver ? { bizumPartnerId: receiver as string | null } : {}),
+      };
+      if (onSubmitError?.(err, submitted)) return;
+      toast.error(err.message || "No se pudo cobrar");
+    },
   });
 
   // Mientras guarda no se cierra: la respuesta cerraría el modal que se abriera después

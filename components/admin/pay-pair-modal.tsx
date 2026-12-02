@@ -6,12 +6,15 @@ import { X, Loader2, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
+import { CancelledPaymentDialog } from "@/components/admin/cancelled-payment-dialog";
 import { AmountField, PaymentMethodPicker } from "@/components/admin/payment-fields";
 import { adminService, registrationsQK } from "@/lib/services/admin";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
+import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import { centsToEurosInput, eurosToCents, playerShareCents } from "@/lib/utils/payment-methods";
 import { formatEuros } from "@/lib/utils/registration-amounts";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
+import { DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 import type { AdminRegistration } from "@/types";
 
 /** Lo que dice la API cuando la inscripción cambió desde que se abrió el modal. */
@@ -25,6 +28,8 @@ interface Props {
   clubId?:      string | null;
   /** Una rueda se cobra por jugador: el precio que se enseña es el de un jugador, no el de la pareja. */
   perPlayer?:   boolean;
+  /** La zona del torneo, para el día de un cobro que ya consta en una inscripción anulada. */
+  timeZone?:    string;
   onClose: () => void;
 }
 
@@ -33,7 +38,7 @@ interface Props {
  * método y confirma la pareja en un paso. Corregir el pago de un solo jugador
  * sigue siendo el modal de «Estado de pago».
  */
-export default function PayPairModal({ registration, tournamentId, clubId = null, perPlayer = false, onClose }: Props) {
+export default function PayPairModal({ registration, tournamentId, clubId = null, perPlayer = false, timeZone = DEFAULT_TIME_ZONE, onClose }: Props) {
   const players = pairPlayers(registration);
   const qc = useQueryClient();
   const bizumReceivers = useBizumReceivers(clubId);
@@ -55,18 +60,25 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
   const cents = eurosToCents(amount);
   const askReceivers = method === "BIZUM" && bizumReceivers !== undefined;
   const receiverPlayers = players.filter((p) => selected.has(p.player));
+  // Si algún jugador ya pagó en una inscripción anulada del torneo, el back lo avisa antes de cobrarle otra vez
+  const cancelledPrompt = useCancelledPaymentPrompt();
 
   const saveMut = useMutation({
-    mutationFn: () =>
-      adminService.registrations.payPair(registration.id, {
-        players:       receiverPlayers.map((p) => p.player),
+    // `skip`: los lados cuyo cobro ya se traspasó. Se dejan fuera: con todos
+    // los indicados ya pagados, el back responde 400
+    mutationFn: ({ confirmNewPayment, skip = [] }: { confirmNewPayment?: boolean; skip?: PaymentPlayer[] } = {}) => {
+      const charged = receiverPlayers.filter((p) => !skip.includes(p.player)).map((p) => p.player);
+      return adminService.registrations.payPair(registration.id, {
+        players:       charged,
         paymentMethod: method,
-        ...(askReceivers && selected.has("titular") ? { bizumPartnerId: receivers.titular as string | null } : {}),
-        ...(askReceivers && selected.has("partner") ? { partnerBizumPartnerId: receivers.partner as string | null } : {}),
+        ...(askReceivers && charged.includes("titular") ? { bizumPartnerId: receivers.titular as string | null } : {}),
+        ...(askReceivers && charged.includes("partner") ? { partnerBizumPartnerId: receivers.partner as string | null } : {}),
         ...(cents !== null ? { paidAmountCents: cents } : {}),
         titularId:     registration.userId,
         partnerId:     registration.partnerId ?? undefined,
-      }),
+        ...(confirmNewPayment ? { confirmNewPayment: true } : {}),
+      });
+    },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
       if (res.confirmed) toast.success(single ? "Cobrado y confirmado" : "Cobrado y pareja confirmada");
@@ -76,6 +88,12 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
       onClose();
     },
     onError: (err: Error) => {
+      // El diálogo ofrece traspasar esos cobros o cobrar igualmente: no es un aviso que se pierda
+      if (cancelledPrompt.onError(err, {
+        registrationId: registration.id,
+        onTransferred:  (transferred) => chargeWhatsLeft(transferred, false),
+        onChargeAnyway: (transferred) => chargeWhatsLeft(transferred, true),
+      })) return;
       toast.error(err.message || "Error al cobrar la pareja");
       // Si la inscripción cambió entretanto, reintentar con la de antes fallaría igual
       if (err instanceof ApiError && err.code && CHANGED_MEANWHILE.has(err.code)) {
@@ -84,6 +102,22 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
       }
     },
   });
+
+  /**
+   * Sigue con lo que queda de «Cobrar» una vez resuelto el cobro de una
+   * anulada: cobra a los lados que no se han traspasado o, si no queda
+   * ninguno, avisa (el traspaso no confirma la pareja: eso lo hace su estado).
+   */
+  function chargeWhatsLeft(transferred: PaymentPlayer[], confirmNewPayment: boolean): void {
+    if (receiverPlayers.some((p) => !transferred.includes(p.player))) {
+      saveMut.mutate({ confirmNewPayment, skip: transferred });
+      return;
+    }
+    qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
+    if (confirmsOnSave) toast.warning("Cobro traspasado. La inscripción sigue pendiente: confírmala desde su estado");
+    else toast.success("Cobro traspasado");
+    onClose();
+  }
 
   const toggle = (player: PaymentPlayer) =>
     setSelected((prev) => {
@@ -173,7 +207,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
             Cancelar
           </button>
           <button
-            onClick={() => saveMut.mutate()}
+            onClick={() => saveMut.mutate({})}
             disabled={!canSave}
             className="flex-1 py-2 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold hover:bg-[#C49F2A] transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
           >
@@ -185,6 +219,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
           </button>
         </div>
       </div>
+      <CancelledPaymentDialog prompt={cancelledPrompt.pending} timeZone={timeZone} onClose={cancelledPrompt.close} />
     </div>
   );
 }

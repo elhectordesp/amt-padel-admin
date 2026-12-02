@@ -521,8 +521,15 @@ export const adminService = {
     moveCategory: (registrationId: string, newCategoryId: string) => api.patch(`/admin/registrations/${registrationId}/category`, { newCategoryId }).then((r) => r.data),
     enroll:       (tournamentId: string, data: AdminEnrollTeamPayload) =>
       api.post<AdminEnrollResult>(`/admin/tournaments/${tournamentId}/enrollments`, data).then((r) => r.data),
-    replacePartner: (registrationId: string, newPartnerId: string) =>
-      api.patch(`/admin/registrations/${registrationId}/partner`, { newPartnerId }).then((r) => r.data),
+    /**
+     * `transferPaymentFrom`: el compañero que se va ya había pagado y su cobro
+     * pasa al nuevo (sin él, el back rechaza el cambio con REGISTRATION_PAYMENT_CONFLICT).
+     */
+    replacePartner: (registrationId: string, newPartnerId: string, transferPaymentFrom?: string) =>
+      api.patch(`/admin/registrations/${registrationId}/partner`, {
+        newPartnerId,
+        ...(transferPaymentFrom ? { transferPaymentFrom } : {}),
+      }).then((r) => r.data),
     /**
      * El pago de un jugador: `player` dice de qué lado de la inscripción y
      * `playerId` quién cree el panel que está en él (si le cambiaron la
@@ -535,9 +542,21 @@ export const adminService = {
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó (del jugador de `player`), o null para «Club». */
         bizumPartnerId?: string | null;
         player: PaymentPlayer; playerId: string;
+        /** Cobrar aunque ese jugador ya tenga un cobro en una inscripción anulada del torneo (PAYMENT_IN_CANCELLED_REGISTRATION). */
+        confirmNewPayment?: boolean;
       },
     ) =>
       api.patch(`/admin/registrations/${registrationId}/payment`, data).then((r) => r.data),
+    /**
+     * Pasa el cobro que un jugador tiene en una inscripción anulada del mismo
+     * torneo (`fromRegistrationId`) al lado `player` de esta, sin tocar la
+     * caja: lo que se cobró el día X sigue en el día X.
+     */
+    transferPayment: (
+      registrationId: string,
+      data: { fromRegistrationId: string; player: PaymentPlayer; playerId: string },
+    ) =>
+      api.post(`/admin/registrations/${registrationId}/payment/transfer`, data).then((r) => r.data),
     /**
      * «Cobrar pareja»: marca el pago de los jugadores indicados y, si la
      * inscripción está pendiente, la confirma, todo en una llamada.
@@ -551,6 +570,8 @@ export const adminService = {
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó el pago del titular y el del compañero (null, «Club»). */
         bizumPartnerId?: string | null;
         partnerBizumPartnerId?: string | null;
+        /** Cobrar aunque algún jugador ya tenga un cobro en una inscripción anulada del torneo (PAYMENT_IN_CANCELLED_REGISTRATION). */
+        confirmNewPayment?: boolean;
       },
     ) =>
       api.post<{ registrationId: string; confirmed: boolean; status: RegistrationStatus }>(

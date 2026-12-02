@@ -16,13 +16,18 @@ interface Props {
   loading?:    boolean;
   /** Mantiene el botón de confirmar apagado (p. ej. hasta que se teclee la palabra de seguridad). */
   confirmDisabled?: boolean;
+  /**
+   * Un aviso que solo informa: sin botón de confirmar, `cancelLabel` (p. ej.
+   * «Entendido») es el único y cierra.
+   */
+  hideConfirm?: boolean;
   /** Contenido extra entre la descripción y los botones (p. ej. un campo de motivo). */
   children?:   React.ReactNode;
 }
 
 export function ConfirmModal({
   open, title, description, confirmLabel = "Confirmar", cancelLabel = "Cancelar",
-  danger = false, onClose, onConfirm, loading, confirmDisabled, children,
+  danger = false, onClose, onConfirm, loading, confirmDisabled, hideConfirm = false, children,
 }: Props) {
   const titleId = useId();
   const descriptionId = useId();
@@ -81,18 +86,25 @@ export function ConfirmModal({
         </div>
         {children}
         <div className="flex gap-3 pt-1">
-          <button onClick={onClose} className="flex-1 py-2 rounded-md border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors">
+          <button
+            onClick={onClose}
+            className={hideConfirm
+              ? "flex-1 py-2 rounded-md text-sm font-semibold bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A] transition-colors"
+              : "flex-1 py-2 rounded-md border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors"}
+          >
             {cancelLabel}
           </button>
-          <button
-            onClick={onConfirm}
-            disabled={loading || confirmDisabled}
-            className={`flex-1 py-2 rounded-md text-sm font-semibold disabled:opacity-60 transition-colors ${
-              danger ? "bg-destructive text-white hover:bg-destructive/80" : "bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A]"
-            }`}
-          >
-            {loading ? "..." : confirmLabel}
-          </button>
+          {!hideConfirm && (
+            <button
+              onClick={onConfirm}
+              disabled={loading || confirmDisabled}
+              className={`flex-1 py-2 rounded-md text-sm font-semibold disabled:opacity-60 transition-colors ${
+                danger ? "bg-destructive text-white hover:bg-destructive/80" : "bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A]"
+              }`}
+            >
+              {loading ? "..." : confirmLabel}
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -130,4 +130,44 @@ describe("Ficha del torneo — borrar y restaurar", { timeout: 30_000 }, () => {
     expect(confirmSpy).not.toHaveBeenCalled();
     confirmSpy.mockRestore();
   });
+  it("un torneo con cobros no se borra: el mensaje del back en un aviso que no se va solo, sin «¿Eliminarlo de todas formas?»", async () => {
+    const message = "Este torneo tiene 2 cobros (30,00 €). Si no se va a jugar, cancélalo: los cobros siguen en la caja. Si devolviste el dinero, quita antes esos cobros.";
+    remove.mockRejectedValueOnce(new ApiError(message, 409, "TOURNAMENT_HAS_PAYMENTS"));
+    const confirmSpy = vi.spyOn(window, "confirm");
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar torneo" }, WAIT));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar" }));
+
+    expect(await screen.findByText("No se puede eliminar", {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    // No se ofrece forzarlo ni se avisa con un toast de unos segundos
+    expect(screen.queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+    await waitFor(() => expect(screen.queryByText("No se puede eliminar")).not.toBeInTheDocument(), WAIT);
+    confirmSpy.mockRestore();
+  });
+
+  it("una categoría con cobros no se borra: mismo aviso, sin «Borrar todo»", async () => {
+    const message = "La categoría tiene 1 cobro (15,00 €): no se puede eliminar. Mueve sus parejas a otra categoría («Mover de categoría» se lleva sus cobros) o, si devolviste el dinero, quita antes esos cobros.";
+    removeCategory.mockRejectedValueOnce(new ApiError(message, 409, "CATEGORY_HAS_PAYMENTS"));
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Eliminar categoría" }, WAIT));
+    fireEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+
+    expect(await screen.findByText("No se puede eliminar", {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Borrar todo" })).not.toBeInTheDocument();
+    expect(screen.queryByText("La categoría tiene datos")).not.toBeInTheDocument();
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(removeCategory).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+    await waitFor(() => expect(screen.queryByText("No se puede eliminar")).not.toBeInTheDocument(), WAIT);
+  });
 });
