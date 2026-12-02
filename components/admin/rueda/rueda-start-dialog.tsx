@@ -15,6 +15,7 @@ import {
   playingPairIds,
   proposeFirstRound,
   ruedaWriteKey,
+  unusedCourtsNotice,
 } from "@/lib/utils/rueda-rounds";
 import type { RuedaRoundMatchInput, Tournament, RuedaView } from "@/types";
 
@@ -52,6 +53,8 @@ export function RuedaStartDialog({ tournament, view, onShowRegistrations, onClos
   const { format, roundsMode } = view.config;
   const courtIds = activeCourtIds(view);
   const pairIds = playingPairIds(view);
+  // Con pocas parejas sobran pistas: se quedan bloqueadas en el calendario sin usarse
+  const unusedCourts = unusedCourtsNotice(view);
 
   if (!view.start.canStart) {
     return (
@@ -100,6 +103,7 @@ export function RuedaStartDialog({ tournament, view, onShowRegistrations, onClos
         onClose={onClose}
         onConfirm={() => startMut.mutate(undefined)}
       >
+        {unusedCourts && <p className="text-xs text-yellow-400">{unusedCourts}</p>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </ConfirmModal>
     );
@@ -117,6 +121,7 @@ export function RuedaStartDialog({ tournament, view, onShowRegistrations, onClos
       confirmLabel="Empezar con esta ronda"
       saving={startMut.isPending}
       error={error}
+      notice={unusedCourts}
       onShuffle={auto ? () => proposeFirstRound(courtIds, pairIds) : undefined}
       onConfirm={(matches) => startMut.mutate(matches)}
       onClose={onClose}

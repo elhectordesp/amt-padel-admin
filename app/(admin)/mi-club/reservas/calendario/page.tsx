@@ -52,7 +52,7 @@ import {
   type DayPeriod,
 } from "@/lib/utils/booking-day-grid";
 import { activeParticipants, bookingCapacity } from "@/lib/utils/booking-participants";
-import { occupationHref, occupationKindInfo } from "@/lib/utils/court-occupation";
+import { occupationHref, occupationKindInfo, occupationText } from "@/lib/utils/court-occupation";
 import { OccupationLegendItems } from "@/components/admin/occupation-legend";
 import {
   addDaysToKey,
@@ -725,12 +725,12 @@ function WeekOccupationBlock({ occupation: o, timeZone }: { occupation: CourtOcc
     <>
       <div className="font-medium tabular-nums">{hours}</div>
       <div className="truncate opacity-80">
-        {info.label} · {o.label}
+        {occupationText(o)}
       </div>
     </>
   );
   const className = `block rounded px-2 py-1 text-xs ${info.className}`;
-  const title = `${info.label} · ${o.label} · ${hours}`;
+  const title = `${occupationText(o)} · ${hours}`;
   const href = occupationHref(o);
   return href ? (
     <Link href={href} className={`${className} transition-opacity hover:opacity-80`} title={title}>

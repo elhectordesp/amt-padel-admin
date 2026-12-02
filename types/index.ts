@@ -603,6 +603,7 @@ export interface AdminEnrollTeamPayload {
   player2Id?:   string;
   noPartner?:   boolean;
   status?:      "PENDING" | "CONFIRMED";
+  /** La API lo admite, pero el panel ya no lo manda: marca pagado sin método ni importe y no entra en la caja. Se cobra con `payPair`. */
   paid?:        boolean;
   forceEnroll?: boolean;
   /** No avisar a los jugadores (copias de inscripciones que ya existen en otro sistema). */

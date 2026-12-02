@@ -54,12 +54,16 @@ export const OCCUPATION_KINDS: OccupationKindInfo[] = [
   },
 ];
 
-/** Una rueda no es un tipo de bloqueo (no sale en el formulario): ocupa sus pistas mientras dura. */
+/**
+ * Una rueda no es un tipo de bloqueo (no sale en el formulario): ocupa sus pistas mientras dura.
+ * Lima: el ámbar es el de una reserva abierta, y los demás tonos (azul, violeta, verde, turquesa,
+ * rosa) ya los llevan las reservas y los otros tipos.
+ */
 const RUEDA_KIND: OccupationKindInfo<"RUEDA"> = {
   value: "RUEDA",
   label: "Rueda",
-  className: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
-  swatch: "border-amber-500/50 bg-amber-500/20",
+  className: "bg-lime-500/20 text-lime-700 dark:text-lime-300",
+  swatch: "border-lime-500/50 bg-lime-500/20",
 };
 
 /** La leyenda del calendario: los tipos de bloqueo y, tras las ligas, las ruedas. */
@@ -72,6 +76,16 @@ const BY_KIND = new Map(OCCUPATION_LEGEND.map((k) => [k.value, k]));
 /** Un bloqueo sin tipo (de antes de que existiera) es «Otro». */
 export function occupationKindInfo(kind: CourtOccupationKind | null | undefined): OccupationKindInfo<CourtOccupationKind> {
   return BY_KIND.get(kind ?? "OTHER") ?? BY_KIND.get("OTHER")!;
+}
+
+/**
+ * El texto de una ocupación en el calendario: «Tipo · motivo». El motivo de una rueda
+ * llega con la fase, que repite el tipo: «Nombre · Rueda» mientras ocupa su franja y
+ * «Nombre · Ronda de rueda» en cada partido jugado de una terminada. Sale solo «Rueda · Nombre».
+ */
+export function occupationText(o: Pick<CourtOccupation, "kind" | "label">): string {
+  const reason = o.kind === "RUEDA" ? o.label.replace(/ · (Rueda|Ronda de rueda)$/, "") : o.label;
+  return `${occupationKindInfo(o.kind).label} · ${reason}`;
 }
 
 /** A dónde lleva en el calendario: un partido o una rueda, a su ficha; un bloqueo, a ningún sitio. */

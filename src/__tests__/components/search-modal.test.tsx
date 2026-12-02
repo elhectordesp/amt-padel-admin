@@ -122,7 +122,8 @@ describe('SearchModal', () => {
     render(<SearchModal />);
     fireEvent.change(screen.getByPlaceholderText(/buscar torneos/i), { target: { value: 'invierno' } });
     expect(screen.getByText('Liga de invierno')).toBeInTheDocument();
-    expect(screen.getByText(/^Liga · /)).toBeInTheDocument();
+    // Una liga sigue con su rango de fechas
+    expect(screen.getByText('Liga · 1 dic 2026 – 1 mar 2027 · Club A')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Liga de invierno'));
     expect(mockPush).toHaveBeenCalledWith('/ligas/l-1');
   });
@@ -132,7 +133,8 @@ describe('SearchModal', () => {
     render(<SearchModal />);
     fireEvent.change(screen.getByPlaceholderText(/buscar torneos/i), { target: { value: 'pozo' } });
     expect(screen.getByText('Pozo de los viernes')).toBeInTheDocument();
-    expect(screen.getByText(/^Rueda · /)).toBeInTheDocument();
+    // Una rueda es de un solo día: «4 dic 2026», no el rango «4 dic – 4 dic 2026»
+    expect(screen.getByText('Rueda · 4 dic 2026 · Club A')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Pozo de los viernes'));
     expect(mockPush).toHaveBeenCalledWith('/ruedas/r-1');
   });

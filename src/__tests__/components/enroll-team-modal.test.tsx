@@ -14,11 +14,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@/lib/services/admin", () => ({
   adminService: {
     players:       { list: vi.fn(), create: vi.fn() },
-    registrations: { enroll: vi.fn() },
+    registrations: { enroll: vi.fn(), list: vi.fn() },
   },
   invalidateRegistrations: vi.fn(),
+  registrationsQK: { list: (id: string) => ["registrations", id] },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+// El cobro de siempre tiene sus propios tests: aquí solo importa qué inscripción y cómo se abre
+vi.mock("@/components/admin/pay-pair-modal", () => ({
+  default: ({ registration, tournamentId, clubId, perPlayer, onClose }: any) => (
+    <div>
+      <p>modal-cobro {registration.id} {tournamentId} {clubId} {perPlayer ? "por-jugador" : "por-pareja"}</p>
+      <button onClick={onClose}>cerrar-cobro</button>
+    </div>
+  ),
+}));
 
 import { EnrollTeamModal } from "../../../components/admin/enroll-team-modal";
 import { adminService } from "@/lib/services/admin";
@@ -44,12 +54,12 @@ const pickCategory = (id: string) => fireEvent.change(screen.getAllByRole("combo
 const slot = (label: string) => within(screen.getByText(label).parentElement!);
 const SEARCH = "Buscar por nombre o email…";
 
-function renderModal() {
+function renderModal(tournament: any = TOURNAMENT) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={qc}>
-      <EnrollTeamModal tournament={TOURNAMENT} onClose={onClose} />
+      <EnrollTeamModal tournament={tournament} onClose={onClose} />
     </QueryClientProvider>,
   );
   return { onClose };
@@ -252,9 +262,10 @@ describe("EnrollTeamModal — alta confirmada en un torneo que exige el pago (B4
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
     expect(adminService.registrations.enroll).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(adminService.registrations.enroll).mock.calls[0][1]).toMatchObject({
-      status: "CONFIRMED", paid: false, forceEnroll: undefined,
-    });
+    const payload = vi.mocked(adminService.registrations.enroll).mock.calls[0][1];
+    expect(payload).toMatchObject({ status: "CONFIRMED", forceEnroll: undefined });
+    // El panel ya no marca pagado al inscribir: se cobra con el cobro de siempre
+    expect(payload).not.toHaveProperty("paid");
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -270,5 +281,306 @@ describe("EnrollTeamModal — alta confirmada en un torneo que exige el pago (B4
     fireEvent.click(screen.getByRole("button", { name: /Inscribir pareja/ }));
     await waitFor(() => expect(adminService.registrations.enroll).toHaveBeenCalled());
     expect(vi.mocked(adminService.registrations.enroll).mock.calls[0][1]).toMatchObject({ skipPlayerNotices: true });
+  });
+});
+
+describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const registrationsList = vi.mocked(adminService.registrations.list);
+  const CLUB_TOURNAMENT = { ...TOURNAMENT, club: { id: "club-1" } };
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+  // Lo que pinta la lista de inscritos: la inscripción nueva con sus jugadores y su precio
+  const LISTED = [{ id: "r-old" }, { id: "r-new", user: { name: "Carla Gil" }, category: { price: 20 } }] as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    registrationsList.mockReset();
+    list.mockImplementation(async () => ({ data: [CARLA] }) as any);
+  });
+
+  /** Elige a Carla y la inscribe sola (sin pareja). */
+  async function enrollCarla({ collect = false }: { collect?: boolean } = {}) {
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    if (collect) fireEvent.click(screen.getByRole("checkbox", { name: "Cobrar al inscribir" }));
+    // «Inscribir pareja» en torneos y ligas; «Inscribir» en una rueda
+    fireEvent.click(screen.getByRole("button", { name: /^Inscribir( pareja)?$/ }));
+  }
+
+  it("«Pago recibido» ya no existe: viene «Cobrar al inscribir», desmarcada", () => {
+    renderModal();
+    expect(screen.queryByText(/Pago recibido/)).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Cobrar al inscribir" })).not.toBeChecked();
+  });
+
+  it("sin marcarla, inscribe sin mandar `paid`, no abre ningún cobro y cierra", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(enroll.mock.calls[0][1]).not.toHaveProperty("paid");
+    expect(registrationsList).not.toHaveBeenCalled();
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("marcada, inscribe sin mandar `paid` y abre el cobro de la inscripción recién creada, sin cerrar", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockResolvedValue(LISTED);
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla({ collect: true });
+
+    // El cobro del torneo, por pareja, sobre la inscripción que se acaba de crear (no sobre otra de la lista)
+    expect(await screen.findByText("modal-cobro r-new t1 club-1 por-pareja")).toBeInTheDocument();
+    expect(enroll.mock.calls[0][1]).not.toHaveProperty("paid");
+    expect(onClose).not.toHaveBeenCalled();
+    // El alta ya no se ve: queda solo el cobro
+    expect(screen.queryByRole("button", { name: /Inscribir pareja/ })).toBeNull();
+
+    // Cerrar el cobro (cobrando o no) cierra también el alta: la inscripción ya está hecha
+    fireEvent.click(screen.getByRole("button", { name: "cerrar-cobro" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("en una rueda, el cobro es por jugador", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockResolvedValue(LISTED);
+    renderModal({ ...CLUB_TOURNAMENT, kind: "RUEDA" });
+    await enrollCarla({ collect: true });
+
+    expect(await screen.findByText("modal-cobro r-new t1 club-1 por-jugador")).toBeInTheDocument();
+  });
+
+  it("en la lista de espera no se abre el cobro (no sumaría en «Cobrado»): el aviso dice que se cobra al tener plaza y se cierra", async () => {
+    enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
+    registrationsList.mockResolvedValue(LISTED);
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      "La categoría está llena o tiene cola: la pareja va a la lista de espera. Se cobrará cuando tenga plaza.",
+      expect.anything(),
+    );
+    expect(registrationsList).not.toHaveBeenCalled();
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("en la lista de espera de una rueda con el cobro marcado, igual: sin cobro y con el aviso de la rueda", async () => {
+    enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
+    const { onClose } = renderModal({ ...CLUB_TOURNAMENT, kind: "RUEDA" });
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      "La rueda está llena o tiene cola: el suelto va a la lista de espera. Se cobrará cuando tenga plaza.",
+      expect.anything(),
+    );
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("si la inscripción nueva no sale en la lista, lo avisa y cierra, sin dejar un cobro sobre otra", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockResolvedValue([{ id: "r-old" }] as any);
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith("No se pudo abrir el cobro: cóbrala desde la lista de inscritos.");
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("si la lista no se puede pedir, igual: la inscripción ya está hecha, se avisa y se cierra", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockRejectedValue(new Error("sin red"));
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith("No se pudo abrir el cobro: cóbrala desde la lista de inscritos.");
+  });
+
+  it("si el alta falla, no se abre ningún cobro y el alta sigue abierta", async () => {
+    enroll.mockRejectedValue(new ApiError("Carla Gil ya está inscrita en esta categoría", 409, "ALREADY_REGISTERED"));
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Carla Gil ya está inscrita en esta categoría"));
+    expect(registrationsList).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("un torneo que exige el pago no deja confirmar antes de cobrar: con el cobro marcado, inscribe pendiente y el cobro la confirma", async () => {
+    enroll
+      .mockRejectedValueOnce(new ApiError("El torneo exige el pago para confirmar. Falta por pagar: Carla Gil.", 400, "PAYMENT_REQUIRED_TO_CONFIRM"))
+      .mockResolvedValueOnce(ENROLLED);
+    registrationsList.mockResolvedValue(LISTED);
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmada" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cobrar al inscribir" }));
+    fireEvent.click(screen.getByRole("button", { name: /Inscribir pareja/ }));
+
+    expect(await screen.findByText(/modal-cobro r-new/)).toBeInTheDocument();
+    expect(enroll).toHaveBeenCalledTimes(2);
+    expect(enroll.mock.calls[0][1]).toMatchObject({ status: "CONFIRMED" });
+    expect(enroll.mock.calls[1][1]).toMatchObject({ status: "PENDING" });
+    expect(toast.error).not.toHaveBeenCalled();
+    // El aviso no dice «inscrita» a secas: entró pendiente y lo sigue si se cierra el cobro sin cobrar
+    expect(toast.success).toHaveBeenCalledWith(
+      "Pareja inscrita correctamente. Queda pendiente hasta cobrar: si se cierra el cobro sin cobrar, sigue pendiente.",
+      expect.anything(),
+    );
+  });
+
+  it("sin reintento (pendiente de entrada, o confirmada sin que el torneo exija el pago), el aviso es el de siempre", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockResolvedValue(LISTED);
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmada" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cobrar al inscribir" }));
+    fireEvent.click(screen.getByRole("button", { name: /Inscribir pareja/ }));
+
+    expect(await screen.findByText(/modal-cobro r-new/)).toBeInTheDocument();
+    expect(enroll).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", expect.anything());
+  });
+});
+
+describe("EnrollTeamModal — en una rueda", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const RUEDA: any = { id: "r1", name: "Pozo del viernes", kind: "RUEDA", status: "OPEN", categories: [category("c-g", "G")] };
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    list.mockImplementation(async () => ({ data: [LUIS, CARLA] }) as any);
+  });
+
+  /** Elige a Luis (jugador 1) y, si hay pareja, a Carla (jugador 2). */
+  async function pickPlayers({ pair }: { pair: boolean }) {
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Luis Mora/ }));
+    if (pair) {
+      fireEvent.change(searchBoxes()[1], { target: { value: "Car" } });
+      fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    } else {
+      fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    }
+  }
+
+  it("el título y el botón dicen «Inscribir»; un torneo sigue diciendo «Inscribir pareja»", () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}><EnrollTeamModal tournament={RUEDA} onClose={vi.fn()} /></QueryClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Inscribir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inscribir" })).toBeInTheDocument();
+    expect(screen.queryByText("Inscribir pareja")).toBeNull();
+    unmount();
+
+    renderModal();
+    expect(screen.getByRole("heading", { name: "Inscribir pareja" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Inscribir pareja" })).toBeInTheDocument();
+  });
+
+  it("una rueda sin abrir avisa de «La rueda» y con el estado de una rueda; un torneo, de «El torneo»", () => {
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}><EnrollTeamModal tournament={{ ...RUEDA, status: "DRAFT" }} onClose={vi.fn()} /></QueryClientProvider>,
+    );
+    expect(screen.getByText(/^La rueda está/)).toHaveTextContent("La rueda está «Borrador». La inscripción se creará igualmente.");
+    unmount();
+
+    renderModal({ ...TOURNAMENT, status: "DRAFT" });
+    expect(screen.getByText(/^El torneo está/)).toHaveTextContent("El torneo está «Borrador». La inscripción se creará igualmente.");
+  });
+
+  it("el aviso de éxito de una pareja dice que es de la rueda", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(RUEDA);
+    await pickPlayers({ pair: true });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita en la rueda.", expect.anything());
+  });
+
+  it("el de un suelto dice que se juntará con otro, no «Pareja inscrita»", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(RUEDA);
+    await pickPlayers({ pair: false });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Suelto inscrito en la rueda: se juntará con otro antes de empezar.", expect.anything());
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin plaza, el suelto y la pareja van a la lista de espera de la rueda, no de la categoría", async () => {
+    enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
+    renderModal(RUEDA);
+    await pickPlayers({ pair: false });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir" }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(
+      "La rueda está llena o tiene cola: el suelto va a la lista de espera.", expect.anything(),
+    ));
+  });
+
+  it("un torneo conserva sus avisos de siempre", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal();
+    pickCategory("c-g");
+    await pickPlayers({ pair: true });
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", expect.anything());
+  });
+});
+
+describe("EnrollTeamModal — con una sola categoría", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    list.mockImplementation(async () => ({ data: [CARLA] }) as any);
+  });
+
+  it.each([
+    ["una rueda", { id: "r1", name: "Pozo", kind: "RUEDA", status: "OPEN", categories: [category("c-g", "G")] }],
+    ["un torneo", { id: "t9", name: "Open", kind: "TOURNAMENT", status: "OPEN", categories: [category("c-f", "F")] }],
+  ])("%s: no se pide elegirla y se inscribe en esa", async (_name, tournament) => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(tournament);
+
+    expect(screen.queryByText("Categoría")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    // Las plazas de esa categoría se siguen viendo
+    expect(screen.getByText("Plazas ocupadas: 0 / 8")).toBeInTheDocument();
+
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Inscribir( pareja)?$/ }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(enroll.mock.calls[0][1]).toMatchObject({ categoryId: tournament.categories[0].id, player1Id: "u-carla", noPartner: true });
+  });
+
+  it("con varias, sí: el selector sigue ahí", () => {
+    renderModal();
+    expect(screen.getByText("Categoría")).toBeInTheDocument();
+    expect(screen.getAllByRole("combobox").length).toBeGreaterThan(0);
   });
 });

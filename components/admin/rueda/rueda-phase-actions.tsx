@@ -5,10 +5,13 @@ import { useMutation } from "@tanstack/react-query";
 import { Flag, Play, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { RuedaFranjaClashesDialog } from "@/components/admin/rueda/rueda-franja-clashes";
 import { RuedaStartDialog } from "@/components/admin/rueda/rueda-start-dialog";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService } from "@/lib/services/admin";
-import { matchesWithoutResult, ruedaWriteKey } from "@/lib/utils/rueda-rounds";
+import { franjaClashesOf, type FranjaClashes } from "@/lib/utils/rueda-franja-clashes";
+import { finishRuedaMessage, matchesWithoutResult, ruedaWriteKey } from "@/lib/utils/rueda-rounds";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { RuedaView, Tournament } from "@/types";
 
 interface Props {
@@ -22,8 +25,6 @@ interface Props {
 
 type Dialog = "start" | "finish" | "reopen";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * Las acciones de la rueda que dependen de su fase, para la cabecera:
  * «Empezar» antes de empezar (con las inscripciones abiertas o cerradas),
@@ -34,6 +35,8 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
   const id = tournament.id;
   const sync = useRuedaSync(id);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  // Al reabrir, lo que ya ocupa sus pistas (el 409 lo lista): en un diálogo que no se va solo
+  const [clashes, setClashes] = useState<{ message: string; list: FranjaClashes } | null>(null);
 
   const finishMut = useMutation({
     mutationKey: ruedaWriteKey(id),
@@ -61,7 +64,9 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
     onError: (err: Error) => {
       sync.failed(err);
       setDialog(null);
-      toast.error(err.message || "No se pudo reabrir la rueda");
+      const list = franjaClashesOf(err);
+      if (list) setClashes({ message: err.message, list });
+      else toast.error(err.message || "No se pudo reabrir la rueda");
     },
   });
 
@@ -72,7 +77,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
   const canReopen = view.phase === "FINISHED" && status !== "CANCELLED";
   const unplayed  = matchesWithoutResult(view);
 
-  const button = "inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-semibold transition-colors";
+  const button = "inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-2 rounded-md text-sm font-semibold transition-colors";
   return (
     <>
       {canStart && (
@@ -102,9 +107,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
       <ConfirmModal
         open={dialog === "finish"}
         title="Terminar la rueda"
-        description={unplayed > 0
-          ? `Hay ${plural(unplayed, "partido sin resultado", "partidos sin resultado")}: al terminar se cancelan y dejan de ocupar la pista. Podrás reabrir la rueda para corregirla.`
-          : "Todos los partidos tienen resultado. Podrás reabrir la rueda para corregirla."}
+        description={finishRuedaMessage(unplayed)}
         confirmLabel="Terminar"
         loading={finishMut.isPending}
         onClose={() => setDialog(null)}
@@ -119,6 +122,15 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
         onClose={() => setDialog(null)}
         onConfirm={() => reopenMut.mutate()}
       />
+      {clashes && (
+        <RuedaFranjaClashesDialog
+          message={clashes.message}
+          clashes={clashes.list}
+          courtNames={new Map(view.courts.map((c) => [c.courtId, c.name]))}
+          timeZone={tournamentTimeZone(tournament)}
+          onClose={() => setClashes(null)}
+        />
+      )}
     </>
   );
 }

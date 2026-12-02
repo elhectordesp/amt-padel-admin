@@ -6,7 +6,7 @@
  */
 
 import { compareWaitlist } from "@/lib/utils/registration-pairs";
-import type { AdminRegistration, Gender } from "@/types";
+import type { AdminRegistration, Gender, RuedaView } from "@/types";
 
 /** Si la inscripción ocupa plaza: pendiente o confirmada (la espera y la cancelada, no). */
 export function isLiveRegistration(reg: Pick<AdminRegistration, "status">): boolean {
@@ -26,6 +26,29 @@ export function soloRegistrations(regs: readonly AdminRegistration[]): AdminRegi
 /** La lista de espera, en el orden en que sube (el mismo que usa el back). */
 export function waitlistRegistrations(regs: readonly AdminRegistration[]): AdminRegistration[] {
   return regs.filter((r) => r.status === "WAITLIST").sort(compareWaitlist);
+}
+
+// ── Juntar ───────────────────────────────────────────────────────────────────
+
+/**
+ * Cuántas de las parejas recién juntadas han quedado pendientes. El back
+ * confirma la pareja solo si lo estaban los dos (y, si la rueda exige el pago
+ * para confirmar, si ya pagaron): se lee de la vista que devuelve «juntar», no
+ * se adivina. De cada pareja sobrevive una de sus dos inscripciones.
+ */
+export function pendingJoined(view: Pick<RuedaView, "pairs">, joined: readonly (readonly [string, string])[]): number {
+  return joined.filter(([a, b]) =>
+    view.pairs.some((p) => !p.solo && p.status === "PENDING" && (p.registrationId === a || p.registrationId === b)),
+  ).length;
+}
+
+/** El aviso de «juntar»: lo que se formó y, si alguna pareja quedó pendiente, por qué. */
+export function joinedMessage(total: number, pending: number): string {
+  const formed = total === 1 ? "Pareja formada" : `${total} parejas formadas`;
+  if (pending === 0) return formed;
+  const why = "Una pareja se confirma sola solo si los dos estaban confirmados (y pagados, si la rueda exige el pago).";
+  if (pending === total) return `${formed}, pero ${total === 1 ? "queda pendiente" : "quedan pendientes"}. ${why}`;
+  return `${formed}; ${pending} ${pending === 1 ? "queda pendiente" : "quedan pendientes"}. ${why}`;
 }
 
 // ── Emparejar al azar ────────────────────────────────────────────────────────

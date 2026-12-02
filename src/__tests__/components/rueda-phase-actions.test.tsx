@@ -285,6 +285,47 @@ describe("RuedaPhaseActions — Empezar", () => {
   });
 });
 
+describe("RuedaPhaseActions — Empezar con pistas que no se usarán", () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.restoreAllMocks());
+
+  // 3 parejas: caben 1 partido, así que la Lateral (la segunda de las 2 activas) no se usa
+  const THREE = PAIRS.slice(0, 3);
+  const NOTICE = "Con 3 parejas solo se usa 1 pista: Lateral queda bloqueada en el calendario toda la rueda sin jugarse en ella. Si no la quieres, quítala en «Pistas» antes de empezar.";
+
+  it("la americana automática avisa de qué pista queda bloqueada sin usarse y de que se quita en «Pistas»", () => {
+    renderActions(view({ config: { ...view().config, format: "AMERICANA" }, pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Empezar" })).toBeEnabled();
+  });
+
+  it("el pozo automático, también", () => {
+    renderActions(view({ pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Empezar con esta ronda" })).toBeInTheDocument();
+  });
+
+  it("con las rondas a mano, también", () => {
+    renderActions(view({ config: { ...view().config, roundsMode: "MANUAL" }, pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().getByText(NOTICE)).toBeInTheDocument();
+  });
+
+  it("si se usan todas las pistas, no avisa de nada", () => {
+    renderActions(view());
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().queryByText(/bloqueada/)).toBeNull();
+  });
+
+  it("las dadas de baja no cuentan: no salen como bloqueadas aunque no se usen", () => {
+    renderActions(view({ pairs: THREE }));
+    fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+    expect(dialog().queryByText(/Vieja/)).toBeNull();
+  });
+});
+
 describe("RuedaPhaseActions — Terminar y Reabrir", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -296,7 +337,7 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     expect(finish).not.toHaveBeenCalled();
     const d = dialog();
     expect(d.getByRole("heading", { name: "Terminar la rueda" })).toBeInTheDocument();
-    expect(d.getByText(/Hay 2 partidos sin resultado: al terminar se cancelan/)).toBeInTheDocument();
+    expect(d.getByText(/Hay 2 partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas/)).toBeInTheDocument();
     fireEvent.click(d.getByRole("button", { name: "Terminar" }));
 
     await waitFor(() => expect(finish).toHaveBeenCalledWith("t1"));
@@ -305,12 +346,12 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(finished);
   });
 
-  it("con un solo partido sin jugar, lo dice en singular, y «Cancelar» no termina nada", () => {
+  it("con un solo partido sin jugar, lo dice en singular («se cancela»), y «Cancelar» no termina nada", () => {
     const one = withRoundsInPlay();
     one.rounds[0].matches[1] = match("m2", "c2", "rc", "rd", [6, 1]);
     renderActions(one, TOURNAMENT({ status: "ONGOING" }));
     fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
-    expect(dialog().getByText(/Hay 1 partido sin resultado: al terminar se cancelan/)).toBeInTheDocument();
+    expect(dialog().getByText(/Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista\./)).toBeInTheDocument();
     fireEvent.click(dialog().getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(finish).not.toHaveBeenCalled();
@@ -322,6 +363,13 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     renderActions(played, TOURNAMENT({ status: "ONGOING" }));
     fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
     expect(dialog().getByText(/Todos los partidos tienen resultado/)).toBeInTheDocument();
+  });
+
+  it("avisa de que terminar libera las pistas que quedan sin jugar y que, si alguien las reserva, habrá que liberarlas antes de reabrir", () => {
+    renderActions(withRoundsInPlay(), TOURNAMENT({ status: "ONGOING" }));
+    fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
+    expect(dialog().getByText(/al terminar se liberan las pistas que queden sin jugar y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir/)).toBeInTheDocument();
+    expect(dialog().getByText(/Podrás reabrir la rueda para corregirla/)).toBeInTheDocument();
   });
 
   it("si el back lo rechaza, el mensaje sale como aviso y el diálogo se cierra", async () => {
@@ -347,6 +395,51 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(toast.success).toHaveBeenCalledWith("Rueda reabierta");
     expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(reopened);
+  });
+
+  describe("reabrir con las pistas ocupadas (409 COURT_BLOCK_HAS_CONFLICTS)", () => {
+    const MESSAGE = "En el horario de la rueda hay pistas ya ocupadas (1 reserva). Reabrir no anula nada: libera esas pistas para poder reabrir la rueda";
+    // Terminada, la rueda soltó sus pistas y alguien reservó la Lateral: 17:30 UTC son las 18:30 en Madrid
+    const DETAILS = {
+      bookings: [{ id: "b1", shortCode: "AB12", courtId: "c2", startsAt: "2026-12-04T17:30:00.000Z", endsAt: "2026-12-04T19:00:00.000Z" }],
+      blocks: [], matches: [],
+    };
+    const reopenRejected = async () => {
+      reopen.mockRejectedValue(new ApiError(MESSAGE, 409, "COURT_BLOCK_HAS_CONFLICTS", DETAILS));
+      renderActions(withRoundsInPlay({ phase: "FINISHED" }), TOURNAMENT({ status: "FINISHED" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+      fireEvent.click(dialog().getByRole("button", { name: "Reabrir" }));
+    };
+
+    it("enseña la reserva que estorba (código, pista, hora y enlace al día) en un diálogo, no en un aviso", async () => {
+      await reopenRejected();
+
+      const d = within(await screen.findByRole("dialog", { name: "Las pistas ya están ocupadas" }));
+      expect(d.getByRole("alert")).toHaveTextContent(MESSAGE);
+      const [item] = d.getAllByRole("listitem");
+      expect(item).toHaveTextContent("Reserva AB12");
+      expect(item).toHaveTextContent(/Lateral · .*4 dic.* · 18:30–20:00/);
+      expect(within(item).getByRole("link")).toHaveAttribute("href", "/mi-club/reservas/calendario?fecha=2026-12-04");
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("se queda abierto hasta cerrarlo, y la rueda sigue terminada", async () => {
+      await reopenRejected();
+      const shown = await screen.findByRole("dialog", { name: "Las pistas ya están ocupadas" });
+      fireEvent.click(within(shown).getAllByRole("button", { name: "Cerrar" })[1]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(reopen).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("button", { name: "Reabrir" })).toBeInTheDocument();
+    });
+
+    it("un 409 que no es de pistas sigue siendo un aviso, sin diálogo", async () => {
+      reopen.mockRejectedValue(new ApiError("La rueda no está terminada", 409, "RUEDA_NOT_FINISHED"));
+      renderActions(withRoundsInPlay({ phase: "FINISHED" }), TOURNAMENT({ status: "FINISHED" }));
+      fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+      fireEvent.click(dialog().getByRole("button", { name: "Reabrir" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La rueda no está terminada"));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 
   it("al cambiar de fase, el torneo (su estado) y el listado se vuelven a pedir", async () => {

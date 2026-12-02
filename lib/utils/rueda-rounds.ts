@@ -47,6 +47,25 @@ export function courtsUsedAtStart(courts: number, pairs: number): number {
   return Math.min(courts, Math.floor(pairs / 2));
 }
 
+/**
+ * El aviso de las pistas que no se usarán al empezar: con las parejas que hay
+ * solo se usan `min(pistas, parejas / 2)` (las primeras del orden) y las demás
+ * se quedan bloqueadas en el calendario toda la rueda, sin que se juegue en
+ * ellas (las inscripciones ya no cambian al empezar). Null si se usan todas.
+ */
+export function unusedCourtsNotice(view: Pick<RuedaView, "courts" | "pairs">): string | null {
+  const active = view.courts.filter((c) => c.active);
+  const pairs = playingPairIds(view).length;
+  const used = courtsUsedAtStart(active.length, pairs);
+  const unused = active.slice(used);
+  if (unused.length === 0) return null;
+  const names = unused.map((c) => c.name).join(", ");
+  const only = unused.length === 1;
+  return `Con ${pairs} parejas solo se ${used === 1 ? "usa 1 pista" : `usan ${used} pistas`}: `
+    + `${names} ${only ? "queda bloqueada" : "quedan bloqueadas"} en el calendario toda la rueda sin jugarse en ${only ? "ella" : "ellas"}. `
+    + `Si no ${only ? "la quieres, quítala" : "las quieres, quítalas"} en «Pistas» antes de empezar.`;
+}
+
 // ── Marcador (B3.3) ──────────────────────────────────────────────────────────
 
 /** Juegos máximos de un partido por tiempo: el punto de oro cuenta como un juego más. */
@@ -175,6 +194,22 @@ export function rebuildsNextRound(view: RuedaView, round: number): boolean {
 /** Los partidos de la rueda que aún no tienen resultado: los que terminar cancela. */
 export function matchesWithoutResult(view: Pick<RuedaView, "rounds">): number {
   return view.rounds.reduce((n, r) => n + r.matches.filter((m) => !matchHasResult(m)).length, 0);
+}
+
+/**
+ * Lo que dice el diálogo de terminar la rueda: qué pasa con los `unplayed`
+ * partidos sin resultado (concuerda en singular y plural), que se puede reabrir
+ * y que las pistas que queden sin jugar se liberan: pueden reservarse y, si
+ * alguien lo hace, habrá que liberarlas antes de reabrir.
+ */
+export function finishRuedaMessage(unplayed: number): string {
+  const matches = unplayed === 1
+    ? "Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista."
+    : unplayed > 1
+      ? `Hay ${unplayed} partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas.`
+      : "Todos los partidos tienen resultado.";
+  return `${matches} Podrás reabrir la rueda para corregirla, pero al terminar se liberan las pistas que queden sin jugar `
+    + "y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir.";
 }
 
 /**

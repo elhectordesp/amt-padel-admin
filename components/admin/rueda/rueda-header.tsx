@@ -7,7 +7,7 @@ import { Ban, Copy, Globe, Loader2, MapPin, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
-import { TOURNAMENT_STATUS_COLOR, TOURNAMENT_STATUS_LABEL } from "@/lib/constants";
+import { TOURNAMENT_STATUS_COLOR, tournamentStatusLabel } from "@/lib/constants";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { formatPlayerPrice } from "@/lib/utils/rueda";
 import { ruedaRulesSummary, ruedaWhenText } from "@/lib/utils/rueda-ficha";
@@ -127,7 +127,7 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
               RUEDA
             </span>
             <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${TOURNAMENT_STATUS_COLOR[tournament.status]}`}>
-              {TOURNAMENT_STATUS_LABEL[tournament.status]}
+              {tournamentStatusLabel(tournament.status, "RUEDA")}
             </span>
           </div>
           <div className="flex items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-muted-foreground flex-wrap">
@@ -140,13 +140,14 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
           <p className="text-xs text-muted-foreground">{ruedaRulesSummary(view.config)}</p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+        {/* En el móvil, las cuatro acciones caben en una fila (`Cancelar rueda` se queda en `Cancelar`): sin ella, la última baja sola a otra línea */}
+        <div className="flex items-center gap-2 max-sm:gap-1.5 flex-wrap sm:flex-nowrap shrink-0">
           {actions}
           {canEdit && tournament.status === "DRAFT" && (
             <button
               onClick={() => setConfirm("publish")}
               disabled={publishMut.isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#D4AF37] hover:bg-[#C49F2A] disabled:opacity-60 text-[#0C0C0C] text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-2 rounded-md bg-[#D4AF37] hover:bg-[#C49F2A] disabled:opacity-60 text-[#0C0C0C] text-sm font-semibold transition-colors"
             >
               {publishMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
               Publicar
@@ -156,10 +157,11 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
             <button
               onClick={() => setConfirm("cancel")}
               disabled={cancelMut.isPending}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 disabled:opacity-60 transition-colors"
+              aria-label="Cancelar rueda"
+              className="inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-2 rounded-md border border-border text-sm font-medium text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 disabled:opacity-60 transition-colors"
             >
               {cancelMut.isPending ? <Loader2 size={14} className="animate-spin" /> : <Ban size={14} />}
-              Cancelar rueda
+              Cancelar<span className="max-sm:hidden"> rueda</span>
             </button>
           )}
           {canEdit && (

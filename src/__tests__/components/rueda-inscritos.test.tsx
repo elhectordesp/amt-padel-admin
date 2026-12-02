@@ -98,7 +98,7 @@ describe("RuedaInscritos", () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe("el reparto", () => {
-    it("parejas, sueltos y lista de espera, cada uno en su sitio; las canceladas no salen", () => {
+    it("parejas, sueltos y lista de espera, cada uno en su sitio; las canceladas sin cobro no salen", () => {
       renderInscritos();
       expect(section(/^Parejas/).getByText("Ana López")).toBeInTheDocument();
       expect(section(/^Parejas/).getByText("Bea Ruiz")).toBeInTheDocument();
@@ -122,9 +122,72 @@ describe("RuedaInscritos", () => {
     });
   });
 
+  describe("las anuladas con cobro", () => {
+    // Ines y Hugo: él pagó 7,50 € por Bizum y ella quedó marcada sin importe (su mitad: 7,50 €)
+    const CANCELLED_PAID = reg("x2", "Hugo Ríos", {
+      status: "CANCELLED", paid: true, paymentMethod: "BIZUM", paidAmountCents: 750,
+      partnerId: "u-ines", partner: { name: "Inés Cano" }, partnerPayment: { paid: true },
+    });
+
+    it("salen en su sección, con quién pagó, cuánto y cómo; las anuladas sin cobro siguen sin salir", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      const anuladas = section(/^Anuladas con cobro \(1\)/);
+      const row = anuladas.getByText("Hugo Ríos", { selector: "p" }).closest("tr")!;
+      expect(within(row).getByText("Inés Cano", { selector: "p" })).toBeInTheDocument();
+      const lines = within(row).getAllByRole("listitem").map((li) => li.textContent);
+      expect(lines).toEqual([
+        "Hugo Ríos · 7,50 € · Bizum",
+        "Inés Cano · 7,50 € (importe sin anotar) · Sin método",
+      ]);
+      // La anulada sin cobro (Gema Vidal) sigue fuera
+      expect(screen.queryByText("Gema Vidal")).toBeNull();
+      // No cuenta como pareja ni ocupa plaza en el recuento
+      expect(screen.getByText(/1 pareja · 3 sueltos/)).toBeInTheDocument();
+    });
+
+    it("dice que la rueda no devuelve nada sola", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      expect(screen.getByText(/La rueda no devuelve nada sola/)).toBeInTheDocument();
+    });
+
+    it("«Cobrado» las cuenta; lo pendiente y el total no cambian", () => {
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      const totals = screen.getByRole("group", { name: "Cobros de la rueda" });
+      expect(totals).toHaveTextContent("Cobrado 15,00 € (con 15,00 € de anuladas)");
+      expect(totals).toHaveTextContent("Pendiente 37,50 €");
+      expect(totals).toHaveTextContent("Total 37,50 €");
+    });
+
+    it("sin ninguna anulada con cobro no hay sección y «Cobrado» no dice nada de anuladas", () => {
+      renderInscritos();
+      expect(screen.queryByRole("heading", { name: /Anuladas con cobro/ })).toBeNull();
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).not.toHaveTextContent(/anuladas/);
+    });
+
+    it("en una rueda cancelada van antes que las parejas y los sueltos (vacíos); en una abierta, al final", () => {
+      const precedes = (a: RegExp, b: RegExp) =>
+        !!(screen.getByRole("heading", { name: a }).compareDocumentPosition(screen.getByRole("heading", { name: b }))
+          & Node.DOCUMENT_POSITION_FOLLOWING);
+      const { unmount } = renderInscritos({ tournament: { ...TOURNAMENT, status: "CANCELLED" }, registrations: [CANCELLED_PAID] });
+      expect(precedes(/^Anuladas con cobro/, /^Parejas/)).toBe(true);
+      expect(precedes(/^Anuladas con cobro/, /^Sueltos/)).toBe(true);
+      unmount();
+
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      expect(precedes(/^Parejas/, /^Anuladas con cobro/)).toBe(true);
+      expect(precedes(/^Lista de espera/, /^Anuladas con cobro/)).toBe(true);
+    });
+
+    it("solo se leen: sin botones para cobrar ni cambiar nada", () => {
+      renderInscritos({ registrations: [CANCELLED_PAID] });
+      const row = section(/^Anuladas con cobro/).getByText("Hugo Ríos", { selector: "p" }).closest("tr")!;
+      expect(within(row).queryByRole("button")).toBeNull();
+    });
+  });
+
   describe("juntar dos sueltos", () => {
     it("con dos elegidos, una llamada con esas dos inscripciones; repinta con la vista que devuelve", async () => {
-      const next = view({ pairs: [{ registrationId: "s1" }] });
+      const next = view({ pairs: [{ registrationId: "s1", status: "CONFIRMED", solo: false }] });
       join.mockResolvedValue(next);
       renderInscritos();
       const juntar = screen.getByRole("button", { name: /Juntar/ });
@@ -141,6 +204,20 @@ describe("RuedaInscritos", () => {
       // Sin pedirla otra vez: la vista que devolvió la ruta
       await waitFor(() => expect(qc.getQueryData(ruedaViewQK("t1"))).toBe(next));
       expect(toast.success).toHaveBeenCalledWith("Pareja formada");
+      expect(toast.warning).not.toHaveBeenCalled();
+    });
+
+    it("si la pareja queda pendiente (uno no estaba confirmado), el aviso lo dice en vez de un «Pareja formada» a secas", async () => {
+      join.mockResolvedValue(view({ pairs: [{ registrationId: "s1", status: "PENDING", solo: false }] }));
+      renderInscritos();
+      // Carlos (confirmado) y Diana (pendiente)
+      fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
+      fireEvent.click(screen.getByLabelText("Elegir a Diana Soto"));
+      fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(toast.warning).mock.calls[0][0]).toMatch(/^Pareja formada, pero queda pendiente\./);
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("con tres elegidos no se puede juntar: son de dos en dos", () => {
@@ -182,7 +259,7 @@ describe("RuedaInscritos", () => {
     });
 
     it("un elegido que se anula (deja de ser suelto) tampoco se manda al juntar", async () => {
-      join.mockResolvedValue(view());
+      join.mockResolvedValue(view({ pairs: [{ registrationId: "s1", status: "PENDING", solo: false }] }));
       const { rerender } = renderInscritos();
       fireEvent.click(screen.getByLabelText("Elegir a Carlos Gil"));
       fireEvent.click(screen.getByLabelText("Elegir a Elena Mora"));
@@ -192,7 +269,7 @@ describe("RuedaInscritos", () => {
       // Carlos y Diana: dos sueltos de verdad, sin Elena
       fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
       await waitFor(() => expect(join).toHaveBeenCalledWith("t1", [["s1", "s2"]]));
-      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pareja formada"));
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/^Pareja formada, pero queda pendiente/)));
     });
   });
 
@@ -216,7 +293,11 @@ describe("RuedaInscritos", () => {
     });
 
     it("se retoca (quien estaba en ese sitio pasa al del otro) y una sola llamada junta todas", async () => {
-      join.mockResolvedValue(view());
+      // s1-s4 (los dos confirmados) queda confirmada; s3-s2 (Diana, pendiente), pendiente
+      join.mockResolvedValue(view({ pairs: [
+        { registrationId: "s1", status: "CONFIRMED", solo: false },
+        { registrationId: "s3", status: "PENDING", solo: false },
+      ] }));
       renderInscritos({ registrations: [...REGS, reg("s4", "Hugo Ríos")] });
       const dialog = openDialog();
       expect(dialog.getByText("Pareja 2")).toBeInTheDocument();
@@ -230,7 +311,7 @@ describe("RuedaInscritos", () => {
       await waitFor(() => expect(join).toHaveBeenCalledTimes(1));
       expect(join).toHaveBeenCalledWith("t1", [["s1", "s4"], ["s3", "s2"]]);
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(toast.success).toHaveBeenCalledWith("2 parejas formadas");
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/^2 parejas formadas; 1 queda pendiente\./));
     });
 
     it("barajar de nuevo cambia la propuesta", () => {
@@ -331,6 +412,35 @@ describe("RuedaInscritos", () => {
       expect(screen.getByText("modal-cobrar-pareja s1 por-jugador")).toBeInTheDocument();
     });
 
+    it("con todo pagado, «Cobrar pareja» pasa a secundario (sin el dorado); con algo por pagar, sigue destacado", () => {
+      const paid = { paid: true, partnerPayment: { paid: true } };
+      renderInscritos({
+        registrations: [
+          reg("p1", "Ana López", { partnerId: "u-bea", partner: { name: "Bea Ruiz" }, partnerPayment: { paid: false } }),
+          reg("p2", "Inés Cano", { partnerId: "u-hugo", partner: { name: "Hugo Ríos" }, ...paid }),
+          reg("p3", "Julia Mena", { partnerId: "u-kiko", partner: { name: "Kiko Gil" }, paid: true, partnerPayment: { paid: false } }),
+          reg("s1", "Carlos Gil", { paid: true }),
+          reg("s2", "Diana Soto"),
+        ],
+      });
+      const cobrar = (name: string, button: string | RegExp) =>
+        within(screen.getByText(name, { selector: "p" }).closest("tr")!).getByRole("button", { name: button });
+      const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
+
+      // Nadie ha pagado, o solo uno de los dos: sigue destacado
+      expect(highlighted(cobrar("Ana López", /Cobrar pareja/))).toBe(true);
+      expect(highlighted(cobrar("Julia Mena", /Cobrar pareja/))).toBe(true);
+      // Los dos pagados: secundario, con su borde, pero el botón sigue ahí y abre el cobro
+      const done = cobrar("Inés Cano", /Cobrar pareja/);
+      expect(highlighted(done)).toBe(false);
+      expect(done).toHaveClass("border");
+      fireEvent.click(done);
+      expect(screen.getByText("modal-cobrar-pareja p2 por-jugador")).toBeInTheDocument();
+      // Un suelto, igual: pagado, secundario; sin pagar, destacado
+      expect(highlighted(cobrar("Carlos Gil", "Cobrar"))).toBe(false);
+      expect(highlighted(cobrar("Diana Soto", "Cobrar"))).toBe(true);
+    });
+
     it("sin permiso de caja no se cobra", () => {
       renderInscritos({ canCash: false });
       expect(screen.queryByRole("button", { name: /Cobrar/ })).toBeNull();
@@ -426,7 +536,16 @@ describe("RuedaInscritos", () => {
     });
   });
 
-  describe.each(["CANCELLED", "FINISHED"])("con la rueda %s (aunque no hubiera empezado)", (status) => {
+  describe.each([
+    ["CANCELLED", "La rueda está cancelada: las inscripciones no cambian"],
+    ["FINISHED", "La rueda ha terminado: las inscripciones no cambian"],
+  ])("con la rueda %s (aunque no hubiera empezado)", (status, notice) => {
+    it("el aviso dice lo que toca a su estado, no que ha empezado", () => {
+      renderInscritos({ tournament: { ...TOURNAMENT, status } });
+      expect(screen.getByText(new RegExp(notice))).toBeInTheDocument();
+      expect(screen.queryByText(/ya ha empezado/)).toBeNull();
+    });
+
     it("no se juntan, separan, confirman, anulan ni inscriben; se sigue cobrando", () => {
       renderInscritos({ tournament: { ...TOURNAMENT, status } });
       for (const name of [/Juntar/, /Emparejar al azar/, /Separar/, /Confirmar/, /Anular/, /Inscribir/, /compañero/]) {

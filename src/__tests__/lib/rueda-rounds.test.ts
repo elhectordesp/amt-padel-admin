@@ -14,6 +14,7 @@ import {
   draftMatches,
   draftProblem,
   emptyDraft,
+  finishRuedaMessage,
   matchesWithoutResult,
   nextManualRound,
   parseScoreInput,
@@ -25,6 +26,7 @@ import {
   roundsOpenOnLoad,
   ruedaAutomaticEvent,
   ruedaPairNamer,
+  unusedCourtsNotice,
   validateRuedaScore,
 } from "../../../lib/utils/rueda-rounds";
 
@@ -200,6 +202,26 @@ describe("cuándo se edita una ronda (B2.6)", () => {
     expect(matchesWithoutResult(view({ rounds: [r1] }))).toBe(0);
   });
 
+  describe("el diálogo de terminar", () => {
+    it("concuerda: un partido «se cancela y deja de ocupar su pista»; varios, «se cancelan y dejan de ocupar sus pistas»", () => {
+      expect(finishRuedaMessage(1)).toMatch(/^Hay 1 partido sin resultado: al terminar se cancela y deja de ocupar su pista\./);
+      expect(finishRuedaMessage(3)).toMatch(/^Hay 3 partidos sin resultado: al terminar se cancelan y dejan de ocupar sus pistas\./);
+    });
+
+    it("sin partidos pendientes no cancela nada", () => {
+      expect(finishRuedaMessage(0)).toMatch(/^Todos los partidos tienen resultado\./);
+      expect(finishRuedaMessage(0)).not.toMatch(/cancel/);
+    });
+
+    it("siempre avisa de que las pistas que queden sin jugar se liberan y de qué pasa si alguien las reserva", () => {
+      for (const n of [0, 1, 4]) {
+        expect(finishRuedaMessage(n)).toContain(
+          "al terminar se liberan las pistas que queden sin jugar y se pueden reservar: si alguien las reserva, habrá que liberarlas antes de reabrir.",
+        );
+      }
+    });
+  });
+
   it("lo que el back hizo solo al guardar: terminar la rueda o montar la ronda siguiente", () => {
     const base = view({ rounds: [r1] });
     expect(ruedaAutomaticEvent(base, view({ rounds: [r1, r2] }))).toBe("Ronda 2 montada");
@@ -232,6 +254,36 @@ describe("las pistas y las parejas de la vista", () => {
     expect(courtsUsedAtStart(4, 5)).toBe(2);
     expect(courtsUsedAtStart(2, 9)).toBe(2);
     expect(courtsUsedAtStart(3, 2)).toBe(1);
+  });
+
+  describe("las pistas que no se usarán al empezar", () => {
+    const court = (courtId: string, position: number, active = true) => ({ courtId, name: `Pista ${position}`, position, active });
+    const pairs = (n: number): any[] => Array.from({ length: n }, (_, i) => ({
+      registrationId: `r${i}`, status: "CONFIRMED", solo: false, players: [],
+    }));
+
+    it("con 3 parejas en 2 pistas, la segunda queda bloqueada sin usarse (el caso de la prueba local)", () => {
+      const notice = unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: pairs(3) });
+      expect(notice).toBe(
+        "Con 3 parejas solo se usa 1 pista: Pista 2 queda bloqueada en el calendario toda la rueda sin jugarse en ella. "
+        + "Si no la quieres, quítala en «Pistas» antes de empezar.",
+      );
+    });
+
+    it("varias sobrantes, en plural y por orden", () => {
+      const notice = unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2), court("c3", 3), court("c4", 4)], pairs: pairs(4) });
+      expect(notice).toBe(
+        "Con 4 parejas solo se usan 2 pistas: Pista 3, Pista 4 quedan bloqueadas en el calendario toda la rueda sin jugarse en ellas. "
+        + "Si no las quieres, quítalas en «Pistas» antes de empezar.",
+      );
+    });
+
+    it("sin aviso si se usan todas; las dadas de baja no cuentan; solo cuentan las parejas confirmadas y completas", () => {
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: pairs(4) })).toBeNull();
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2), court("c3", 3, false)], pairs: pairs(4) })).toBeNull();
+      const mixed = [...pairs(2), { registrationId: "p", status: "PENDING", solo: false, players: [] }, { registrationId: "s", status: "CONFIRMED", solo: true, players: [] }] as any[];
+      expect(unusedCourtsNotice({ courts: [court("c1", 1), court("c2", 2)], pairs: mixed })).toMatch(/^Con 2 parejas solo se usa 1 pista: Pista 2 queda/);
+    });
   });
 });
 

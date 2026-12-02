@@ -7,7 +7,9 @@
 import { describe, it, expect } from "vitest";
 import {
   findInProposal,
+  joinedMessage,
   pairedRegistrations,
+  pendingJoined,
   proposeRandomPairs,
   soloRegistrations,
   swapInProposal,
@@ -48,6 +50,30 @@ describe("reparto de las inscripciones de la rueda", () => {
 
   it("una suelta en espera no se puede juntar (el back la rechaza): no está entre los sueltos", () => {
     expect(soloRegistrations([reg("e", { status: "WAITLIST" })])).toEqual([]);
+  });
+});
+
+describe("juntar: qué parejas quedan pendientes", () => {
+  const pair = (registrationId: string, status: string, solo = false): any => ({ registrationId, status, solo, players: [] });
+
+  it("cuenta las parejas juntadas que la vista devuelve pendientes, venga la inscripción que sea de las dos", () => {
+    const view = { pairs: [pair("a", "CONFIRMED"), pair("d", "PENDING"), pair("z", "PENDING")] };
+    // a-b queda confirmada; c-d sobrevive la d, pendiente; z no se ha juntado ahora
+    expect(pendingJoined(view, [["a", "b"], ["c", "d"]])).toBe(1);
+    expect(pendingJoined(view, [["a", "b"]])).toBe(0);
+  });
+
+  it("un suelto pendiente que no se ha juntado no cuenta", () => {
+    expect(pendingJoined({ pairs: [pair("a", "PENDING", true)] }, [["a", "b"]])).toBe(0);
+  });
+
+  it("el aviso: a secas si todas quedan confirmadas; si no, dice cuántas quedan pendientes y por qué", () => {
+    expect(joinedMessage(1, 0)).toBe("Pareja formada");
+    expect(joinedMessage(3, 0)).toBe("3 parejas formadas");
+    expect(joinedMessage(1, 1)).toMatch(/^Pareja formada, pero queda pendiente\. Una pareja se confirma sola solo si los dos estaban confirmados/);
+    expect(joinedMessage(2, 2)).toMatch(/^2 parejas formadas, pero quedan pendientes\./);
+    expect(joinedMessage(3, 1)).toMatch(/^3 parejas formadas; 1 queda pendiente\./);
+    expect(joinedMessage(3, 2)).toMatch(/^3 parejas formadas; 2 quedan pendientes\./);
   });
 });
 

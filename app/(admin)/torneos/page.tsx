@@ -12,9 +12,9 @@ import { Plus, Search, ArrowUpDown, ArrowUp, ArrowDown, ChevronRight, Copy } fro
 import Link from "next/link";
 import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
-import { TOURNAMENT_STATUS_LABEL, TOURNAMENT_STATUS_COLOR, resolveTier } from "@/lib/constants";
+import { tournamentStatusLabel, TOURNAMENT_STATUS_COLOR, resolveTier } from "@/lib/constants";
 import type { Tournament, TournamentKind, TournamentStatus } from "@/types";
-import { formatDateRange } from "@/lib/utils/formatDateRange";
+import { tournamentDatesText } from "@/lib/utils/rueda-ficha";
 import { matchesSearch } from "@/lib/utils/search";
 import { clampPage } from "@/lib/utils/pagination";
 import { Pagination, usePagination } from "@/components/admin/pagination";
@@ -239,11 +239,12 @@ export default function TorneosPage() {
       ),
       cell: ({ row }) => (
         <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {formatDateRange(row.original.startDate, row.original.endDate)}
+          {tournamentDatesText(row.original)}
         </span>
       ),
     },
-    {
+    // Una rueda tiene una sola categoría, la del alta: no se cuenta
+    ...(kind === "RUEDA" ? [] : [{
       id:     "categories",
       header: () => (
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Categorías</span>
@@ -251,7 +252,7 @@ export default function TorneosPage() {
       cell: ({ row }) => (
         <span className="text-sm text-foreground">{row.original.categories.length}</span>
       ),
-    },
+    } satisfies ColumnDef<Tournament>]),
     {
       id:     "spots",
       header: () => (
@@ -286,7 +287,7 @@ export default function TorneosPage() {
         const s = getValue() as TournamentStatus;
         return (
           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${TOURNAMENT_STATUS_COLOR[s]}`}>
-            {TOURNAMENT_STATUS_LABEL[s]}
+            {tournamentStatusLabel(s, kind)}
           </span>
         );
       },
@@ -329,16 +330,28 @@ export default function TorneosPage() {
     autoResetPageIndex: false,
   });
 
-  const FILTERS: { key: FilterStatus; label: string }[] = [
-    { key: "all",       label: `Todos (${all.length})` },
-    { key: "DRAFT",     label: `Borrador (${all.filter((t) => t.status === "DRAFT").length})` },
-    { key: "OPEN",      label: `Abiertos (${all.filter((t) => t.status === "OPEN").length})` },
-    { key: "DRAW",      label: `Sorteo (${all.filter((t) => t.status === "DRAW").length})` },
-    { key: "SCHEDULED", label: `Programado (${all.filter((t) => t.status === "SCHEDULED").length})` },
-    { key: "ONGOING",   label: `En curso (${all.filter((t) => t.status === "ONGOING").length})` },
-    { key: "FINISHED",  label: `Finalizados (${all.filter((t) => t.status === "FINISHED").length})` },
-    { key: "CANCELLED", label: `Cancelados (${all.filter((t) => t.status === "CANCELLED").length})` },
-  ];
+  const count = (status: TournamentStatus) => all.filter((t) => t.status === status).length;
+  // Una rueda no se sortea ni se programa, y sus estados van en femenino
+  const FILTERS: { key: FilterStatus; label: string }[] = kind === "RUEDA"
+    ? [
+        { key: "all",       label: `Todas (${all.length})` },
+        { key: "DRAFT",     label: `Borrador (${count("DRAFT")})` },
+        { key: "OPEN",      label: `Abiertas (${count("OPEN")})` },
+        { key: "SCHEDULED", label: `Empezadas (${count("SCHEDULED")})` },
+        { key: "ONGOING",   label: `En juego (${count("ONGOING")})` },
+        { key: "FINISHED",  label: `Terminadas (${count("FINISHED")})` },
+        { key: "CANCELLED", label: `Canceladas (${count("CANCELLED")})` },
+      ]
+    : [
+        { key: "all",       label: `Todos (${all.length})` },
+        { key: "DRAFT",     label: `Borrador (${count("DRAFT")})` },
+        { key: "OPEN",      label: `Abiertos (${count("OPEN")})` },
+        { key: "DRAW",      label: `Sorteo (${count("DRAW")})` },
+        { key: "SCHEDULED", label: `Programado (${count("SCHEDULED")})` },
+        { key: "ONGOING",   label: `En curso (${count("ONGOING")})` },
+        { key: "FINISHED",  label: `Finalizados (${count("FINISHED")})` },
+        { key: "CANCELLED", label: `Cancelados (${count("CANCELLED")})` },
+      ];
 
   return (
     <div className="flex flex-col min-h-full">
@@ -464,12 +477,12 @@ export default function TorneosPage() {
                             </button>
                           )}
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${TOURNAMENT_STATUS_COLOR[t.status]}`}>
-                            {TOURNAMENT_STATUS_LABEL[t.status]}
+                            {tournamentStatusLabel(t.status, kind)}
                           </span>
                         </div>
                       </div>
                       <div className="flex items-center justify-between mt-2.5 text-xs text-muted-foreground">
-                        <span>{formatDateRange(t.startDate, t.endDate)}</span>
+                        <span>{tournamentDatesText(t)}</span>
                         <div className="flex items-center gap-2">
                           <span>{reg}/{total} {text.unit}</span>
                           <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">

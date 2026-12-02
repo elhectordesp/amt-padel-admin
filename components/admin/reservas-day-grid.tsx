@@ -41,7 +41,7 @@ import {
 import { bookingHolder, isUnpaid } from "@/lib/utils/booking-labels";
 import { partsDebtLabel, partsOpenDebtCents } from "@/lib/utils/booking-parts";
 import { isFixedBooking } from "@/lib/utils/booking-series";
-import { occupationHref, occupationKindInfo } from "@/lib/utils/court-occupation";
+import { occupationHref, occupationKindInfo, occupationText } from "@/lib/utils/court-occupation";
 import { activeParticipants, bookingCapacity } from "@/lib/utils/booking-participants";
 import { zonedTime, zonedToDate } from "@/lib/utils/time-zone";
 import type { Booking } from "@/types/bookings";
@@ -184,7 +184,7 @@ export function ReservasDayGrid({
                     // El texto solo en la primera franja del tramo
                     const above = row > 0 ? grid.cells[c.id][row - 1] : null;
                     const first = !(above?.kind === "blocked" && above.occupation === o);
-                    const text = first ? `${info.label} · ${o.label}` : "";
+                    const text = first ? occupationText(o) : "";
                     const hours = `${zonedTime(o.startsAt, timeZone)}–${zonedTime(o.endsAt, timeZone)}`;
                     const href = occupationHref(o);
                     return (
@@ -193,7 +193,7 @@ export function ReservasDayGrid({
                         className={`${lineCell}border-l border-border px-0 align-middle ${info.className} ${
                           first ? "border-t" : ""
                         }`}
-                        title={`${info.label} · ${o.label} · ${hours}`}
+                        title={`${occupationText(o)} · ${hours}`}
                       >
                         {href ? (
                           <Link

@@ -25,6 +25,8 @@ interface Props {
   saving:       boolean;
   /** Lo que dijo el back de la última vez. */
   error:        string | null;
+  /** Un aviso que no impide guardar (p. ej. las pistas que no se usarán al empezar). */
+  notice?:      string | null;
   /** Si lo hay, ofrece «Barajar de nuevo»: da otra propuesta al azar. */
   onShuffle?:   () => RoundDraft;
   onConfirm:    (matches: RuedaRoundMatchInput[]) => void;
@@ -39,7 +41,7 @@ interface Props {
  * (la propuesta al azar del pozo, o la que se pone a mano), para editar una
  * ronda y para montar la siguiente con las rondas a mano.
  */
-export function RuedaRoundDialog({ title, hint, view, initial, confirmLabel, saving, error, onShuffle, onConfirm, onClose }: Props) {
+export function RuedaRoundDialog({ title, hint, view, initial, confirmLabel, saving, error, notice, onShuffle, onConfirm, onClose }: Props) {
   const [draft, setDraft] = useState<RoundDraft>(initial);
   const pairIds = playingPairIds(view);
   const nameOf = ruedaPairNamer(view);
@@ -112,6 +114,7 @@ export function RuedaRoundDialog({ title, hint, view, initial, confirmLabel, sav
             <p className="text-sm text-foreground mt-1">{resting.length > 0 ? resting.map(nameOf).join(", ") : "Nadie"}</p>
           </div>
 
+          {notice && <p className="text-xs text-yellow-400">{notice}</p>}
           {problem && <p className="text-xs text-yellow-400">{problem}</p>}
           {error && (
             <div role="alert" className="flex items-start gap-2 bg-destructive/10 border border-destructive/30 rounded-md px-3 py-2.5">

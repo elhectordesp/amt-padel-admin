@@ -85,6 +85,33 @@ describe("Listado de ruedas", () => {
     expect(screen.queryByText(/parejas/)).toBeNull();
   });
 
+  it("los estados de una rueda, en femenino: sin la pestaña «Sorteo», con Empezadas y Terminadas, y la etiqueta de cada fila", async () => {
+    nav.pathname = "/ruedas";
+    const [row] = await listRuedas();
+    listRuedas.mockResolvedValueOnce([{ ...row, status: "SCHEDULED" }]);
+    renderPage(RuedasPage);
+    expect((await screen.findAllByText("Empezada")).length).toBeGreaterThan(0);
+
+    for (const name of ["Todas (1)", "Borrador (0)", "Abiertas (0)", "Empezadas (1)", "En juego (0)", "Terminadas (0)", "Canceladas (0)"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: /Sorteo/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /Sorteo/ })).toBeNull();
+    expect(screen.queryByText(/Programado|En curso|Finalizad/)).toBeNull();
+    // Filtrar por «Empezadas» deja la rueda; por «Terminadas», ninguna
+    fireEvent.click(screen.getByRole("button", { name: "Terminadas (0)" }));
+    expect(screen.queryByText("Empezada")).toBeNull();
+  });
+
+  it("la fecha de una rueda es un solo día y no hay columna de categorías", async () => {
+    nav.pathname = "/ruedas";
+    renderPage(RuedasPage);
+    expect((await screen.findAllByText("4 dic 2026")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/4 dic – 4 dic/)).toBeNull();
+    expect(screen.queryByText("Categorías")).toBeNull();
+    expect(screen.getByText("Inscritos")).toBeInTheDocument();
+  });
+
   it("buscar rueda, no torneo", async () => {
     nav.pathname = "/ruedas";
     renderPage();
@@ -103,6 +130,11 @@ describe("Listado de ruedas", () => {
     expect(screen.getByText("papelera")).toBeInTheDocument();
     // Un torneo conserva el nivel del circuito
     expect(screen.getAllByText("OPEN").length).toBeGreaterThan(0);
+    // Y sus estados y su columna de categorías, los de siempre
+    expect(screen.getByRole("button", { name: "Sorteo (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abiertos (0)" })).toBeInTheDocument();
+    expect(screen.getAllByText("Borrador").length).toBeGreaterThan(0);
+    expect(screen.getByText("Categorías")).toBeInTheDocument();
   });
 
   it("/ligas no pide ni enseña las ruedas", async () => {

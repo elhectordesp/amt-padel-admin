@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Loader2, X } from "lucide-react";
+import { RuedaFranjaClashes } from "@/components/admin/rueda/rueda-franja-clashes";
 import { adminService } from "@/lib/services/admin";
 import { ruedaCloneDates } from "@/lib/utils/rueda";
+import { franjaClashesOf } from "@/lib/utils/rueda-franja-clashes";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { Tournament } from "@/types";
 
 /**
@@ -28,6 +31,15 @@ export function RuedaCloneDialog({ tournament, onClose }: { tournament: Tourname
       onClose();
       router.push(`/ruedas/${cloned.id}`);
     },
+  });
+
+  // Si algo ya ocupa las pistas ese día (el 409 lo lista), se enseña qué es; las pistas, por su nombre
+  const clashes = franjaClashesOf(cloneMut.error);
+  const clubId = tournament.club?.id;
+  const courtsQuery = useQuery({
+    queryKey: ["admin-courts", clubId],
+    queryFn:  () => adminService.courts.list(clubId!),
+    enabled:  !!clashes && !!clubId,
   });
 
   const close = () => { if (!cloneMut.isPending) onClose(); };
@@ -74,6 +86,13 @@ export function RuedaCloneDialog({ tournament, onClose }: { tournament: Tourname
         </div>
 
         {cloneMut.error && <p role="alert" className="text-xs text-red-400">{cloneMut.error.message || "No se pudo duplicar la rueda"}</p>}
+        {clashes && (
+          <RuedaFranjaClashes
+            clashes={clashes}
+            courtNames={new Map((courtsQuery.data ?? []).map((c) => [c.id, c.name]))}
+            timeZone={tournamentTimeZone(tournament)}
+          />
+        )}
 
         <div className="flex gap-3 pt-1">
           <button

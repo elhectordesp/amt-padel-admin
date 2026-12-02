@@ -6,6 +6,7 @@ import { Loader2, Lock, Save } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { Field, Input } from "@/components/admin/form";
+import { RuedaFranjaClashesDialog } from "@/components/admin/rueda/rueda-franja-clashes";
 import { adminService, invalidateRegistrations, ruedaViewQK } from "@/lib/services/admin";
 import {
   RUEDA_FORMAT_OPTIONS,
@@ -19,6 +20,7 @@ import {
   ruedaScoringNeedsTarget,
 } from "@/lib/utils/rueda";
 import { ROUND_MINUTES_MAX, ROUND_MINUTES_MIN, ruedaFormRounds, type RuedaForm } from "@/lib/utils/rueda-form";
+import { franjaClashesOf, type FranjaClashes } from "@/lib/utils/rueda-franja-clashes";
 import {
   editableRuedaFields,
   ruedaSettingsChanges,
@@ -89,6 +91,8 @@ function SettingsForm({
   // Lo guardado: cada parte (torneo, categoría) lo actualiza al guardarse, sin pisar lo que se está escribiendo en la otra
   const [baseline, setBaseline] = useState<RuedaSettingsForm>(initial);
   const [forceAsk, setForceAsk] = useState<{ message: string; saved: RuedaSettingsForm } | null>(null);
+  // Al cambiar el horario, lo que ya ocupa las pistas a esa hora (el 409 lo lista): en un diálogo que no se va solo
+  const [clashes, setClashes] = useState<{ message: string; list: FranjaClashes } | null>(null);
 
   const set = (patch: Partial<RuedaSettingsForm>) => setForm((f) => ({ ...f, ...patch }));
   const editable = editableRuedaFields(phase, baseline.roundsMode);
@@ -115,7 +119,11 @@ function SettingsForm({
       qc.invalidateQueries({ queryKey: ["tournaments"] });
       toast.success("Ajustes guardados");
     },
-    onError: (err: Error) => toast.error(err.message || "No se pudieron guardar los ajustes"),
+    onError: (err: Error) => {
+      const list = franjaClashesOf(err);
+      if (list) setClashes({ message: err.message, list });
+      else toast.error(err.message || "No se pudieron guardar los ajustes");
+    },
   });
 
   const saveCategory = useMutation({
@@ -400,6 +408,16 @@ function SettingsForm({
           </button>
         </div>
       </Card>
+
+      {clashes && (
+        <RuedaFranjaClashesDialog
+          message={clashes.message}
+          clashes={clashes.list}
+          courtNames={new Map(view.courts.map((c) => [c.courtId, c.name]))}
+          timeZone={timeZone}
+          onClose={() => setClashes(null)}
+        />
+      )}
 
       <ConfirmModal
         open={!!forceAsk}

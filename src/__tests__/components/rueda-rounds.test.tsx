@@ -112,6 +112,20 @@ describe("RuedaRounds — la tarjeta de ronda", () => {
     expect(r2.getByText("0 de 2 resultados")).toBeInTheDocument();
   });
 
+  it("en el móvil, cada dato del título de la ronda va entero (no se parte en columnas) y «Editar ronda» baja a su línea si no cabe", () => {
+    renderRounds();
+    const r2 = round(2);
+    // «Ronda / 2», «18:20 – / 18:40», «En / juego» y «0 de 2 / resultados» se partían: ninguno puede
+    for (const text of ["Ronda 2", "18:20 – 18:40", "En juego", "0 de 2 resultados"]) {
+      expect(r2.getByText(text)).toHaveClass("whitespace-nowrap");
+    }
+    // El título puede pasar a otra línea y el botón de editar se alinea a la derecha, esté en la suya o no
+    const title = r2.getByRole("heading", { name: /Ronda 2/ });
+    expect(title.parentElement).toHaveClass("flex-wrap");
+    expect(title.querySelector("button")).toHaveClass("flex-wrap");
+    expect(r2.getByRole("button", { name: "Editar ronda" })).toHaveClass("ml-auto");
+  });
+
   it("la que toca jugar sale marcada y la completa, recogida (con un clic se abre)", () => {
     renderRounds();
     expect(round(2).getByText("En juego")).toBeInTheDocument();
@@ -132,6 +146,18 @@ describe("RuedaRounds — la tarjeta de ronda", () => {
     expect(screen.getByText(/La primera entra en la próxima ronda/)).toBeInTheDocument();
     const items = screen.getAllByRole("listitem").filter((li) => /^\d\./.test(li.textContent ?? ""));
     expect(items.map((li) => li.textContent)).toEqual(["1. Inés Cano / Jorge Rey", "2. Ana López / Bea Ruiz"]);
+  });
+
+  it.each([
+    ["terminada (fase)", { phase: "FINISHED" }, {}],
+    ["terminada (estado)", {}, { status: "FINISHED" }],
+    ["cancelada", {}, { status: "CANCELLED" }],
+  ])("una rueda %s no enseña la cola: nadie va a entrar en una próxima ronda", (_name, viewOver, tournamentOver) => {
+    renderRounds(view({ queue: ["re", "ra"], ...viewOver }), {}, { ...TOURNAMENT, ...tournamentOver });
+    expect(screen.queryByRole("heading", { name: "Cola del pozo" })).toBeNull();
+    expect(screen.queryByText(/La primera entra en la próxima ronda/)).toBeNull();
+    // Las rondas ya jugadas siguen ahí
+    expect(round(1).getByText("2 de 2 resultados")).toBeInTheDocument();
   });
 
   it("la americana: «Descansan» y sin cola", () => {

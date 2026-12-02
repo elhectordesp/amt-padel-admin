@@ -3,6 +3,7 @@
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { Header } from "@/components/admin/header";
 import { CustomSelect, Field, Input } from "@/components/admin/form";
+import { RuedaFranjaClashesDialog } from "@/components/admin/rueda/rueda-franja-clashes";
 import { PlainTextField } from "@/components/admin/tournament-options-fields";
 import { ApiError } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/constants";
@@ -12,6 +13,7 @@ import { adminService } from "@/lib/services/admin";
 import { useClubAccess } from "@/lib/use-club-access";
 import { isClub, useRole } from "@/lib/use-role";
 import { formatEuros } from "@/lib/utils/registration-amounts";
+import { franjaClashesOf, type FranjaClashes } from "@/lib/utils/rueda-franja-clashes";
 import {
   RUEDA_FORMAT_OPTIONS,
   RUEDA_ROUNDS_MODE_OPTIONS,
@@ -135,6 +137,8 @@ export default function NuevaRuedaPage() {
   const [showLeave, setShowLeave] = useState(false);
   // Lo que el back respondió al crear (o por qué no se sabe si se creó)
   const [serverError, setServerError] = useState<string | null>(null);
+  // Lo que ya ocupa las pistas a esa hora (el 409 del back lo lista): se enseña en un diálogo, que no se va solo
+  const [clashes, setClashes] = useState<{ message: string; list: FranjaClashes } | null>(null);
   // El último intento no tuvo respuesta clara (red, 30 s, 5xx): puede haberse
   // creado, y antes de reintentar se pide confirmación
   const [maybeCreated, setMaybeCreated] = useState(false);
@@ -229,6 +233,8 @@ export default function NuevaRuedaPage() {
       const status = err instanceof ApiError ? err.status : undefined;
       if (status && status < 500) {
         setServerError(err.message);
+        const list = franjaClashesOf(err);
+        if (list) setClashes({ message: err.message, list });
       } else {
         setMaybeCreated(true);
         qc.invalidateQueries({ queryKey: ["tournaments"] });
@@ -335,8 +341,8 @@ export default function NuevaRuedaPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
             <Section title="Día y rondas" hint="Una rueda se juega en un solo día.">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
                   <Field label="Día" htmlFor={id("day")} error={shown("day")}>
                     <Input id={id("day")} type="date" value={form.day} onChange={(e) => set("day", e.target.value)} />
                   </Field>
@@ -352,18 +358,21 @@ export default function NuevaRuedaPage() {
                 <Field label="Fin" htmlFor={id("end")} error={endNotAfterStart ? issues.endTime : shown("endTime")}>
                   <Input id={id("end")} type="time" value={form.endTime} onChange={(e) => set("endTime", e.target.value)} />
                 </Field>
-                <Field label="Minutos por ronda" htmlFor={id("minutes")} error={rounds === 0 ? undefined : shown("roundMinutes")}>
-                  <Input
-                    id={id("minutes")}
-                    type="number"
-                    inputMode="numeric"
-                    min={ROUND_MINUTES_MIN}
-                    max={ROUND_MINUTES_MAX}
-                    step={5}
-                    value={form.roundMinutes}
-                    onChange={(e) => set("roundMinutes", e.target.value)}
-                  />
-                </Field>
+                {/* En su propia fila: su etiqueta es larga y, junto a Inicio y Fin, se parte en dos líneas y descuadra el campo */}
+                <div className="sm:col-span-2">
+                  <Field label="Minutos por ronda" htmlFor={id("minutes")} error={rounds === 0 ? undefined : shown("roundMinutes")}>
+                    <Input
+                      id={id("minutes")}
+                      type="number"
+                      inputMode="numeric"
+                      min={ROUND_MINUTES_MIN}
+                      max={ROUND_MINUTES_MAX}
+                      step={5}
+                      value={form.roundMinutes}
+                      onChange={(e) => set("roundMinutes", e.target.value)}
+                    />
+                  </Field>
+                </div>
               </div>
               {timeZone !== DEFAULT_TIME_ZONE && (
                 <p className="text-xs text-muted-foreground">Las horas son las de {timeZoneLabel(timeZone)}.</p>
@@ -623,6 +632,16 @@ export default function NuevaRuedaPage() {
           </div>
         </div>
       </form>
+
+      {clashes && (
+        <RuedaFranjaClashesDialog
+          message={clashes.message}
+          clashes={clashes.list}
+          courtNames={new Map(courts.map((c) => [c.id, c.name]))}
+          timeZone={timeZone}
+          onClose={() => setClashes(null)}
+        />
+      )}
 
       <ConfirmModal
         open={showLeave}

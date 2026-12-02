@@ -11,6 +11,7 @@ import {
   playerGenderLabel,
   registrationStatusLabel,
   trendLabel,
+  tournamentStatusLabel,
 } from "@/lib/constants";
 
 describe("etiquetas de códigos del back", () => {
@@ -18,6 +19,24 @@ describe("etiquetas de códigos del back", () => {
     expect(registrationStatusLabel("WAITLIST")).toBe("En espera");
     expect(registrationStatusLabel("CONFIRMED")).toBe("Confirmado");
     expect(registrationStatusLabel("RARO")).toBe("RARO");
+  });
+
+  it("estado de un torneo o de una rueda: la rueda, en femenino y con sus palabras", () => {
+    // Torneos y ligas, los de siempre (también sin tipo)
+    expect(tournamentStatusLabel("OPEN")).toBe("Abierto");
+    expect(tournamentStatusLabel("DRAW", "TOURNAMENT")).toBe("Sorteo");
+    expect(tournamentStatusLabel("SCHEDULED", "LEAGUE")).toBe("Programado");
+    expect(tournamentStatusLabel("ONGOING", "TOURNAMENT")).toBe("En curso");
+    expect(tournamentStatusLabel("FINISHED", "LEAGUE")).toBe("Finalizado");
+    // La rueda: Empezada al darle a empezar (SCHEDULED) y En juego con la ronda en marcha (ONGOING)
+    expect(tournamentStatusLabel("DRAFT", "RUEDA")).toBe("Borrador");
+    expect(tournamentStatusLabel("OPEN", "RUEDA")).toBe("Abierta");
+    expect(tournamentStatusLabel("SCHEDULED", "RUEDA")).toBe("Empezada");
+    expect(tournamentStatusLabel("ONGOING", "RUEDA")).toBe("En juego");
+    expect(tournamentStatusLabel("FINISHED", "RUEDA")).toBe("Terminada");
+    expect(tournamentStatusLabel("CANCELLED", "RUEDA")).toBe("Cancelada");
+    // Sin etiqueta propia (una rueda no se sortea), la de torneos
+    expect(tournamentStatusLabel("DRAW", "RUEDA")).toBe("Sorteo");
   });
 
   it("fase de un partido o de una categoría: una sola tabla", () => {

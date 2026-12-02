@@ -63,6 +63,30 @@ describe("DeletedTournaments", () => {
     expect(within(await item("Open de primavera")).queryByText(/^(Liga|Rueda)$/)).toBeNull();
   });
 
+  it("el estado de una rueda va en femenino y con sus palabras; el de un torneo, el de siempre", async () => {
+    const row = { startDate: "2026-04-10T00:00:00.000Z", endDate: "2026-04-12T00:00:00.000Z", deletedAt: "2026-10-27T09:30:00.000Z", club: { id: "club-1", name: "Club Norte" } };
+    tournamentsMock.deleted.mockResolvedValue([
+      { ...row, id: "t-1", name: "Open de primavera", kind: "TOURNAMENT", status: "ONGOING" },
+      { ...row, id: "r-1", name: "Pozo de los viernes", kind: "RUEDA", status: "ONGOING" },
+    ]);
+    openSection();
+
+    expect(await screen.findByText(/Club Norte · .* · En juego$/)).toBeInTheDocument();
+    expect(screen.getByText(/Club Norte · .* · En curso$/)).toBeInTheDocument();
+  });
+
+  it("las fechas de una rueda son un solo día, en su zona; las de un torneo, el rango", async () => {
+    const row = { status: "OPEN", deletedAt: "2026-10-27T09:30:00.000Z", club: { id: "club-1", name: "Club Norte" } };
+    tournamentsMock.deleted.mockResolvedValue([
+      { ...row, id: "t-1", name: "Open de primavera", kind: "TOURNAMENT", startDate: "2026-04-10T00:00:00.000Z", endDate: "2026-04-12T00:00:00.000Z" },
+      { ...row, id: "r-1", name: "Pozo de los viernes", kind: "RUEDA", startDate: "2026-12-04T17:00:00.000Z", endDate: "2026-12-04T20:00:00.000Z" },
+    ]);
+    openSection();
+
+    expect(await screen.findByText(/^Club Norte · 4 dic 2026 · Abierta$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Club Norte · 10 abr – 12 abr 2026 · Abierto$/)).toBeInTheDocument();
+  });
+
   it("no pide nada hasta abrirla; abierta, lista los borrados y restaura", async () => {
     const { invalidate } = openSection();
 
