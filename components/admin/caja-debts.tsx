@@ -184,15 +184,21 @@ export function CajaDebts({ clubId, timeZone }: Props) {
             collectDebt(collecting.item as CounterDebt, method, amountCents, bizumPartnerId)}
           onSubmitError={(err, { method, amountCents, bizumPartnerId }) => {
             const item = collecting.item as CounterDebt;
+            // El cobro traspasado ya deja pagado a ese jugador: no hay nada que repetir
+            const transferredDone = () => {
+              refreshAfterCollect();
+              toast.success("Cobro traspasado");
+              setCollecting(null);
+            };
             return cancelledPrompt.onError(err, {
               registrationId: item.refId,
-              // El cobro traspasado ya deja pagado a ese jugador: no hay nada que repetir
-              onTransferred:  () => {
-                refreshAfterCollect();
-                toast.success("Cobro traspasado");
-                setCollecting(null);
-              },
-              onChargeAnyway: () => {
+              onTransferred:  transferredDone,
+              onChargeAnyway: (transferred) => {
+                // Si ese lado ya se traspasó, cobrar igualmente reescribiría ese cobro con los datos de hoy
+                if (transferred.includes(item.slot ?? "titular")) {
+                  transferredDone();
+                  return;
+                }
                 collectDebt(item, method, amountCents, bizumPartnerId, true).then(
                   () => {
                     refreshAfterCollect();

@@ -88,15 +88,17 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
     },
     onError: (err: Error) => {
       // El diálogo ofrece traspasar ese cobro o cobrar igualmente: no es un aviso que se pierda
+      // El cobro traspasado ya deja pagado este lado: no hay nada que repetir
+      const transferredDone = () => {
+        qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
+        toast.success("Cobro traspasado");
+        onClose();
+      };
       if (cancelledPrompt.onError(err, {
         registrationId: registration.id,
-        // El cobro traspasado ya deja pagado este lado: no hay nada que repetir
-        onTransferred:  () => {
-          qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
-          toast.success("Cobro traspasado");
-          onClose();
-        },
-        onChargeAnyway: () => saveMut.mutate({ confirmNewPayment: true }),
+        onTransferred:  transferredDone,
+        // Si este lado ya se traspasó, cobrar igualmente reescribiría ese cobro con los datos de hoy
+        onChargeAnyway: (transferred) => (transferred.includes(player) ? transferredDone() : saveMut.mutate({ confirmNewPayment: true })),
       })) return;
       toast.error(err.message || "Error al actualizar el pago");
       // Si la inscripción cambió entretanto (otra pareja, sin pareja o ya no

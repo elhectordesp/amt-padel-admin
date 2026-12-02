@@ -31,9 +31,14 @@ export function CancelledPaymentDialog({
 
 function CancelledPaymentDialogBody({ prompt, timeZone, onClose }: { prompt: CancelledPaymentPromptState; timeZone: string; onClose: () => void }) {
   const qc = useQueryClient();
+  // Un lado solo recibe un cobro: si hay más de uno para el mismo lado (el
+  // jugador pagó en dos inscripciones anuladas), se traspasa el primero y los
+  // otros se quedan donde están (el segundo daría 409: el lado ya está pagado)
+  const transferable = prompt.payments.filter((p, i, all) => all.findIndex((q) => q.player === p.player) === i);
+  const staying = prompt.payments.filter((p) => !transferable.includes(p));
   // Los que ya se han traspasado: si un traspaso falla, los demás siguen pendientes
   const [done, setDone] = useState<CancelledPayment[]>([]);
-  const remaining = prompt.payments.filter((p) => !done.includes(p));
+  const remaining = transferable.filter((p) => !done.includes(p));
 
   const transferMut = useMutation({
     mutationFn: async () => {
@@ -117,6 +122,11 @@ function CancelledPaymentDialogBody({ prompt, timeZone, onClose }: { prompt: Can
               </li>
             ))}
           </ul>
+          {staying.map((p) => (
+            <p key={`${p.fromRegistrationId}-${p.playerId}`} role="note" className="text-xs text-amber-600">
+              Hay otro cobro de {p.playerName} en otra inscripción anulada ({p.categoryLabel}): se queda allí.
+            </p>
+          ))}
           <p className="text-xs text-muted-foreground">
             {many ? "Traspasarlos los mueve" : "Traspasarlo lo mueve"} aquí con su método, importe y fecha: no se cobra dos veces y la caja no cambia.
             «Cobrar igualmente» lo registra como un cobro nuevo y {many ? "los anteriores se quedan" : "el anterior se queda"} en la inscripción anulada.

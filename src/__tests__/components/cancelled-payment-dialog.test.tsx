@@ -55,6 +55,13 @@ const BEA_OLD = {
   fromRegistrationId: "reg-old-bea", fromCategoryId: "cat-0", categoryLabel: "Femenina 3.ª",
   amountCents: 1200, paidAt: "2026-11-29T10:00:00.000Z", method: "BIZUM",
 };
+/** Ana pagó también en OTRA inscripción anulada: dos cobros para el mismo lado. */
+const ANA_OLD_2 = {
+  player: "titular", playerId: "u-ana", playerName: "Ana López",
+  fromRegistrationId: "reg-old-ana-2", fromCategoryId: "cat-9", categoryLabel: "Femenina 4.ª",
+  amountCents: 1000, paidAt: "2026-11-20T10:00:00.000Z", method: "CASH",
+};
+const STAYS_TEXT = "Hay otro cobro de Ana López en otra inscripción anulada (Femenina 4.ª): se queda allí.";
 
 /** Como rechaza el interceptor de lib/api.ts el 409 del back. */
 const cancelledError = (...payments: Record<string, unknown>[]) =>
@@ -143,6 +150,80 @@ describe("Cobro suelto (PaymentModal) con un cobro en una inscripción anulada",
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El cobro ya no está en esa inscripción"));
     expect(onClose).not.toHaveBeenCalled();
     expect(await dialog()).toBeInTheDocument();
+  });
+});
+
+describe("Un jugador con cobros en DOS inscripciones anuladas (mismo lado)", () => {
+  const onClose = vi.fn();
+
+  async function chargeTitular(...payments: Record<string, unknown>[]) {
+    updatePayment().mockRejectedValueOnce(cancelledError(...payments));
+    renderWith(<PaymentModal registration={reg()} player="titular" tournamentId="t1" onClose={onClose} />);
+    fireEvent.click(screen.getByText("Pagado").parentElement!.querySelector("button")!);
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Guardar/ }));
+    return within(await dialog());
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    transferPayment().mockResolvedValue({});
+  });
+
+  it("solo lista y traspasa el primero; del otro dice que se queda en su inscripción anulada", async () => {
+    const d = await chargeTitular(ANA_OLD, ANA_OLD_2);
+
+    expect(d.getByText(/Ana López ya pagó 15,00 € el 28\/11\/2026/)).toBeInTheDocument();
+    // El segundo no se ofrece como cobro a traspasar: solo se avisa de que se queda
+    expect(d.queryByText(/Ana López ya pagó 10,00 €/)).not.toBeInTheDocument();
+    expect(d.getByText(STAYS_TEXT)).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Traspasar ese cobro aquí" })).toBeInTheDocument();
+
+    fireEvent.click(d.getByRole("button", { name: "Traspasar ese cobro aquí" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    // Un lado solo recibe un cobro: el segundo traspaso daría 409 «ya tiene un cobro»
+    expect(transferPayment()).toHaveBeenCalledTimes(1);
+    expect(transferPayment()).toHaveBeenCalledWith("reg-1", { fromRegistrationId: "reg-old-ana", player: "titular", playerId: "u-ana" });
+    expect(toast.success).toHaveBeenCalledWith("Cobro traspasado");
+    expect(toast.error).not.toHaveBeenCalled();
+    // Ni se repite el cobro: el lado ya queda pagado con el traspasado
+    expect(updatePayment()).toHaveBeenCalledTimes(1);
+  });
+
+  it("con dos cobros del mismo lado y uno del otro, traspasa uno por lado (no el segundo de Ana)", async () => {
+    payPair().mockRejectedValueOnce(cancelledError(ANA_OLD, ANA_OLD_2, BEA_OLD));
+    renderWith(<PayPairModal registration={reg()} tournamentId="t1" onClose={onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cobrar y confirmar/ }));
+    const d = within(await dialog());
+
+    expect(d.getByText(STAYS_TEXT)).toBeInTheDocument();
+    fireEvent.click(d.getByRole("button", { name: "Traspasar esos cobros aquí" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(transferPayment()).toHaveBeenCalledTimes(2);
+    expect(transferPayment().mock.calls.map((c) => c[1].fromRegistrationId)).toEqual(["reg-old-ana", "reg-old-bea"]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("«Cobrar igualmente» tras traspasar el cobro de ese lado NO lo vuelve a cobrar (reescribiría el traspasado)", async () => {
+    // El cobro de Ana se traspasa y el de Bea falla: el aviso sigue abierto con Ana ya traspasada
+    transferPayment()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new ApiError("El cobro ya no está en esa inscripción", 409));
+    const d = await chargeTitular(ANA_OLD, BEA_OLD);
+    fireEvent.click(d.getByRole("button", { name: "Traspasar esos cobros aquí" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El cobro ya no está en esa inscripción"));
+    await waitFor(() => expect(screen.queryByText(/Ana López ya pagó/)).not.toBeInTheDocument());
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar igualmente" }));
+
+    // Como «traspasado»: aviso y cierre, sin repetir el cobro con confirmNewPayment
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith("Cobro traspasado");
+    expect(updatePayment()).toHaveBeenCalledTimes(1);
+    expect(updatePayment().mock.calls[0][1]).not.toHaveProperty("confirmNewPayment");
   });
 });
 
