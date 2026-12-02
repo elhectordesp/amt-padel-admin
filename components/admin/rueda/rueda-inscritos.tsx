@@ -19,6 +19,7 @@ import { needsForce } from "@/lib/utils/registration-force";
 import { type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import { cancelledCollected, cancelledWithPayment } from "@/lib/utils/rueda-cancelled";
 import { ruedaFrozenNotice } from "@/lib/utils/rueda-ficha";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import {
   isLiveRegistration,
   joinedMessage,
@@ -348,13 +349,14 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
           player={paymentOf.player}
           tournamentId={id}
           clubId={tournament.club?.id}
+          timeZone={tournamentTimeZone(tournament)}
           onClose={() => setPaymentOf(null)}
         />
       )}
       {payPairOf && (
-        <PayPairModal registration={payPairOf} tournamentId={id} clubId={tournament.club?.id} perPlayer onClose={() => setPayPairOf(null)} />
+        <PayPairModal registration={payPairOf} tournamentId={id} clubId={tournament.club?.id} perPlayer timeZone={tournamentTimeZone(tournament)} onClose={() => setPayPairOf(null)} />
       )}
-      {partnerOf && <ReplacePartnerModal registration={partnerOf} tournamentId={id} onClose={() => setPartnerOf(null)} />}
+      {partnerOf && <ReplacePartnerModal registration={partnerOf} tournamentId={id} timeZone={tournamentTimeZone(tournament)} onClose={() => setPartnerOf(null)} />}
 
       <ConfirmModal
         open={pending?.kind === "split"}

@@ -39,4 +39,12 @@ describe('collectDebt', () => {
     await collectDebt(bookingDebt, 'BIZUM', 1500, null);
     expect(bookingsService.bookings.markPaid).toHaveBeenCalledWith('b-1', { method: 'BIZUM', amountCents: 1500, bizumPartnerId: null });
   });
+  it('«Cobrar igualmente» (confirmNewPayment) lo manda solo cuando se pide', async () => {
+    await collectDebt(registrationDebt, 'CASH', 1500, undefined, true);
+    expect(adminService.registrations.updatePayment).toHaveBeenCalledWith('reg-1', {
+      paid: true, paymentMethod: 'CASH', paidAmountCents: 1500, player: 'partner', playerId: 'u-bea', confirmNewPayment: true,
+    });
+    await collectDebt(registrationDebt, 'CASH', 1500, undefined, false);
+    expect(vi.mocked(adminService.registrations.updatePayment).mock.calls[1][1]).not.toHaveProperty('confirmNewPayment');
+  });
 });

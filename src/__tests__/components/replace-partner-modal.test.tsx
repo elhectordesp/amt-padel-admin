@@ -271,3 +271,70 @@ describe("ReplacePartnerModal — quién puede ser la pareja por su género (D2)
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("ReplacePartnerModal — el compañero que se va ya pagó su parte", () => {
+  const BEA_PAID = { paid: true, paymentMethod: "CASH", paidAmountCents: 1500, paidAt: "2026-11-28T10:00:00.000Z" };
+  const checkbox = () => screen.queryByRole("checkbox", { name: /Traspasar su cobro a/ });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRole.role = "admin";
+    vi.mocked(adminService.players.list).mockResolvedValue({ data: [CARLA, BEA] } as any);
+    vi.mocked(adminService.registrations.replacePartner).mockResolvedValue({});
+  });
+
+  it("si no pagó, no sale la casilla y se cambia como siempre (sin transferPaymentFrom)", async () => {
+    const { onClose } = renderModal({ ...withPartner, partnerPayment: { paid: false } });
+
+    expect(checkbox()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Si se lo devolviste/)).not.toBeInTheDocument();
+    await choose("Carla Gil");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cambio" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(adminService.registrations.replacePartner).toHaveBeenCalledWith("reg-1", "u-carla");
+  });
+
+  it("sin compañero (poner pareja), nunca sale la casilla", () => {
+    renderModal({ ...withInvitation, partnerPayment: null });
+
+    expect(checkbox()).not.toBeInTheDocument();
+  });
+
+  it("si pagó: dice cuánto, cómo y cuándo, y «Confirmar cambio» no se activa hasta marcar el traspaso", async () => {
+    renderModal({ ...withPartner, partnerPayment: BEA_PAID });
+
+    expect(screen.getByText("Bea Ruiz pagó 15,00 € (Efectivo, 28/11/2026).")).toBeInTheDocument();
+    expect(screen.getByText("Si se lo devolviste, quita antes su cobro en «Cobrar».")).toBeInTheDocument();
+    expect(checkbox()).not.toBeChecked();
+
+    await choose("Carla Gil");
+    // Con la nueva pareja elegida, la casilla dice a quién pasa el cobro
+    expect(screen.getByRole("checkbox", { name: "Traspasar su cobro a Carla Gil (no se le devuelve)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirmar cambio" })).toBeDisabled();
+
+    fireEvent.click(checkbox()!);
+    expect(screen.getByRole("button", { name: "Confirmar cambio" })).toBeEnabled();
+    fireEvent.click(checkbox()!);
+    expect(screen.getByRole("button", { name: "Confirmar cambio" })).toBeDisabled();
+  });
+
+  it("marcada la casilla, manda transferPaymentFrom con el compañero que se va", async () => {
+    const { onClose, invalidate } = renderModal({ ...withPartner, partnerPayment: BEA_PAID });
+
+    await choose("Carla Gil");
+    fireEvent.click(checkbox()!);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cambio" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(adminService.registrations.replacePartner).toHaveBeenCalledWith("reg-1", "u-carla", "u-bea");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", "t1"] });
+    expect(toast.success).toHaveBeenCalledWith("Pareja actualizada a Carla Gil");
+  });
+
+  it("sin importe ni método en el cobro (datos antiguos), no se inventa nada: «Bea Ruiz pagó.»", () => {
+    renderModal({ ...withPartner, partnerPayment: { paid: true } });
+
+    expect(screen.getByText("Bea Ruiz pagó.")).toBeInTheDocument();
+  });
+});

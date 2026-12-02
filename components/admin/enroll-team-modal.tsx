@@ -13,6 +13,7 @@ import { isClub, useRole } from "@/lib/use-role";
 import MissingGenderPicker from "@/components/admin/missing-gender-picker";
 import PayPairModal from "@/components/admin/pay-pair-modal";
 import { searchPlayersForCategory } from "@/lib/utils/eligible-players";
+import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { AdminRegistration, Player, Tournament, AdminEnrollTeamPayload, CategoryLevel, CreatePlayerPayload, Gender } from "@/types";
 
 interface Props {
@@ -463,6 +464,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
         tournamentId={tournament.id}
         clubId={tournament.club?.id}
         perPlayer={tournament.kind === "RUEDA"}
+        timeZone={tournamentTimeZone(tournament)}
         onClose={onClose}
       />
     );

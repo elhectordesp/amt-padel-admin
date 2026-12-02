@@ -9,21 +9,29 @@ import { levelLabel, playerGenderLabel } from "@/lib/constants";
 import { genderRejection, genderRejectionNotice, genderSearchHint, searchGendersFor } from "@/lib/category-gender";
 import { isClub, useRole } from "@/lib/use-role";
 import MissingGenderPicker from "@/components/admin/missing-gender-picker";
+import { formatCents } from "@/lib/utils/booking-price";
+import { paymentDayText } from "@/lib/utils/cancelled-payment";
+import { methodLabel } from "@/lib/utils/payment-methods";
 import { pendingInviteeName } from "@/lib/utils/registration-pairs";
 import { searchPlayersForCategory } from "@/lib/utils/eligible-players";
+import { DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 import type { AdminRegistration, Gender, Player } from "@/types";
 
 interface Props {
   registration: AdminRegistration;
   tournamentId: string;
+  /** La zona del torneo, para el día del cobro del compañero que se va. */
+  timeZone?:    string;
   onClose: () => void;
 }
 
-export default function ReplacePartnerModal({ registration, tournamentId, onClose }: Props) {
+export default function ReplacePartnerModal({ registration, tournamentId, timeZone = DEFAULT_TIME_ZONE, onClose }: Props) {
   const [query, setQuery]       = useState("");
   const [results, setResults]   = useState<Player[]>([]);
   const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState<Player | null>(null);
+  // El cobro del compañero que se va pasa al nuevo (no se le devuelve): sin marcarlo, no se cambia
+  const [transferPayment, setTransferPayment] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const qc = useQueryClient();
   const { role } = useRole();
@@ -65,8 +73,15 @@ export default function ReplacePartnerModal({ registration, tournamentId, onClos
   useEffect(() => { search(query); }, [query, search]);
   useEffect(() => () => clearTimeout(debounceRef.current), []);
 
+  // El compañero que se va ya pagó su parte: el back no deja cambiarlo sin traspasar ese cobro o quitarlo antes
+  const leavingPayment = registration.partnerId ? registration.partnerPayment : null;
+  const leavingPaid = !!leavingPayment?.paid;
+
   const replaceMut = useMutation({
-    mutationFn: () => adminService.registrations.replacePartner(registration.id, selected!.id),
+    mutationFn: () =>
+      leavingPaid && transferPayment
+        ? adminService.registrations.replacePartner(registration.id, selected!.id, registration.partnerId!)
+        : adminService.registrations.replacePartner(registration.id, selected!.id),
     onSuccess: () => {
       // Antes invalidaba una clave que no usaba ninguna página: la lista
       // seguía con el compañero viejo (y su pago, con el que ya no está)
@@ -86,6 +101,15 @@ export default function ReplacePartnerModal({ registration, tournamentId, onClos
   // La invitación pendiente se vacía al poner la pareja (salvo que sea la invitada)
   const inviteeName = pendingInviteeName(registration);
   const voidsInvitation = !!inviteeName && selected?.id !== registration.invitedPartnerId;
+  // «Bea Ruiz pagó 15,00 € (Efectivo, 28/11/2026).»: lo que consta de ese cobro
+  const leavingDetail = [
+    leavingPayment?.paymentMethod ? methodLabel(leavingPayment.paymentMethod) : "",
+    paymentDayText(leavingPayment?.paidAt, timeZone),
+  ].filter(Boolean).join(", ");
+  const leavingText =
+    `${currentPartnerName} pagó` +
+    (leavingPayment?.paidAmountCents != null ? ` ${formatCents(leavingPayment.paidAmountCents)}` : "") +
+    (leavingDetail ? ` (${leavingDetail})` : "") + ".";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -110,6 +134,24 @@ export default function ReplacePartnerModal({ registration, tournamentId, onClos
             <div className="flex gap-2 p-3 rounded-md bg-yellow-400/10 border border-yellow-400/30 text-xs text-yellow-400">
               <AlertTriangle size={14} className="shrink-0 mt-0.5" />
               <span>La inscripción de <strong>{currentPartnerName}</strong> quedará cancelada.</span>
+            </div>
+          )}
+          {leavingPaid && (
+            <div className="flex flex-col gap-2 p-3 rounded-md bg-yellow-400/10 border border-yellow-400/30 text-xs">
+              <p className="text-yellow-400">{leavingText}</p>
+              <label className="flex items-start gap-2 py-1 cursor-pointer text-foreground">
+                <input
+                  type="checkbox"
+                  checked={transferPayment}
+                  onChange={(e) => setTransferPayment(e.target.checked)}
+                  disabled={replaceMut.isPending}
+                  className="h-4 w-4 mt-0.5 shrink-0 accent-[#D4AF37]"
+                />
+                <span>
+                  Traspasar su cobro a <strong>{selected?.name ?? "la nueva pareja"}</strong> (no se le devuelve)
+                </span>
+              </label>
+              <p className="text-muted-foreground">Si se lo devolviste, quita antes su cobro en «Cobrar».</p>
             </div>
           )}
           {voidsInvitation && (
@@ -216,7 +258,7 @@ export default function ReplacePartnerModal({ registration, tournamentId, onClos
           </button>
           <button
             onClick={() => replaceMut.mutate()}
-            disabled={!selected || replaceMut.isPending}
+            disabled={!selected || replaceMut.isPending || (leavingPaid && !transferPayment)}
             className="flex-1 py-2 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold hover:bg-[#C49F2A] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {replaceMut.isPending ? (
