@@ -441,6 +441,38 @@ describe("RuedaInscritos", () => {
       expect(highlighted(cobrar("Diana Soto", "Cobrar"))).toBe(true);
     });
 
+    it("a 0 € y sin cobros sale «Gratis» y «Cobrar» pasa a secundario; con un cobro apuntado, como siempre; nada pendiente", () => {
+      const free = { category: { gender: "G", level: "4a", price: 0 } };
+      renderInscritos({
+        registrations: [
+          reg("p1", "Ana López", { partnerId: "u-bea", partner: { name: "Bea Ruiz" }, partnerPayment: { paid: false }, ...free }),
+          reg("p2", "Inés Cano", { partnerId: "u-hugo", partner: { name: "Hugo Ríos" }, partnerPayment: { paid: false }, paid: true, ...free }),
+          reg("s1", "Carlos Gil", free),
+        ],
+      });
+      const row = (name: string) => within(screen.getByText(name, { selector: "p" }).closest("tr")!);
+      const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
+
+      // Nadie ha pagado nada: «Gratis» en vez de «Pendiente», y el botón sigue ahí pero sin el dorado
+      expect(row("Ana López").getAllByText("Gratis")).toHaveLength(2);
+      expect(row("Ana López").queryByText("Pendiente")).toBeNull();
+      const pair = row("Ana López").getByRole("button", { name: /Cobrar pareja/ });
+      expect(highlighted(pair)).toBe(false);
+      expect(pair).toHaveClass("border");
+      fireEvent.click(pair);
+      expect(screen.getByText("modal-cobrar-pareja p1 por-jugador")).toBeInTheDocument();
+      // Un suelto, igual
+      expect(row("Carlos Gil").getAllByText("Gratis")).toHaveLength(1);
+      expect(highlighted(row("Carlos Gil").getByRole("button", { name: "Cobrar" }))).toBe(false);
+      // Con un cobro apuntado se ve como hoy: Pagado y Pendiente, y el botón destacado
+      expect(row("Inés Cano").queryByText("Gratis")).toBeNull();
+      expect(row("Inés Cano").getByText("Pagado")).toBeInTheDocument();
+      expect(row("Inés Cano").getByText("Pendiente")).toBeInTheDocument();
+      expect(highlighted(row("Inés Cano").getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
+      // Los totales: a 0 € no se debe nada
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Pendiente 0,00 €");
+    });
+
     it("sin permiso de caja no se cobra", () => {
       renderInscritos({ canCash: false });
       expect(screen.queryByRole("button", { name: /Cobrar/ })).toBeNull();

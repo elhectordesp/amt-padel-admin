@@ -3,6 +3,7 @@
 import { Check, CreditCard, Unlink, UserPlus, X } from "lucide-react";
 import { PairPayment } from "@/components/admin/pair-payment";
 import { REGISTRATION_STATUS_CONFIG } from "@/lib/constants";
+import { isFreeRegistration } from "@/lib/utils/registration-amounts";
 import { pairPlayers, pendingInviteLabel, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration } from "@/types";
 
@@ -59,8 +60,8 @@ export function RuedaRegistrationRow({
   const invite = pendingInviteLabel(reg);
   const waiting = reg.status === "WAITLIST";
   const edit = canEdit && !locked;
-  // Con todo pagado, cobrar ya no es lo que toca: el botón deja de llamar la atención
-  const fullyPaid = pairPlayers(reg).every((p) => p.payment.paid);
+  // Con todo pagado, o sin nada que pagar (0 € y ningún cobro), cobrar ya no es lo que toca: el botón deja de llamar la atención
+  const nothingDue = pairPlayers(reg).every((p) => p.payment.paid) || isFreeRegistration(reg);
   return (
     <tr
       id={registrationRowId(reg.id)}
@@ -103,7 +104,7 @@ export function RuedaRegistrationRow({
               onClick={() => onPayPair(reg)}
               disabled={busy}
               className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-md text-xs transition-colors disabled:opacity-50 ${
-                fullyPaid
+                nothingDue
                   ? "border border-border font-medium text-muted-foreground hover:text-foreground hover:bg-secondary"
                   : "bg-[#D4AF37] font-semibold text-[#0C0C0C] hover:bg-[#C49F2A]"
               }`}

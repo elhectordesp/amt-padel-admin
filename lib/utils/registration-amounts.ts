@@ -41,6 +41,15 @@ export function pairAmount(reg: AdminRegistration, { perPlayer = false }: Amount
 }
 
 /**
+ * Una inscripción gratuita: la categoría vale 0 € y nadie ha pagado nada. No
+ * debe nada, así que no está «Pendiente»; en cuanto alguien tiene un cobro
+ * apuntado deja de serlo y se ve como cualquier otra.
+ */
+export function isFreeRegistration(reg: AdminRegistration): boolean {
+  return reg.category.price === 0 && !pairPlayers(reg).some(({ payment }) => payment.paid);
+}
+
+/**
  * Las parejas que la mesa tiene que cobrar: las que tienen plaza (pendientes y
  * confirmadas), como Finanzas. Ni las canceladas ni las de la lista de espera,
  * que quizá nunca entren.

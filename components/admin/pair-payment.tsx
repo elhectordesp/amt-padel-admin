@@ -1,6 +1,6 @@
 "use client";
 
-import { formatEuros, pairAmount } from "@/lib/utils/registration-amounts";
+import { formatEuros, isFreeRegistration, pairAmount } from "@/lib/utils/registration-amounts";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration } from "@/types";
 
@@ -10,7 +10,8 @@ import type { AdminRegistration } from "@/types";
  * pareja sobre su total. Con `withNames`, cada uno con su nombre (para las
  * tarjetas del móvil, sin esa columna al lado). Con `readOnly` (sin permiso
  * de caja, que es quien cobra) el estado se ve pero no se abre el pago. En una
- * rueda (`perPlayer`), un suelto debe solo su mitad.
+ * rueda (`perPlayer`), un suelto debe solo su mitad. A 0 € y sin ningún cobro,
+ * no se debe nada: «Gratis», en tono apagado, en lugar de «Pendiente».
  */
 export function PairPayment({
   registration,
@@ -28,16 +29,17 @@ export function PairPayment({
   const amount = pairAmount(registration, { perPlayer });
   // Un suelto de una rueda es un solo jugador: lo suyo no es «de la pareja»
   const totalOf = perPlayer && !registration.partnerId ? "del jugador" : "de la pareja";
+  const free = isFreeRegistration(registration);
   return (
     // min-w-0: dentro de una fila flex, sin él no se recorta el nombre y empuja lo de al lado
     <div className="flex flex-col items-start gap-0.5 min-w-0">
       {pairPlayers(registration).map(({ player, name, payment }) => {
-        const tone = payment.paid ? "text-green-400" : "text-yellow-400";
+        const tone = payment.paid ? "text-green-400" : free ? "text-muted-foreground" : "text-yellow-400";
         // El nombre entero (dos compañeros pueden llamarse igual), cortado si no cabe
         const label = (
           <>
             {withNames && <span className="truncate text-muted-foreground font-normal">{name.trim()}:&nbsp;</span>}
-            <span className="shrink-0">{payment.paid ? "Pagado" : "Pendiente"}</span>
+            <span className="shrink-0">{payment.paid ? "Pagado" : free ? "Gratis" : "Pendiente"}</span>
           </>
         );
         return readOnly ? (

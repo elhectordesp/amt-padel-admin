@@ -58,7 +58,7 @@ import { downloadCsv } from "@/lib/utils/csv";
 import { printRegistrations, printSchedule, printTournamentReport } from "@/lib/utils/print";
 import { hasBothPairs, hasDate, isMatchFinished } from "@/lib/utils/match-status";
 import { groupByPair, pairsSummary, paymentCsvColumns, pendingInviteLabel, type PairRegistration as PairReg, type PaymentPlayer } from "@/lib/utils/registration-pairs";
-import { isUnpaidPair } from "@/lib/utils/registration-amounts";
+import { isFreeRegistration, isUnpaidPair } from "@/lib/utils/registration-amounts";
 import { needsForce } from "@/lib/utils/registration-force";
 import { leftMatchesNotice } from "@/lib/utils/registration-left-matches";
 import { categoryNumbersIssue } from "@/lib/utils/category-numbers";
@@ -3126,7 +3126,11 @@ export default function TorneoDetailPage() {
                                 <button
                                   onClick={() => setPayPairOf(reg)}
                                   disabled={isUpdating}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-xs font-semibold hover:bg-[#C49F2A] transition-colors disabled:opacity-50"
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 rounded-md text-xs transition-colors disabled:opacity-50 ${
+                                    isFreeRegistration(reg)
+                                      ? "border border-border font-medium text-muted-foreground hover:text-foreground hover:bg-secondary"
+                                      : "bg-[#D4AF37] font-semibold text-[#0C0C0C] hover:bg-[#C49F2A]"
+                                  }`}
                                 >
                                   <CreditCard size={13} /> Cobrar pareja
                                 </button>

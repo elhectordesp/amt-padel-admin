@@ -5,8 +5,8 @@
  * reabrir resultados, «results»; cobrar, «cash» o «tournaments». Sin el permiso,
  * el botón no sale.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const WAIT = { timeout: 5000 };
@@ -209,6 +209,48 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
       expect(screen.getByRole("button", { name: /Cobrar pareja/ })).toBeInTheDocument();
       expect(screen.getAllByTitle(/^Pago de /).length).toBeGreaterThan(0);
       expect(hasTitle("Confirmar pareja")).toBe(true);
+    });
+  });
+
+  describe("Inscripción de una categoría a 0 €", () => {
+    afterEach(() => {
+      handlers.registrations.list = async () => REGISTRATIONS;
+    });
+
+    /** La inscripción de siempre, con el precio de su categoría y lo que se le cambie. */
+    const listWith = (price: number, over: Record<string, unknown> = {}) => {
+      handlers.registrations.list = async () => [{ ...REGISTRATIONS[0], category: { ...REGISTRATIONS[0].category, price }, ...over }];
+    };
+    const inscripcion = async () => {
+      renderPage();
+      await openTab(/^Inscripciones/);
+      expect(await screen.findByText("Ana López", {}, WAIT)).toBeInTheDocument();
+      return within(screen.getByText("Ana López", { selector: "p" }).closest("tr")!);
+    };
+    const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
+    /** Lo que dice la columna de pago de cada jugador (la insignia de estado de la fila también puede decir «Pendiente»). */
+    const payments = (row: ReturnType<typeof within>) => row.getAllByTitle(/^Pago de /).map((b: HTMLElement) => b.textContent);
+
+    it("sin cobros sale «Gratis», no «Pendiente», y «Cobrar pareja» sigue ahí sin el dorado", async () => {
+      listWith(0);
+      const row = await inscripcion();
+      expect(payments(row)).toEqual(["Gratis", "Gratis"]);
+      const button = row.getByRole("button", { name: /Cobrar pareja/ });
+      expect(highlighted(button)).toBe(false);
+      expect(button).toHaveClass("border");
+    });
+
+    it("con un cobro apuntado se ve como siempre: «Pagado», «Pendiente» y el botón dorado", async () => {
+      listWith(0, { paid: true });
+      const row = await inscripcion();
+      expect(payments(row)).toEqual(["Pagado", "Pendiente"]);
+      expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
+    });
+
+    it("con precio, sin cobros: «Pendiente» y el botón dorado", async () => {
+      const row = await inscripcion();
+      expect(payments(row)).toEqual(["Pendiente", "Pendiente"]);
+      expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
     });
   });
 

@@ -96,3 +96,61 @@ describe('PairPayment — en una rueda (por jugador)', () => {
     expect(screen.getByTitle('Pagado / total de la pareja')).toHaveTextContent('15,00 € / 30,00 €');
   });
 });
+
+describe('PairPayment — a 0 € no se debe nada (O1)', () => {
+  const free = (overrides: any = {}) =>
+    registration({ category: { gender: 'F', level: '3a', price: 0 }, paid: false, partnerPayment: { paid: false }, ...overrides });
+
+  it('sin ningún cobro, cada jugador sale «Gratis» en tono apagado, no «Pendiente» ni en ámbar', () => {
+    render(<PairPayment registration={free()} onEdit={vi.fn()} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Gratis', 'Gratis']);
+    for (const b of buttons) {
+      expect(b).toHaveClass('text-muted-foreground');
+      expect(b).not.toHaveClass('text-yellow-400');
+    }
+    expect(screen.queryByText('Pendiente')).toBeNull();
+    expect(screen.getByTitle('Pagado / total de la pareja')).toHaveTextContent('0,00 € / 0,00 €');
+  });
+
+  it('cada «Gratis» sigue abriendo el pago de su jugador: el club puede cobrar algo igualmente', () => {
+    const onEdit = vi.fn();
+    render(<PairPayment registration={free()} onEdit={onEdit} />);
+    const [titular, partner] = screen.getAllByText('Gratis');
+    fireEvent.click(partner);
+    expect(onEdit).toHaveBeenLastCalledWith('partner');
+    fireEvent.click(titular);
+    expect(onEdit).toHaveBeenLastCalledWith('titular');
+  });
+
+  it('con un cobro apuntado se ve como siempre: el que pagó, «Pagado»; el otro, «Pendiente» en ámbar', () => {
+    render(<PairPayment registration={free({ paid: true })} onEdit={vi.fn()} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Pagado', 'Pendiente']);
+    expect(buttons[1]).toHaveClass('text-yellow-400');
+    expect(screen.queryByText('Gratis')).toBeNull();
+  });
+
+  it('en las tarjetas del móvil (withNames) y sin permiso de caja (readOnly) también', () => {
+    const { rerender } = render(<PairPayment registration={free()} onEdit={vi.fn()} withNames />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Ana López: Gratis', 'Bea Ruiz: Gratis']);
+
+    rerender(<PairPayment registration={free()} onEdit={vi.fn()} readOnly />);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.getAllByText('Gratis')).toHaveLength(2);
+    expect(screen.queryByText('Pendiente')).toBeNull();
+  });
+
+  it('en una rueda (perPlayer), un suelto a 0 € también sale «Gratis»', () => {
+    render(<PairPayment registration={free({ partnerId: null, partner: null, partnerPayment: null })} onEdit={vi.fn()} perPlayer />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Gratis']);
+    expect(screen.getByTitle('Pagado / total del jugador')).toHaveTextContent('0,00 € / 0,00 €');
+  });
+
+  it('con precio, nadie pagado sigue «Pendiente» en ámbar', () => {
+    render(<PairPayment registration={registration({ paid: false })} onEdit={vi.fn()} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Pendiente', 'Pendiente']);
+    for (const b of buttons) expect(b).toHaveClass('text-yellow-400');
+  });
+});
