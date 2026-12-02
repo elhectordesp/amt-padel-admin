@@ -40,12 +40,13 @@ export function ruedaRulesSummary(rules: RuedaRules): string {
 /**
  * Por qué las inscripciones de la rueda ya no cambian, según en qué punto está:
  * cancelada, terminada o ya empezada. Null mientras sí cambian. Los cobros se
- * pueden hacer siempre.
+ * pueden hacer siempre, salvo en una cancelada: sus inscripciones están anuladas
+ * y lo que pagaron se ve en «Anuladas con cobro».
  */
 export function ruedaFrozenNotice(status: TournamentStatus, phase: RuedaPhase): string | null {
+  if (status === "CANCELLED") return "La rueda está cancelada: las inscripciones no cambian.";
   const why =
-    status === "CANCELLED" ? "La rueda está cancelada"
-    : status === "FINISHED" || phase === "FINISHED" ? "La rueda ha terminado"
+    status === "FINISHED" || phase === "FINISHED" ? "La rueda ha terminado"
     : phase !== "REGISTRATION" ? "La rueda ya ha empezado"
     : null;
   return why && `${why}: las inscripciones no cambian. Los cobros se pueden hacer siempre.`;

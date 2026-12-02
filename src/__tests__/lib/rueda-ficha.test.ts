@@ -26,8 +26,8 @@ describe("ruedaFrozenNotice", () => {
     expect(ruedaFrozenNotice("FINISHED", "REGISTRATION")).toMatch(/^La rueda ha terminado/);
   });
 
-  it("cancelada, dice que está cancelada, también si ya había empezado o no", () => {
-    const text = "La rueda está cancelada: las inscripciones no cambian. Los cobros se pueden hacer siempre.";
+  it("cancelada, dice que está cancelada, también si ya había empezado o no; sin «los cobros se pueden hacer siempre» (sus inscripciones están anuladas)", () => {
+    const text = "La rueda está cancelada: las inscripciones no cambian.";
     expect(ruedaFrozenNotice("CANCELLED", "REGISTRATION")).toBe(text);
     expect(ruedaFrozenNotice("CANCELLED", "RUEDA")).toBe(text);
     expect(ruedaFrozenNotice("CANCELLED", "FINISHED")).toBe(text);

@@ -227,6 +227,17 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
     : null;
   const canEnroll = canEdit && !frozen;
   const editable = canEdit && !frozen;
+  // En una rueda cancelada están anuladas todas (las tablas de parejas y sueltos quedan
+  // vacías): lo cobrado va arriba, que es lo que el club tiene que mirar
+  const cancelledSection = cancelledPaid.length > 0 && (
+    <Section
+      title={`Anuladas con cobro (${cancelledPaid.length})`}
+      hint="Ya no ocupan plaza, pero pagaron. La rueda no devuelve nada sola: ese dinero sigue en la caja y, si hay que devolverlo, se hace aparte."
+    >
+      <RuedaCancelledPayments registrations={cancelledPaid} />
+    </Section>
+  );
+  const cancelledFirst = tournament.status === "CANCELLED";
 
   return (
     <div className="space-y-4">
@@ -254,6 +265,8 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
           {frozenNotice}
         </p>
       )}
+
+      {cancelledFirst && cancelledSection}
 
       <Section title={`Parejas (${pairs.length})`}>
         <div className="overflow-x-auto">
@@ -314,14 +327,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
         </Section>
       )}
 
-      {cancelledPaid.length > 0 && (
-        <Section
-          title={`Anuladas con cobro (${cancelledPaid.length})`}
-          hint="Ya no ocupan plaza, pero pagaron. La rueda no devuelve nada sola: ese dinero sigue en la caja y, si hay que devolverlo, se hace aparte."
-        >
-          <RuedaCancelledPayments registrations={cancelledPaid} />
-        </Section>
-      )}
+      {!cancelledFirst && cancelledSection}
 
       {enrollOpen && <EnrollTeamModal tournament={tournament} onClose={() => setEnrollOpen(false)} />}
 

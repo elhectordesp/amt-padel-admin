@@ -80,10 +80,11 @@ export function occupationKindInfo(kind: CourtOccupationKind | null | undefined)
 
 /**
  * El texto de una ocupación en el calendario: «Tipo · motivo». El motivo de una rueda
- * llega como «Nombre · Rueda» (la fase, que repite el tipo): sale solo «Rueda · Nombre».
+ * llega con la fase, que repite el tipo: «Nombre · Rueda» mientras ocupa su franja y
+ * «Nombre · Ronda de rueda» en cada partido jugado de una terminada. Sale solo «Rueda · Nombre».
  */
 export function occupationText(o: Pick<CourtOccupation, "kind" | "label">): string {
-  const reason = o.kind === "RUEDA" ? o.label.replace(/ · Rueda$/, "") : o.label;
+  const reason = o.kind === "RUEDA" ? o.label.replace(/ · (Rueda|Ronda de rueda)$/, "") : o.label;
   return `${occupationKindInfo(o.kind).label} · ${reason}`;
 }
 

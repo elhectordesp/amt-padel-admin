@@ -30,6 +30,8 @@ describe("court-occupation", () => {
 
   it("el texto: «Tipo · motivo»; en una rueda el motivo no repite su fase", () => {
     expect(occupationText({ kind: "RUEDA", label: "Pozo QA viernes · Rueda" })).toBe("Rueda · Pozo QA viernes");
+    // Terminada, el calendario pinta sus partidos jugados, con su fase
+    expect(occupationText({ kind: "RUEDA", label: "Pozo QA viernes · Ronda de rueda" })).toBe("Rueda · Pozo QA viernes");
     // Sin la fase (si el back deja de mandarla), tal cual
     expect(occupationText({ kind: "RUEDA", label: "Pozo QA viernes" })).toBe("Rueda · Pozo QA viernes");
     // Un partido de torneo conserva su ronda; un bloqueo, su motivo

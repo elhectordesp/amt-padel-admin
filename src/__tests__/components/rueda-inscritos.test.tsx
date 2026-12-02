@@ -164,6 +164,20 @@ describe("RuedaInscritos", () => {
       expect(screen.getByRole("group", { name: "Cobros de la rueda" })).not.toHaveTextContent(/anuladas/);
     });
 
+    it("en una rueda cancelada van antes que las parejas y los sueltos (vacíos); en una abierta, al final", () => {
+      const precedes = (a: RegExp, b: RegExp) =>
+        !!(screen.getByRole("heading", { name: a }).compareDocumentPosition(screen.getByRole("heading", { name: b }))
+          & Node.DOCUMENT_POSITION_FOLLOWING);
+      const { unmount } = renderInscritos({ tournament: { ...TOURNAMENT, status: "CANCELLED" }, registrations: [CANCELLED_PAID] });
+      expect(precedes(/^Anuladas con cobro/, /^Parejas/)).toBe(true);
+      expect(precedes(/^Anuladas con cobro/, /^Sueltos/)).toBe(true);
+      unmount();
+
+      renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
+      expect(precedes(/^Parejas/, /^Anuladas con cobro/)).toBe(true);
+      expect(precedes(/^Lista de espera/, /^Anuladas con cobro/)).toBe(true);
+    });
+
     it("solo se leen: sin botones para cobrar ni cambiar nada", () => {
       renderInscritos({ registrations: [CANCELLED_PAID] });
       const row = section(/^Anuladas con cobro/).getByText("Hugo Ríos", { selector: "p" }).closest("tr")!;
