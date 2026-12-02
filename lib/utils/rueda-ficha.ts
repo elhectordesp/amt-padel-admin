@@ -8,8 +8,9 @@ import {
   RUEDA_RANKING_OPTIONS,
   RUEDA_ROUNDS_MODE_OPTIONS,
 } from "@/lib/utils/rueda";
-import { capitalizeFirst, formatInTimeZone, zonedTime } from "@/lib/utils/time-zone";
-import type { RuedaPhase, RuedaRules, TournamentStatus } from "@/types";
+import { formatDateRange } from "@/lib/utils/formatDateRange";
+import { capitalizeFirst, formatInTimeZone, tournamentTimeZone, zonedTime } from "@/lib/utils/time-zone";
+import type { RuedaPhase, RuedaRules, TournamentKind, TournamentStatus } from "@/types";
 
 /** Cómo se puntúa un partido: «A 6 juegos», «A 21 puntos» o «Juegos en el tiempo de la ronda». */
 export function ruedaScoringText(rules: Pick<RuedaRules, "scoring" | "scoringTarget">): string {
@@ -53,6 +54,18 @@ export function ruedaFrozenNotice(status: TournamentStatus, phase: RuedaPhase): 
 /** El día en que se juega, en la zona del torneo, para el listado: «4 dic 2026». Una rueda es de un solo día. */
 export function ruedaDayText(startDate: string, timeZone: string): string {
   return formatInTimeZone(startDate, timeZone, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * Las fechas de un torneo en un listado: una rueda es de un solo día («4 dic 2026», en su zona); un torneo
+ * o una liga, un rango («10 abr – 12 abr 2026»).
+ */
+export function tournamentDatesText(
+  t: { kind?: TournamentKind; startDate: string; endDate: string; timezone?: string | null },
+): string {
+  return t.kind === "RUEDA"
+    ? ruedaDayText(t.startDate, tournamentTimeZone(t))
+    : formatDateRange(t.startDate, t.endDate);
 }
 
 /** Cuándo se juega, en la zona del torneo: «Jueves, 4 de diciembre · 18:00 – 20:00». */

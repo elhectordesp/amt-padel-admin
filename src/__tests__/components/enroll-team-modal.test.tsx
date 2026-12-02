@@ -353,14 +353,32 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     expect(await screen.findByText("modal-cobro r-new t1 club-1 por-jugador")).toBeInTheDocument();
   });
 
-  it("en la lista de espera también se cobra (el cobro dice que sigue en ella)", async () => {
+  it("en la lista de espera no se abre el cobro (no sumaría en «Cobrado»): el aviso dice que se cobra al tener plaza y se cierra", async () => {
     enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
     registrationsList.mockResolvedValue(LISTED);
-    renderModal(CLUB_TOURNAMENT);
+    const { onClose } = renderModal(CLUB_TOURNAMENT);
     await enrollCarla({ collect: true });
 
-    expect(await screen.findByText(/modal-cobro r-new/)).toBeInTheDocument();
-    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("lista de espera"), expect.anything());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      "La categoría está llena o tiene cola: la pareja va a la lista de espera. Se cobrará cuando tenga plaza.",
+      expect.anything(),
+    );
+    expect(registrationsList).not.toHaveBeenCalled();
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
+  });
+
+  it("en la lista de espera de una rueda con el cobro marcado, igual: sin cobro y con el aviso de la rueda", async () => {
+    enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
+    const { onClose } = renderModal({ ...CLUB_TOURNAMENT, kind: "RUEDA" });
+    await enrollCarla({ collect: true });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      "La rueda está llena o tiene cola: el suelto va a la lista de espera. Se cobrará cuando tenga plaza.",
+      expect.anything(),
+    );
+    expect(screen.queryByText(/modal-cobro/)).toBeNull();
   });
 
   it("si la inscripción nueva no sale en la lista, lo avisa y cierra, sin dejar un cobro sobre otra", async () => {
@@ -413,6 +431,27 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     expect(enroll.mock.calls[0][1]).toMatchObject({ status: "CONFIRMED" });
     expect(enroll.mock.calls[1][1]).toMatchObject({ status: "PENDING" });
     expect(toast.error).not.toHaveBeenCalled();
+    // El aviso no dice «inscrita» a secas: entró pendiente y lo sigue si se cierra el cobro sin cobrar
+    expect(toast.success).toHaveBeenCalledWith(
+      "Pareja inscrita correctamente. Queda pendiente hasta cobrar: si se cierra el cobro sin cobrar, sigue pendiente.",
+      expect.anything(),
+    );
+  });
+
+  it("sin reintento (pendiente de entrada, o confirmada sin que el torneo exija el pago), el aviso es el de siempre", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    registrationsList.mockResolvedValue(LISTED);
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmada" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cobrar al inscribir" }));
+    fireEvent.click(screen.getByRole("button", { name: /Inscribir pareja/ }));
+
+    expect(await screen.findByText(/modal-cobro r-new/)).toBeInTheDocument();
+    expect(enroll).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", expect.anything());
   });
 });
 

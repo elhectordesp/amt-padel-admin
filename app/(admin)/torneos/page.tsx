@@ -14,9 +14,7 @@ import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
 import { tournamentStatusLabel, TOURNAMENT_STATUS_COLOR, resolveTier } from "@/lib/constants";
 import type { Tournament, TournamentKind, TournamentStatus } from "@/types";
-import { formatDateRange } from "@/lib/utils/formatDateRange";
-import { ruedaDayText } from "@/lib/utils/rueda-ficha";
-import { tournamentTimeZone } from "@/lib/utils/time-zone";
+import { tournamentDatesText } from "@/lib/utils/rueda-ficha";
 import { matchesSearch } from "@/lib/utils/search";
 import { clampPage } from "@/lib/utils/pagination";
 import { Pagination, usePagination } from "@/components/admin/pagination";
@@ -46,13 +44,6 @@ const KIND_TEXT: Record<TournamentKind, {
   LEAGUE:     { title: "Ligas",   column: "Liga",   plural: "ligas",   create: "Nueva liga",   newPath: "nuevo", the: "la liga",   theNew: "la nueva liga",   nameOf: "Nombre de la liga", unit: "parejas" },
   RUEDA:      { title: "Ruedas",  column: "Rueda",  plural: "ruedas",  create: "Nueva rueda",  newPath: "nueva", the: "la rueda",  theNew: "la nueva rueda",  nameOf: "Nombre de la rueda", unit: "jugadores" },
 };
-
-/** Las fechas en el listado: una rueda es de un solo día; un torneo o una liga, un rango. */
-function datesText(t: Tournament): string {
-  return t.kind === "RUEDA"
-    ? ruedaDayText(t.startDate, tournamentTimeZone(t))
-    : formatDateRange(t.startDate, t.endDate);
-}
 
 function SortIcon({ column }: { column: { getIsSorted: () => false | "asc" | "desc" } }) {
   const sorted = column.getIsSorted();
@@ -248,7 +239,7 @@ export default function TorneosPage() {
       ),
       cell: ({ row }) => (
         <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {datesText(row.original)}
+          {tournamentDatesText(row.original)}
         </span>
       ),
     },
@@ -491,7 +482,7 @@ export default function TorneosPage() {
                         </div>
                       </div>
                       <div className="flex items-center justify-between mt-2.5 text-xs text-muted-foreground">
-                        <span>{datesText(t)}</span>
+                        <span>{tournamentDatesText(t)}</span>
                         <div className="flex items-center gap-2">
                           <span>{reg}/{total} {text.unit}</span>
                           <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">

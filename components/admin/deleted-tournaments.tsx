@@ -7,7 +7,7 @@ import { ErrorState } from "@/components/admin/error-state";
 import { adminService } from "@/lib/services/admin";
 import { useRestoreTournament } from "@/lib/use-restore-tournament";
 import { tournamentStatusLabel } from "@/lib/constants";
-import { formatDateRange } from "@/lib/utils/formatDateRange";
+import { tournamentDatesText } from "@/lib/utils/rueda-ficha";
 import { formatInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 
 export const DELETED_TOURNAMENTS_QK = ["tournaments", "deleted"] as const;
@@ -57,7 +57,7 @@ export function DeletedTournaments() {
                     {t.kind === "RUEDA" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Rueda</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t.club.name} · {formatDateRange(t.startDate, t.endDate)} · {tournamentStatusLabel(t.status, t.kind)}
+                    {t.club.name} · {tournamentDatesText(t)} · {tournamentStatusLabel(t.status, t.kind)}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {/* El instante del borrado, en hora de España como el resto del historial */}

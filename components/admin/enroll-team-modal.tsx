@@ -358,7 +358,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const [noPartner,   setNoPartner]   = useState(false);
   const [categoryId,  setCategoryId]  = useState(tournament.categories?.[0]?.id ?? "");
   const [status,      setStatus]      = useState<"PENDING" | "CONFIRMED">("PENDING");
-  // Tras inscribir, se abre el cobro de siempre sobre la inscripción nueva
+  // Tras inscribir, se abre el cobro de siempre sobre la inscripción nueva (no si queda en la lista de espera)
   const [collect,     setCollect]     = useState(false);
   const [toCollect,   setToCollect]   = useState<AdminRegistration | null>(null);
   const [forceEnroll, setForceEnroll] = useState(false);
@@ -374,17 +374,18 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const enrollMut = useMutation({
     mutationFn: async ({ data, collect: collectNow }: { data: AdminEnrollTeamPayload; collect: boolean }) => {
       try {
-        return await adminService.registrations.enroll(tournament.id, data);
+        return { res: await adminService.registrations.enroll(tournament.id, data), pendingUntilPaid: false };
       } catch (err) {
         // Un torneo que exige el pago no deja confirmar antes de cobrar: con «Cobrar al inscribir» se
         // inscribe pendiente y el cobro que se abre a continuación la confirma («Cobrar y confirmar»)
         if (collectNow && data.status === "CONFIRMED" && err instanceof ApiError && err.code === "PAYMENT_REQUIRED_TO_CONFIRM") {
-          return adminService.registrations.enroll(tournament.id, { ...data, status: "PENDING" });
+          const res = await adminService.registrations.enroll(tournament.id, { ...data, status: "PENDING" });
+          return { res, pendingUntilPaid: true };
         }
         throw err;
       }
     },
-    onSuccess: async (res, { collect: collectNow, data }) => {
+    onSuccess: async ({ res, pendingUntilPaid }, { collect: collectNow, data }) => {
       // La lista y las plazas (las páginas ya no lo hacen al cerrar)
       invalidateRegistrations(qc, tournament.id);
       const hasSchedule = (tournament.schedule?.length ?? 0) > 0;
@@ -394,21 +395,22 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
         : undefined;
 
       if (res.movedToWaitlist) {
-        toast.warning(
-          isRueda
-            ? `La rueda está llena o tiene cola: ${data.noPartner ? "el suelto va" : "la pareja va"} a la lista de espera.`
-            : "La categoría está llena o tiene cola: la pareja va a la lista de espera.",
-          { action },
-        );
+        const waitlistText = isRueda
+          ? `La rueda está llena o tiene cola: ${data.noPartner ? "el suelto va" : "la pareja va"} a la lista de espera.`
+          : "La categoría está llena o tiene cola: la pareja va a la lista de espera.";
+        // Lo cobrado a una inscripción en espera no suma en «Cobrado»: no se abre el cobro, se cobra al subir
+        toast.warning(collectNow ? `${waitlistText} Se cobrará cuando tenga plaza.` : waitlistText, { action });
       } else {
+        const enrolledText = !isRueda ? "Pareja inscrita correctamente."
+          : data.noPartner ? "Suelto inscrito en la rueda: se juntará con otro antes de empezar."
+          : "Pareja inscrita en la rueda.";
+        // Se pidió «Confirmada» y el torneo exige el pago: entró pendiente, y lo sigue si se cierra el cobro sin cobrar
         toast.success(
-          !isRueda ? "Pareja inscrita correctamente."
-            : data.noPartner ? "Suelto inscrito en la rueda: se juntará con otro antes de empezar."
-            : "Pareja inscrita en la rueda.",
+          pendingUntilPaid ? `${enrolledText} Queda pendiente hasta cobrar: si se cierra el cobro sin cobrar, sigue pendiente.` : enrolledText,
           { action },
         );
       }
-      if (!collectNow) {
+      if (!collectNow || res.movedToWaitlist) {
         onClose();
         return;
       }

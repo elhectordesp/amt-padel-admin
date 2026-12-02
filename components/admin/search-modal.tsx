@@ -9,7 +9,7 @@ import { CATEGORY_LABEL_SHORT, levelLabel, playerGenderLabel } from "@/lib/const
 import { useSearch } from "@/components/admin/search-context";
 import { tournamentsBase } from "@/lib/league";
 import type { Tournament, Player } from "@/types";
-import { formatDateRange } from "@/lib/utils/formatDateRange";
+import { tournamentDatesText } from "@/lib/utils/rueda-ficha";
 import { matchesSearch } from "@/lib/utils/search";
 import { isClub, useRole } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
@@ -79,7 +79,7 @@ export function SearchModal() {
         type: "tournament", id: t.id,
         title: t.name,
         // Las ligas y las ruedas, con su etiqueta y su propia ficha
-        sub:   `${t.kind === "LEAGUE" ? "Liga · " : t.kind === "RUEDA" ? "Rueda · " : ""}${formatDateRange(t.startDate, t.endDate)} · ${t.club?.name ?? ""}`,
+        sub:   `${t.kind === "LEAGUE" ? "Liga · " : t.kind === "RUEDA" ? "Rueda · " : ""}${tournamentDatesText(t)} · ${t.club?.name ?? ""}`,
         href:  `${tournamentsBase(t.kind)}/${t.id}`,
       }));
 
