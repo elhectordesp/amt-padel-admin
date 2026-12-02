@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect } from 'vitest';
-import { formatEuros, isUnpaidPair, pairAmount, paymentTotals } from '../../../lib/utils/registration-amounts';
+import { formatEuros, isFreeRegistration, isUnpaidPair, pairAmount, paymentTotals } from '../../../lib/utils/registration-amounts';
 import { groupByPair } from '../../../lib/utils/registration-pairs';
 
 let seq = 0;
@@ -111,6 +111,32 @@ describe('paymentTotals — el resumen de cobros del torneo', () => {
     expect(paymentTotals(pairs, { perPlayer: true })).toEqual({ collected: 45, pending: 15, total: 60 });
     // Como torneo, cada suelto debería la pareja entera
     expect(paymentTotals(pairs)).toEqual({ collected: 45, pending: 45, total: 90 });
+  });
+});
+
+describe('isFreeRegistration — a 0 € y sin cobros no se debe nada (O1)', () => {
+  const free = { category: { gender: 'F', level: '3a', price: 0 } };
+
+  it('es gratis con la categoría a 0 € y nadie pagado, con o sin compañero', () => {
+    expect(isFreeRegistration(reg(free))).toBe(true);
+    expect(isFreeRegistration(solo(free))).toBe(true);
+  });
+
+  it('deja de serlo en cuanto alguien tiene un cobro apuntado (el titular o el compañero)', () => {
+    expect(isFreeRegistration(reg({ ...free, paid: true }))).toBe(false);
+    expect(isFreeRegistration(reg({ ...free, partnerPayment: { paid: true } }))).toBe(false);
+    expect(isFreeRegistration(solo({ ...free, paid: true }))).toBe(false);
+  });
+
+  it('con precio no es gratis, esté pagado o no', () => {
+    expect(isFreeRegistration(reg())).toBe(false);
+    expect(isFreeRegistration(reg({ paid: true, partnerPayment: { paid: true } }))).toBe(false);
+  });
+
+  it('a 0 € los totales no dan nada pendiente, ni como torneo ni como rueda', () => {
+    const pairs = groupByPair([reg(free), solo(free)]);
+    expect(paymentTotals(pairs)).toEqual({ collected: 0, pending: 0, total: 0 });
+    expect(paymentTotals(pairs, { perPlayer: true })).toEqual({ collected: 0, pending: 0, total: 0 });
   });
 });
 
