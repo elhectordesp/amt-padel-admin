@@ -9,6 +9,7 @@ import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
 import { TOURNAMENT_STATUS_COLOR, tournamentStatusLabel } from "@/lib/constants";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
+import { isDeleteBlockedByPayments } from "@/lib/utils/delete-blocked";
 import { formatPlayerPrice } from "@/lib/utils/rueda";
 import { ruedaRulesSummary, ruedaWhenText } from "@/lib/utils/rueda-ficha";
 import { tournamentTimeZone } from "@/lib/utils/time-zone";
@@ -56,6 +57,8 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
   const [cloning, setCloning] = useState(false);
   // «Confirma para…» del back al borrar una rueda en curso o con inscripciones: se pregunta una vez más
   const [forceDelete, setForceDelete] = useState<string | null>(null);
+  // Borrar una rueda con cobros: el mensaje del back, en un aviso que no se va solo
+  const [deleteBlocked, setDeleteBlocked] = useState<string | null>(null);
 
   const publishMut = useMutation({
     mutationFn: () => adminService.tournaments.publish(id),
@@ -103,6 +106,12 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
     },
     onError: (err: Error, force) => {
       setConfirm(null);
+      // Con cobros no se borra, ni forzándolo: se dice qué hacer, sin «¿Eliminar igualmente?»
+      if (isDeleteBlockedByPayments(err)) {
+        setForceDelete(null);
+        setDeleteBlocked(err.message);
+        return;
+      }
       if (!force && /Confirma para/i.test(err.message)) {
         setForceDelete(err.message);
         return;
@@ -225,6 +234,15 @@ export function RuedaHeader({ tournament, view, canEdit, actions }: Props) {
         loading={deleteMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => deleteMut.mutate(undefined)}
+      />
+      <ConfirmModal
+        open={deleteBlocked !== null}
+        title="No se puede eliminar"
+        description={deleteBlocked ?? ""}
+        cancelLabel="Entendido"
+        hideConfirm
+        onClose={() => setDeleteBlocked(null)}
+        onConfirm={() => setDeleteBlocked(null)}
       />
       <ConfirmModal
         open={forceDelete !== null}

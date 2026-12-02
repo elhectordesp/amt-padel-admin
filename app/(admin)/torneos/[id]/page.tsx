@@ -50,6 +50,7 @@ import { useClubAccess } from "@/lib/use-club-access";
 import { REGISTRATION_PAYMENT_AREAS } from "@/lib/club-permissions";
 import { useRestoreTournament } from "@/lib/use-restore-tournament";
 import { useGroupsLockedPrompt } from "@/lib/use-groups-locked-prompt";
+import { isDeleteBlockedByPayments } from "@/lib/utils/delete-blocked";
 import { TournamentPushPanel, DRAFT_MESSAGES_HINT } from "@/components/admin/tournament-push-panel";
 import { ErrorState } from "@/components/admin/error-state";
 import { CustomSelect } from "@/components/admin/form";
@@ -1525,6 +1526,8 @@ export default function TorneoDetailPage() {
   const [showDeleteModal,    setShowDeleteModal]    = useState(false);
   const [bracketPreview,     setBracketPreview]     = useState<{ groups: PreviewGroup[]; totalMatches: number; isGroups: boolean } | null>(null);
   const [loadingPreview,     setLoadingPreview]     = useState(false);
+  // Borrar un torneo o una categoría con cobros: el mensaje del back, en un aviso que no se va solo
+  const [deleteBlocked,       setDeleteBlocked]      = useState<string | null>(null);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false); // Bloque 1
   // Bloque 4 — swap de parejas en bracket elim
   const [swapSourceMatchId, setSwapSourceMatchId] = useState<string | null>(null);
@@ -1756,6 +1759,12 @@ export default function TorneoDetailPage() {
       const msg: string = err?.message ?? "";
       // "Confirma para…" → torneo en curso/finalizado o con inscripciones (soft-delete, recuperable).
       if (!force && /Confirma para/i.test(msg) &&
+      // Con cobros no se borra, ni forzándolo: se dice qué hacer, sin «¿Eliminarlo de todas formas?»
+      if (isDeleteBlockedByPayments(err)) {
+        setShowDeleteModal(false);
+        setDeleteBlocked(msg);
+        return;
+      }
           typeof window !== "undefined" &&
           window.confirm(`${msg}\n\n¿Eliminarlo de todas formas?`)) {
         deleteTournament.mutate(true);
@@ -2178,6 +2187,13 @@ export default function TorneoDetailPage() {
       const msg: string = err?.message ?? "";
       // "Confirma para…" → la categoría tiene inscripciones/partidos: se
       // pregunta en el panel qué se borra con ella (antes, un confirm del
+      // Con cobros no se borra, ni forzándola: se dice qué hacer, sin «Borrar todo»
+      if (isDeleteBlockedByPayments(err)) {
+        setDeleteCatId(null);
+        setCascadeCat(null);
+        setDeleteBlocked(msg);
+        return;
+      }
       // navegador detrás de un modal que decía que no se podía)
       if (!variables.force && /Confirma para/i.test(msg)) {
         setDeleteCatId(null);
@@ -4827,6 +4843,16 @@ export default function TorneoDetailPage() {
       title="La categoría tiene datos"
       description={cascadeCat?.message ?? ""}
       confirmLabel="Borrar todo"
+    <ConfirmModal
+      open={deleteBlocked !== null}
+      title="No se puede eliminar"
+      description={deleteBlocked ?? ""}
+      cancelLabel="Entendido"
+      hideConfirm
+      onClose={() => setDeleteBlocked(null)}
+      onConfirm={() => setDeleteBlocked(null)}
+    />
+
       danger
       loading={deleteCatMut.isPending}
       onClose={() => setCascadeCat(null)}

@@ -189,4 +189,13 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     );
     expect(opener).toHaveFocus();
   });
+  it('con hideConfirm solo informa: un único botón (el de cerrar) y sin confirmar', () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    render(<ConfirmModal {...baseProps({ hideConfirm: true, cancelLabel: 'Entendido', confirmLabel: 'Eliminar', onClose, onConfirm })} />);
+    expect(screen.queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
 });
