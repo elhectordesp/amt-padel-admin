@@ -227,6 +227,21 @@ describe("InscripcionesPage — invitación a la pareja pendiente", () => {
     expect(await screen.findByRole("heading", { name: "Poner pareja" })).toBeInTheDocument();
     expect(screen.getByText(/quedará sin efecto/).textContent).toBe("La invitación a Bea Ruiz quedará sin efecto.");
   });
+
+  it("en la tabla de escritorio, el pago de cada jugador lleva su nombre, igual que en las tarjetas", async () => {
+    listRegistrations.mockResolvedValueOnce([
+      row("carla", "Carla Gil", {
+        status: "CONFIRMED", partnerId: "u-dora", partner: { name: "Dora Sanz", categoryLevel: "4a", spaPoints: null },
+      }),
+    ]);
+
+    renderPage();
+    await screen.findAllByText("Carla Gil");
+    const fila = screen.getAllByText("Carla Gil").map((el) => el.closest("tr")).find((tr) => tr !== null) as HTMLElement;
+
+    const pagos = within(fila).getAllByTitle(/^Pago de /).map((el) => el.textContent?.replace(/ /g, " "));
+    expect(pagos).toEqual(["Carla Gil: Pendiente", "Dora Sanz: Pendiente"]);
+  });
 });
 
 describe("InscripcionesPage — la categoría por su género (D2)", () => {

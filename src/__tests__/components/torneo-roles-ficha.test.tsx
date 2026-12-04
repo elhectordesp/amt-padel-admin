@@ -228,13 +228,19 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
       return within(screen.getByText("Ana López", { selector: "p" }).closest("tr")!);
     };
     const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
-    /** Lo que dice la columna de pago de cada jugador (la insignia de estado de la fila también puede decir «Pendiente»). */
-    const payments = (row: ReturnType<typeof within>) => row.getAllByTitle(/^Pago de /).map((b: HTMLElement) => b.textContent);
+    /** Lo que dice la columna de pago de cada jugador, con su nombre (la insignia de estado de la fila también puede decir «Pendiente»). */
+    const payments = (row: ReturnType<typeof within>) => row.getAllByTitle(/^Pago de /).map((b: HTMLElement) => b.textContent?.replace(/\u00a0/g, " "));
+
+    it("el pago de cada jugador lleva su nombre y su botón se llama «Pago de {nombre}: {estado}»", async () => {
+      const row = await inscripcion();
+      expect(row.getByRole("button", { name: "Pago de Ana López: Pendiente" })).toHaveTextContent("Ana López: Pendiente");
+      expect(row.getByRole("button", { name: "Pago de Bea Ruiz: Pendiente" })).toHaveTextContent("Bea Ruiz: Pendiente");
+    });
 
     it("sin cobros sale «Gratis», no «Pendiente», y «Cobrar pareja» sigue ahí sin el dorado", async () => {
       listWith(0);
       const row = await inscripcion();
-      expect(payments(row)).toEqual(["Gratis", "Gratis"]);
+      expect(payments(row)).toEqual(["Ana López: Gratis", "Bea Ruiz: Gratis"]);
       const button = row.getByRole("button", { name: /Cobrar pareja/ });
       expect(highlighted(button)).toBe(false);
       expect(button).toHaveClass("border");
@@ -243,13 +249,13 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
     it("con un cobro apuntado se ve como siempre: «Pagado», «Pendiente» y el botón dorado", async () => {
       listWith(0, { paid: true });
       const row = await inscripcion();
-      expect(payments(row)).toEqual(["Pagado", "Pendiente"]);
+      expect(payments(row)).toEqual(["Ana López: Pagado", "Bea Ruiz: Pendiente"]);
       expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
     });
 
     it("con precio, sin cobros: «Pendiente» y el botón dorado", async () => {
       const row = await inscripcion();
-      expect(payments(row)).toEqual(["Pendiente", "Pendiente"]);
+      expect(payments(row)).toEqual(["Ana López: Pendiente", "Bea Ruiz: Pendiente"]);
       expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
     });
   });

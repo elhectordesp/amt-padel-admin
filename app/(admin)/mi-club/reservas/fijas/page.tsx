@@ -195,7 +195,7 @@ function ReservasFijas() {
                             </Button>
                           )}
                           {canWrite && canEndSeries(s, today) && (
-                            <Button variant="destructive" size="sm" onClick={() => setEnding(s)}>
+                            <Button variant="outline" size="sm" onClick={() => setEnding(s)}>
                               Terminar
                             </Button>
                           )}

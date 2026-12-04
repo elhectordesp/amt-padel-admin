@@ -35,11 +35,12 @@ export function PairPayment({
     <div className="flex flex-col items-start gap-0.5 min-w-0">
       {pairPlayers(registration).map(({ player, name, payment }) => {
         const tone = payment.paid ? "text-green-400" : free ? "text-muted-foreground" : "text-yellow-400";
+        const status = payment.paid ? "Pagado" : free ? "Gratis" : "Pendiente";
         // El nombre entero (dos compañeros pueden llamarse igual), cortado si no cabe
         const label = (
           <>
             {withNames && <span className="truncate text-muted-foreground font-normal">{name.trim()}:&nbsp;</span>}
-            <span className="shrink-0">{payment.paid ? "Pagado" : free ? "Gratis" : "Pendiente"}</span>
+            <span className="shrink-0">{status}</span>
           </>
         );
         return readOnly ? (
@@ -48,6 +49,7 @@ export function PairPayment({
           <button
             key={player}
             onClick={() => onEdit(player)}
+            aria-label={`Pago de ${name.trim()}: ${status}`}
             title={`Pago de ${name}: ver / editar`}
             className={`flex max-w-full text-xs font-medium underline decoration-dotted underline-offset-2 transition-opacity hover:opacity-70 ${tone}`}
           >

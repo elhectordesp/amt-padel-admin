@@ -21,17 +21,23 @@ interface Props {
    * «Entendido») es el único y cierra.
    */
   hideConfirm?: boolean;
+  /**
+   * Al abrir, el foco va al botón que cierra sin hacer nada (la opción segura)
+   * en lugar de al diálogo: para las confirmaciones que mueven dinero.
+   */
+  focusCancel?: boolean;
   /** Contenido extra entre la descripción y los botones (p. ej. un campo de motivo). */
   children?:   React.ReactNode;
 }
 
 export function ConfirmModal({
   open, title, description, confirmLabel = "Confirmar", cancelLabel = "Cancelar",
-  danger = false, onClose, onConfirm, loading, confirmDisabled, hideConfirm = false, children,
+  danger = false, onClose, onConfirm, loading, confirmDisabled, hideConfirm = false, focusCancel = false, children,
 }: Props) {
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   // Siempre la última: el listener de Escape no se vuelve a montar en cada render
   const closeRef = useRef(() => {});
   useEffect(() => {
@@ -42,11 +48,11 @@ export function ConfirmModal({
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    panelRef.current?.focus();
+    (focusCancel ? cancelRef.current : panelRef.current)?.focus();
     return () => {
       if (opener?.isConnected) opener.focus();
     };
-  }, [open]);
+  }, [open, focusCancel]);
 
   useEffect(() => {
     if (!open) return;
@@ -87,6 +93,7 @@ export function ConfirmModal({
         {children}
         <div className="flex gap-3 pt-1">
           <button
+            ref={cancelRef}
             onClick={onClose}
             className={hideConfirm
               ? "flex-1 py-2 rounded-md text-sm font-semibold bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A] transition-colors"

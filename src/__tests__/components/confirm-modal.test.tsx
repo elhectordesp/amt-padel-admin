@@ -115,6 +115,48 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     expect(screen.getByRole('dialog')).toHaveFocus();
   });
 
+  it('con focusCancel, el foco inicial va a «Cancelar» (la opción segura) y no al diálogo', () => {
+    const onConfirm = vi.fn();
+    render(<ConfirmModal {...baseProps({ focusCancel: true, onConfirm })} />);
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(screen.getByRole('dialog')).not.toHaveFocus();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('con focusCancel y otro cancelLabel, el foco va a ese botón; al cerrarse, el foco vuelve a lo que lo abrió', () => {
+    const props = baseProps({ open: false, focusCancel: true, cancelLabel: 'No, volver' });
+    const { rerender } = render(
+      <>
+        <button>Abrir</button>
+        <ConfirmModal {...props} />
+      </>,
+    );
+    const opener = screen.getByRole('button', { name: 'Abrir' });
+    opener.focus();
+
+    rerender(
+      <>
+        <button>Abrir</button>
+        <ConfirmModal {...props} open />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'No, volver' })).toHaveFocus();
+
+    rerender(
+      <>
+        <button>Abrir</button>
+        <ConfirmModal {...props} open={false} />
+      </>,
+    );
+    expect(opener).toHaveFocus();
+  });
+
+  it('sin focusCancel nada cambia: el foco sigue yendo al diálogo', () => {
+    render(<ConfirmModal {...baseProps({ danger: true })} />);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).not.toHaveFocus();
+  });
+
   it('si se abre después, el foco pasa al diálogo en ese momento', () => {
     const props = baseProps({ open: false });
     const { rerender } = render(<ConfirmModal {...props} />);

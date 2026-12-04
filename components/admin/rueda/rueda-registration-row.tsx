@@ -95,7 +95,7 @@ export function RuedaRegistrationRow({
       </td>
       <td className="px-5 py-3.5"><StatusBadge status={reg.status} /></td>
       <td className="px-5 py-3.5">
-        <PairPayment registration={reg} onEdit={(player) => onPay(reg, player)} readOnly={!canCash} perPlayer />
+        <PairPayment registration={reg} onEdit={(player) => onPay(reg, player)} withNames readOnly={!canCash} perPlayer />
       </td>
       <td className="px-5 py-3.5">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-1">

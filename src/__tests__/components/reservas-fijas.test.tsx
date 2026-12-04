@@ -377,6 +377,16 @@ describe("Página «Reservas fijas»", () => {
     expect(screen.getByTestId("header")).toHaveTextContent("Reservas fijas");
   });
 
+  it("«Terminar» es un botón de contorno como «Ver» y «Ampliar», no el rojo relleno (la confirmación ya avisa)", async () => {
+    renderWith(<ReservasFijasPage />);
+    const tr = (await screen.findByText("Hugo")).closest("tr")!;
+    const terminar = within(tr).getByRole("button", { name: "Terminar" });
+    expect(terminar).toHaveClass("border-border", "bg-background");
+    expect(terminar).not.toHaveClass("bg-destructive/10");
+    expect(terminar).not.toHaveClass("text-destructive");
+    expect(terminar.className).toBe(within(tr).getByRole("button", { name: "Ver" }).className);
+  });
+
   it("sin ninguna, explica cómo crear una", async () => {
     seriesSvc.list.mockResolvedValue([]);
     renderWith(<ReservasFijasPage />);

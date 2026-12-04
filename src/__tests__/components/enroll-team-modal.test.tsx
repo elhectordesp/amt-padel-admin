@@ -75,6 +75,7 @@ describe("EnrollTeamModal — quién sale en los buscadores por su género", () 
 
   it("femenina: los dos buscadores piden jugadoras y dicen qué hacer si falta alguien", async () => {
     renderModal();
+    pickCategory("c-f");
 
     expect(screen.getAllByText(
       "Femenina: solo salen jugadoras con el género en su ficha. Si falta alguien, ponle el género en su ficha.",
@@ -149,6 +150,7 @@ describe("EnrollTeamModal — quién sale en los buscadores por su género", () 
     const message = "\"Carla Gil\" no tiene el género en su perfil: sin él no puede jugar una categoría femenina. Lo puede poner desde la app, o AMT desde su ficha.";
     vi.mocked(adminService.registrations.enroll).mockRejectedValue(new ApiError(message, 400, "GENDER_REQUIRED"));
     const { onClose } = renderModal();
+    pickCategory("c-f");
 
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
@@ -204,6 +206,7 @@ describe("EnrollTeamModal — cuando cambian los géneros que admite", () => {
     let answerOld!: (page: unknown) => void;
     list.mockImplementationOnce(() => new Promise((resolve) => { answerOld = resolve; }) as any);
     renderModal();
+    pickCategory("c-f");
     fireEvent.change(searchBoxes()[0], { target: { value: "Ru" } });
     await waitFor(() => expect(list).toHaveBeenCalledWith({ q: "Ru", gender: "F", pageSize: 8 }));
 
@@ -253,6 +256,7 @@ describe("EnrollTeamModal — alta confirmada en un torneo que exige el pago (B4
     const message = "El torneo exige el pago para confirmar. Falta por pagar: Carla Gil.";
     vi.mocked(adminService.registrations.enroll).mockRejectedValue(new ApiError(message, 400, "PAYMENT_REQUIRED_TO_CONFIRM"));
     const { onClose } = renderModal();
+    pickCategory("c-f");
 
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
@@ -272,6 +276,7 @@ describe("EnrollTeamModal — alta confirmada en un torneo que exige el pago (B4
   it("«No avisar a los jugadores» viene desmarcada y, marcada, se manda", async () => {
     vi.mocked(adminService.registrations.enroll).mockRejectedValue(new Error("x"));
     renderModal();
+    pickCategory("c-f");
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
@@ -288,6 +293,8 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
   const enroll = vi.mocked(adminService.registrations.enroll);
   const registrationsList = vi.mocked(adminService.registrations.list);
   const CLUB_TOURNAMENT = { ...TOURNAMENT, club: { id: "club-1" } };
+  // Una rueda tiene exactamente una categoría (el back lo exige): no se elige
+  const CLUB_RUEDA = { ...CLUB_TOURNAMENT, kind: "RUEDA", categories: [category("c-g", "G")] };
   const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
   // Lo que pinta la lista de inscritos: la inscripción nueva con sus jugadores y su precio
   const LISTED = [{ id: "r-old" }, { id: "r-new", user: { name: "Carla Gil" }, category: { price: 20 } }] as any;
@@ -299,8 +306,9 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     list.mockImplementation(async () => ({ data: [CARLA] }) as any);
   });
 
-  /** Elige a Carla y la inscribe sola (sin pareja). */
+  /** Elige a Carla y la inscribe sola (sin pareja), en la categoría femenina si hay varias que elegir. */
   async function enrollCarla({ collect = false }: { collect?: boolean } = {}) {
+    if (screen.queryByRole("combobox")) pickCategory("c-f");
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
@@ -347,7 +355,7 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
   it("en una rueda, el cobro es por jugador", async () => {
     enroll.mockResolvedValue(ENROLLED);
     registrationsList.mockResolvedValue(LISTED);
-    renderModal({ ...CLUB_TOURNAMENT, kind: "RUEDA" });
+    renderModal(CLUB_RUEDA);
     await enrollCarla({ collect: true });
 
     expect(await screen.findByText("modal-cobro r-new t1 club-1 por-jugador")).toBeInTheDocument();
@@ -370,7 +378,7 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
 
   it("en la lista de espera de una rueda con el cobro marcado, igual: sin cobro y con el aviso de la rueda", async () => {
     enroll.mockResolvedValue({ ...ENROLLED, status: "WAITLIST", movedToWaitlist: true });
-    const { onClose } = renderModal({ ...CLUB_TOURNAMENT, kind: "RUEDA" });
+    const { onClose } = renderModal(CLUB_RUEDA);
     await enrollCarla({ collect: true });
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
@@ -419,6 +427,7 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
       .mockResolvedValueOnce(ENROLLED);
     registrationsList.mockResolvedValue(LISTED);
     renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-f");
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
@@ -442,6 +451,7 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     enroll.mockResolvedValue(ENROLLED);
     registrationsList.mockResolvedValue(LISTED);
     renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-f");
     fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
     fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
@@ -544,6 +554,70 @@ describe("EnrollTeamModal — en una rueda", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", expect.anything());
+  });
+});
+
+describe("EnrollTeamModal — con varias categorías hay que elegir una (sin ninguna por defecto)", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const ENROLLED = { registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any;
+  // La primera está llena: antes venía elegida y la inscripción se iba a su lista de espera sin querer
+  const FIRST_FULL: any = {
+    id: "t2", name: "Open de invierno", kind: "TOURNAMENT", status: "OPEN",
+    categories: [{ ...category("c-lleno", "F"), occupiedCount: 8 }, category("c-libre", "F")],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    list.mockImplementation(async () => ({ data: [CARLA] }) as any);
+  });
+
+  /** Elige a Carla y pulsa «Inscribir pareja» (sin pareja). */
+  async function pressEnroll() {
+    fireEvent.change(searchBoxes()[0], { target: { value: "Car" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+  }
+
+  it("ninguna viene elegida: el campo dice «Elige una categoría», es obligatorio y no se avisa de plazas de una que nadie ha elegido", () => {
+    renderModal(FIRST_FULL);
+    const select = screen.getAllByRole("combobox")[0];
+    expect(select).toHaveValue("");
+    expect(select).toBeRequired();
+    expect(within(select).getByRole("option", { name: "Elige una categoría" })).toBeInTheDocument();
+    expect(screen.queryByText(/Plazas ocupadas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/la inscripción irá a lista de espera/)).not.toBeInTheDocument();
+  });
+
+  it("sin elegirla no se inscribe: lo avisa y no manda nada ni cierra", async () => {
+    const { onClose } = renderModal(FIRST_FULL);
+    await pressEnroll();
+
+    expect(toast.error).toHaveBeenCalledWith("Elige una categoría");
+    expect(enroll).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("al elegir una, se inscribe en ella (la que se eligió, no la primera de la lista)", async () => {
+    enroll.mockResolvedValue(ENROLLED);
+    const { onClose } = renderModal(FIRST_FULL);
+    pickCategory("c-libre");
+    expect(screen.getByText("Plazas ocupadas: 0 / 8")).toBeInTheDocument();
+    await pressEnroll();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(enroll.mock.calls[0][1]).toMatchObject({ categoryId: "c-libre", player1Id: "u-carla" });
+  });
+
+  it("si se vuelve a «Elige una categoría», tampoco se inscribe", async () => {
+    renderModal(FIRST_FULL);
+    pickCategory("c-libre");
+    pickCategory("");
+    await pressEnroll();
+
+    expect(toast.error).toHaveBeenCalledWith("Elige una categoría");
+    expect(enroll).not.toHaveBeenCalled();
   });
 });
 

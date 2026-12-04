@@ -357,7 +357,8 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const [slot1, setSlot1] = useState<PlayerSlot>({ ...emptySlot(), createForm: emptyCreateForm() });
   const [slot2, setSlot2] = useState<PlayerSlot>({ ...emptySlot(), createForm: emptyCreateForm() });
   const [noPartner,   setNoPartner]   = useState(false);
-  const [categoryId,  setCategoryId]  = useState(tournament.categories?.[0]?.id ?? "");
+  // Con varias categorías no viene ninguna elegida (la primera podría estar llena): se elige a propósito
+  const [categoryId,  setCategoryId]  = useState(tournament.categories?.length === 1 ? tournament.categories[0].id : "");
   const [status,      setStatus]      = useState<"PENDING" | "CONFIRMED">("PENDING");
   // Tras inscribir, se abre el cobro de siempre sobre la inscripción nueva (no si queda en la lista de espera)
   const [collect,     setCollect]     = useState(false);
@@ -439,7 +440,7 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   const handleSubmit = () => {
     if (!slot1.player) { toast.error("Selecciona o crea el jugador 1"); return; }
     if (!noPartner && !slot2.player) { toast.error("Selecciona o crea el jugador 2, o marca 'Sin pareja'"); return; }
-    if (!categoryId) { toast.error("Selecciona una categoría"); return; }
+    if (!categoryId) { toast.error("Elige una categoría"); return; }
 
     enrollMut.mutate({
       collect,
@@ -500,14 +501,15 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
           {!singleCategory && (
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">
-                Categoría
+                Categoría <span aria-hidden="true">*</span>
               </label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
+                required
                 className="w-full h-9 px-3 rounded-md bg-secondary border border-border text-sm text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
               >
-                <option value="">Selecciona categoría…</option>
+                <option value="">Elige una categoría</option>
                 {(tournament.categories ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {categoryLabel(c, "full")}

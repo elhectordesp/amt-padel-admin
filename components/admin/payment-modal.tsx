@@ -126,7 +126,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
             <h2 className="font-heading text-lg text-foreground">Estado de pago</h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">{playerName}</p>
           </div>
-          <button onClick={close} disabled={saveMut.isPending} className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-40">
+          <button onClick={close} disabled={saveMut.isPending} aria-label="Cerrar" className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-40">
             <X size={15} />
           </button>
         </div>
