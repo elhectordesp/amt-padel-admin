@@ -15,7 +15,7 @@
 import { Suspense } from "react";
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -375,7 +375,7 @@ describe("Detalle de reserva", () => {
     expect(screen.queryByText(/a 3 jugadores/)).not.toBeInTheDocument();
   });
 
-  it("cobrada: con su método y ofrece marcarla como no pagada", async () => {
+  it("cobrada: con su método y ofrece deshacer el cobro (ya no «Marcar como no pagada»)", async () => {
     svc.bookings.detail.mockResolvedValue({
       ...BOOKING,
       paymentMethod: "CASH_AT_VENUE",
@@ -383,7 +383,145 @@ describe("Detalle de reserva", () => {
     });
     await renderDetail();
     expect(await screen.findByText("(En el club)")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Marcar como no pagada/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Marcar como no pagada/ })).not.toBeInTheDocument();
+  });
+
+  describe("deshacer el cobro pide confirmación, con su consecuencia (E0-3)", () => {
+    const PAID = { ...BOOKING, paymentMethod: "CASH", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 1800 };
+    const WITH_ACCOUNTS = { ...club("Europe/Madrid"), accountsEnabled: true };
+    const WITH_TREASURY = { ...WITH_ACCOUNTS, treasuryEnabled: true };
+    const BIZUM_PARTNER = { ...PAID, paymentMethod: "BIZUM", bizumPartnerName: "Socio B" };
+    // Las frases del aviso, para leer cada variante entera sin repetirlas
+    const HEAD = "Cobro de 18,00 € (Efectivo). La reserva vuelve a quedar sin cobrar.";
+    const BOX = "Ese cobro deja de salir en la caja del día en que se cobró; no se apunta como una devolución.";
+    const CLOSURE = "Si ese día ya estaba cerrado, su cierre saldrá como «Ha cambiado después del cierre».";
+    const BIZUM_HEAD = "Cobro de 18,00 € (Bizum · Socio B). La reserva vuelve a quedar sin cobrar.";
+    const RECEIVED = "Lo recibió Socio B en su Bizum.";
+    const TREASURY = "Si ese día no está cuadrado, también sale de su cuenta con el club.";
+    const TAIL = "Podrás volver a cobrarla.";
+    const openDialog = async (booking: Record<string, unknown> = PAID, clubData: Record<string, unknown> = club("Europe/Madrid")) => {
+      clubsMock.findOne.mockResolvedValue(clubData);
+      svc.bookings.detail.mockResolvedValue(booking);
+      svc.bookings.markPaid.mockResolvedValue({});
+      await renderDetail();
+      fireEvent.click(await screen.findByRole("button", { name: "Deshacer el cobro" }));
+      return screen.findByRole("dialog", { name: "¿Deshacer el cobro de la reserva?" });
+    };
+
+    it("al pulsarlo no manda nada: dice el importe cobrado y el método, y qué pasa con la caja (sin Cuentas, sin cierre)", async () => {
+      const dialog = await openDialog();
+      expect(dialog).toHaveAccessibleDescription(`${HEAD} ${BOX} ${TAIL}`);
+      expect(dialog).not.toHaveAccessibleDescription(expect.stringContaining("cierre"));
+      expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+    });
+
+    it("con Cuentas, añade lo del cierre del día", async () => {
+      const dialog = await openDialog(PAID, WITH_ACCOUNTS);
+      expect(dialog).toHaveAccessibleDescription(`${HEAD} ${BOX} ${CLOSURE} ${TAIL}`);
+    });
+
+    it("sin fecha de cobro (reserva antigua) no habla de la caja ni del cierre, aunque haya Cuentas: nunca salió en ella", async () => {
+      const dialog = await openDialog({ ...PAID, paidAt: null }, WITH_ACCOUNTS);
+      expect(dialog).toHaveAccessibleDescription(`${HEAD} ${TAIL}`);
+    });
+
+    it("el foco inicial va a «Cancelar», la opción segura (no a «Deshacer el cobro»)", async () => {
+      const dialog = await openDialog();
+      expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(within(dialog).getByRole("button", { name: "Deshacer el cobro" })).not.toHaveFocus();
+    });
+
+    it("«Cancelar» cierra sin tocar el cobro", async () => {
+      const dialog = await openDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+    });
+
+    it("«Deshacer el cobro» la deja pendiente en el back, avisa y cierra el diálogo", async () => {
+      const dialog = await openDialog();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+      await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(toast.success).toHaveBeenCalledWith("Pago actualizado");
+    });
+
+    it("si el back falla, avisa con el motivo del back y el diálogo se cierra (la ficha sigue cobrada, a la vista)", async () => {
+      const dialog = await openDialog();
+      svc.bookings.markPaid.mockRejectedValue(
+        Object.assign(new Error("Request failed"), { response: { data: { message: "El día está cerrado" } } }),
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El día está cerrado"));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(svc.bookings.markPaid).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+      // No se perdió nada de vista: la reserva sigue cobrada y se puede volver a intentar
+      expect(screen.getByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    });
+
+    it("si la reserva cambia con el diálogo abierto y ya no está cobrada, el diálogo se cierra y no se deshace nada", async () => {
+      const dialog = await openDialog();
+      expect(dialog).toBeInTheDocument();
+      // Otro gestor la deja pendiente; la ficha se refresca al volver a la ventana
+      svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "PENDING", paidAt: null });
+      await act(async () => { focusManager.setFocused(true); });
+      try {
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
+        expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+      } finally {
+        focusManager.setFocused(undefined);
+      }
+    });
+
+    it("si después la reserva vuelve a estar cobrada, el diálogo no se abre solo", async () => {
+      await openDialog();
+      svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "PENDING", paidAt: null });
+      await act(async () => { focusManager.setFocused(true); });
+      try {
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        // Alguien la vuelve a cobrar: vuelve el botón, pero no el diálogo
+        svc.bookings.detail.mockResolvedValue(PAID);
+        await act(async () => { focusManager.setFocused(false); });
+        await act(async () => { focusManager.setFocused(true); });
+        expect(await screen.findByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+      } finally {
+        focusManager.setFocused(undefined);
+      }
+    });
+
+    it("un Bizum a un socio dice quién lo recibió; sin tesorería no habla de su cuenta con el club", async () => {
+      const dialog = await openDialog(BIZUM_PARTNER, WITH_ACCOUNTS);
+      expect(dialog).toHaveAccessibleDescription(`${BIZUM_HEAD} ${BOX} ${CLOSURE} ${RECEIVED} ${TAIL}`);
+      expect(dialog).not.toHaveAccessibleDescription(expect.stringContaining("revisa su saldo"));
+    });
+
+    it("con la tesorería encendida, un Bizum a un socio avisa de que, si el día no está cuadrado, sale de su cuenta con el club", async () => {
+      const dialog = await openDialog(BIZUM_PARTNER, WITH_TREASURY);
+      expect(dialog).toHaveAccessibleDescription(`${BIZUM_HEAD} ${BOX} ${CLOSURE} ${RECEIVED} ${TREASURY} ${TAIL}`);
+    });
+
+    it("la tesorería solo se nombra en un Bizum a un socio: un cobro en efectivo no habla de ninguna cuenta", async () => {
+      const dialog = await openDialog(PAID, WITH_TREASURY);
+      expect(dialog).toHaveAccessibleDescription(`${HEAD} ${BOX} ${CLOSURE} ${TAIL}`);
+    });
+
+    it("un Bizum a la cuenta del club dice «Club» y no nombra a ningún socio", async () => {
+      const dialog = await openDialog({ ...PAID, paymentMethod: "BIZUM", bizumPartnerName: null }, WITH_TREASURY);
+      expect(dialog).toHaveAccessibleDescription(expect.stringContaining("Cobro de 18,00 € (Bizum · Club)."));
+      expect(dialog).not.toHaveAccessibleDescription(expect.stringContaining("Lo recibió"));
+      expect(dialog).not.toHaveAccessibleDescription(expect.stringContaining("cuenta con el club"));
+    });
+
+    it("otro método no habla de socios; sin importe cobrado guardado, usa el precio (como la caja)", async () => {
+      const dialog = await openDialog({ ...PAID, paymentMethod: "CARD", paidAmountCents: null });
+      expect(dialog).toHaveAccessibleDescription(expect.stringContaining("Cobro de 20,00 € (Tarjeta)."));
+      expect(dialog).not.toHaveAccessibleDescription(expect.stringContaining("Lo recibió"));
+    });
   });
 
   it("sin datos de cobro (el back los borra a los 6 años): ni «()» ni botones de pago", async () => {
@@ -391,7 +529,7 @@ describe("Detalle de reserva", () => {
     await renderDetail();
     expect(await screen.findByText("(sin datos de cobro)")).toBeInTheDocument();
     expect(screen.queryByText("()")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Marcar como no pagada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Marcar pagado/ })).not.toBeInTheDocument();
   });
 
@@ -414,7 +552,7 @@ describe("Detalle de reserva", () => {
       expect(screen.queryByRole("button", { name: /Pagar con bono/ })).not.toBeInTheDocument();
     });
 
-    it("pagada con bono: lo dice, ofrece quitar el bono (no «Marcar como no pagada») y al quitarlo lo manda al back", async () => {
+    it("pagada con bono: lo dice, ofrece quitar el bono (no «Deshacer el cobro») y, confirmado, lo manda al back", async () => {
       svc.bookings.detail.mockResolvedValue({
         ...WITH_CUSTOMER,
         paymentMethod: "VOUCHER",
@@ -424,12 +562,69 @@ describe("Detalle de reserva", () => {
       voucherSvc.booking.remove.mockResolvedValue({});
       await renderDetail();
       expect(await screen.findByText("(Bono)")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /Marcar como no pagada/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: /Quitar el bono/ }));
+      fireEvent.click(within(await screen.findByRole("dialog", { name: "¿Quitar el bono de la reserva?" })).getByRole("button", { name: "Quitar el bono" }));
       await waitFor(() => expect(voucherSvc.booking.remove).toHaveBeenCalledWith("c1", "b1"));
       expect(svc.bookings.markPaid).not.toHaveBeenCalled();
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado")));
+    });
+
+    describe("quitar el bono pide confirmación, con su consecuencia (E0-3b)", () => {
+      const WITH_VOUCHER = {
+        ...WITH_CUSTOMER, paymentMethod: "VOUCHER", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 0,
+      };
+      const openDialog = async () => {
+        svc.bookings.detail.mockResolvedValue(WITH_VOUCHER);
+        voucherSvc.booking.remove.mockResolvedValue({});
+        await renderDetail();
+        fireEvent.click(await screen.findByRole("button", { name: /Quitar el bono/ }));
+        return screen.findByRole("dialog", { name: "¿Quitar el bono de la reserva?" });
+      };
+
+      it("al pulsarlo no manda nada: explica que la sesión vuelve al bono, que la reserva queda sin cobrar y que la caja no cambia", async () => {
+        const dialog = await openDialog();
+        expect(dialog).toHaveAccessibleDescription(
+          "Reserva de 20,00 € pagada con una sesión de un bono. La sesión vuelve al bono y la reserva queda sin cobrar. El bono no movió dinero, así que la caja no cambia de importe. Podrás volver a cobrarla.",
+        );
+        expect(voucherSvc.booking.remove).not.toHaveBeenCalled();
+      });
+
+      it("el foco inicial va a «Cancelar», la opción segura", async () => {
+        const dialog = await openDialog();
+        expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      });
+
+      it("«Cancelar» cierra sin quitar nada", async () => {
+        const dialog = await openDialog();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(voucherSvc.booking.remove).not.toHaveBeenCalled();
+      });
+
+      it("«Quitar el bono» lo manda al back, avisa y cierra el diálogo", async () => {
+        const dialog = await openDialog();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+        await waitFor(() => expect(voucherSvc.booking.remove).toHaveBeenCalledWith("c1", "b1"));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado"));
+      });
+
+      it("si la reserva cambia con el diálogo abierto y ya no está pagada con bono, el diálogo se cierra y no se quita nada", async () => {
+        const dialog = await openDialog();
+        expect(dialog).toBeInTheDocument();
+        // Otro gestor le quita el bono; la ficha se refresca al volver a la ventana
+        svc.bookings.detail.mockResolvedValue({ ...WITH_CUSTOMER, paymentMethod: "PENDING", paidAt: null });
+        await act(async () => { focusManager.setFocused(true); });
+        try {
+          await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+          expect(screen.queryByRole("button", { name: /Quitar el bono/ })).not.toBeInTheDocument();
+          expect(voucherSvc.booking.remove).not.toHaveBeenCalled();
+        } finally {
+          focusManager.setFocused(undefined);
+        }
+      });
     });
 
     it("un Entrenador (solo lee las reservas, sin caja): ni cobrar ni pagar con bono", async () => {
@@ -847,12 +1042,12 @@ describe("Reservas con un rol de solo lectura", () => {
     }
   });
 
-  it("ficha de una cobrada, Entrenador: sin «Marcar como no pagada»", async () => {
+  it("ficha de una cobrada, Entrenador: sin «Deshacer el cobro»", async () => {
     meMock.data = asRole("COACH");
     svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAt: "2026-10-27T10:00:00.000Z" });
     await renderDetail();
     expect(await screen.findByText("(En el club)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Marcar como no pagada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
   });
 
   it("ficha con resultado, Entrenador: lo ve, pero no «Corregir resultado»", async () => {
@@ -930,7 +1125,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     expect(accountsSvc.partners.list).not.toHaveBeenCalled();
   });
 
-  it("cobrada por partes: se lee «Varios» con sus partes y no se ofrece ni cobrar entera, ni bono, ni «no pagada»", async () => {
+  it("cobrada por partes: se lee «Varios» con sus partes y no se ofrece ni cobrar entera, ni bono, ni deshacer el cobro", async () => {
     svc.bookings.detail.mockResolvedValue({
       ...BOOKING, clubCustomerId: "cc1", paymentMethod: "MIXED", paidAt: "2026-11-02T18:00:00.000Z", paidAmountCents: 1500,
       partsSummary: { count: 4, paid: 3, pending: 0, debt: 1, invited: 0 },
@@ -939,7 +1134,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     await renderDetail();
     expect(await screen.findByText("(Varios)")).toBeInTheDocument();
     expect(screen.getByText(/3 cobradas, 1 debe/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Pagar con bono|Marcar como no pagada/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pagar con bono|Deshacer el cobro/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Cobrar$/ })).not.toBeInTheDocument();
   });
 

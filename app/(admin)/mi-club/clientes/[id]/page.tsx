@@ -228,11 +228,6 @@ function CustomerView({
               {c.archivedAt ? "Recuperar cliente" : "Archivar cliente"}
             </Button>
           )}
-          {canAnonymize && (
-            <Button variant="outline" size="sm" onClick={() => setAnonymizeOpen(true)}>
-              <UserX className="h-3.5 w-3.5" /> Anonimizar cliente
-            </Button>
-          )}
         </div>
       </div>
 
@@ -492,6 +487,19 @@ function CustomerView({
           ))
         )}
       </div>
+
+      {canAnonymize && (
+        <div className="mt-6">
+          <Card title="Privacidad">
+            <p className="text-sm text-muted-foreground">
+              Anonimizar borra para siempre los datos personales de este cliente (nombre, contacto, fecha de nacimiento, tutor, notas y etiquetas) y conserva sus reservas, cobros, bonos, cuotas y asistencia.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setAnonymizeOpen(true)}>
+              <UserX className="h-3.5 w-3.5" /> Anonimizar cliente
+            </Button>
+          </Card>
+        </div>
+      )}
 
       <ConfirmModal
         open={anonymizeOpen}

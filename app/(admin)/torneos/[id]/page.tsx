@@ -3135,6 +3135,7 @@ export default function TorneoDetailPage() {
                             <PairPayment
                               registration={reg}
                               onEdit={(player) => setPaymentOf({ reg, player })}
+                              withNames
                               readOnly={!canCash}
                             />
                           </td>

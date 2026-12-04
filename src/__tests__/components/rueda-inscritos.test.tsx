@@ -399,6 +399,14 @@ describe("RuedaInscritos", () => {
   });
 
   describe("cobrar", () => {
+    it("el pago de cada jugador lleva su nombre (también el de un suelto), no solo «Pendiente»", () => {
+      renderInscritos();
+      const row = (name: string) => within(screen.getByText(name, { selector: "p" }).closest("tr")!);
+      expect(row("Ana López").getByRole("button", { name: "Pago de Ana López: Pendiente" })).toHaveTextContent("Ana López: Pendiente");
+      expect(row("Ana López").getByRole("button", { name: "Pago de Bea Ruiz: Pendiente" })).toHaveTextContent("Bea Ruiz: Pendiente");
+      expect(row("Carlos Gil").getByRole("button", { name: "Pago de Carlos Gil: Pendiente" })).toHaveTextContent("Carlos Gil: Pendiente");
+    });
+
     it("«Cobrar pareja» abre el cobro por jugador de esa inscripción", () => {
       renderInscritos();
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Cobrar pareja/ }));

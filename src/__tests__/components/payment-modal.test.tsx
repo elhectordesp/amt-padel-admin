@@ -169,6 +169,13 @@ describe('PaymentModal (pago por jugador)', () => {
     expect(screen.getByDisplayValue('nota de Bea')).toBeInTheDocument();
   });
 
+  it('el botón de cierre de la cabecera se llama «Cerrar» (no es solo una X) y cierra', () => {
+    const onClose = vi.fn();
+    render(<PaymentModal registration={registration} player="partner" tournamentId="t1" onClose={onClose} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('mientras guarda no se cierra (la respuesta cerraría el modal que se abriera después)', () => {
     pending = true;
     const onClose = vi.fn();
