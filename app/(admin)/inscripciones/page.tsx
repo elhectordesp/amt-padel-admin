@@ -812,6 +812,7 @@ function InscripcionesContent({ tournamentId }: { tournamentId: string }) {
                                   <PairPayment
                                     registration={reg}
                                     onEdit={(player) => setPaymentOf({ reg, player })}
+                                    withNames
                                     readOnly={!canCash}
                                   />
                                 </td>

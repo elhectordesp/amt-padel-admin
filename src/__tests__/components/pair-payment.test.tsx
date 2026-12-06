@@ -24,6 +24,22 @@ describe('PairPayment', () => {
     expect(buttons[1]).toHaveAttribute('title', expect.stringContaining('Bea Ruiz'));
   });
 
+  it('cada chip se llama «Pago de {nombre}: {estado}», con o sin los nombres a la vista, y conserva su título', () => {
+    const { rerender } = render(<PairPayment registration={registration()} onEdit={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Pago de Ana López: Pagado' })).toHaveAttribute('title', 'Pago de Ana López: ver / editar');
+    expect(screen.getByRole('button', { name: 'Pago de Bea Ruiz: Pendiente' })).toHaveAttribute('title', 'Pago de Bea Ruiz: ver / editar');
+
+    rerender(<PairPayment registration={registration()} onEdit={vi.fn()} withNames />);
+    expect(screen.getByRole('button', { name: 'Pago de Ana López: Pagado' })).toHaveTextContent('Ana López: Pagado');
+    expect(screen.getByRole('button', { name: 'Pago de Bea Ruiz: Pendiente' })).toHaveTextContent('Bea Ruiz: Pendiente');
+  });
+
+  it('a 0 € y sin cobros, el nombre accesible dice «Gratis»', () => {
+    render(<PairPayment registration={registration({ category: { gender: 'F', level: '3a', price: 0 }, paid: false })} onEdit={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Pago de Ana López: Gratis' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pago de Bea Ruiz: Gratis' })).toBeInTheDocument();
+  });
+
   it('cada botón abre el pago de su jugador', () => {
     const onEdit = vi.fn();
     render(<PairPayment registration={registration()} onEdit={onEdit} />);

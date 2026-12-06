@@ -237,10 +237,29 @@ describe("Ficha de un cliente del club: anonimizar (RGPD)", () => {
     expect(await screen.findByRole("button", { name: /Anonimizar cliente/ })).toBeInTheDocument();
   });
 
+  it("no está en la cabecera con «Archivar cliente»: va al final de la ficha, en «Privacidad», con una frase que dice qué hace", async () => {
+    await renderPage(asRole("OWNER"));
+    const anonymize = await screen.findByRole("button", { name: /Anonimizar cliente/ });
+    const archive = screen.getByRole("button", { name: /Archivar cliente/ });
+
+    const privacy = screen.getByRole("heading", { name: "Privacidad" }).closest("section")!;
+    expect(privacy).toContainElement(anonymize);
+    expect(privacy).not.toContainElement(archive);
+    expect(archive.parentElement).not.toContainElement(anonymize);
+    expect(privacy).toHaveTextContent(
+      "Anonimizar borra para siempre los datos personales de este cliente (nombre, contacto, fecha de nacimiento, tutor, notas y etiquetas) y conserva sus reservas, cobros, bonos, cuotas y asistencia.",
+    );
+    // Al final: detrás de las reservas y los torneos, no arriba
+    expect(archive.compareDocumentPosition(anonymize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reservas" }).compareDocumentPosition(anonymize) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it.each(["RECEPTION", "TOURNAMENTS", "RESULTS", "COACH"])("%s no lo ve (el back lo cierra a propietario y gestor)", async (role) => {
     await renderPage(asRole(role));
     await screen.findByText(/No tiene la app/);
     expect(screen.queryByRole("button", { name: /Anonimizar cliente/ })).not.toBeInTheDocument();
+    // Sin el botón tampoco queda la sección vacía
+    expect(screen.queryByRole("heading", { name: "Privacidad" })).not.toBeInTheDocument();
   });
 
   it("pide escribir ANONIMIZAR: sin la palabra exacta el botón no se activa y no se manda nada", async () => {
@@ -293,6 +312,7 @@ describe("Ficha de un cliente del club: anonimizar (RGPD)", () => {
     await renderPage(asRole("OWNER"));
     expect(await screen.findByRole("status")).toHaveTextContent("Cliente anonimizado");
     expect(screen.queryByRole("button", { name: /Anonimizar cliente/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Privacidad" })).not.toBeInTheDocument();
     for (const name of [/Archivar cliente|Recuperar cliente/, /Guardar contacto/, /Guardar socio/, /Guardar notas/]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
