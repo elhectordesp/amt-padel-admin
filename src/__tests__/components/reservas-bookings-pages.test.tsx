@@ -1050,6 +1050,36 @@ describe("Reservas con un rol de solo lectura", () => {
     expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
   });
 
+  // Deshacer un cobro de otro día es de quien lleva las cuentas (el back responde 403)
+  const LOCKED_HINT = "Se cobró otro día: deshacer el cobro es del propietario o el gestor.";
+
+  it.each([
+    ["de otro día", "2026-10-27T10:00:00.000Z"],
+    ["sin fecha", null],
+  ])("ficha de una cobrada %s, Recepción: sin «Deshacer el cobro» y dice de quién es", async (_n, paidAt) => {
+    meMock.data = asRole("RECEPTION");
+    svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAt });
+    await renderDetail();
+    expect(await screen.findByText(LOCKED_HINT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
+  });
+
+  it("ficha de una cobrada hoy, Recepción: «Deshacer el cobro»", async () => {
+    meMock.data = asRole("RECEPTION");
+    svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAt: new Date().toISOString() });
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByText(LOCKED_HINT)).not.toBeInTheDocument();
+  });
+
+  it("ficha de una cobrada otro día, Gestor: «Deshacer el cobro»", async () => {
+    meMock.data = asRole("MANAGER");
+    svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAt: "2026-10-27T10:00:00.000Z" });
+    await renderDetail();
+    expect(await screen.findByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByText(LOCKED_HINT)).not.toBeInTheDocument();
+  });
+
   it("ficha con resultado, Entrenador: lo ve, pero no «Corregir resultado»", async () => {
     meMock.data = asRole("COACH");
     svc.bookings.detail.mockResolvedValue({

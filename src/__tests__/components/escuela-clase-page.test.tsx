@@ -101,8 +101,14 @@ describe("Escuela: pasar lista", () => {
     expect(screen.getByText(/18:00–19:00 · Pista 2/)).toBeInTheDocument();
     expect(within(student("Beto Prueba")).getByRole("button", { name: "Presente" })).toHaveAttribute("aria-pressed", "true");
     expect(within(student("Ana Prueba")).getByRole("button", { name: "Presente" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText(/1 presentes · 0 ausentes · 0 justificadas · 2 sin apuntar/)).toBeInTheDocument();
+    expect(screen.getByText(/1 presente · 0 ausentes · 0 justificadas · 2 sin apuntar/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Volver a Iniciación/ })).toHaveAttribute("href", "/mi-club/escuela/grupos/g1");
+  });
+
+  it("«Guardar asistencia» queda fijo abajo para que se vea con la lista larga", async () => {
+    await renderPage();
+    await screen.findByText("Iniciación", {}, WAIT);
+    expect(screen.getByRole("button", { name: "Guardar asistencia" }).parentElement).toHaveClass("sticky", "bottom-0");
   });
 
   it("el alumno menor lleva «Menor» y el nombre y teléfono del tutor para avisarle; también quien recupera", async () => {
@@ -157,7 +163,7 @@ describe("Escuela: pasar lista", () => {
     expect(save).toBeDisabled();
     fireEvent.click(within(student("Ana Prueba")).getByRole("button", { name: "Ausente" }));
     fireEvent.click(within(student("Carla Prueba")).getByRole("button", { name: "Justificada" }));
-    expect(screen.getByText(/1 presentes · 1 ausentes · 1 justificadas · 0 sin apuntar/)).toBeInTheDocument();
+    expect(screen.getByText(/1 presente · 1 ausente · 1 justificada · 0 sin apuntar/)).toBeInTheDocument();
     fireEvent.click(save);
 
     await waitFor(
@@ -204,7 +210,7 @@ describe("Escuela: pasar lista", () => {
     await renderPage();
     await screen.findByText("Iniciación", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: /Marcar todos presentes/ }));
-    expect(screen.getByText(/2 presentes · 0 ausentes · 1 justificadas · 0 sin apuntar/)).toBeInTheDocument();
+    expect(screen.getByText(/2 presentes · 0 ausentes · 1 justificada · 0 sin apuntar/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Guardar asistencia" }));
     await waitFor(
       () =>

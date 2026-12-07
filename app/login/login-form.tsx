@@ -78,11 +78,11 @@ export function LoginForm() {
 
         <div className="space-y-4">
           {[
-            "Gestión integral de torneos",
-            "Ranking por puntos, ELO y SPA",
-            "Control de jugadores y categorías",
-            "Calendario y horarios en tiempo real",
-            "Reportes financieros detallados",
+            "Reservas, calendario y reservas fijas",
+            "Caja, cobros y cuentas del club",
+            "Clientes, bonos y escuela",
+            "Torneos, ligas y ruedas",
+            "Un equipo con permisos para cada rol",
           ].map((item) => (
             <div key={item} className="flex items-center gap-3 text-sm text-muted-foreground">
               <div className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
@@ -120,7 +120,7 @@ export function LoginForm() {
               <input
                 {...register("email")}
                 type="email"
-                placeholder="admin@amptournaments.com"
+                placeholder="tu@email.com"
                 autoComplete="email"
                 className="w-full h-10 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] transition-colors"
               />

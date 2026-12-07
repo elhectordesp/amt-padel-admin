@@ -52,6 +52,12 @@ describe("Portada de Reservas — zona del club (B1)", () => {
     expect(await screen.findByText(/Desde 1\/10\/2026\./)).toBeInTheDocument();
   });
 
+  it("la portada se llama «Ajustes de reservas» (es la de los ajustes del módulo)", async () => {
+    clubsMock.findOne.mockResolvedValue({ id: "c1", name: "Club Atlántico", timezone: "Atlantic/Canary" });
+    renderPage();
+    expect(await screen.findByText("Ajustes de reservas — Club Atlántico")).toBeInTheDocument();
+  });
+
   it("sin saber aún la zona del club no se pinta la fecha", async () => {
     clubsMock.findOne.mockReturnValue(new Promise(() => {}));
     renderPage();

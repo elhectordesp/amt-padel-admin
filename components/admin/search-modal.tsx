@@ -152,7 +152,7 @@ export function SearchModal() {
             <kbd className="px-1 py-0.5 rounded border border-border">↵</kbd> Seleccionar
           </span>
           <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-            <kbd className="px-1 py-0.5 rounded border border-border">⌘K</kbd> Abrir/cerrar
+            <kbd className="px-1 py-0.5 rounded border border-border">Ctrl K</kbd> Abrir/cerrar
           </span>
         </div>
       </div>

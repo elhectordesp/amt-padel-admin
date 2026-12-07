@@ -57,8 +57,21 @@ describe('LoginForm', () => {
 
   it('renderiza los campos de email y contraseña', () => {
     render(<LoginForm />);
-    expect(screen.getByPlaceholderText('admin@amptournaments.com')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('tu@email.com')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('••••••••••')).toBeInTheDocument();
+  });
+
+  it('el panel de la izquierda cuenta lo que hace el panel de gestión del club', () => {
+    render(<LoginForm />);
+    for (const item of [
+      'Reservas, calendario y reservas fijas',
+      'Caja, cobros y cuentas del club',
+      'Clientes, bonos y escuela',
+      'Torneos, ligas y ruedas',
+      'Un equipo con permisos para cada rol',
+    ]) {
+      expect(screen.getByText(item)).toBeInTheDocument();
+    }
   });
 
   it('el campo de contraseña es de tipo password por defecto', () => {
@@ -78,7 +91,7 @@ describe('LoginForm', () => {
 
   it('muestra error de validación con email inválido', async () => {
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'noesunemail');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'noesunemail');
     submitForm();
     await waitFor(() => {
       expect(screen.getByText('Email inválido')).toBeInTheDocument();
@@ -87,7 +100,7 @@ describe('LoginForm', () => {
 
   it('muestra error de validación cuando la contraseña está vacía', async () => {
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     submitForm();
     await waitFor(() => {
       expect(screen.getByText('Introduce tu contraseña')).toBeInTheDocument();
@@ -96,7 +109,7 @@ describe('LoginForm', () => {
 
   it('llama a login con email y contraseña al enviar el formulario', async () => {
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
@@ -106,7 +119,7 @@ describe('LoginForm', () => {
 
   it('redirige a /dashboard tras login exitoso, con la caché vacía', async () => {
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
@@ -128,7 +141,7 @@ describe('LoginForm', () => {
   it('vuelve a la ruta del panel de ?from= tras entrar', async () => {
     mockUseSearchParams.mockReturnValue({ get: () => '/torneos?status=OPEN' } as any);
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
@@ -139,7 +152,7 @@ describe('LoginForm', () => {
   it('con ?from= de otra web va al dashboard (antes llevaba a esa web: redirección abierta)', async () => {
     mockUseSearchParams.mockReturnValue({ get: () => 'https://web-ajena.example/login' } as any);
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
@@ -150,7 +163,7 @@ describe('LoginForm', () => {
   it('muestra el error de la API cuando login falla', async () => {
     mockLogin.mockRejectedValueOnce(new Error('Credenciales incorrectas'));
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'wrongpass');
     submitForm();
     await waitFor(() => {
@@ -163,7 +176,7 @@ describe('LoginForm', () => {
     let resolve!: () => void;
     mockLogin.mockImplementationOnce(() => new Promise((r) => { resolve = r as unknown as () => void; }));
     render(<LoginForm />);
-    await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'admin@test.com');
+    await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'admin@test.com');
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
@@ -192,7 +205,7 @@ describe('LoginForm', () => {
     it('pide el email con el que entra (el que ya había escrito) y manda el enlace', async () => {
       mockRequest.mockResolvedValueOnce(undefined);
       render(<LoginForm />);
-      await userEvent.type(screen.getByPlaceholderText('admin@amptournaments.com'), 'ana@club.es');
+      await userEvent.type(screen.getByPlaceholderText('tu@email.com'), 'ana@club.es');
       fireEvent.click(screen.getByRole('button', { name: /olvidaste tu contraseña/i }));
 
       const email = screen.getByLabelText(/email/i);

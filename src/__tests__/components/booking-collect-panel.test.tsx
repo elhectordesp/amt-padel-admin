@@ -4,7 +4,7 @@
  * el aviso de alumno, el Bizum con su receptor y los totales.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -79,6 +79,8 @@ const row = (n: number) => screen.getByRole("listitem", { name: `Parte ${n}` });
 describe("BookingCollectPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Propietario o gestor salvo que el caso diga otra cosa (no se arrastra de otro caso)
+    access.accounts = true;
     parts.view.mockResolvedValue(view());
     parts.pay.mockImplementation(async () => view());
     parts.update.mockImplementation(async () => view());
@@ -256,6 +258,47 @@ describe("BookingCollectPanel", () => {
       renderPanel();
       await screen.findByRole("listitem", { name: "Parte 1" });
       expect(within(row(1)).getByRole("button", { name: "Devolver" })).toBeInTheDocument();
+    });
+  });
+
+  describe("deshacer el cobro de una parte: el de otro día, solo con el área accounts", () => {
+    const paid = (paidAt: string | null) =>
+      view({ parts: [part(1, { status: "PAID", paymentMethod: "CASH", paidAt, priceCents: 500 })] });
+    // Viernes 20/11 a las 19:00 en Madrid
+    const NOW = new Date("2026-11-20T18:00:00.000Z");
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: NOW }));
+    afterEach(() => vi.useRealTimers());
+
+    it.each([
+      ["de otro día", "2026-11-19T10:00:00.000Z"],
+      ["sin fecha (la borró el plazo de conservación)", null],
+    ])("recepción no ve «Deshacer» en un cobro %s; con accounts, sí", async (_n, paidAt) => {
+      access.accounts = false;
+      parts.view.mockResolvedValue(paid(paidAt));
+      renderPanel();
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      expect(within(row(1)).queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
+      cleanup();
+
+      access.accounts = true;
+      renderPanel();
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      expect(within(row(1)).getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
+    });
+
+    it("recepción deshace un cobro de hoy y una parte invitada", async () => {
+      access.accounts = false;
+      parts.view.mockResolvedValue(view({
+        parts: [
+          part(1, { status: "PAID", paymentMethod: "CASH", paidAt: "2026-11-20T10:00:00.000Z", priceCents: 500 }),
+          part(2, { status: "INVITED", reason: "Cumpleaños" }),
+        ],
+      }));
+      renderPanel();
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      expect(within(row(1)).getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
+      expect(within(row(2)).getByRole("button", { name: "Deshacer" })).toBeInTheDocument();
     });
   });
 

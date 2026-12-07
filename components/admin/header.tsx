@@ -74,7 +74,7 @@ export function Header({ title }: HeaderProps) {
           >
             <Search size={12} />
             <span>Buscar...</span>
-            <kbd className="ml-1 px-1 py-0.5 rounded border border-border text-[9px]">⌘K</kbd>
+            <kbd className="ml-1 px-1 py-0.5 rounded border border-border text-xs">Ctrl K</kbd>
           </button>
           <button
             onClick={toggle}

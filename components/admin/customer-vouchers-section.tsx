@@ -29,7 +29,7 @@ import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useClubAccess } from "@/lib/use-club-access";
 import { formatCents } from "@/lib/utils/booking-price";
 import { centsToEurosInput, eurosToCents, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
-import { formatDayKey, formatInTimeZone, zonedDayKey } from "@/lib/utils/time-zone";
+import { formatDayKey, formatInTimeZone, isBeforeToday, zonedDayKey } from "@/lib/utils/time-zone";
 import {
   VOUCHER_KIND_LABEL,
   VOUCHER_STATUS_LABEL,
@@ -64,6 +64,11 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
   const qc = useQueryClient();
   const { can } = useClubAccess();
   const canWrite = can("cash", "write");
+  const canAccounts = can("accounts", "write");
+  // Quitar un cobro de otro día es del propietario o el gestor (el back lo exige). Sin fecha de
+  // cobro no se sabe de qué día es: cuenta como de otro día
+  const collectLocked = (v: ClubVoucher) =>
+    v.paid && !canAccounts && (!v.paidAt || isBeforeToday(v.paidAt, timeZone));
 
   const vouchers = useQuery({
     queryKey: clubVouchersQK.customer(clubId, customerId),
@@ -196,9 +201,11 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
               {canWrite && isVoucherOpen(v) && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {v.paid ? (
-                    <Button variant="outline" size="sm" onClick={() => setUncollecting(v)}>
-                      Quitar el cobro
-                    </Button>
+                    !collectLocked(v) && (
+                      <Button variant="outline" size="sm" onClick={() => setUncollecting(v)}>
+                        Quitar el cobro
+                      </Button>
+                    )
                   ) : (
                     <Button variant="outline" size="sm" onClick={() => setCollecting(v)}>
                       Marcar cobrado
@@ -222,6 +229,11 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
                   <Button variant="outline" size="sm" onClick={() => setCancelling(v)}>
                     Cancelar bono
                   </Button>
+                  {collectLocked(v) && (
+                    <p className="w-full text-xs text-muted-foreground">
+                      Se cobró otro día: quitar el cobro es del propietario o el gestor.
+                    </p>
+                  )}
                 </div>
               )}
             </li>

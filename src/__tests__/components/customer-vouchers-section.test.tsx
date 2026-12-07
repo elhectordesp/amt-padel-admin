@@ -207,6 +207,54 @@ describe("CustomerVouchersSection", () => {
     });
   });
 
+  describe("quitar el cobro sin el área accounts (recepción)", () => {
+    const LOCKED = /Se cobró otro día: quitar el cobro es del propietario o el gestor/;
+    beforeEach(() => {
+      accessMock.can.mockImplementation((area: string) => area !== "accounts");
+    });
+
+    it("cobrado hoy: puede quitar el cobro y no hay aviso", async () => {
+      svc.customer.list.mockResolvedValue([{ ...PAID, paidAt: new Date().toISOString() }]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByRole("button", { name: "Quitar el cobro" })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("cobrado otro día: no hay botón y la línea dice de quién es; lo demás sigue", async () => {
+      svc.customer.list.mockResolvedValue([PAID]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.queryByRole("button", { name: "Quitar el cobro" })).not.toBeInTheDocument();
+      expect(screen.getByText(LOCKED)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cancelar bono" })).toBeInTheDocument();
+    });
+
+    it("cobrado sin fecha: cuenta como de otro día", async () => {
+      svc.customer.list.mockResolvedValue([{ ...PAID, paidAt: null }]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.queryByRole("button", { name: "Quitar el cobro" })).not.toBeInTheDocument();
+      expect(screen.getByText(LOCKED)).toBeInTheDocument();
+    });
+
+    it("pendiente de cobro: puede cobrarlo aunque el bono sea viejo, sin aviso", async () => {
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByRole("button", { name: "Marcar cobrado" })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("con el área accounts, el de otro día se puede quitar y no hay aviso", async () => {
+      accessMock.can.mockReturnValue(true);
+      svc.customer.list.mockResolvedValue([PAID]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByRole("button", { name: "Quitar el cobro" })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+  });
+
   describe("cancelar y devolver", () => {
     async function openCancel(voucher: typeof PAID | typeof VOUCHER = PAID) {
       svc.customer.list.mockResolvedValue([voucher]);

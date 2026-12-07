@@ -45,6 +45,7 @@ import { formatCents } from "@/lib/utils/booking-price";
 import {
   capitalizeFirst,
   formatInTimeZone,
+  isBeforeToday,
   zonedTime,
 } from "@/lib/utils/time-zone";
 import type {
@@ -164,6 +165,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const { can } = useClubAccess();
   const canWrite = can("bookings", "write");
   const canVoucher = can("cash", "write");
+  // Deshacer un cobro de otro día es del área «accounts»: ya está en una caja que pudo cerrarse
+  const canAccounts = can("accounts", "write");
   // Con el módulo Cuentas, cobrar es la hoja de partes (el back la pide en el área «cash»)
   const { on: accountsOn, treasuryOn } = useClubAccounts(clubId, isClub(role));
 
@@ -286,7 +289,10 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const showCollectBtn = canWrite && payment === "markPaid" && !hasParts && !showCollectPanel;
   const showVoucherBtn = canVoucher && payment === "markPaid" && !hasParts && !!b.clubCustomerId;
   const showRemoveVoucherBtn = canVoucher && payment === "removeVoucher";
-  const showUnpaidBtn = canWrite && payment === "markUnpaid" && !hasParts;
+  // Sin fecha de cobro no se sabe de qué día es: como de otro día (el back hace lo mismo)
+  const paidToday = !!b.paidAt && !isBeforeToday(b.paidAt, tz);
+  const undoLocked = canWrite && payment === "markUnpaid" && !hasParts && !canAccounts && !paidToday;
+  const showUnpaidBtn = canWrite && payment === "markUnpaid" && !hasParts && !undoLocked;
   // Si la reserva cambia por fuera con el diálogo abierto, se olvida: no vuelve a abrirse solo si luego vuelve a su estado
   if ((undoing === "payment" && !showUnpaidBtn) || (undoing === "voucher" && !showRemoveVoucherBtn)) setUndoing(null);
 
@@ -397,6 +403,11 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
               </Button>
             )}
           </div>
+        )}
+        {undoLocked && (
+          <p className="ml-7 text-xs text-muted-foreground">
+            Se cobró otro día: deshacer el cobro es del propietario o el gestor.
+          </p>
         )}
         {b.priceBreakdown.extras.length > 0 && (
           <div className="ml-7 text-xs text-muted-foreground">

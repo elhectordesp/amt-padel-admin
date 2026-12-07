@@ -254,7 +254,9 @@ export default function ClaseEscuelaPage({ params }: { params: Promise<{ id: str
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-muted-foreground">
-                    {totals.present} presentes · {totals.absent} ausentes · {totals.excused} justificadas ·{" "}
+                    {totals.present} {totals.present === 1 ? "presente" : "presentes"} ·{" "}
+                    {totals.absent} {totals.absent === 1 ? "ausente" : "ausentes"} ·{" "}
+                    {totals.excused} {totals.excused === 1 ? "justificada" : "justificadas"} ·{" "}
                     {totals.pending} sin apuntar
                   </p>
                   {open && (
@@ -372,8 +374,9 @@ export default function ClaseEscuelaPage({ params }: { params: Promise<{ id: str
                   ))}
                 </ul>
 
+                {/* Fija abajo: con la lista larga, en una tablet el botón quedaba fuera de la ventana */}
                 {open && (
-                  <div className="flex justify-end">
+                  <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex justify-end border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
                     <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
                       {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                       Guardar asistencia

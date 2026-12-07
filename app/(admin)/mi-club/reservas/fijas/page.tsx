@@ -79,7 +79,7 @@ function ReservasFijas() {
   }
   if (!isClub(role) || !clubId) {
     return (
-      <ReservasPage title="Reservas fijas">
+      <ReservasPage title="Reservas fijas" settingsLink>
         <p className="mt-6 text-sm text-muted-foreground">Requiere usuario CLUB con club asignado.</p>
       </ReservasPage>
     );
@@ -87,7 +87,7 @@ function ReservasFijas() {
   // Sin la zona del club no se pinta ninguna fecha ni hora
   if (!timeZone) {
     return (
-      <ReservasPage title="Reservas fijas">
+      <ReservasPage title="Reservas fijas" settingsLink>
         {clubTimeZone.isError ? (
           <ErrorState message="No se pudieron cargar los datos del club." onRetry={() => void clubTimeZone.refetch()} />
         ) : (
@@ -107,7 +107,7 @@ function ReservasFijas() {
   };
 
   return (
-    <ReservasPage title="Reservas fijas">
+    <ReservasPage title="Reservas fijas" settingsLink>
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
           El mismo hueco cada semana para un cliente del club.

@@ -63,7 +63,7 @@ export default function MiClubReservasPage() {
   if (!isClub(role)) {
     return (
       <div className="p-6">
-        <Header title="Reservas" />
+        <Header title="Ajustes de reservas" />
         <div className="mt-6 rounded-lg border border-border bg-card p-6">
           <p className="text-sm text-muted-foreground">
             Esta página es solo para administradores de club. Si eres admin de
@@ -77,7 +77,7 @@ export default function MiClubReservasPage() {
   if (!clubId) {
     return (
       <div className="p-6">
-        <Header title="Reservas" />
+        <Header title="Ajustes de reservas" />
         <div className="mt-6 rounded-lg border border-amber-500/40 bg-amber-500/10 p-6">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-500" />
@@ -97,7 +97,7 @@ export default function MiClubReservasPage() {
 
   return (
     <div className="p-6">
-      <Header title={`Reservas — ${myClubQuery.data?.name ?? ""}`} />
+      <Header title={`Ajustes de reservas — ${myClubQuery.data?.name ?? ""}`} />
 
       {/* Estado de activación */}
       <div className="mt-6">

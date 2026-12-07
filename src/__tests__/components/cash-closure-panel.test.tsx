@@ -19,6 +19,7 @@ vi.mock("@/lib/services/cash-closure", async (orig) => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { toast } from "sonner";
 import { CashClosurePanel } from "@/components/admin/cash-closure-panel";
 
 const DATE = "2020-03-10";
@@ -104,15 +105,15 @@ describe("CashClosurePanel", () => {
     );
   });
 
-  it("con diferencia pide confirmar, sugiere una nota y deja volver a contar", async () => {
+  it("con diferencia pide la nota y luego confirmar, y deja volver a contar", async () => {
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
     const dialog = screen.getByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "115" } });
+    fireEvent.change(within(dialog).getByLabelText("Nota del cierre"), { target: { value: "Cambio mal dado" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Confirmar cierre/ }));
 
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Faltan 5,00 € en efectivo. ¿Cerrar igualmente?");
-    expect(within(dialog).getByText(/sugerimos anotar el motivo/)).toBeInTheDocument();
     expect(svc.close).not.toHaveBeenCalled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Volver a contar" }));
@@ -121,6 +122,91 @@ describe("CashClosurePanel", () => {
     fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
     fireEvent.click(within(dialog).getByRole("button", { name: /Confirmar cierre/ }));
     await waitFor(() => expect(svc.close).toHaveBeenCalledTimes(1));
+  });
+
+  it("con descuadre la nota es obligatoria: sin ella (o en blanco) no deja cerrar y dice por qué", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
+    const dialog = screen.getByRole("dialog");
+    const note = within(dialog).getByLabelText("Nota del cierre");
+    // La etiqueta de la nota (el datáfono también lleva su «(opcional)»)
+    const noteLabel = within(note.closest("label")!);
+    // Cuadrando, la nota es opcional y no se reclama
+    fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
+    expect(noteLabel.getByText("(opcional)")).toBeInTheDocument();
+    expect(note).toHaveAttribute("aria-required", "false");
+    expect(within(dialog).queryByText(/anota el motivo para poder cerrar/)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
+
+    fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "115" } });
+    expect(noteLabel.getByText("(obligatoria con descuadre)")).toBeInTheDocument();
+    expect(noteLabel.queryByText("(opcional)")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(note).toHaveAttribute("aria-required", "true");
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
+
+    // Una nota solo con espacios es una nota vacía
+    fireEvent.change(note, { target: { value: "   " } });
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
+
+    fireEvent.change(note, { target: { value: "Cambio mal dado" } });
+    expect(within(dialog).queryByText(/anota el motivo para poder cerrar/)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Confirmar cierre/ }));
+
+    // En la confirmación, «Cerrar igualmente» también exige la nota
+    fireEvent.change(note, { target: { value: "" } });
+    expect(within(dialog).getByRole("button", { name: /Cerrar igualmente/ })).toBeDisabled();
+    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(svc.close).not.toHaveBeenCalled();
+
+    fireEvent.change(note, { target: { value: " Cambio mal dado " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Cerrar igualmente/ }));
+    await waitFor(() =>
+      expect(svc.close).toHaveBeenCalledWith("club-1", {
+        date: DATE, countedCashCents: 11500, cardTerminalCents: null, notes: "Cambio mal dado",
+      }),
+    );
+  });
+
+  it("el descuadre de la tarjeta también exige la nota; el datáfono en blanco no cuenta", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
+    fireEvent.change(within(dialog).getByLabelText("Total del datáfono"), { target: { value: "79" } });
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
+    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+
+    fireEvent.change(within(dialog).getByLabelText("Total del datáfono"), { target: { value: "80" } });
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
+    fireEvent.change(within(dialog).getByLabelText("Total del datáfono"), { target: { value: "" } });
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
+  });
+
+  it("si el servidor rechaza el cierre porque lo esperado cambió, enseña su mensaje y vuelve a pedir lo esperado", async () => {
+    const message = "Con descuadre, la nota del cierre es obligatoria";
+    svc.close.mockRejectedValue(Object.assign(new Error("Request failed"), { response: { data: { message } } }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
+    const dialog = screen.getByRole("dialog");
+    // Con lo esperado que se ve (120 €) cuadra y la nota no se pide
+    fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
+    expect(within(dialog).getByText("Esperado en efectivo: 120,00 €")).toBeInTheDocument();
+
+    // Mientras tanto se cobró más en efectivo
+    svc.get.mockResolvedValue({
+      ...OPEN_STATE,
+      current: { expectedByMethod: { CASH: 13500, CARD: 8000 }, expectedCashCents: 13500, expectedCardCents: 8000 },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Confirmar cierre/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    // Vuelve a pedir lo esperado y el diálogo pasa a ver el descuadre y a pedir la nota
+    expect(await within(dialog).findByText("Esperado en efectivo: 135,00 €")).toBeInTheDocument();
+    expect(svc.get).toHaveBeenCalledTimes(2);
+    expect(within(dialog).getByText("Faltan 15,00 €")).toBeInTheDocument();
+    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
   });
 
   it("datáfono en blanco: se manda null; un importe que no vale no deja confirmar", async () => {
