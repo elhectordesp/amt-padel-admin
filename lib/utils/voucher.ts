@@ -6,7 +6,7 @@
 
 import { centsToEurosText, eurosToCents, formatCents } from "@/lib/utils/booking-price";
 import { eurosToCents as refundEurosToCents, methodLabel } from "@/lib/utils/payment-methods";
-import { formatInTimeZone } from "@/lib/utils/time-zone";
+import { formatInTimeZone, isBeforeToday } from "@/lib/utils/time-zone";
 import type {
   ClubVoucher,
   ClubVoucherType,
@@ -51,9 +51,21 @@ export function validityLabel(validDays: number | null): string {
   return `${validDays} ${validDays === 1 ? "día" : "días"}`;
 }
 
-/** «Pendiente de cobro» o «Cobrado · Efectivo». */
-export function voucherPaymentLabel(v: Pick<ClubVoucher, "paid" | "paymentMethod">): string {
-  return v.paid ? `Cobrado · ${methodLabel(v.paymentMethod)}` : "Pendiente de cobro";
+/** Un bono de antes del plazo de conservación (6 años): sale «Archivado», sin acciones de cobro. */
+export const VOUCHER_ARCHIVED_LABEL = "Archivado";
+
+/** Por qué un bono archivado no se cobra ni se le quita el cobro. */
+export const VOUCHER_ARCHIVED_HINT = "Más de 6 años: ya no se guardan sus datos de cobro";
+
+/**
+ * «Pendiente de cobro» o «Cobrado · Efectivo». Un bono archivado sin cobro
+ * apuntado no está «pendiente»: sus datos de cobro ya se borraron.
+ */
+export function voucherPaymentLabel(
+  v: Pick<ClubVoucher, "paid" | "paymentMethod"> & { archived?: boolean },
+): string {
+  if (v.paid) return `Cobrado · ${methodLabel(v.paymentMethod)}`;
+  return v.archived ? "Sin datos de cobro" : "Pendiente de cobro";
 }
 
 /** El día en que caduca, en la zona del club; «Sin caducidad» si no caduca. */
@@ -155,6 +167,34 @@ export function proportionalRefundCents(
   if (v.sessions <= 0) return 0;
   const left = Math.min(v.sessions, v.remainingSessions + futureSessionCount(v, now));
   return Math.round((v.priceCents * left) / v.sessions);
+}
+
+/** Por qué al cancelar un bono no se ofrece devolver dinero (el back lo rechaza igual). */
+export type VoucherRefundBlock = "ARCHIVED" | "OTHER_DAY";
+
+/** Lo que se dice al cancelar cuando no se ofrece la devolución; cancelar sin devolver sigue valiendo. */
+export const VOUCHER_REFUND_BLOCK_TEXT: Record<VoucherRefundBlock, string> = {
+  ARCHIVED: "Archivado: sin datos de cobro, no se puede devolver dinero. Puedes cancelarlo sin devolver.",
+  OTHER_DAY: "Se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarlo sin devolver.",
+};
+
+/**
+ * Por qué no se ofrece devolver dinero al cancelar un bono, o null si se ofrece.
+ * Un bono archivado (más de 6 años) no tiene datos de cobro: el back da 409 a
+ * todos los roles. Uno cobrado en un día anterior al de hoy (en la zona del
+ * club) ya está en una caja que pudo cerrarse: devolverlo es del área
+ * «accounts» (403 sin ella). Un bono sin cobrar (sin fecha) no tiene dinero que
+ * devolver, así que no se pregunta.
+ */
+export function voucherRefundBlock(
+  v: Pick<ClubVoucher, "archived" | "paidAt">,
+  canAccounts: boolean,
+  timeZone: string,
+  now: Date = new Date(),
+): VoucherRefundBlock | null {
+  if (v.archived) return "ARCHIVED";
+  if (v.paidAt !== null && !canAccounts && isBeforeToday(v.paidAt, timeZone, now)) return "OTHER_DAY";
+  return null;
 }
 
 /** Si el bono admite todavía cobrarlo, gastarlo o cancelarlo (no está cancelado). */

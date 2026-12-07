@@ -88,6 +88,8 @@ describe("estado de una venta", () => {
     expect(cancelNeedsAccounts(sale({ paidAt: "2026-11-19T23:30:00.000Z" }), "Europe/Madrid", now)).toBe(false);
     // Una pendiente no tiene cobro que devolver
     expect(cancelNeedsAccounts(sale({ status: "PENDING", paidAt: null }), "Europe/Madrid", now)).toBe(false);
+    // Cobrada sin fecha (la borró el plazo de conservación): no se sabe de qué día es, cuenta como de otro
+    expect(cancelNeedsAccounts(sale({ status: "PAID", paidAt: null }), "Europe/Madrid", now)).toBe(true);
     // Sin saber la zona, lo estricto
     expect(cancelNeedsAccounts(sale({ paidAt: "2026-11-20T10:00:00.000Z" }), null, now)).toBe(true);
   });

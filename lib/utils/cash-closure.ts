@@ -5,6 +5,9 @@ import { formatCents } from "@/lib/utils/booking-price";
  * La diferencia es contado − esperado (negativa, faltan).
  */
 
+/** Caracteres mínimos de la nota de un cierre con descuadre (el back exige lo mismo: CASH_CLOSURE_NOTE_MIN). */
+export const CASH_CLOSURE_NOTE_MIN = 3;
+
 export type DiffKind = "ok" | "short" | "over";
 
 export interface DiffResult {

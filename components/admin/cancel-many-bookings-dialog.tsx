@@ -6,7 +6,10 @@
  * vacío cada vez). El resultado de cada reserva lo enseña el listado.
  *
  * Si alguna de las marcadas está cobrada en dinero, deja devolver a cada una
- * todo lo cobrado (una lluvia: nadie juega); la caja lo resta hoy.
+ * todo lo cobrado (una lluvia: nadie juega); la caja lo resta hoy. Si alguna se
+ * cobró otro día y quien cancela no lleva las cuentas del club (`refundLocked`),
+ * no se ofrece devolver: el back rechazaría esas reservas, que se quedarían sin
+ * cancelar. Se cancelan sin devolver.
  */
 
 import { useState } from "react";
@@ -21,11 +24,13 @@ interface Props {
   ids: string[];
   /** Las marcadas que están cobradas en dinero y lo que suman: lo que se devolvería. */
   refundable?: { count: number; cents: number };
+  /** De las marcadas, cuántas cobradas en dinero se cobraron otro día y quien cancela no puede devolver. */
+  refundLocked?: number;
   onDone: (result: CancelManyResult) => void;
   onClose: () => void;
 }
 
-export function CancelManyBookingsDialog({ ids, refundable, onDone, onClose }: Props) {
+export function CancelManyBookingsDialog({ ids, refundable, refundLocked = 0, onDone, onClose }: Props) {
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const [refundPaid, setRefundPaid] = useState(false);
@@ -67,7 +72,13 @@ export function CancelManyBookingsDialog({ ids, refundable, onDone, onClose }: P
         onChange={(e) => setReason(e.target.value)}
         className="w-full rounded border border-border bg-background px-2 py-1.5 text-sm"
       />
-      {refundable && refundable.count > 0 && (
+      {refundLocked > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {refundLocked === 1 ? "Una de ellas se cobró otro día" : `${refundLocked} de ellas se cobraron otro día`}:
+          devolverlo es del propietario o el gestor. Puedes cancelarlas sin devolver.
+        </p>
+      )}
+      {refundLocked === 0 && refundable && refundable.count > 0 && (
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"

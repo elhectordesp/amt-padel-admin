@@ -35,7 +35,7 @@ const VOUCHER = {
   id: "v1", clubId: "c1", typeId: "t1", clubCustomerId: "cc1", name: "Bono 10", sessions: 10, priceCents: 12000,
   paymentMethod: null, paidAt: null, expiresAt: "2026-12-18T22:59:59.999Z", cancelledAt: null,
   refundAmountCents: null, cancelNotes: null, soldById: "u1", createdAt: "2026-11-18T09:00:00.000Z",
-  paid: false, usedSessions: 3, remainingSessions: 7, status: "ACTIVE",
+  paid: false, archived: false, usedSessions: 3, remainingSessions: 7, status: "ACTIVE",
   uses: [{ id: "u-1", bookingId: "b1", usedAt: "2026-11-20T10:00:00.000Z", startsAt: "2026-11-25T17:00:00.000Z", courtName: "Pista 2" }],
 };
 const PAID = { ...VOUCHER, paymentMethod: "CARD", paid: true, paidAt: "2026-11-18T09:05:00.000Z" };
@@ -255,6 +255,53 @@ describe("CustomerVouchersSection", () => {
     });
   });
 
+  describe("un bono archivado (de antes del plazo de conservación, 6 años)", () => {
+    // Sin método ni fecha: el barrido de retención se los vació y parece sin cobrar
+    const ARCHIVED = { ...VOUCHER, archived: true, createdAt: "2019-11-18T09:00:00.000Z" };
+    const LOCKED = /Se cobró otro día/;
+
+    it("sale «Archivado» con su explicación, sin «pendiente de cobro» y sin «Marcar cobrado»", async () => {
+      svc.customer.list.mockResolvedValue([ARCHIVED]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByText("Archivado")).toBeInTheDocument();
+      expect(screen.getByText("Más de 6 años: ya no se guardan sus datos de cobro")).toBeInTheDocument();
+      expect(screen.getByText(/Vendido el 18\/11\/2019/)).toHaveTextContent("Sin datos de cobro");
+      expect(screen.queryByText(/Pendiente de cobro/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Marcar cobrado" })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["propietario o gestor (con el área accounts)", () => accessMock.can.mockReturnValue(true)],
+      ["recepción (sin el área accounts)", () => accessMock.can.mockImplementation((a: string) => a !== "accounts")],
+    ])("con cobro apuntado, %s tampoco puede quitarlo", async (_who, setAccess) => {
+      setAccess();
+      svc.customer.list.mockResolvedValue([{ ...PAID, archived: true }]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByText("Archivado")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Quitar el cobro" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Marcar cobrado" })).not.toBeInTheDocument();
+      // No es «se cobró otro día»: no se promete que lo pueda hacer otro rol
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("lo demás sigue: cancelar el bono", async () => {
+      svc.customer.list.mockResolvedValue([ARCHIVED]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.getByRole("button", { name: "Cancelar bono" })).toBeInTheDocument();
+    });
+
+    it("uno que no está archivado no lleva la etiqueta y se cobra como siempre", async () => {
+      svc.customer.list.mockResolvedValue([{ ...VOUCHER, archived: false }]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      expect(screen.queryByText("Archivado")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Marcar cobrado" })).toBeInTheDocument();
+    });
+  });
+
   describe("cancelar y devolver", () => {
     async function openCancel(voucher: typeof PAID | typeof VOUCHER = PAID) {
       svc.customer.list.mockResolvedValue([voucher]);
@@ -314,6 +361,68 @@ describe("CustomerVouchersSection", () => {
       expect(dialog.queryByLabelText("Importe devuelto (a mano)")).not.toBeInTheDocument();
       fireEvent.click(dialog.getByRole("button", { name: "Cancelar bono" }));
       await waitFor(() => expect(svc.cancel).toHaveBeenCalledWith("c1", "v1", {}));
+    });
+
+    describe("cuando el back no admite devolver", () => {
+      const OTHER_DAY_TEXT = /Se cobró otro día: devolverlo es del propietario o el gestor\. Puedes cancelarlo sin devolver\./;
+      const ARCHIVED_TEXT = /Archivado: sin datos de cobro, no se puede devolver dinero\. Puedes cancelarlo sin devolver\./;
+      const PROPOSAL = /La devolución que se propone es proporcional/;
+
+      it("recepción, cobrado otro día: no se ofrece devolver, dice de quién es y cancela sin devolver", async () => {
+        accessMock.can.mockImplementation((area: string) => area !== "accounts");
+        const dialog = await openCancel(PAID);
+        expect(dialog.queryByLabelText("Importe devuelto (a mano)")).not.toBeInTheDocument();
+        expect(dialog.queryByText(PROPOSAL)).not.toBeInTheDocument();
+        expect(dialog.getByText(OTHER_DAY_TEXT)).toBeInTheDocument();
+
+        fireEvent.click(dialog.getByRole("button", { name: "Cancelar bono" }));
+        await waitFor(() => expect(svc.cancel).toHaveBeenCalledWith("c1", "v1", {}));
+      });
+
+      it("recepción, cobrado hoy: se ofrece devolver como siempre", async () => {
+        accessMock.can.mockImplementation((area: string) => area !== "accounts");
+        const dialog = await openCancel({ ...PAID, paidAt: new Date().toISOString() });
+        expect(dialog.getByLabelText("Importe devuelto (a mano)")).toBeInTheDocument();
+        expect(dialog.queryByText(OTHER_DAY_TEXT)).not.toBeInTheDocument();
+      });
+
+      it("con el área accounts, el de otro día sí se devuelve", async () => {
+        const dialog = await openCancel(PAID);
+        expect(dialog.getByLabelText("Importe devuelto (a mano)")).toBeInTheDocument();
+        expect(dialog.queryByText(OTHER_DAY_TEXT)).not.toBeInTheDocument();
+      });
+
+      it.each([
+        ["con el área accounts", () => accessMock.can.mockReturnValue(true)],
+        ["sin el área accounts", () => accessMock.can.mockImplementation((a: string) => a !== "accounts")],
+      ])("archivado con cobro apuntado, %s: no se ofrece devolver, dice «archivado» y cancela sin devolver", async (_who, setAccess) => {
+        setAccess();
+        const dialog = await openCancel({ ...PAID, archived: true });
+        expect(dialog.queryByLabelText("Importe devuelto (a mano)")).not.toBeInTheDocument();
+        expect(dialog.queryByText(PROPOSAL)).not.toBeInTheDocument();
+        expect(dialog.getByText(ARCHIVED_TEXT)).toBeInTheDocument();
+        // No es «se cobró otro día»: no se promete que lo pueda hacer otro rol
+        expect(dialog.queryByText(OTHER_DAY_TEXT)).not.toBeInTheDocument();
+
+        fireEvent.click(dialog.getByRole("button", { name: "Cancelar bono" }));
+        await waitFor(() => expect(svc.cancel).toHaveBeenCalledWith("c1", "v1", {}));
+      });
+
+      it("archivado sin cobro apuntado (lo vació el barrido): también lo dice y cancela sin devolver", async () => {
+        const dialog = await openCancel({ ...VOUCHER, archived: true });
+        expect(dialog.queryByLabelText("Importe devuelto (a mano)")).not.toBeInTheDocument();
+        expect(dialog.getByText(ARCHIVED_TEXT)).toBeInTheDocument();
+
+        fireEvent.click(dialog.getByRole("button", { name: "Cancelar bono" }));
+        await waitFor(() => expect(svc.cancel).toHaveBeenCalledWith("c1", "v1", {}));
+      });
+
+      it("uno sin cobrar y sin archivar no dice nada de devoluciones bloqueadas", async () => {
+        accessMock.can.mockImplementation((area: string) => area !== "accounts");
+        const dialog = await openCancel(VOUCHER);
+        expect(dialog.queryByText(OTHER_DAY_TEXT)).not.toBeInTheDocument();
+        expect(dialog.queryByText(ARCHIVED_TEXT)).not.toBeInTheDocument();
+      });
     });
   });
 

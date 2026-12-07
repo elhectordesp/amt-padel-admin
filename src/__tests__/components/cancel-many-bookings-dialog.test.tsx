@@ -15,12 +15,18 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { CancelManyBookingsDialog } from "@/components/admin/cancel-many-bookings-dialog";
 
-function renderDialog(refundable?: { count: number; cents: number }) {
+function renderDialog(refundable?: { count: number; cents: number }, refundLocked?: number) {
   const onDone = vi.fn();
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <CancelManyBookingsDialog ids={["a", "b", "c"]} refundable={refundable} onDone={onDone} onClose={vi.fn()} />
+      <CancelManyBookingsDialog
+        ids={["a", "b", "c"]}
+        refundable={refundable}
+        refundLocked={refundLocked}
+        onDone={onDone}
+        onClose={vi.fn()}
+      />
     </QueryClientProvider>,
   );
   return { onDone };
@@ -51,6 +57,29 @@ describe("CancelManyBookingsDialog", () => {
     fireEvent.change(screen.getByLabelText("Motivo de la cancelación"), { target: { value: "Lluvia" } });
     fireEvent.click(screen.getByRole("button", { name: /Sí, cancelar 3 reservas/ }));
     await waitFor(() => expect(cancelManyMock).toHaveBeenCalledWith(["a", "b", "c"], "Lluvia", true));
+  });
+
+  describe("cobradas otro día, sin el área de cuentas (propietario o gestor)", () => {
+    it.each([
+      [1, "Una de ellas se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarlas sin devolver."],
+      [2, "2 de ellas se cobraron otro día: devolverlo es del propietario o el gestor. Puedes cancelarlas sin devolver."],
+    ])("con %s bloqueada(s): no ofrece devolver y dice de quién es", (locked, text) => {
+      renderDialog({ count: 2, cents: 3600 }, locked);
+      expect(screen.queryByRole("checkbox", { name: /Devolver lo cobrado/ })).not.toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it("cancela sin devolver (refundPaid false)", async () => {
+      renderDialog({ count: 2, cents: 3600 }, 1);
+      fireEvent.click(screen.getByRole("button", { name: /Sí, cancelar 3 reservas/ }));
+      await waitFor(() => expect(cancelManyMock).toHaveBeenCalledWith(["a", "b", "c"], undefined, false));
+    });
+
+    it("con ninguna bloqueada (0) sigue ofreciendo devolver y sin la línea", () => {
+      renderDialog({ count: 2, cents: 3600 }, 0);
+      expect(screen.getByRole("checkbox", { name: /Devolver lo cobrado/ })).toBeInTheDocument();
+      expect(screen.queryByText(/se cobr(ó|aron) otro día/)).not.toBeInTheDocument();
+    });
   });
 
   it.each([

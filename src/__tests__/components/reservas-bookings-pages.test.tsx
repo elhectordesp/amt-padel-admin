@@ -1099,6 +1099,117 @@ describe("Reservas con un rol de solo lectura", () => {
   });
 });
 
+// ── Devolver al cancelar un cobro de otro día: del área «accounts» (el back responde 403) ──
+
+describe("Cancelar con devolución: un cobro de otro día es del propietario o el gestor", () => {
+  const asRole = (role: string) =>
+    ({
+      id: "staff", name: "Equipo", activeClubId: "c1",
+      clubs: [{ clubId: "c1", clubName: "Club Centro", roles: [role] }],
+    }) as unknown as typeof meMock.data;
+  // Hoy es el 28/10/2026 a las 11:00 de Madrid
+  const PAID_EARLIER = {
+    ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 1800, priceCents: 2000,
+  };
+  const PAID_TODAY = { ...PAID_EARLIER, paidAt: "2026-10-28T08:00:00.000Z" };
+  const LOCKED = "Se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarla sin devolver.";
+  const dialog = () => screen.getByRole("dialog", { name: "¿Cancelar esta reserva?" });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clubsMock.findOne.mockResolvedValue(club("Europe/Madrid"));
+    svc.bookings.cancel.mockResolvedValue({});
+  });
+
+  describe("ficha de la reserva", () => {
+    const openDialog = async (booking: object) => {
+      svc.bookings.detail.mockResolvedValue(booking);
+      await renderDetail();
+      fireEvent.click(await screen.findByRole("button", { name: /Cancelar reserva/ }));
+    };
+
+    it("cobrada de otro día, Recepción: no ofrece devolver y dice de quién es", async () => {
+      meMock.data = asRole("RECEPTION");
+      await openDialog(PAID_EARLIER);
+      expect(within(dialog()).getByText(LOCKED)).toBeInTheDocument();
+      expect(within(dialog()).queryByLabelText("Importe a devolver")).not.toBeInTheDocument();
+      expect(within(dialog()).queryByRole("button", { name: /Devolver lo cobrado/ })).not.toBeInTheDocument();
+    });
+
+    it("cobrada sin fecha de cobro, Recepción: sin fecha no hay cobro que devolver, así que no se ofrece", async () => {
+      meMock.data = asRole("RECEPTION");
+      await openDialog({ ...PAID_EARLIER, paidAt: null });
+      expect(within(dialog()).queryByLabelText("Importe a devolver")).not.toBeInTheDocument();
+    });
+
+    it("cobrada de otro día, Recepción: cancela sin devolver", async () => {
+      meMock.data = asRole("RECEPTION");
+      await openDialog(PAID_EARLIER);
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Sí, cancelar reserva" }));
+
+      await waitFor(() => expect(svc.bookings.cancel).toHaveBeenCalledWith("b1", undefined));
+    });
+
+    it.each([["MANAGER"], ["OWNER"]])("cobrada de otro día, %s: puede devolver y no hay línea", async (role) => {
+      meMock.data = asRole(role);
+      await openDialog(PAID_EARLIER);
+      expect(within(dialog()).getByLabelText("Importe a devolver")).toBeInTheDocument();
+      expect(within(dialog()).getByRole("button", { name: "Devolver lo cobrado (18,00 €)" })).toBeInTheDocument();
+      expect(within(dialog()).queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("cobrada hoy, Recepción: puede devolver y no hay línea", async () => {
+      meMock.data = asRole("RECEPTION");
+      await openDialog(PAID_TODAY);
+      expect(within(dialog()).getByLabelText("Importe a devolver")).toBeInTheDocument();
+      expect(within(dialog()).queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("sin cobrar, Recepción: ni devolver ni línea", async () => {
+      meMock.data = asRole("RECEPTION");
+      await openDialog(BOOKING);
+      expect(within(dialog()).queryByLabelText("Importe a devolver")).not.toBeInTheDocument();
+      expect(within(dialog()).queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("listado: cancelar seleccionadas", () => {
+    const openMany = async (items: object[]) => {
+      svc.bookings.list.mockResolvedValue({ items, total: items.length });
+      wrap(<BookingsListPage />);
+      await screen.findByText(/AMT-XP9W/);
+      for (const box of screen.getAllByRole("checkbox", { name: /Seleccionar la reserva/ })) fireEvent.click(box);
+      fireEvent.click(screen.getByRole("button", { name: /Cancelar seleccionadas/ }));
+      return await screen.findByRole("dialog");
+    };
+
+    it("Recepción, una cobrada de otro día: no ofrece devolver lo cobrado y lo dice", async () => {
+      meMock.data = asRole("RECEPTION");
+      const many = await openMany([PAID_EARLIER]);
+      expect(within(many).queryByRole("checkbox", { name: /Devolver lo cobrado/ })).not.toBeInTheDocument();
+      expect(
+        within(many).getByText(
+          "Una de ellas se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarlas sin devolver.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("Recepción, solo cobradas de hoy: ofrece devolver", async () => {
+      meMock.data = asRole("RECEPTION");
+      const many = await openMany([PAID_TODAY]);
+      expect(within(many).getByRole("checkbox", { name: /Devolver lo cobrado/ })).toBeInTheDocument();
+      expect(within(many).queryByText(/se cobró otro día/)).not.toBeInTheDocument();
+    });
+
+    it("Gestor, una cobrada de otro día: ofrece devolver", async () => {
+      meMock.data = asRole("MANAGER");
+      const many = await openMany([PAID_EARLIER]);
+      expect(within(many).getByRole("checkbox", { name: /Devolver lo cobrado/ })).toBeInTheDocument();
+      expect(within(many).queryByText(/se cobró otro día/)).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe("Detalle de reserva con el módulo Cuentas", () => {
   const ON = { ...club("Europe/Madrid"), accountsEnabled: true };
   const PARTS_VIEW = {

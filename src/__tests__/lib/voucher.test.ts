@@ -17,6 +17,7 @@ import {
   typeOptionLabel,
   validityLabel,
   voucherPaymentLabel,
+  voucherRefundBlock,
 } from "@/lib/utils/voucher";
 import type { ClubVoucherType } from "@/lib/services/club-vouchers";
 
@@ -44,6 +45,12 @@ describe("etiquetas", () => {
   it("el cobro: pendiente, o cobrado con su método", () => {
     expect(voucherPaymentLabel({ paid: false, paymentMethod: null })).toBe("Pendiente de cobro");
     expect(voucherPaymentLabel({ paid: true, paymentMethod: "CARD" })).toBe("Cobrado · Tarjeta");
+  });
+
+  it("un bono archivado sin cobro apuntado no está «pendiente»: ya no tiene datos de cobro", () => {
+    expect(voucherPaymentLabel({ paid: false, paymentMethod: null, archived: true })).toBe("Sin datos de cobro");
+    expect(voucherPaymentLabel({ paid: true, paymentMethod: "CARD", archived: true })).toBe("Cobrado · Tarjeta");
+    expect(voucherPaymentLabel({ paid: false, paymentMethod: null, archived: false })).toBe("Pendiente de cobro");
   });
 
   it("la caducidad se lee en la zona del club: el último instante del día local es ese día", () => {
@@ -207,5 +214,32 @@ describe("devolución proporcional al cancelar", () => {
   it("redondea al céntimo y nunca pasa del precio", () => {
     expect(proportionalRefundCents({ priceCents: 1000, sessions: 3, remainingSessions: 1, uses: [] }, now)).toBe(333);
     expect(proportionalRefundCents({ priceCents: 1000, sessions: 3, remainingSessions: 3, uses: [use("2026-11-25T10:00:00.000Z")] }, now)).toBe(1000);
+  });
+});
+
+describe("voucherRefundBlock: cuándo no se ofrece devolver al cancelar", () => {
+  // Viernes 20/11 a las 19:00 en Madrid
+  const now = new Date("2026-11-20T18:00:00.000Z");
+  const TZ = "Europe/Madrid";
+  const v = (over: { archived?: boolean; paidAt?: string | null } = {}) => ({ archived: false, paidAt: null, ...over });
+
+  it("archivado: nunca, ni siquiera con el área accounts", () => {
+    expect(voucherRefundBlock(v({ archived: true, paidAt: "2020-11-18T09:00:00.000Z" }), true, TZ, now)).toBe("ARCHIVED");
+    expect(voucherRefundBlock(v({ archived: true }), false, TZ, now)).toBe("ARCHIVED");
+  });
+
+  it("cobrado otro día: sin el área accounts, no; con ella, sí", () => {
+    const paid = v({ paidAt: "2026-11-19T10:00:00.000Z" });
+    expect(voucherRefundBlock(paid, false, TZ, now)).toBe("OTHER_DAY");
+    expect(voucherRefundBlock(paid, true, TZ, now)).toBeNull();
+  });
+
+  it("cobrado hoy en la zona del club (aunque en UTC sea otro día): se ofrece", () => {
+    // 23:30 UTC del 19 ya es el 20 en Madrid
+    expect(voucherRefundBlock(v({ paidAt: "2026-11-19T23:30:00.000Z" }), false, TZ, now)).toBeNull();
+  });
+
+  it("sin cobrar no hay dinero que devolver: no se pregunta", () => {
+    expect(voucherRefundBlock(v(), false, TZ, now)).toBeNull();
   });
 });

@@ -9,7 +9,8 @@
  *
  * Una reserva cobrada en dinero deja apuntar lo que se devuelve al cliente
  * (opcional, como mucho lo cobrado): la caja lo resta el día de hoy y deja el
- * cobro en su día.
+ * cobro en su día. Si se cobró otro día, devolverlo es del área «accounts»
+ * (propietario y gestor): sin ella, solo se puede cancelar sin devolver.
  */
 
 import { useState } from "react";
@@ -17,10 +18,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
+import { useClubAccess } from "@/lib/use-club-access";
 import { useMe } from "@/lib/use-me";
 import { cancellationNoticeCount } from "@/lib/utils/booking-participants";
 import { eurosToCents, formatCents } from "@/lib/utils/booking-price";
-import { collectedCents } from "@/lib/utils/booking-refund";
+import { collectedCents, paidOnEarlierDay } from "@/lib/utils/booking-refund";
 import { formatInTimeZone, zonedTime } from "@/lib/utils/time-zone";
 import type { Booking } from "@/types/bookings";
 
@@ -41,7 +43,10 @@ export function CancelBookingDialog({ booking: b, timeZone, onClose }: Props) {
   const collected = collectedCents(b) ?? 0;
   // Cobrada por partes, el back no devuelve la reserva entera: cada parte se devuelve en su hoja
   const hasPartsPaid = b.partsSummary != null && b.partsSummary.paid > 0;
-  const canRefund = collected > 0 && !hasPartsPaid;
+  // Un cobro de otro día ya está en una caja que pudo cerrarse: devolverlo es del área «accounts» (el back lo exige igual)
+  const canAccounts = useClubAccess().can("accounts", "write");
+  const refundLocked = collected > 0 && !hasPartsPaid && !canAccounts && paidOnEarlierDay(b.paidAt, timeZone);
+  const canRefund = collected > 0 && !hasPartsPaid && !refundLocked;
   const refundCents = refund.trim() === "" ? 0 : eurosToCents(refund);
   const refundError =
     !canRefund || refundCents === 0
@@ -114,6 +119,11 @@ export function CancelBookingDialog({ booking: b, timeZone, onClose }: Props) {
       {hasPartsPaid && (
         <p className="text-xs text-muted-foreground">
           Esta reserva se cobró por partes: el dinero que quieras devolver se apunta en cada parte, en su ficha.
+        </p>
+      )}
+      {refundLocked && (
+        <p className="text-xs text-muted-foreground">
+          Se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarla sin devolver.
         </p>
       )}
       {canRefund && (

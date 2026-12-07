@@ -25,6 +25,7 @@ export const ACCOUNTS_ERROR_MESSAGES: Record<string, string> = {
   SCHOOL_FEE_OVERPAID:             "El importe supera lo que falta por cobrar de las cuotas.",
   SCHOOL_FEE_BELOW_PAID:           "El importe de la cuota no puede ser menor que lo ya pagado.",
   SCHOOL_FEE_ARCHIVED:             "La cuota tiene más de 6 años: está archivada y solo se puede consultar.",
+  CLUB_VOUCHER_ARCHIVED:           "El bono tiene más de 6 años: está archivado y su cobro ya no se puede cambiar.",
   SCHOOL_FEE_COLLECTION_NOT_FOUND: "Ese cobro ya no existe. Recarga la pantalla.",
   SCHOOL_MEMBER_INVALID:           "Los datos del alumno no valen. Revisa el descuento, su motivo y las fechas de la baja.",
   // Gastos, ingresos y entrenadores (fase 2)
