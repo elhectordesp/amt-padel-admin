@@ -195,7 +195,7 @@ export default function BookingsListPage() {
   }
   if (!isClub(role) || !clubId) {
     return (
-      <ReservasPage title="Reservas">
+      <ReservasPage title="Reservas" settingsLink>
         <p className="mt-6 text-sm text-muted-foreground">
           Requiere usuario CLUB con club asignado.
         </p>
@@ -205,7 +205,7 @@ export default function BookingsListPage() {
   // Sin la zona del club no se pinta ninguna hora (ni el alta, que abre en «hoy»)
   if (!timeZone) {
     return (
-      <ReservasPage title="Reservas">
+      <ReservasPage title="Reservas" settingsLink>
         {clubTimeZone.isError ? (
           <ErrorState
             message="No se pudieron cargar los datos del club."
@@ -244,7 +244,7 @@ export default function BookingsListPage() {
   };
 
   return (
-    <ReservasPage title="Reservas">
+    <ReservasPage title="Reservas" settingsLink>
       {/* El botón va con el texto, no junto a la cabecera: en el móvil se cortaba */}
       <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">

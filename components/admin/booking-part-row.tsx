@@ -33,6 +33,8 @@ interface Props {
   onRefund: (partId: string, amountCents: number, reason: string) => void;
   /** Devolver un cobro de otro día es del área «accounts»; el de hoy, de la caja. */
   canRefund: boolean;
+  /** Deshacer un cobro de otro día (o sin fecha), igual: del área «accounts». */
+  canUndoPayment: boolean;
 }
 
 const FIELD =
@@ -69,7 +71,7 @@ function resolvedLine(part: BookingPart): string | null {
 }
 
 export function BookingPartRow({
-  clubId, part, view, partners, busy, onUpdate, onPay, onInvite, onDebt, onUndo, onRefund, canRefund,
+  clubId, part, view, partners, busy, onUpdate, onPay, onInvite, onDebt, onUndo, onRefund, canRefund, canUndoPayment,
 }: Props) {
   const pending = part.status === "PENDING";
   const who = partWho(part);
@@ -285,14 +287,16 @@ export function BookingPartRow({
               Devolver
             </button>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => setDialog("undo")}
-            className="min-h-11 rounded-md border border-border px-4 text-sm hover:bg-secondary disabled:opacity-50"
-          >
-            Deshacer
-          </button>
+          {(part.status !== "PAID" || canUndoPayment) && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setDialog("undo")}
+              className="min-h-11 rounded-md border border-border px-4 text-sm hover:bg-secondary disabled:opacity-50"
+            >
+              Deshacer
+            </button>
+          )}
         </div>
       )}
 

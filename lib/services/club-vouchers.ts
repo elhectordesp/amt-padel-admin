@@ -152,7 +152,8 @@ export const clubVouchersService = {
 
   /**
    * Marca el bono como cobrado con un método del mostrador; PENDING le quita el cobro. Con Bizum y el
-   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Club»).
+   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Club»). Quitar o cambiar el
+   * cobro de un bono cobrado otro día es del área «accounts»: 403 CLUB_ROLE_FORBIDDEN al resto.
    */
   setPayment: (clubId: string, voucherId: string, method: CounterPaymentMethod | "PENDING", bizumPartnerId?: string | null) =>
     api

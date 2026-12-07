@@ -4,7 +4,7 @@ import { mockApiRoutes } from './helpers/fixtures';
 test.describe('Autenticación', () => {
   test('la página /login renderiza el formulario', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByPlaceholder('admin@amptournaments.com')).toBeVisible();
+    await expect(page.getByPlaceholder('tu@email.com')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Iniciar sesión' })).toBeVisible();
   });
@@ -15,7 +15,7 @@ test.describe('Autenticación', () => {
       (route) => route.fulfill({ status: 401, json: { message: 'Unauthorized' } }),
     );
     await page.goto('/login');
-    await page.getByPlaceholder('admin@amptournaments.com').fill('malo@test.com');
+    await page.getByPlaceholder('tu@email.com').fill('malo@test.com');
     await page.locator('input[type="password"]').fill('wrongpass');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     // Error appears both in the form and in the sonner toast — scope to the form
@@ -25,7 +25,7 @@ test.describe('Autenticación', () => {
   test('credenciales correctas redirigen al dashboard', async ({ page }) => {
     await mockApiRoutes(page);
     await page.goto('/login');
-    await page.getByPlaceholder('admin@amptournaments.com').fill('admin@test.com');
+    await page.getByPlaceholder('tu@email.com').fill('admin@test.com');
     await page.locator('input[type="password"]').fill('password123');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });

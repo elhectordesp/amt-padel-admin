@@ -177,6 +177,61 @@ describe("AccountsDebtsSection", () => {
     await waitFor(() => expect(debts.undoPay).toHaveBeenCalledWith("club-1", "d1"));
   });
 
+  describe("deshacer un cobro sin el área accounts (recepción)", () => {
+    const LOCKED = /Se cobró otro día: deshacer el cobro es del propietario o el gestor/;
+    beforeEach(() => {
+      access.accounts = false;
+    });
+
+    it("cobrada hoy: puede deshacerla y no hay aviso", async () => {
+      debts.list.mockResolvedValue([
+        ana([debt({ status: "PAID", paymentMethod: "CASH", paidAt: new Date().toISOString() })]),
+      ]);
+      renderSection();
+      expect(await screen.findByRole("button", { name: /Deshacer cobro/ })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("cobrada otro día: no hay botón y la línea dice de quién es", async () => {
+      debts.list.mockResolvedValue([
+        ana([debt({ status: "PAID", paymentMethod: "CASH", paidAt: "2020-01-02T10:00:00.000Z" })]),
+      ]);
+      renderSection();
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Deshacer cobro/ })).not.toBeInTheDocument();
+    });
+
+    it("cobrada sin fecha: cuenta como de otro día", async () => {
+      debts.list.mockResolvedValue([
+        ana([debt({ status: "PAID", paymentMethod: null, paidAt: null })]),
+      ]);
+      renderSection();
+      expect(await screen.findByText(LOCKED)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Deshacer cobro/ })).not.toBeInTheDocument();
+    });
+
+    it("con el área accounts, la de otro día se puede deshacer y no hay aviso", async () => {
+      access.accounts = true;
+      debts.list.mockResolvedValue([
+        ana([debt({ status: "PAID", paymentMethod: "CASH", paidAt: "2020-01-02T10:00:00.000Z" })]),
+      ]);
+      renderSection();
+      expect(await screen.findByRole("button", { name: /Deshacer cobro/ })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("sin acceso a la caja, ni botón ni aviso", async () => {
+      access.cash = false;
+      debts.list.mockResolvedValue([
+        ana([debt({ status: "PAID", paymentMethod: "CASH", paidAt: "2020-01-02T10:00:00.000Z" })]),
+      ]);
+      renderSection();
+      await screen.findByText("Bolas");
+      expect(screen.queryByRole("button", { name: /Deshacer cobro/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+  });
+
   it("cancelar la confirmación no deshace el cobro", async () => {
     debts.list.mockResolvedValue([
       ana([debt({ status: "PAID", paymentMethod: "CASH", paidAt: "2026-12-02T10:00:00.000Z" })]),

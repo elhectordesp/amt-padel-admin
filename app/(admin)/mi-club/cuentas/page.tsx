@@ -91,7 +91,7 @@ function CuentasContent() {
   return (
     <>
       <Header title="Cuentas" />
-      <div className="p-4 sm:p-6 space-y-6 max-w-4xl">
+      <div className="p-4 sm:p-6 space-y-6">
         {accounts.isError ? (
           <ErrorState title="No se pudo cargar tu club" onRetry={() => accounts.refetch()} />
         ) : !accounts.known ? (

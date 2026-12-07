@@ -2,9 +2,9 @@
 
 /**
  * «Cuentas» → «Deudas» (F8, M2): lo que cada persona debe al club, con filtro
- * por estado. Cobrar, deshacer el cobro, largo plazo, nota y «Nueva deuda» son
- * de la caja; «Perdonar» (con doble confirmación y motivo) y «Reabrir», solo de
- * propietario y gestor.
+ * por estado. Cobrar, deshacer el cobro de hoy, largo plazo, nota y «Nueva
+ * deuda» son de la caja; «Perdonar» (con doble confirmación y motivo), «Reabrir»
+ * y deshacer un cobro de otro día, solo de propietario y gestor.
  */
 
 import { useState } from "react";
@@ -32,10 +32,13 @@ import { formatCents } from "@/lib/utils/booking-price";
 import { daysText } from "@/lib/utils/accounts-config";
 import { DEBT_FILTERS, DEBT_ORIGIN_LABEL, DEBT_STATUS_LABEL } from "@/lib/utils/club-debts";
 import { eurosToCents, methodLabel } from "@/lib/utils/payment-methods";
-import { formatDayKey, formatInTimeZone, zonedDayKey } from "@/lib/utils/time-zone";
+import { formatDayKey, formatInTimeZone, isBeforeToday, zonedDayKey } from "@/lib/utils/time-zone";
 
 const DAY: Intl.DateTimeFormatOptions = { day: "numeric", month: "numeric", year: "numeric" };
 const REASON_MIN = 3;
+
+/** Sin fecha de cobro no se sabe de qué día es: cuenta como de otro día (el back hace lo mismo). */
+const paidToday = (paidAt: string | null, timeZone: string) => !!paidAt && !isBeforeToday(paidAt, timeZone);
 
 export function AccountsDebtsSection({ clubId }: { clubId: string }) {
   const qc = useQueryClient();
@@ -280,11 +283,15 @@ function PersonBlock({
               {d.status === "OPEN" && canAccounts && (
                 <Button variant="outline" size="sm" onClick={() => onForgive(d)}>Perdonar</Button>
               )}
-              {d.status === "PAID" && canCash && (
+              {d.status === "PAID" && canCash && (canAccounts || paidToday(d.paidAt, timeZone) ? (
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => onUndo(d)}>
                   <Undo2 className="h-3.5 w-3.5" /> Deshacer cobro
                 </Button>
-              )}
+              ) : (
+                <p className="w-full text-xs text-muted-foreground">
+                  Se cobró otro día: deshacer el cobro es del propietario o el gestor.
+                </p>
+              ))}
               {(d.status === "FORGIVEN" || d.status === "LOST") && canAccounts && (
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => onReopen(d)}>Reabrir</Button>
               )}

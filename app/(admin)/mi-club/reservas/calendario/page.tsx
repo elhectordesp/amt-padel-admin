@@ -106,7 +106,7 @@ export default function CalendarioPage() {
   }
   if (!isClub(role) || !clubId) {
     return (
-      <ReservasPage title="Calendario">
+      <ReservasPage title="Calendario" settingsLink>
         <p className="mt-6 text-sm text-muted-foreground">
           Requiere usuario CLUB con club asignado.
         </p>
@@ -115,7 +115,7 @@ export default function CalendarioPage() {
   }
 
   return (
-    <ReservasPage title="Calendario de reservas">
+    <ReservasPage title="Calendario de reservas" settingsLink>
       {/* Día / Semana, en el contenido: la cabecera del panel va sola y a todo el ancho */}
       <div className="mt-2 inline-flex rounded-lg border border-border p-0.5">
         <ViewTab active={view === "day"} onClick={() => setView("day")} icon={<CalendarDays className="h-3.5 w-3.5" />}>

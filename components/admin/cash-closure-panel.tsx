@@ -49,6 +49,7 @@ function CloseDialog({
 }: { clubId: string; date: string; state: CashClosureState; onClose: () => void }) {
   const qc = useQueryClient();
   const titleId = useId();
+  const noteHintId = useId();
   const previous = state.closure;
   const [counted, setCounted] = useState(previous ? centsToEurosInput(previous.countedCashCents) : "");
   const [terminal, setTerminal] = useState(
@@ -81,14 +82,22 @@ function CloseDialog({
       qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
       onClose();
     },
-    onError: (err: unknown) => toast.error(errorText(err)),
+    // El servidor calcula lo esperado al cerrar: si cambió desde que se abrió
+    // el diálogo, el descuadre que ve puede no ser el que se ve aquí. Se vuelve
+    // a pedir lo esperado para que el diálogo enseñe lo mismo que el servidor.
+    onError: (err: unknown) => {
+      toast.error(errorText(err));
+      qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
+    },
   });
 
-  const canSave = countedCents !== null && !terminalInvalid && !save.isPending;
   const diffs = [
     countedCents === null ? null : { what: "efectivo", cents: countedCents - expectedCashCents },
     terminalCents === null ? null : { what: "tarjeta", cents: terminalCents - expectedCardCents },
   ].filter((d): d is { what: string; cents: number } => d !== null && d.cents !== 0);
+  // Con descuadre, el cierre lleva el motivo anotado
+  const needsNote = diffs.length > 0 && notes.trim() === "";
+  const canSave = countedCents !== null && !terminalInvalid && !needsNote && !save.isPending;
   const diffQuestion = `${diffs
     .map((d, i) => {
       const text = diffResult(d.cents).label;
@@ -179,9 +188,13 @@ function CloseDialog({
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Nota (opcional)</span>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Nota <span className="font-normal normal-case">{diffs.length > 0 ? "(obligatoria con descuadre)" : "(opcional)"}</span>
+            </span>
             <textarea
               aria-label="Nota del cierre"
+              aria-required={diffs.length > 0}
+              aria-describedby={needsNote ? noteHintId : undefined}
               rows={2}
               maxLength={500}
               value={notes}
@@ -189,6 +202,9 @@ function CloseDialog({
               placeholder={diffs.length > 0 ? "Anota el motivo de la diferencia (por ejemplo, un cambio mal dado)" : undefined}
               className="w-full resize-none rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
             />
+            {needsNote && (
+              <span id={noteHintId} className="mt-1 block text-xs text-amber-500">Con descuadre, anota el motivo para poder cerrar</span>
+            )}
           </label>
 
           {confirmDiff && (
@@ -196,9 +212,6 @@ function CloseDialog({
               <p className="flex items-center gap-2 font-medium text-amber-500">
                 <AlertTriangle size={14} /> {diffQuestion}
               </p>
-              {notes.trim() === "" && (
-                <p className="text-xs text-muted-foreground">Te sugerimos anotar el motivo en la nota antes de cerrar.</p>
-              )}
             </div>
           )}
         </div>

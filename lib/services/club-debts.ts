@@ -6,8 +6,9 @@ import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 /**
  * Deudas del club (F8, M2): lo que una persona debe al club, de una parte de
  * reserva dejada a deber, de una venta o apuntada a mano. Todo responde 403
- * ACCOUNTS_DISABLED con el módulo Cuentas apagado. Cobrar, apuntar y editar son
- * de la caja («cash»); perdonar y reabrir, de propietario y gestor («accounts»).
+ * ACCOUNTS_DISABLED con el módulo Cuentas apagado. Cobrar, apuntar, editar y
+ * deshacer un cobro de hoy son de la caja («cash»); perdonar, reabrir y deshacer
+ * un cobro de otro día, de propietario y gestor («accounts»: 403 al resto).
  * Los importes van en céntimos y los días («AAAA-MM-DD») son del calendario del club.
  */
 
