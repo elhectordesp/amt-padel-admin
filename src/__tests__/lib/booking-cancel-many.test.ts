@@ -5,6 +5,9 @@ describe("booking-cancel-many", () => {
   it("dice en llano por qué no se pudo cancelar", () => {
     expect(cancelFailureReason("BOOKING_ALREADY_CANCELLED")).toBe("ya estaba cancelada");
     expect(cancelFailureReason("BOOKING_CANNOT_CANCEL_COMPLETED")).toBe("ya se jugó");
+    expect(cancelFailureReason("CLUB_ROLE_FORBIDDEN")).toBe(
+      "se cobró otro día: devolverlo es del propietario o el gestor, y sigue sin cancelar",
+    );
     expect(cancelFailureReason("UNKNOWN")).toBe("no se ha podido cancelar");
   });
 

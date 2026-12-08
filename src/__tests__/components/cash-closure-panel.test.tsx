@@ -1,7 +1,7 @@
 /**
  * Cierre de caja del día (módulo «Cuentas»): cerrar con el efectivo contado y el
- * datáfono, ver el cierre hecho, volver a cerrar si cambió y reabrir (solo
- * propietario y gestor).
+ * datáfono, ver el cierre hecho, volver a cerrar si cambió (un día anterior a
+ * hoy, solo propietario y gestor) y reabrir (solo propietario y gestor).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
@@ -9,8 +9,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const access = vi.hoisted(() => ({ enabled: true, roles: ["OWNER"] as string[] | null }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => access.enabled }));
+// El área «accounts» es de propietario y gestor; lo demás, de quien entra
 vi.mock("@/lib/use-club-access", () => ({
-  useClubAccess: () => ({ roles: access.roles, can: () => true }),
+  useClubAccess: () => ({
+    roles: access.roles,
+    can: (area: string) =>
+      area !== "accounts" || access.roles === null || access.roles.some((r) => r === "OWNER" || r === "MANAGER"),
+  }),
 }));
 const svc = vi.hoisted(() => ({ get: vi.fn(), close: vi.fn(), reopen: vi.fn(), unclosed: vi.fn() }));
 vi.mock("@/lib/services/cash-closure", async (orig) => ({
@@ -21,8 +26,10 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
 import { CashClosurePanel } from "@/components/admin/cash-closure-panel";
+import { zonedDayKey } from "@/lib/utils/time-zone";
 
 const DATE = "2020-03-10";
+const NOTE_HINT = "Con descuadre, anota el motivo (3 caracteres como mínimo) para poder cerrar";
 const CURRENT = {
   expectedByMethod: { CASH: 12000, CARD: 8000 },
   expectedCashCents: 12000,
@@ -135,13 +142,13 @@ describe("CashClosurePanel", () => {
     fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
     expect(noteLabel.getByText("(opcional)")).toBeInTheDocument();
     expect(note).toHaveAttribute("aria-required", "false");
-    expect(within(dialog).queryByText(/anota el motivo para poder cerrar/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(NOTE_HINT)).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
 
     fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "115" } });
     expect(noteLabel.getByText("(obligatoria con descuadre)")).toBeInTheDocument();
     expect(noteLabel.queryByText("(opcional)")).not.toBeInTheDocument();
-    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(within(dialog).getByText(NOTE_HINT)).toBeInTheDocument();
     expect(note).toHaveAttribute("aria-required", "true");
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
 
@@ -150,13 +157,13 @@ describe("CashClosurePanel", () => {
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
 
     fireEvent.change(note, { target: { value: "Cambio mal dado" } });
-    expect(within(dialog).queryByText(/anota el motivo para poder cerrar/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(NOTE_HINT)).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: /Confirmar cierre/ }));
 
     // En la confirmación, «Cerrar igualmente» también exige la nota
     fireEvent.change(note, { target: { value: "" } });
     expect(within(dialog).getByRole("button", { name: /Cerrar igualmente/ })).toBeDisabled();
-    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(within(dialog).getByText(NOTE_HINT)).toBeInTheDocument();
     expect(svc.close).not.toHaveBeenCalled();
 
     fireEvent.change(note, { target: { value: " Cambio mal dado " } });
@@ -168,6 +175,27 @@ describe("CashClosurePanel", () => {
     );
   });
 
+  it("la nota de un descuadre necesita 3 caracteres como mínimo (sin contar espacios de los lados) y el aviso lo dice", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "115" } });
+    const note = within(dialog).getByLabelText("Nota del cierre");
+    expect(within(dialog).getByText(NOTE_HINT)).toHaveTextContent("3 caracteres como mínimo");
+
+    // 2 caracteres, aunque lleven espacios alrededor: no vale
+    for (const text of ["ab", "  ab  "]) {
+      fireEvent.change(note, { target: { value: text } });
+      expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
+      expect(within(dialog).getByText(NOTE_HINT)).toBeInTheDocument();
+    }
+
+    // 3 caracteres: vale
+    fireEvent.change(note, { target: { value: "abc" } });
+    expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
+    expect(within(dialog).queryByText(NOTE_HINT)).not.toBeInTheDocument();
+  });
+
   it("el descuadre de la tarjeta también exige la nota; el datáfono en blanco no cuenta", async () => {
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Cerrar el día/ }));
@@ -175,7 +203,7 @@ describe("CashClosurePanel", () => {
     fireEvent.change(within(dialog).getByLabelText("Efectivo contado"), { target: { value: "120" } });
     fireEvent.change(within(dialog).getByLabelText("Total del datáfono"), { target: { value: "79" } });
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
-    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(within(dialog).getByText(NOTE_HINT)).toBeInTheDocument();
 
     fireEvent.change(within(dialog).getByLabelText("Total del datáfono"), { target: { value: "80" } });
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeEnabled();
@@ -205,7 +233,7 @@ describe("CashClosurePanel", () => {
     expect(await within(dialog).findByText("Esperado en efectivo: 135,00 €")).toBeInTheDocument();
     expect(svc.get).toHaveBeenCalledTimes(2);
     expect(within(dialog).getByText("Faltan 15,00 €")).toBeInTheDocument();
-    expect(within(dialog).getByText("Con descuadre, anota el motivo para poder cerrar")).toBeInTheDocument();
+    expect(within(dialog).getByText(NOTE_HINT)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /Confirmar cierre/ })).toBeDisabled();
   });
 
@@ -268,5 +296,62 @@ describe("CashClosurePanel", () => {
     renderPanel();
     await screen.findByText(/Día cerrado por Marta/);
     expect(screen.queryByRole("button", { name: /Reabrir el día/ })).not.toBeInTheDocument();
+  });
+
+  describe("volver a cerrar un día anterior ya cerrado es del área de cuentas", () => {
+    const CHANGED = {
+      ...OPEN_STATE,
+      closure: CLOSURE,
+      changedSinceClose: true,
+      changes: [{ method: "CASH", closedCents: 12000, nowCents: 13500 }],
+    };
+    const LOCKED = "Este día ya está cerrado: volver a cerrarlo es del propietario o el gestor.";
+
+    it("recepción, cambiado después del cierre: sin «Volver a cerrar» y dice de quién es", async () => {
+      access.roles = ["RECEPTION"];
+      svc.get.mockResolvedValue(CHANGED);
+      renderPanel();
+      // El aviso de que ha cambiado sí lo ve: es lo que hay que contarle al gestor
+      expect(await screen.findByText("Ha cambiado después del cierre")).toBeInTheDocument();
+      expect(screen.getByText(LOCKED)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Volver a cerrar" })).not.toBeInTheDocument();
+    });
+
+    it.each([["OWNER"], ["MANAGER"]])("%s, cambiado después del cierre: «Volver a cerrar», sin la línea", async (role) => {
+      access.roles = [role];
+      svc.get.mockResolvedValue(CHANGED);
+      renderPanel();
+      expect(await screen.findByRole("button", { name: "Volver a cerrar" })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("recepción, sin cambios: tampoco hay «Volver a cerrar» ni la línea (no hay nada que volver a cerrar)", async () => {
+      access.roles = ["RECEPTION"];
+      svc.get.mockResolvedValue({ ...OPEN_STATE, closure: CLOSURE });
+      renderPanel();
+      await screen.findByText(/Día cerrado por Marta/);
+      expect(screen.queryByRole("button", { name: "Volver a cerrar" })).not.toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
+
+    it("recepción sí hace el primer cierre de un día pasado sin cerrar", async () => {
+      access.roles = ["RECEPTION"];
+      renderPanel();
+      expect(await screen.findByRole("button", { name: /Cerrar el día/ })).toBeInTheDocument();
+    });
+
+    it("hoy, recepción sí vuelve a cerrar si cambió", async () => {
+      access.roles = ["RECEPTION"];
+      const today = zonedDayKey(new Date(), "Europe/Madrid");
+      svc.get.mockResolvedValue({ ...CHANGED, date: today });
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <CashClosurePanel clubId="club-1" date={today} timeZone="Europe/Madrid" />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByRole("button", { name: "Volver a cerrar" })).toBeInTheDocument();
+      expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
+    });
   });
 });

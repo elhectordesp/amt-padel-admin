@@ -12,6 +12,7 @@ const FAILURE_REASONS: Record<string, string> = {
   BOOKING_CANNOT_CANCEL_COMPLETED: "ya se jugó",
   BOOKING_ALREADY_PLAYED: "ya se jugó",
   BOOKING_NOT_FOUND: "no se ha encontrado",
+  CLUB_ROLE_FORBIDDEN: "se cobró otro día: devolverlo es del propietario o el gestor, y sigue sin cancelar",
   [CANCEL_NOT_PROCESSED]: "no se llegó a procesar por un error: sigue sin cancelar",
 };
 

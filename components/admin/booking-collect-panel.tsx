@@ -294,7 +294,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
                 view={view}
                 partners={partners}
                 busy={busy}
-                canRefund={canAccounts || !part.paidAt || !isBeforeToday(part.paidAt, timeZone)}
+                canRefund={canAccounts || (!!part.paidAt && !isBeforeToday(part.paidAt, timeZone))}
                 canUndoPayment={canAccounts || (!!part.paidAt && !isBeforeToday(part.paidAt, timeZone))}
                 {...rowActions}
               />

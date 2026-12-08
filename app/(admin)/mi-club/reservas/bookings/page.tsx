@@ -41,7 +41,7 @@ import { isFixedBooking } from "@/lib/utils/booking-series";
 import { activeParticipants, playersLabel } from "@/lib/utils/booking-participants";
 import { paymentMethodLabel } from "@/lib/utils/booking-payment";
 import { formatCents } from "@/lib/utils/booking-price";
-import { refundableOf } from "@/lib/utils/booking-refund";
+import { refundableOf, refundLockedCount } from "@/lib/utils/booking-refund";
 import {
   formatInTimeZone,
   zonedDayKey,
@@ -83,7 +83,10 @@ const STATUS_COLORS: Record<BookingStatus, string> = {
 export default function BookingsListPage() {
   const { role, clubId } = useRole();
   // Crear y cancelar son de quien escribe las reservas; quien solo lee ve el listado
-  const canWrite = useClubAccess().can("bookings", "write");
+  const { can } = useClubAccess();
+  const canWrite = can("bookings", "write");
+  // Devolver un cobro de otro día al cancelar es del área «accounts» (propietario y gestor)
+  const canAccounts = can("accounts", "write");
   const [tab, setTab] = useState<Tab>("today");
   const [showCreate, setShowCreate] = useState(false);
   // Un día concreto (YYYY-MM-DD, el del club): manda sobre la pestaña
@@ -440,6 +443,7 @@ export default function BookingsListPage() {
         <CancelManyBookingsDialog
           ids={[...selected.keys()]}
           refundable={refundableOf([...selected.values()])}
+          refundLocked={canAccounts ? 0 : refundLockedCount([...selected.values()], timeZone)}
           onClose={() => setShowCancelMany(false)}
           onDone={(result) => {
             setCancelResult({ result, byId: selected });

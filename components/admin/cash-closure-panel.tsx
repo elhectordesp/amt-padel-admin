@@ -14,7 +14,7 @@ import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
 import { useClubAccess } from "@/lib/use-club-access";
 import { isOwnerOrManager } from "@/lib/club-permissions";
 import { formatCents } from "@/lib/utils/booking-price";
-import { DIFF_TEXT_CLASS, diffResult, methodsByAmount } from "@/lib/utils/cash-closure";
+import { CASH_CLOSURE_NOTE_MIN, DIFF_TEXT_CLASS, diffResult, methodsByAmount } from "@/lib/utils/cash-closure";
 import { centsToEurosInput, eurosToCents, methodLabel } from "@/lib/utils/payment-methods";
 import { formatInTimeZone, zonedDayKey } from "@/lib/utils/time-zone";
 
@@ -95,8 +95,8 @@ function CloseDialog({
     countedCents === null ? null : { what: "efectivo", cents: countedCents - expectedCashCents },
     terminalCents === null ? null : { what: "tarjeta", cents: terminalCents - expectedCardCents },
   ].filter((d): d is { what: string; cents: number } => d !== null && d.cents !== 0);
-  // Con descuadre, el cierre lleva el motivo anotado
-  const needsNote = diffs.length > 0 && notes.trim() === "";
+  // Con descuadre, el cierre lleva el motivo anotado (3 caracteres como mínimo, como en el back)
+  const needsNote = diffs.length > 0 && notes.trim().length < CASH_CLOSURE_NOTE_MIN;
   const canSave = countedCents !== null && !terminalInvalid && !needsNote && !save.isPending;
   const diffQuestion = `${diffs
     .map((d, i) => {
@@ -203,7 +203,9 @@ function CloseDialog({
               className="w-full resize-none rounded-md border border-border bg-secondary px-3 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
             />
             {needsNote && (
-              <span id={noteHintId} className="mt-1 block text-xs text-amber-500">Con descuadre, anota el motivo para poder cerrar</span>
+              <span id={noteHintId} className="mt-1 block text-xs text-amber-500">
+                Con descuadre, anota el motivo ({CASH_CLOSURE_NOTE_MIN} caracteres como mínimo) para poder cerrar
+              </span>
             )}
           </label>
 
@@ -268,16 +270,22 @@ function ClosureCard({ closure, timeZone }: { closure: CashClosure; timeZone: st
 /**
  * Cierre de la caja del día (módulo «Cuentas»): cerrar con el efectivo contado
  * y el total del datáfono, ver el cierre hecho, volver a cerrar si cambió lo
- * cobrado y, para propietario y gestor, reabrir el día. Sin el módulo, nada.
+ * cobrado y, para propietario y gestor, reabrir el día. Volver a cerrar un día
+ * anterior a hoy ya cerrado es del área «accounts» (propietario y gestor): sin
+ * ella, no se ofrece y se dice de quién es. Sin el módulo, nada.
  */
 export function CashClosurePanel({ clubId, date, timeZone }: Props) {
   const qc = useQueryClient();
   const accountsEnabled = useAccountsEnabled(clubId);
-  const { roles } = useClubAccess();
+  const { roles, can } = useClubAccess();
   const canReopen = isOwnerOrManager(roles);
+  const canAccounts = can("accounts", "write");
   const [closing, setClosing] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
-  const isFuture = date > zonedDayKey(new Date(), timeZone);
+  const today = zonedDayKey(new Date(), timeZone);
+  const isFuture = date > today;
+  // Un día anterior ya cerrado lo vuelve a cerrar quien lleva las cuentas (el back lo exige igual)
+  const recloseLocked = date < today && !canAccounts;
 
   const query = useQuery({
     queryKey: closureQK.day(clubId, date),
@@ -329,8 +337,13 @@ export function CashClosurePanel({ clubId, date, timeZone }: Props) {
               </ul>
             </div>
           )}
+          {state.changedSinceClose && recloseLocked && (
+            <p className="text-xs text-muted-foreground">
+              Este día ya está cerrado: volver a cerrarlo es del propietario o el gestor.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            {state.changedSinceClose && (
+            {state.changedSinceClose && !recloseLocked && (
               <Button size="sm" onClick={() => setClosing(true)}>Volver a cerrar</Button>
             )}
             {canReopen && (

@@ -90,15 +90,16 @@ export function saleNeedsReason(s: Pick<ShopSale, "status">): boolean {
 }
 
 /**
- * Anular una venta cobrada en un día anterior al de hoy (en la zona del club)
- * es del área «accounts»; la de hoy, de la caja.
+ * Anular una venta cobrada en un día anterior al de hoy (en la zona del club),
+ * o sin fecha de cobro (no se sabe de qué día es: cuenta como de otro día, el
+ * back hace lo mismo), es del área «accounts»; la de hoy, de la caja.
  */
 export function cancelNeedsAccounts(
   s: Pick<ShopSale, "status" | "paidAt">,
   timeZone: string | null,
   now: Date = new Date(),
 ): boolean {
-  return s.status === "PAID" && s.paidAt !== null && isBeforeToday(s.paidAt, timeZone, now);
+  return s.status === "PAID" && (s.paidAt === null || isBeforeToday(s.paidAt, timeZone, now));
 }
 
 /** Lo que avisa el diálogo antes de anular, según el estado de la venta. */

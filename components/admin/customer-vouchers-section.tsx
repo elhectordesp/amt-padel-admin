@@ -31,7 +31,10 @@ import { formatCents } from "@/lib/utils/booking-price";
 import { centsToEurosInput, eurosToCents, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import { formatDayKey, formatInTimeZone, isBeforeToday, zonedDayKey } from "@/lib/utils/time-zone";
 import {
+  VOUCHER_ARCHIVED_HINT,
+  VOUCHER_ARCHIVED_LABEL,
   VOUCHER_KIND_LABEL,
+  VOUCHER_REFUND_BLOCK_TEXT,
   VOUCHER_STATUS_LABEL,
   checkRefund,
   expiryLabel,
@@ -41,6 +44,8 @@ import {
   sessionsLabel,
   typeOptionLabel,
   voucherPaymentLabel,
+  voucherRefundBlock,
+  type VoucherRefundBlock,
 } from "@/lib/utils/voucher";
 
 interface Props {
@@ -66,9 +71,10 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
   const canWrite = can("cash", "write");
   const canAccounts = can("accounts", "write");
   // Quitar un cobro de otro día es del propietario o el gestor (el back lo exige). Sin fecha de
-  // cobro no se sabe de qué día es: cuenta como de otro día
+  // cobro no se sabe de qué día es: cuenta como de otro día. Un bono archivado (más de 6 años)
+  // no entra aquí: no se cobra ni se le quita el cobro, tampoco el propietario (el back da 409)
   const collectLocked = (v: ClubVoucher) =>
-    v.paid && !canAccounts && (!v.paidAt || isBeforeToday(v.paidAt, timeZone));
+    !v.archived && v.paid && !canAccounts && (!v.paidAt || isBeforeToday(v.paidAt, timeZone));
 
   const vouchers = useQuery({
     queryKey: clubVouchersQK.customer(clubId, customerId),
@@ -139,6 +145,11 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
                   <span className={`rounded-md border px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[v.status]}`}>
                     {VOUCHER_STATUS_LABEL[v.status]}
                   </span>
+                  {v.archived && (
+                    <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {VOUCHER_ARCHIVED_LABEL}
+                    </span>
+                  )}
                   {(v.kind === "PRIVATE_CLASS" || v.kind === "SCHOOL_CLASS") && (
                     <span className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">
                       {VOUCHER_KIND_LABEL[v.kind]}
@@ -153,6 +164,7 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
                 {voucherPaymentLabel(v)}
                 {v.paidAt && ` el ${formatInTimeZone(v.paidAt, timeZone, DAY)}`} · {expiryLabel(v.expiresAt, timeZone)}
               </div>
+              {v.archived && <div className="mt-0.5 text-xs text-muted-foreground">{VOUCHER_ARCHIVED_HINT}</div>}
 
               {v.cancelledAt && (
                 <div className="mt-1 text-xs text-destructive">
@@ -200,7 +212,7 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
 
               {canWrite && isVoucherOpen(v) && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {v.paid ? (
+                  {v.archived ? null : v.paid ? (
                     !collectLocked(v) && (
                       <Button variant="outline" size="sm" onClick={() => setUncollecting(v)}>
                         Quitar el cobro
@@ -270,6 +282,7 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
         <CancelVoucherDialog
           clubId={clubId}
           voucher={cancelling}
+          refundBlock={voucherRefundBlock(cancelling, canAccounts, timeZone)}
           onDone={refresh}
           onClose={() => setCancelling(null)}
         />
@@ -488,8 +501,8 @@ function CollectVoucherDialog({
   );
 }
 
-/** Qué pasa con las sesiones del bono al cancelarlo, dicho tal cual hace el back. */
-function cancelDescription(voucher: ClubVoucher): string {
+/** Qué pasa con las sesiones del bono al cancelarlo, dicho tal cual hace el back. `offersRefund`: si se propone devolver dinero. */
+function cancelDescription(voucher: ClubVoucher, offersRefund: boolean): string {
   const future = futureSessionCount(voucher);
   const past = voucher.usedSessions - future;
   const what = voucher.kind === "PRIVATE_CLASS" || voucher.kind === "SCHOOL_CLASS" ? "clases" : "reservas";
@@ -513,7 +526,7 @@ function cancelDescription(voucher: ClubVoucher): string {
         : `Las ${lost} sesiones sin gastar se pierden.`,
   );
   parts.push(
-    voucher.paid
+    offersRefund
       ? "La devolución que se propone es proporcional a las sesiones sin gastar; cámbiala si el club decide otra cosa."
       : "",
   );
@@ -522,12 +535,15 @@ function cancelDescription(voucher: ClubVoucher): string {
 
 /**
  * Cancelar un bono: devolución manual. Solo se puede devolver de uno cobrado y
- * hasta lo que costó; lo ya gastado se queda.
+ * hasta lo que costó; lo ya gastado se queda. Si el back no admite devolver (bono
+ * archivado, o cobrado otro día y sin el área «accounts»), no se ofrece: se dice
+ * por qué y se cancela sin devolver.
  */
 function CancelVoucherDialog({
-  clubId, voucher, onDone, onClose,
-}: { clubId: string; voucher: ClubVoucher; onDone: () => void; onClose: () => void }) {
-  const [refund, setRefund] = useState(voucher.paid ? centsToEurosInput(proportionalRefundCents(voucher)) : "");
+  clubId, voucher, refundBlock, onDone, onClose,
+}: { clubId: string; voucher: ClubVoucher; refundBlock: VoucherRefundBlock | null; onDone: () => void; onClose: () => void }) {
+  const offersRefund = voucher.paid && refundBlock === null;
+  const [refund, setRefund] = useState(offersRefund ? centsToEurosInput(proportionalRefundCents(voucher)) : "");
   const [notes, setNotes] = useState("");
   const checked = checkRefund(refund, voucher.priceCents);
   // Mal escrito: lo dice el propio campo. Bien escrito pero de más: lo dice el aviso de debajo
@@ -554,7 +570,7 @@ function CancelVoucherDialog({
       open
       danger
       title={`Cancelar el bono «${voucher.name}»`}
-      description={cancelDescription(voucher)}
+      description={cancelDescription(voucher, offersRefund)}
       confirmLabel="Cancelar bono"
       cancelLabel="Volver"
       loading={cancel.isPending}
@@ -567,7 +583,7 @@ function CancelVoucherDialog({
         cancel.mutate();
       }}
     >
-      {voucher.paid && (
+      {offersRefund && (
         <AmountField
           label="Importe devuelto (a mano)"
           value={refund}
@@ -576,6 +592,7 @@ function CancelVoucherDialog({
           disabled={cancel.isPending}
         />
       )}
+      {refundBlock && <p className="text-xs text-muted-foreground">{VOUCHER_REFUND_BLOCK_TEXT[refundBlock]}</p>}
       {!checked.ok && !unreadable && <p className="text-xs text-red-400">{checked.message}</p>}
       <label className="block">
         <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted-foreground">

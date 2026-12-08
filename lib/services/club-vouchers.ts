@@ -92,6 +92,8 @@ export interface ClubVoucher {
   soldById:          string;
   createdAt:         string;
   paid:              boolean;
+  /** Vendido antes del plazo de conservación (6 años): sin datos de cobro, ya no se cobra ni se le quita el cobro. */
+  archived:          boolean;
   usedSessions:      number;
   remainingSessions: number;
   status:            VoucherStatus;

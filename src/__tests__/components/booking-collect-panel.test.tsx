@@ -218,7 +218,7 @@ describe("BookingCollectPanel", () => {
   });
 
   describe("devolver dinero de una parte cobrada", () => {
-    const paid = (paidAt: string) =>
+    const paid = (paidAt: string | null) =>
       view({ parts: [part(1, { status: "PAID", paymentMethod: "CASH", paidAt, priceCents: 500 })] });
     const NOW = new Date("2026-11-20T18:00:00.000Z");
 
@@ -244,12 +244,21 @@ describe("BookingCollectPanel", () => {
       await waitFor(() => expect(parts.refund).toHaveBeenCalledWith("c1", "b1", "p1", 200, "Cobro por error"));
     });
 
-    it("un cobro de otro día solo se devuelve con el área accounts", async () => {
+    it.each([
+      ["de otro día", "2026-11-19T10:00:00.000Z"],
+      ["sin fecha (la borró el plazo de conservación)", null],
+    ])("un cobro %s solo se devuelve con el área accounts", async (_n, paidAt) => {
       access.accounts = false;
-      parts.view.mockResolvedValue(paid("2026-11-19T10:00:00.000Z"));
+      parts.view.mockResolvedValue(paid(paidAt));
       renderPanel();
       await screen.findByRole("listitem", { name: "Parte 1" });
       expect(within(row(1)).queryByRole("button", { name: "Devolver" })).not.toBeInTheDocument();
+      cleanup();
+
+      access.accounts = true;
+      renderPanel();
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      expect(within(row(1)).getByRole("button", { name: "Devolver" })).toBeInTheDocument();
     });
 
     it("un cobro de hoy se devuelve con la caja, sin el área accounts", async () => {
