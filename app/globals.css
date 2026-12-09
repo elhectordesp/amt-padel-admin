@@ -261,6 +261,9 @@
 /* Con una pantalla A montada, el fondo de la página también es el de A
    (franja de la barra de estado del iPad en modo app y rebote al desplazar) */
 body:has([data-ui="a"]) { background-color: #F4F5F7; }
+/* La barra de navegación (nprogress, color var(--primary)) cuelga de <body>, fuera
+   del tema A: con una pantalla A montada, en tinta (--a-gray-900) y no en dorado */
+body:has([data-ui="a"]) #nprogress { --primary: #151A21; }
 
 @layer base {
   * { @apply border-border outline-ring/50; }

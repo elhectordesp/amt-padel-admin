@@ -51,9 +51,12 @@ describe("uiARewrite", () => {
     expect(uiARewrite("/dashboard", "admin", undefined, R1_ALL)).toBeNull();
   });
 
-  it("E1: la tabla de verdad está vacía y nadie ve A, tampoco con la copia", () => {
-    expect(UI_A_ROUTES).toEqual([]);
-    expect(uiARewrite("/dashboard", "club", "a")).toBeNull();
+  it("E3: la tabla de verdad abre la ventana de R1 solo con Hoy y solo para los clubes", () => {
+    expect(UI_A_ROUTES).toEqual([{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }]);
+    expect(uiARewrite("/dashboard", "club", "a")).toBe("/ui-a/dashboard");
+    expect(uiARewrite("/dashboard", "club", undefined)).toBeNull();
+    expect(uiARewrite("/dashboard", "admin", "a")).toBeNull();
+    expect(uiARewrite("/caja", "club", "a")).toBeNull();
   });
 });
 
@@ -81,9 +84,14 @@ describe("uiAWindowOpenFor", () => {
     expect(uiAWindowOpenFor("club", R1_ALL)).toBe(false);
   });
 
-  it("E1: sin ventana abierta, para nadie", () => {
-    expect(uiAWindowOpenFor("club")).toBe(false);
+  it("E3: con la tabla de verdad, la ventana de R1 está abierta para los clubes y no para AMT", () => {
+    expect(uiAWindowOpenFor("club")).toBe(true);
     expect(uiAWindowOpenFor("admin")).toBe(false);
+  });
+
+  it("sin ventana abierta, para nadie", () => {
+    expect(uiAWindowOpenFor("club", [])).toBe(false);
+    expect(uiAWindowOpenFor("admin", [])).toBe(false);
   });
 });
 

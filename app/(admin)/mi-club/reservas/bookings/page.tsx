@@ -122,9 +122,11 @@ export default function BookingsListPage() {
   }, [searchInput, search, setPage]);
 
   // El enlace de la portada llega con ?sinpagar=1: el filtro «Sin cobrar» ya puesto
+  // (y, desde Hoy en A, con ?vista=historial: en «Histórico», lo de días ya jugados)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (new URLSearchParams(window.location.search).get("sinpagar") === "1") setUnpaid(true);
+    if (new URLSearchParams(window.location.search).get("vista") === "historial") setTab("history");
   }, []);
 
   const changeTab = (next: Tab) => {

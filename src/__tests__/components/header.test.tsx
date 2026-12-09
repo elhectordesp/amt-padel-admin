@@ -2,7 +2,8 @@
  * El interruptor del diseño nuevo en el menú de usuario del tema actual
  * («Probar el diseño nuevo», spec R1 §2.9): sale solo con un bloque en ventana
  * para el rol de la sesión y la cuenta en CURRENT; al pulsarlo, PATCH, copia y
- * recarga. En E1 la tabla está vacía y no sale: estos tests montan una.
+ * recarga. Desde E3 la tabla de verdad tiene R1 en ventana; los tests pueden
+ * montar otra.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -31,7 +32,7 @@ vi.mock("@/components/admin/search-context", () => ({ useSearch: () => ({ toggle
 vi.mock("@/components/admin/logout-modal", () => ({ LogoutModal: () => null }));
 vi.mock("@/components/admin/club-notices-bell", () => ({ ClubNoticesBell: () => null }));
 
-// La tabla de rutas A está vacía en E1: `table` monta otra para cada caso
+// `table` monta otra tabla de rutas A para cada caso; sin ella, la de verdad
 const uiRoutes = vi.hoisted(() => ({ table: undefined as readonly UiARoute[] | undefined }));
 vi.mock("@/lib/ui-routes", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/ui-routes")>();
@@ -69,10 +70,16 @@ beforeEach(() => {
 });
 
 describe("Header — «Probar el diseño nuevo»", () => {
-  it("E1: con la tabla de verdad (vacía) no sale, aunque la cuenta participe", () => {
+  it("sin ningún bloque en ventana no sale, aunque la cuenta participe", () => {
+    uiRoutes.table = [];
     renderHeader();
     expect(screen.getByRole("menuitem", { name: "Cerrar sesión" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: OPTION })).not.toBeInTheDocument();
+  });
+
+  it("E3: con la tabla de verdad (R1 en ventana para los clubes) sale a un club en CURRENT", () => {
+    renderHeader();
+    expect(screen.getByRole("menuitem", { name: OPTION })).toBeInTheDocument();
   });
 
   it("con R1 en ventana y la cuenta en CURRENT sale; al pulsarla: PATCH, copia y recarga", async () => {

@@ -24,7 +24,7 @@ vi.mock("next/server", () => ({
   },
 }));
 
-// La tabla de rutas A está vacía en E1: los tests que la necesitan montan una
+// Cada test puede montar su tabla de rutas A; sin ella, la de verdad
 const uiRoutes = vi.hoisted(() => ({ table: undefined as readonly UiARoute[] | undefined }));
 vi.mock("../../lib/ui-routes", async (importOriginal) => {
   const real = await importOriginal<typeof import("../../lib/ui-routes")>();
@@ -292,10 +292,21 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     vi.unstubAllEnvs();
   });
 
-  it("E1: con la tabla vacía, un club con la copia «a» ve /dashboard tal cual", () => {
+  it("sin bloques en la tabla, un club con la copia «a» ve /dashboard tal cual", () => {
+    uiRoutes.table = [];
     middleware(makeRequest("/dashboard", clubToken, "a"));
     expect(nextMock).toHaveBeenCalled();
     expect(rewriteMock).not.toHaveBeenCalled();
+  });
+
+  it("E3: con la tabla de verdad (R1 en ventana), un club con la copia «a» ve /ui-a/dashboard; sin ella, no", () => {
+    middleware(makeRequest("/dashboard", clubToken, "a"));
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+
+    rewriteMock.mockClear();
+    middleware(makeRequest("/dashboard", clubToken));
+    expect(rewriteMock).not.toHaveBeenCalled();
+    expect(nextMock).toHaveBeenCalled();
   });
 
   describe("con R1 en ventana", () => {

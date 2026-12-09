@@ -148,6 +148,41 @@ describe("Listado de reservas", () => {
     );
   });
 
+  it("desde Hoy en A (?sinpagar=1&vista=historial): abre en «Histórico» con «Sin cobrar», hasta el inicio de hoy", async () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/mi-club/reservas/bookings?sinpagar=1&vista=historial");
+    try {
+      wrap(<BookingsListPage />);
+      await screen.findByText(/AMT-XP9W/);
+      expect(svc.bookings.list).toHaveBeenLastCalledWith({
+        clubId: "c1",
+        limit: 50,
+        offset: 0,
+        unpaid: "true",
+        toDate: "2026-10-27T23:00:00.000Z",
+      });
+      expect(screen.getByRole("button", { name: "Histórico" })).toHaveClass("bg-primary");
+      expect(screen.getByRole("checkbox", { name: "Sin cobrar" })).toBeChecked();
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
+  });
+
+  it("sin «vista», con ?sinpagar=1 sigue abriendo en «Hoy»", async () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/mi-club/reservas/bookings?sinpagar=1");
+    try {
+      wrap(<BookingsListPage />);
+      await screen.findByText(/AMT-XP9W/);
+      expect(svc.bookings.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ unpaid: "true", fromDate: "2026-10-27T23:00:00.000Z", order: "asc" }),
+      );
+      expect(screen.getByRole("button", { name: "Hoy" })).toHaveClass("bg-primary");
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
+  });
+
   it("cada reserva con su día y su hora de Madrid", async () => {
     wrap(<BookingsListPage />);
     expect(await screen.findByText("18:00 - 19:30")).toBeInTheDocument();

@@ -30,10 +30,13 @@ export interface UiARoute {
 }
 
 /**
- * Vacía hasta E3, que abre la ventana de R1 con
- * `{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }`.
+ * R1 en ventana: «Hoy» en A para el equipo de los clubes apuntados. Al cerrarla,
+ * `state: "all"`. `/dashboard` es también la portada de AMT (rol `admin`), que
+ * pasa a A en R5.
  */
-export const UI_A_ROUTES: readonly UiARoute[] = [];
+export const UI_A_ROUTES: readonly UiARoute[] = [
+  { path: "/dashboard", block: "R1", state: "window", roles: ["club"] },
+];
 
 function hasRole(route: UiARoute, role: string | null | undefined): boolean {
   return !!role && (route.roles as readonly string[]).includes(role);

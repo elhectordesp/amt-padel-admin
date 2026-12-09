@@ -39,6 +39,17 @@ const eslintConfig = defineConfig([
           message: "En el tema A usa useAppPathname (@/lib/use-app-pathname): con la reescritura a /ui-a, usePathname da distinto en el servidor y en el navegador.",
         }],
       }],
+      // Letra de 12 px como mínimo (spec R1 §2.3 y §7-4): nada de text-[9px],
+      // text-[11px] ni text-[0.7rem]
+      "no-restricted-syntax": ["error", ...[
+        "Literal[value=/text-\\[(\\d|1[01])(\\.\\d+)?px\\]/]",
+        "TemplateElement[value.raw=/text-\\[(\\d|1[01])(\\.\\d+)?px\\]/]",
+        "Literal[value=/text-\\[0?\\.([0-6]\\d*|7([0-4]\\d*)?)r?em\\]/]",
+        "TemplateElement[value.raw=/text-\\[0?\\.([0-6]\\d*|7([0-4]\\d*)?)r?em\\]/]",
+      ].map((selector) => ({
+        selector,
+        message: "Letra por debajo de 12 px: en el tema A el mínimo es text-xs (12 px).",
+      }))],
     },
   },
 ]);
