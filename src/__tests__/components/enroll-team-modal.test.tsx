@@ -14,12 +14,28 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@/lib/services/admin", () => ({
   adminService: {
     players:       { list: vi.fn(), create: vi.fn() },
-    registrations: { enroll: vi.fn(), list: vi.fn() },
+    // La lista de inscritos la lee el modal al abrirse (para marcar a quien ya está inscrito): sin nadie por defecto
+    registrations: { enroll: vi.fn(), list: vi.fn(async () => []) },
   },
   invalidateRegistrations: vi.fn(),
   registrationsQK: { list: (id: string) => ["registrations", id] },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+// Con club y escritura en «customers», los buscadores piden también los clientes sin app (darle de alta une su ficha)
+const access = vi.hoisted(() => ({ customers: ["read", "write"] as string[] }));
+vi.mock("@/lib/use-club-access", () => ({
+  useClubAccess: () => ({
+    roles: null,
+    can: (area: string, level = "read") => (area === "customers" ? access.customers.includes(level) : true),
+  }),
+}));
+const customersSvc = vi.hoisted(() => ({
+  list: vi.fn(async () => ({ items: [] as unknown[], total: 0, page: 1, pageSize: 5 })),
+}));
+vi.mock("@/lib/services/club-customers", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/club-customers")>()),
+  clubCustomersService: customersSvc,
+}));
 // El cobro de siempre tiene sus propios tests: aquí solo importa qué inscripción y cómo se abre
 vi.mock("@/components/admin/pay-pair-modal", () => ({
   default: ({ registration, tournamentId, clubId, perPlayer, onClose }: any) => (
@@ -62,7 +78,7 @@ function renderModal(tournament: any = TOURNAMENT) {
       <EnrollTeamModal tournament={tournament} onClose={onClose} />
     </QueryClientProvider>,
   );
-  return { onClose };
+  return { onClose, qc };
 }
 
 describe("EnrollTeamModal — quién sale en los buscadores por su género", () => {
@@ -330,7 +346,8 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(enroll.mock.calls[0][1]).not.toHaveProperty("paid");
-    expect(registrationsList).not.toHaveBeenCalled();
+    // La lista se pide una vez, al abrir (para marcar a los inscritos); para el cobro no se pide otra
+    expect(registrationsList).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/modal-cobro/)).toBeNull();
   });
 
@@ -372,7 +389,8 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
       "La categoría está llena o tiene cola: la pareja va a la lista de espera. Se cobrará cuando tenga plaza.",
       expect.anything(),
     );
-    expect(registrationsList).not.toHaveBeenCalled();
+    // Solo la de al abrir: para un cobro que no se abre no se pide otra
+    expect(registrationsList).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/modal-cobro/)).toBeNull();
   });
 
@@ -416,7 +434,8 @@ describe("EnrollTeamModal — «Cobrar al inscribir»", () => {
     await enrollCarla({ collect: true });
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Carla Gil ya está inscrita en esta categoría"));
-    expect(registrationsList).not.toHaveBeenCalled();
+    // Solo la de al abrir: tras el fallo del alta no se pide otra para el cobro
+    expect(registrationsList).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.queryByText(/modal-cobro/)).toBeNull();
   });
@@ -656,5 +675,392 @@ describe("EnrollTeamModal — con una sola categoría", () => {
     renderModal();
     expect(screen.getByText("Categoría")).toBeInTheDocument();
     expect(screen.getAllByRole("combobox").length).toBeGreaterThan(0);
+  });
+});
+
+describe("EnrollTeamModal — quien ya está inscrito en la categoría", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const registrationsList = vi.mocked(adminService.registrations.list);
+  const ANA = { id: "u-ana", name: "Ana Soto", gender: "F", level: "3a", points: 10 };
+  const PABLO = { id: "u-pablo", name: "Pablo Ruiz", gender: "M", level: "3a", points: 20 };
+  const TWO_CATEGORIES: any = {
+    id: "t3", name: "Open de primavera", kind: "TOURNAMENT", status: "OPEN",
+    categories: [category("c-1", "G"), category("c-2", "G")],
+  };
+  // La lista que pintan las páginas: Carla, titular de c-1; Luis, la pareja de Ana en c-1; Pablo, cancelado en c-1;
+  // Ana, además, en c-2 con otra pareja
+  const REGISTRATIONS = [
+    { id: "r1", categoryId: "c-1", userId: "u-carla", partnerId: null,     status: "CONFIRMED" },
+    { id: "r2", categoryId: "c-1", userId: "u-ana",   partnerId: "u-luis", status: "PENDING" },
+    { id: "r3", categoryId: "c-1", userId: "u-pablo", partnerId: null,     status: "CANCELLED" },
+    { id: "r4", categoryId: "c-2", userId: "u-ana",   partnerId: null,     status: "WAITLIST" },
+  ] as any;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enroll.mockReset();
+    registrationsList.mockReset();
+    registrationsList.mockResolvedValue(REGISTRATIONS);
+    list.mockImplementation(async () => ({ data: [LUIS, CARLA, PABLO] }) as any);
+  });
+
+  it("sin categoría elegida no se marca a nadie", async () => {
+    renderModal(TWO_CATEGORIES);
+    await waitFor(() => expect(registrationsList).toHaveBeenCalledWith("t3"));
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+
+    expect(await screen.findByRole("button", { name: /Carla Gil/ })).toBeEnabled();
+    expect(screen.queryByText("Ya inscrito en esta categoría")).not.toBeInTheDocument();
+  });
+
+  it("en la categoría elegida, el titular y la pareja de una inscripción viva salen desactivados; un cancelado, no", async () => {
+    renderModal(TWO_CATEGORIES);
+    pickCategory("c-1");
+    await waitFor(() => expect(registrationsList).toHaveBeenCalled());
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+
+    const carla = await screen.findByRole("button", { name: /Carla Gil/ });
+    await waitFor(() => expect(carla).toBeDisabled());
+    expect(carla).toHaveTextContent("Ya inscrito en esta categoría");
+    // Luis es la pareja de otra inscripción de c-1 (partnerId)
+    const luis = screen.getByRole("button", { name: /Luis Mora/ });
+    expect(luis).toBeDisabled();
+    expect(luis).toHaveTextContent("Ya inscrito en esta categoría");
+    // Pablo tiene una inscripción cancelada: puede volver a inscribirse
+    expect(screen.getByRole("button", { name: /Pablo Ruiz/ })).toBeEnabled();
+
+    // Un desactivado no se elige: el desplegable sigue abierto y no hay jugador elegido
+    fireEvent.click(carla);
+    expect(screen.getByRole("button", { name: /Pablo Ruiz/ })).toBeInTheDocument();
+    expect(searchBoxes()[0]).toHaveValue("Ca");
+  });
+
+  it("en otra categoría no están inscritos: los mismos salen activos", async () => {
+    renderModal(TWO_CATEGORIES);
+    pickCategory("c-2");
+    await waitFor(() => expect(registrationsList).toHaveBeenCalled());
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+
+    expect(await screen.findByRole("button", { name: /Carla Gil/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Luis Mora/ })).toBeEnabled();
+    // Ana sí está en c-2 (lista de espera: no está cancelada)
+    list.mockImplementation(async () => ({ data: [ANA] }) as any);
+    fireEvent.change(searchBoxes()[0], { target: { value: "An" } });
+    const ana = await screen.findByRole("button", { name: /Ana Soto/ });
+    await waitFor(() => expect(ana).toBeDisabled());
+  });
+
+  it("si el elegido pasa a estar inscrito al cambiar de categoría, avisa bajo su ficha y no se envía", async () => {
+    const { onClose } = renderModal(TWO_CATEGORIES);
+    pickCategory("c-2");
+    await waitFor(() => expect(registrationsList).toHaveBeenCalled());
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Carla Gil/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Sin pareja/ }));
+    expect(screen.queryByText("Ya inscrito en esta categoría")).not.toBeInTheDocument();
+
+    pickCategory("c-1");
+    expect(slot("Jugador 1").getByText("Ya inscrito en esta categoría")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+    expect(toast.error).toHaveBeenCalledWith("Ya inscrito en esta categoría");
+    expect(enroll).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // De vuelta a la categoría donde no está, el aviso se va y se inscribe
+    pickCategory("c-2");
+    expect(screen.queryByText("Ya inscrito en esta categoría")).not.toBeInTheDocument();
+    enroll.mockResolvedValue({ registration1: { id: "r-new" }, registration2: null, status: "PENDING", movedToWaitlist: false } as any);
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+    await waitFor(() => expect(enroll).toHaveBeenCalledTimes(1));
+    expect(enroll.mock.calls[0][1]).toMatchObject({ categoryId: "c-2", player1Id: "u-carla" });
+  });
+
+  it("lo mismo con el segundo jugador: si ya está inscrito, no se envía", async () => {
+    renderModal(TWO_CATEGORIES);
+    pickCategory("c-2");
+    await waitFor(() => expect(registrationsList).toHaveBeenCalled());
+    fireEvent.change(slot("Jugador 1").getByPlaceholderText(SEARCH), { target: { value: "Pa" } });
+    fireEvent.click(await slot("Jugador 1").findByRole("button", { name: /Pablo Ruiz/ }));
+    fireEvent.change(slot("Jugador 2").getByPlaceholderText(SEARCH), { target: { value: "Lu" } });
+    fireEvent.click(await slot("Jugador 2").findByRole("button", { name: /Luis Mora/ }));
+
+    pickCategory("c-1");
+    expect(slot("Jugador 2").getByText("Ya inscrito en esta categoría")).toBeInTheDocument();
+    expect(slot("Jugador 1").queryByText("Ya inscrito en esta categoría")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inscribir pareja" }));
+    expect(toast.error).toHaveBeenCalledWith("Ya inscrito en esta categoría");
+    expect(enroll).not.toHaveBeenCalled();
+  });
+
+  it("en una rueda dice «Ya inscrito en esta rueda»", async () => {
+    const RUEDA: any = { id: "r9", name: "Pozo del jueves", kind: "RUEDA", status: "OPEN", categories: [category("c-g", "G")] };
+    registrationsList.mockResolvedValue([{ id: "r1", categoryId: "c-g", userId: "u-carla", partnerId: null, status: "PENDING" }] as any);
+    renderModal(RUEDA);
+    await waitFor(() => expect(registrationsList).toHaveBeenCalledWith("r9"));
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+
+    const carla = await screen.findByRole("button", { name: /Carla Gil/ });
+    await waitFor(() => expect(carla).toBeDisabled());
+    expect(carla).toHaveTextContent("Ya inscrito en esta rueda");
+    expect(screen.queryByText("Ya inscrito en esta categoría")).not.toBeInTheDocument();
+  });
+
+  it("si la lista de inscritos no llega, no se marca a nadie (el back sigue siendo quien decide)", async () => {
+    registrationsList.mockRejectedValue(new Error("sin red"));
+    renderModal(TWO_CATEGORIES);
+    pickCategory("c-1");
+    await waitFor(() => expect(registrationsList).toHaveBeenCalled());
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ca" } });
+
+    expect(await screen.findByRole("button", { name: /Carla Gil/ })).toBeEnabled();
+  });
+});
+
+describe("EnrollTeamModal — clientes del club sin app en el selector", () => {
+  const enroll = vi.mocked(adminService.registrations.enroll);
+  const create = vi.mocked(adminService.players.create);
+  const CLUB_TOURNAMENT: any = { ...TOURNAMENT, club: { id: "club-1" } };
+  const customer = (extra: Record<string, unknown>) => ({
+    id: "cu-1", clubId: "club-1", userId: null, hasAccount: false, name: "Jesús Pérez Lara", phone: "612 345 678", email: "jesus@mail.com",
+    isMember: false, memberNumber: null, memberSince: null, notes: null, tags: [], source: "BOOKING", archivedAt: null, createdAt: "2026-12-01",
+    ...extra,
+  });
+  const JESUS = customer({});
+  const NICO = customer({ id: "cu-2", name: "Nico Ruiz", phone: null, email: null, guardianConsentMissing: true });
+  const page = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 5 });
+  const SEARCH_CLIENTS_FAILED = "No se pudieron buscar los clientes del club";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    access.customers = ["read", "write"];
+    enroll.mockReset();
+    create.mockReset();
+    list.mockImplementation(async () => ({ data: [LUIS] }) as any);
+    customersSvc.list.mockReset();
+    customersSvc.list.mockResolvedValue(page([JESUS]));
+  });
+
+  /** Busca «Je» en el jugador 1 (categoría general) y devuelve el botón del cliente. */
+  async function searchJesus() {
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Je" } });
+    return screen.findByRole("button", { name: /Jesús Pérez Lara/ });
+  }
+
+  it("con club y acceso a clientes, la misma búsqueda pide los clientes sin app (5) y los enseña con su teléfono", async () => {
+    renderModal(CLUB_TOURNAMENT);
+    const jesus = await searchJesus();
+
+    expect(customersSvc.list).toHaveBeenCalledTimes(1);
+    expect(customersSvc.list).toHaveBeenCalledWith("club-1", { q: "Je", hasAccount: "false", pageSize: 5 });
+    expect(jesus).toHaveTextContent("612 345 678");
+  });
+
+  it("con jugadores y clientes, el desplegable los separa con su título; con solo uno de los dos, no", async () => {
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+    await screen.findByRole("button", { name: /Luis Mora/ });
+    await screen.findByRole("button", { name: /Jesús Pérez Lara/ });
+    expect(screen.getByText("Jugadores")).toBeInTheDocument();
+    expect(screen.getByText("Clientes del club sin app")).toBeInTheDocument();
+
+    // Solo clientes
+    list.mockImplementation(async () => ({ data: [] }) as any);
+    fireEvent.change(searchBoxes()[0], { target: { value: "Jes" } });
+    await screen.findByRole("button", { name: /Jesús Pérez Lara/ });
+    expect(screen.queryByRole("button", { name: /Luis Mora/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Jugadores")).not.toBeInTheDocument();
+    expect(screen.queryByText("Clientes del club sin app")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin resultados")).not.toBeInTheDocument();
+  });
+
+  it("elegir un cliente abre «Nuevo jugador» con su nombre (nombre = primera palabra, apellidos = el resto) y manda fromCustomerId", async () => {
+    create.mockResolvedValue({ id: "u-new", name: "Jesús Pérez Lara", email: "jesus@mail.com" } as any);
+    const { qc } = renderModal(CLUB_TOURNAMENT);
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    fireEvent.click(await searchJesus());
+
+    expect(screen.getByText("Nuevo jugador · desde el cliente «Jesús Pérez Lara»")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Nombre *")).toHaveValue("Jesús");
+    expect(screen.getByPlaceholderText("Apellidos *")).toHaveValue("Pérez Lara");
+    // El teléfono y el email son los de su ficha: se dicen, no se piden (borrarlos los perdería)
+    const unido = screen.getByText(/Quedará unido a su ficha de cliente del club, con su teléfono y su email/);
+    expect(unido).toHaveTextContent("612 345 678 · jesus@mail.com");
+    expect(unido).toHaveTextContent("Al email le llega la invitación para activar la cuenta.");
+    expect(screen.queryByPlaceholderText("Teléfono")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/^Email \(opcional/)).not.toBeInTheDocument();
+
+    // El género se pide como siempre
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+    expect(screen.getByText("Obligatorio")).toBeInTheDocument();
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByDisplayValue("Género *"), { target: { value: "M" } });
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toEqual({
+      firstName: "Jesús", lastName: "Pérez Lara", gender: "M", categoryLevel: undefined, fromCustomerId: "cu-1",
+    });
+    // Queda elegido como jugador 1, y las consultas de jugadores y de clientes del club se refrescan
+    expect(await slot("Jugador 1").findByText("Jesús Pérez Lara")).toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "players"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-customers", "club-1"] });
+  });
+
+  it("un cliente con un solo nombre abre el formulario con los apellidos vacíos (obligatorios, como hoy)", async () => {
+    customersSvc.list.mockResolvedValue(page([customer({ name: "Jesús" })]));
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Je" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Jesús/ }));
+
+    expect(screen.getByPlaceholderText("Nombre *")).toHaveValue("Jesús");
+    expect(screen.getByPlaceholderText("Apellidos *")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+    expect(screen.getAllByText("Obligatorio").length).toBeGreaterThan(0);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("cerrar el formulario olvida al cliente: el siguiente alta a mano no manda fromCustomerId", async () => {
+    create.mockResolvedValue({ id: "u-new", name: "Eva Gil", email: null } as any);
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.click(await searchJesus());
+    const title = screen.getByText(/^Nuevo jugador · desde el cliente/);
+    fireEvent.click(title.parentElement!.querySelector("button")!);
+
+    fireEvent.click(slot("Jugador 1").getByRole("button", { name: /Crear nuevo jugador/ }));
+    expect(screen.getByText("Nuevo jugador")).toBeInTheDocument();
+    expect(screen.queryByText(/desde el cliente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Quedará unido a su ficha/)).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Nombre *")).toHaveValue("");
+    // El alta a mano sí pide teléfono y email
+    expect(screen.getByPlaceholderText("Teléfono")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/^Email \(opcional/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Nombre *"), { target: { value: "Eva" } });
+    fireEvent.change(screen.getByPlaceholderText("Apellidos *"), { target: { value: "Gil" } });
+    fireEvent.change(screen.getByDisplayValue("Género *"), { target: { value: "F" } });
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0].fromCustomerId).toBeUndefined();
+  });
+
+  it("un menor sin el consentimiento del tutor sale desactivado, con el motivo, y no abre el formulario", async () => {
+    customersSvc.list.mockResolvedValue(page([NICO]));
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Ni" } });
+
+    const nico = await screen.findByRole("button", { name: /Nico Ruiz/ });
+    expect(nico).toBeDisabled();
+    expect(nico).toHaveTextContent("Menor: apunta el consentimiento del tutor en su ficha");
+    fireEvent.click(nico);
+    expect(screen.queryByText(/Nuevo jugador/)).not.toBeInTheDocument();
+  });
+
+  it("un cliente sin teléfono lo dice", async () => {
+    customersSvc.list.mockResolvedValue(page([customer({ phone: null })]));
+    renderModal(CLUB_TOURNAMENT);
+
+    expect(await searchJesus()).toHaveTextContent("Sin teléfono");
+  });
+
+  it("sin club en el torneo, no se piden clientes", async () => {
+    renderModal(TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+
+    await screen.findByRole("button", { name: /Luis Mora/ });
+    expect(customersSvc.list).not.toHaveBeenCalled();
+  });
+
+  it("una ficha sin teléfono ni email: lo dice, y sin invitación", async () => {
+    customersSvc.list.mockResolvedValue(page([customer({ phone: null, email: null })]));
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.click(await searchJesus());
+
+    const unido = screen.getByText(/Quedará unido a su ficha de cliente del club/);
+    expect(unido).toHaveTextContent("no tiene ninguno.");
+    expect(unido).not.toHaveTextContent(/invitación/);
+  });
+
+  it.each([
+    ["solo los lee (el rol de torneos): darle de alta cambia su ficha", ["read"]],
+    ["sin acceso a ellos", []],
+  ])("sin escribir en los clientes del club, no se piden: %s", async (_label, levels) => {
+    access.customers = levels;
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+
+    await screen.findByRole("button", { name: /Luis Mora/ });
+    expect(customersSvc.list).not.toHaveBeenCalled();
+    expect(screen.queryByText("Clientes del club sin app")).not.toBeInTheDocument();
+  });
+
+  it("si falla la búsqueda de clientes, lo dice en una línea y los jugadores se siguen viendo", async () => {
+    customersSvc.list.mockRejectedValue(new Error("500"));
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Lu" } });
+
+    expect(await screen.findByRole("button", { name: /Luis Mora/ })).toBeEnabled();
+    expect(await screen.findByText(SEARCH_CLIENTS_FAILED)).toBeInTheDocument();
+    // Sin grupos: de clientes no hay nada que separar
+    expect(screen.queryByText("Jugadores")).not.toBeInTheDocument();
+  });
+
+  it("si falla la de clientes y no hay jugadores, sigue la línea del fallo y no dice «Sin resultados» (no se buscó en los clientes)", async () => {
+    list.mockImplementation(async () => ({ data: [] }) as any);
+    customersSvc.list.mockRejectedValue(new Error("500"));
+    renderModal(CLUB_TOURNAMENT);
+    pickCategory("c-g");
+    fireEvent.change(searchBoxes()[0], { target: { value: "Zz" } });
+
+    expect(await screen.findByText(SEARCH_CLIENTS_FAILED)).toBeInTheDocument();
+    expect(screen.queryByText("Sin resultados")).not.toBeInTheDocument();
+  });
+
+  it("si falla la de jugadores, los clientes se siguen viendo", async () => {
+    list.mockRejectedValue(new Error("500"));
+    renderModal(CLUB_TOURNAMENT);
+
+    expect(await searchJesus()).toBeEnabled();
+    expect(screen.queryByText(SEARCH_CLIENTS_FAILED)).not.toBeInTheDocument();
+  });
+
+  it("si el back rechaza la unión con un motivo del cliente (p. ej. ya tiene cuenta), se enseña ese motivo y el formulario sigue abierto", async () => {
+    const message = "Este cliente ya tiene cuenta: búscalo como jugador";
+    create.mockRejectedValue(new ApiError(message, 409, "CLUB_CUSTOMER_HAS_ACCOUNT"));
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.click(await searchJesus());
+    fireEvent.change(screen.getByDisplayValue("Género *"), { target: { value: "M" } });
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(screen.getByText(/^Nuevo jugador · desde el cliente/)).toBeInTheDocument();
+  });
+
+  it("si el email de su ficha ya es de otra cuenta, se enseña el motivo del back (qué hacer)", async () => {
+    const message = "Ya hay una cuenta con el email de este cliente: búscala como jugador por ese email";
+    create.mockRejectedValue(new ApiError(message, 409, "EMAIL_ALREADY_EXISTS"));
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.click(await searchJesus());
+    fireEvent.change(screen.getByDisplayValue("Género *"), { target: { value: "M" } });
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+  });
+
+  it("otros fallos al crear siguen diciendo lo de siempre", async () => {
+    create.mockRejectedValue(new Error("boom"));
+    renderModal(CLUB_TOURNAMENT);
+    fireEvent.click(await searchJesus());
+    fireEvent.change(screen.getByDisplayValue("Género *"), { target: { value: "M" } });
+    fireEvent.click(screen.getByRole("button", { name: /Crear y seleccionar/ }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo crear el jugador"));
   });
 });

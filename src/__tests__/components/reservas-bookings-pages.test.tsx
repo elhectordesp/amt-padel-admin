@@ -315,11 +315,13 @@ describe("Listado de reservas por páginas y con búsqueda (B3)", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
   });
 
-  it("explica que un club busca por el nombre o por el email completo", async () => {
+  it("explica que se busca por el titular (nombre o teléfono), por quien juega o por el código, y por el email completo", async () => {
     wrap(<BookingsListPage />);
-    expect(await screen.findByRole("searchbox", { name: "Buscar reservas" })).toHaveAccessibleDescription(
-      "Busca por el nombre o por el email completo de quien juega.",
+    const box = await screen.findByRole("searchbox", { name: "Buscar reservas" });
+    expect(box).toHaveAccessibleDescription(
+      "Busca por el nombre o el teléfono del titular, por quien juega o por el código (AMT-XXXX). El email, completo.",
     );
+    expect(box).toHaveAttribute("placeholder", "Buscar por titular, jugador o código...");
   });
 
   it("si no llega el listado, lo dice (sin «0 reservas») y se puede reintentar", async () => {
