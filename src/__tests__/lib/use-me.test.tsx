@@ -30,4 +30,40 @@ describe("useMe", () => {
     renderHook(() => useMe(), { wrapper });
     await waitFor(() => expect(me).toHaveBeenCalled());
   });
+
+  // El error #418: la página se hidrata después que el menú, que ya ha pedido la cuenta. Si al hidratarla
+  // useMe daba la cuenta, la cabecera pintaba otras iniciales que las del HTML del servidor (sin sesión)
+  it("mientras React hidrata, «aún no se sabe» aunque la cuenta ya esté en caché, como en el servidor; después, la cuenta", async () => {
+    getToken.mockReturnValue("tok");
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(["admin-me"], { id: "u1", name: "Marta Ribera" });
+    const seen: { id: string | undefined; isLoading: boolean }[] = [];
+    const container = document.body.appendChild(document.createElement("div"));
+
+    renderHook(
+      () => {
+        const state = useMe();
+        seen.push({ id: state.data?.id, isLoading: state.isLoading });
+        return state;
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>,
+        hydrate: true,
+        container,
+      },
+    );
+
+    expect(seen[0]).toEqual({ id: undefined, isLoading: false });
+    await waitFor(() => expect(seen.at(-1)?.id).toBe("u1"));
+  });
+
+  it("pintado ya en el navegador (no hidratando), la cuenta en caché sale a la primera", () => {
+    getToken.mockReturnValue("tok");
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(["admin-me"], { id: "u1", name: "Marta Ribera" });
+    const { result } = renderHook(() => useMe(), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>,
+    });
+    expect(result.current.data?.id).toBe("u1");
+  });
 });

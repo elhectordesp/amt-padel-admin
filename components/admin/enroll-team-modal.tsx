@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Search, Plus, UserPlus, AlertTriangle, Loader2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { adminService, invalidateRegistrations, registrationsQK } from "@/lib/services/admin";
+import { clubCustomersQK, clubCustomersService, type ClubCustomer } from "@/lib/services/club-customers";
 import { CATEGORY_LABEL_SHORT as LEVEL_LABEL, LEVELS, tournamentStatusLabel, levelLabel, playerGender, playerGenderLabel } from "@/lib/constants";
 import { invitationNotice } from "@/lib/player-invite";
 import { categoryLabel, genderRejection, genderRejectionNotice, genderSearchHint, searchGendersFor } from "@/lib/category-gender";
 import { isClub, useRole } from "@/lib/use-role";
+import { useClubAccess } from "@/lib/use-club-access";
 import MissingGenderPicker from "@/components/admin/missing-gender-picker";
 import PayPairModal from "@/components/admin/pay-pair-modal";
 import { searchPlayersForCategory } from "@/lib/utils/eligible-players";
@@ -28,14 +30,21 @@ interface PlayerSlot {
   searching: boolean;
   query: string;
   results: Player[];
+  /** Clientes del club sin app que encajan con lo escrito (otra búsqueda, aparte de la de jugadores). */
+  customers: ClubCustomer[];
+  /** Falló la búsqueda de clientes: los jugadores se siguen viendo. */
+  customersFailed: boolean;
   creating: boolean;
   createForm: Partial<CreatePlayerPayload>;
   createErrors: Record<string, string>;
+  /** El cliente del que se da de alta el jugador (formulario abierto desde él); null en un alta normal. */
+  fromCustomer: ClubCustomer | null;
 }
 
 const emptySlot = (): PlayerSlot => ({
   player: null, searching: false, query: "", results: [],
-  creating: false, createForm: {}, createErrors: {},
+  customers: [], customersFailed: false,
+  creating: false, createForm: {}, createErrors: {}, fromCustomer: null,
 });
 
 const emptyCreateForm = (): Partial<CreatePlayerPayload> => ({
@@ -68,7 +77,31 @@ function selectedPlayerNotice(
 }
 
 function selectPlayer(player: Player, setSlot: (fn: (s: PlayerSlot) => PlayerSlot) => void) {
-  setSlot((s) => ({ ...s, player, query: player.name, results: [], creating: false }));
+  setSlot((s) => ({ ...s, player, query: player.name, results: [], customers: [], customersFailed: false, creating: false }));
+}
+
+/** El aviso (y el motivo del toast) de quien ya tiene una inscripción viva donde se inscribe. */
+const alreadyEnrolledText = (isRueda: boolean) =>
+  isRueda ? "Ya inscrito en esta rueda" : "Ya inscrito en esta categoría";
+
+/** El cliente del club guarda un solo nombre: nombre = la primera palabra, apellidos = el resto. */
+function splitCustomerName(name: string | null): { firstName: string; lastName: string } {
+  const [firstName = "", ...rest] = (name ?? "").trim().split(/\s+/);
+  return { firstName, lastName: rest.join(" ") };
+}
+
+/**
+ * Elegir un cliente sin app abre «Nuevo jugador» con su nombre: el jugador nace unido a su ficha. El teléfono y el
+ * email no se piden: el back usa los de la ficha (que se vacían al unirla), para que no se pierdan
+ */
+function startFromCustomer(customer: ClubCustomer, setSlot: (fn: (s: PlayerSlot) => PlayerSlot) => void) {
+  setSlot((s) => ({
+    ...s,
+    creating: true, query: "", results: [], customers: [], customersFailed: false,
+    fromCustomer: customer,
+    createForm: { ...emptyCreateForm(), ...splitCustomerName(customer.name) },
+    createErrors: {},
+  }));
 }
 
 function validateCreateForm(form: Partial<CreatePlayerPayload>): Record<string, string> {
@@ -81,6 +114,13 @@ function validateCreateForm(form: Partial<CreatePlayerPayload>): Record<string, 
 
 // ── PlayerSlotSection (module-level component) ────────────────────────────────
 
+/** El título de un grupo del desplegable (jugadores / clientes del club sin app). */
+function GroupTitle({ children }: { children: ReactNode }) {
+  return (
+    <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>
+  );
+}
+
 interface PlayerSlotSectionProps {
   label: string;
   slot: PlayerSlot;
@@ -88,9 +128,17 @@ interface PlayerSlotSectionProps {
   otherPlayer?: Player | null;
   /** El género de la categoría elegida: solo se buscan los que pueden jugarla. */
   categoryGender?: string;
+  /** Club cuyos clientes sin app se ofrecen; sin él (torneo sin club o sin acceso a clientes) no se buscan. */
+  customersClubId?: string;
+  /** Quien ya tiene inscripción viva en la categoría elegida; vacío mientras no hay categoría. */
+  enrolledIds: ReadonlySet<string>;
+  /** Lo que se dice de ellos («Ya inscrito en esta categoría», o en esta rueda). */
+  enrolledText: string;
 }
 
-function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }: PlayerSlotSectionProps) {
+function PlayerSlotSection({
+  label, slot, setSlot, otherPlayer, categoryGender, customersClubId, enrolledIds, enrolledText,
+}: PlayerSlotSectionProps) {
   const qc = useQueryClient();
   const { role } = useRole();
   const canEditPlayer = !isClub(role);
@@ -109,29 +157,43 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
   // El elegido que ya no encaja (se cambió la categoría, o su pareja): se
   // avisa antes de que lo rechace el back
   const playerNotice = selectedPlayerNotice(slot.player, categoryGender, otherGender);
+  // El elegido que ya está inscrito (se cambió de categoría después): se avisa antes del 409 del back
+  const enrolledNotice = slot.player && enrolledIds.has(slot.player.id) ? enrolledText : null;
+  const visiblePlayers = slot.results.filter((p) => p.id !== otherPlayerId);
+  // Los títulos de grupo solo hacen falta cuando hay de los dos
+  const showGroupTitles = visiblePlayers.length > 0 && slot.customers.length > 0;
 
   // Busca al escribir y otra vez si cambian los géneros que admite (otra
   // categoría, o el otro jugador elegido): fuera los resultados de antes, y
-  // una respuesta que llegue tarde ya no cuenta
+  // una respuesta que llegue tarde ya no cuenta. Con club y acceso a clientes
+  // busca también a los clientes sin app; son dos búsquedas independientes
   const { query, player } = slot;
   useEffect(() => {
     if (player) return;
     if (query.length < 2) {
-      setSlot((s) => ({ ...s, results: [], searching: false }));
+      setSlot((s) => ({ ...s, results: [], customers: [], customersFailed: false, searching: false }));
       return;
     }
     let stale = false;
-    setSlot((s) => ({ ...s, results: [], searching: true }));
+    setSlot((s) => ({ ...s, results: [], customers: [], customersFailed: false, searching: true }));
     const timer = setTimeout(async () => {
-      try {
-        const results = await searchPlayersForCategory(query, genders);
-        if (!stale) setSlot((s) => ({ ...s, results, searching: false }));
-      } catch {
-        if (!stale) setSlot((s) => ({ ...s, results: [], searching: false }));
-      }
+      const [players, customers] = await Promise.allSettled([
+        searchPlayersForCategory(query, genders),
+        customersClubId
+          ? clubCustomersService.list(customersClubId, { q: query, hasAccount: "false", pageSize: 5 })
+          : Promise.resolve(null),
+      ]);
+      if (stale) return;
+      setSlot((s) => ({
+        ...s,
+        results: players.status === "fulfilled" ? players.value : [],
+        customers: customers.status === "fulfilled" && customers.value ? customers.value.items : [],
+        customersFailed: customers.status === "rejected",
+        searching: false,
+      }));
     }, 300);
     return () => { stale = true; clearTimeout(timer); };
-  }, [query, player, genders, setSlot]);
+  }, [query, player, genders, customersClubId, setSlot]);
 
   const handleCreatePlayer = async () => {
     const errs = validateCreateForm(slot.createForm);
@@ -141,9 +203,14 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
       firstName:     slot.createForm.firstName!.trim(),
       lastName:      slot.createForm.lastName!.trim(),
       gender:        slot.createForm.gender!,
-      email:         slot.createForm.email?.trim() || undefined,
-      phone:         slot.createForm.phone?.trim() || undefined,
       categoryLevel: slot.createForm.categoryLevel || undefined,
+      // Desde un cliente, el teléfono y el email son los de su ficha (los pone el back)
+      ...(slot.fromCustomer
+        ? { fromCustomerId: slot.fromCustomer.id }
+        : {
+            email: slot.createForm.email?.trim() || undefined,
+            phone: slot.createForm.phone?.trim() || undefined,
+          }),
     };
 
     try {
@@ -157,14 +224,20 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
         played: 0, wins: 0, points: 0, trend: "stable",
         managedByAdmin: true,
       };
-      setSlot((s) => ({ ...s, player: asPlayer, query: asPlayer.name, creating: false, createErrors: {} }));
+      setSlot((s) => ({ ...s, player: asPlayer, query: asPlayer.name, creating: false, createErrors: {}, fromCustomer: null }));
       qc.invalidateQueries({ queryKey: ["admin", "players"] });
+      // El cliente ya no es «sin app»: su ficha ahora cuelga del jugador
+      if (slot.fromCustomer) qc.invalidateQueries({ queryKey: clubCustomersQK.all(slot.fromCustomer.clubId) });
       // Si no le ha llegado la invitación, decirlo: el club no ve el ajuste
       // de AMT que la apaga, ni la ficha del jugador desde la que se reenvía
       const notice = invitationNotice(created.invitation, { fromPlayerPage: !isClub(role) });
       if (notice?.kind === "warning") toast.warning(`${asPlayer.name}: ${notice.text}`);
-    } catch {
-      toast.error("No se pudo crear el jugador");
+    } catch (err) {
+      // Al unir a un cliente el back da motivos pensados para quien lo lee (ya tiene cuenta, menor sin el
+      // consentimiento del tutor, su email ya es de otra cuenta...): se enseñan tal cual en vez del genérico
+      const reason = slot.fromCustomer && err instanceof ApiError
+        && (err.code?.startsWith("CLUB_CUSTOMER_") || err.code === "EMAIL_ALREADY_EXISTS") ? err.message : null;
+      toast.error(reason ?? "No se pudo crear el jugador");
     }
   };
 
@@ -194,20 +267,23 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
           </div>
 
           {/* Search results dropdown */}
-          {!slot.player && (slot.results.length > 0 || slot.searching) && (
+          {!slot.player && (slot.results.length > 0 || slot.customers.length > 0 || slot.customersFailed || slot.searching) && (
             <div className="absolute z-10 mt-1 w-full bg-card border border-border rounded-md shadow-xl overflow-hidden">
               {slot.searching && (
                 <div className="flex items-center gap-2 px-3 py-2 text-muted-foreground text-sm">
                   <Loader2 size={12} className="animate-spin" /> Buscando…
                 </div>
               )}
-              {slot.results
-                .filter((p) => p.id !== otherPlayerId)
-                .map((p) => (
+              {showGroupTitles && <GroupTitle>Jugadores</GroupTitle>}
+              {visiblePlayers.map((p) => {
+                // Ya inscrito donde se inscribe: se ve, pero no se puede elegir
+                const enrolled = enrolledIds.has(p.id);
+                return (
                   <button
                     key={p.id}
                     onClick={() => selectPlayer(p, setSlot)}
-                    className="w-full text-left px-3 py-2 hover:bg-secondary flex items-center gap-3 transition-colors"
+                    disabled={enrolled}
+                    className={`w-full text-left px-3 py-2 flex items-center gap-3 transition-colors ${enrolled ? "opacity-60 cursor-not-allowed" : "hover:bg-secondary"}`}
                   >
                     <div className="w-7 h-7 rounded-full bg-[rgba(212,175,55,0.15)] border border-[rgba(212,175,55,0.3)] flex items-center justify-center text-xs font-bold text-[#D4AF37] shrink-0">
                       {p.name[0]?.toUpperCase()}
@@ -218,10 +294,38 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
                         {playerGenderLabel(p)} · {levelLabel(p.level, LEVEL_LABEL)}
                         {p.email ? ` · ${p.email}` : ""}
                       </p>
+                      {enrolled && <p className="text-xs text-yellow-400">{enrolledText}</p>}
                     </div>
                   </button>
-                ))}
-              {!slot.searching && slot.results.filter((p) => p.id !== otherPlayerId).length === 0 && slot.query.length >= 2 && (
+                );
+              })}
+              {showGroupTitles && <GroupTitle>Clientes del club sin app</GroupTitle>}
+              {slot.customers.map((c) => {
+                // Un menor de 14 sin el consentimiento del tutor apuntado no se puede dar de alta como jugador
+                const blocked = !!c.guardianConsentMissing;
+                return (
+                  <button
+                    key={c.id}
+                    onClick={() => startFromCustomer(c, setSlot)}
+                    disabled={blocked}
+                    className={`w-full text-left px-3 py-2 flex items-center gap-3 transition-colors ${blocked ? "opacity-60 cursor-not-allowed" : "hover:bg-secondary"}`}
+                  >
+                    <div className="w-7 h-7 rounded-full bg-secondary border border-border flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">
+                      {c.name?.[0]?.toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm text-foreground font-medium truncate">{c.name}</p>
+                      <p className={`text-xs truncate ${blocked ? "text-yellow-400" : "text-muted-foreground"}`}>
+                        {blocked ? "Menor: apunta el consentimiento del tutor en su ficha" : c.phone ?? "Sin teléfono"}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+              {slot.customersFailed && (
+                <div className="px-3 py-2 text-yellow-400 text-xs">No se pudieron buscar los clientes del club</div>
+              )}
+              {!slot.searching && visiblePlayers.length === 0 && slot.customers.length === 0 && !slot.customersFailed && slot.query.length >= 2 && (
                 <div className="px-3 py-2 text-muted-foreground text-sm">Sin resultados</div>
               )}
             </div>
@@ -242,12 +346,12 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
             </div>
           )}
 
-          {playerNotice && (
-            <div className="mt-2 flex items-start gap-2 bg-yellow-400/10 border border-yellow-400/30 rounded-md px-3 py-2.5">
+          {[playerNotice, enrolledNotice].map((notice) => notice && (
+            <div key={notice} className="mt-2 flex items-start gap-2 bg-yellow-400/10 border border-yellow-400/30 rounded-md px-3 py-2.5">
               <AlertTriangle size={14} className="text-yellow-400 mt-0.5 shrink-0" />
-              <p className="text-xs text-yellow-400">{playerNotice}</p>
+              <p className="text-xs text-yellow-400">{notice}</p>
             </div>
-          )}
+          ))}
           {playerNotice && slot.player && playerGender(slot.player) === null && (
             <MissingGenderPicker
               playerId={slot.player.id}
@@ -263,7 +367,7 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
           {/* Create new player link */}
           {!slot.player && (
             <button
-              onClick={() => setSlot((s) => ({ ...s, creating: true, query: "", results: [], createForm: emptyCreateForm(), createErrors: {} }))}
+              onClick={() => setSlot((s) => ({ ...s, creating: true, query: "", results: [], customers: [], customersFailed: false, createForm: emptyCreateForm(), createErrors: {}, fromCustomer: null }))}
               className="mt-2 flex items-center gap-1.5 text-xs text-[#D4AF37] hover:underline"
             >
               <Plus size={12} /> Crear nuevo jugador
@@ -275,12 +379,23 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
         <div className="bg-secondary/60 border border-border rounded-md p-4 space-y-3">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-[#D4AF37] flex items-center gap-1.5 uppercase tracking-wide">
-              <UserPlus size={12} /> Nuevo jugador
+              <UserPlus size={12} className="shrink-0" />
+              {slot.fromCustomer ? `Nuevo jugador · desde el cliente «${slot.fromCustomer.name}»` : "Nuevo jugador"}
             </p>
-            <button onClick={() => setSlot((s) => ({ ...s, creating: false, createErrors: {} }))} className="text-muted-foreground hover:text-foreground">
+            {/* Cerrar el formulario olvida al cliente */}
+            <button onClick={() => setSlot((s) => ({ ...s, creating: false, createErrors: {}, fromCustomer: null }))} className="text-muted-foreground hover:text-foreground">
               <X size={14} />
             </button>
           </div>
+          {slot.fromCustomer && (
+            <p className="text-xs text-muted-foreground">
+              Quedará unido a su ficha de cliente del club, con su teléfono y su email:{" "}
+              <span className="text-foreground">
+                {[slot.fromCustomer.phone, slot.fromCustomer.email].filter(Boolean).join(" · ") || "no tiene ninguno"}
+              </span>
+              {slot.fromCustomer.email ? ". Al email le llega la invitación para activar la cuenta." : "."}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             {(["firstName", "lastName"] as const).map((field) => (
@@ -297,7 +412,7 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
             ))}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className={`grid gap-2 ${slot.fromCustomer ? "grid-cols-2" : "grid-cols-3"}`}>
             <div>
               <select
                 value={slot.createForm.gender ?? ""}
@@ -318,22 +433,26 @@ function PlayerSlotSection({ label, slot, setSlot, otherPlayer, categoryGender }
               <option value="">Nivel (opc.)</option>
               {LEVELS.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
             </select>
-            <input
-              type="tel"
-              placeholder="Teléfono"
-              value={slot.createForm.phone ?? ""}
-              onChange={(e) => setSlot((s) => ({ ...s, createForm: { ...s.createForm, phone: e.target.value } }))}
-              className="w-full h-8 px-2 rounded-md bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
-            />
+            {!slot.fromCustomer && (
+              <input
+                type="tel"
+                placeholder="Teléfono"
+                value={slot.createForm.phone ?? ""}
+                onChange={(e) => setSlot((s) => ({ ...s, createForm: { ...s.createForm, phone: e.target.value } }))}
+                className="w-full h-8 px-2 rounded-md bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
+              />
+            )}
           </div>
 
-          <input
-            type="email"
-            placeholder="Email (opcional — se enviará invitación para activar cuenta)"
-            value={slot.createForm.email ?? ""}
-            onChange={(e) => setSlot((s) => ({ ...s, createForm: { ...s.createForm, email: e.target.value } }))}
-            className="w-full h-8 px-3 rounded-md bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
-          />
+          {!slot.fromCustomer && (
+            <input
+              type="email"
+              placeholder="Email (opcional — se enviará invitación para activar cuenta)"
+              value={slot.createForm.email ?? ""}
+              onChange={(e) => setSlot((s) => ({ ...s, createForm: { ...s.createForm, email: e.target.value } }))}
+              className="w-full h-8 px-3 rounded-md bg-card border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
+            />
+          )}
 
           <button
             onClick={handleCreatePlayer}
@@ -372,6 +491,29 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
   // Con una sola categoría no hay nada que elegir: se usa esa
   const singleCategory = (tournament.categories?.length ?? 0) === 1;
   const isNotOpen = !["OPEN", "DRAW", "SCHEDULED"].includes(tournament.status ?? "");
+
+  // Con club, los buscadores ofrecen también a sus clientes sin app. Darle de alta como jugador cambia su ficha
+  // (la une a la cuenta): solo a quien escribe en los clientes, como pide el back
+  const { can } = useClubAccess();
+  const customersClubId = tournament.club?.id && can("customers", "write") ? tournament.club.id : undefined;
+
+  // Quién ya está inscrito en la categoría elegida: la lista de las páginas, con su misma clave. Cuenta lo que
+  // cuenta el back (assertPlayersFree): titular o pareja de una inscripción de esa categoría que no está cancelada
+  const { data: registrations } = useQuery({
+    queryKey: registrationsQK.list(tournament.id),
+    queryFn:  () => adminService.registrations.list(tournament.id),
+  });
+  const enrolledIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!categoryId) return ids;
+    for (const r of registrations ?? []) {
+      if (r.categoryId !== categoryId || r.status === "CANCELLED") continue;
+      ids.add(r.userId);
+      if (r.partnerId) ids.add(r.partnerId);
+    }
+    return ids;
+  }, [registrations, categoryId]);
+  const enrolledText = alreadyEnrolledText(isRueda);
 
   const enrollMut = useMutation({
     mutationFn: async ({ data, collect: collectNow }: { data: AdminEnrollTeamPayload; collect: boolean }) => {
@@ -441,6 +583,11 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
     if (!slot1.player) { toast.error("Selecciona o crea el jugador 1"); return; }
     if (!noPartner && !slot2.player) { toast.error("Selecciona o crea el jugador 2, o marca 'Sin pareja'"); return; }
     if (!categoryId) { toast.error("Elige una categoría"); return; }
+    // Se eligió antes de cambiar de categoría: el aviso ya está bajo su ficha, y el back lo rechazaría igual
+    if (enrolledIds.has(slot1.player.id) || (!noPartner && slot2.player && enrolledIds.has(slot2.player.id))) {
+      toast.error(enrolledText);
+      return;
+    }
 
     enrollMut.mutate({
       collect,
@@ -527,6 +674,9 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
             setSlot={setSlot1}
             otherPlayer={slot2.player}
             categoryGender={selectedCategory?.gender}
+            customersClubId={customersClubId}
+            enrolledIds={enrolledIds}
+            enrolledText={enrolledText}
           />
 
           {/* No partner toggle */}
@@ -548,6 +698,9 @@ export function EnrollTeamModal({ tournament, onClose, onEnrolled }: Props) {
               setSlot={setSlot2}
               otherPlayer={slot1.player}
               categoryGender={selectedCategory?.gender}
+              customersClubId={customersClubId}
+              enrolledIds={enrolledIds}
+              enrolledText={enrolledText}
             />
           )}
 

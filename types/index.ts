@@ -631,6 +631,8 @@ export interface CreatePlayerPayload {
   playsMasc?:    boolean;
   playsFem?:     boolean;
   bio?:          string;
+  /** Cliente del club sin cuenta del que sale el jugador: el back los une en una sola transacción. */
+  fromCustomerId?: string;
 }
 
 export interface UpdatePlayerPayload {

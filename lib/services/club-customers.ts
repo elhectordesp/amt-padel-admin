@@ -75,6 +75,8 @@ export interface ClubCustomerDetail extends ClubCustomer {
 export interface ClubCustomersQuery {
   q?:        string;
   member?:   "true" | "false";
+  /** `false`: solo los clientes sin cuenta de la app. */
+  hasAccount?: "true" | "false";
   tag?:      string;
   archived?: "true" | "false";
   page?:     number;

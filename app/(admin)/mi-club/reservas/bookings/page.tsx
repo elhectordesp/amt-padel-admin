@@ -332,7 +332,7 @@ export default function BookingsListPage() {
             aria-describedby="bookings-search-help"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Buscar por nombre o email del jugador..."
+            placeholder="Buscar por titular, jugador o código..."
             className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           {query.isFetching && <Loader2 size={12} className="shrink-0 animate-spin text-muted-foreground" />}
@@ -340,7 +340,7 @@ export default function BookingsListPage() {
         {/* El back no enseña a un club los emails de los jugadores: por trozos
             podría adivinarlos, así que solo encaja el email entero */}
         <p id="bookings-search-help" className="mt-1.5 text-xs text-muted-foreground">
-          Busca por el nombre o por el email completo de quien juega.
+          Busca por el nombre o el teléfono del titular, por quien juega o por el código (AMT-XXXX). El email, completo.
         </p>
 
         {!query.isError && (
