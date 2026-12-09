@@ -117,8 +117,8 @@ describe("RuedaInscritos", () => {
       renderInscritos({ registrations: [reg("s1", "Carlos Gil", { paid: true })] });
       expect(screen.getByText(/5 de 16 plazas ocupadas \(jugadores\)/)).toBeInTheDocument();
       // 15 € por pareja = 7,50 € por jugador: pagado y total de un jugador
-      expect(screen.getByTitle("Pagado / total del jugador")).toHaveTextContent("7,50 € / 7,50 €");
-      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Pendiente 0,00 €");
+      expect(screen.getByTitle("Cobrado / total del jugador")).toHaveTextContent("7,50 € / 7,50 €");
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Sin cobrar 0,00 €");
     });
   });
 
@@ -154,7 +154,7 @@ describe("RuedaInscritos", () => {
       renderInscritos({ registrations: [...REGS, CANCELLED_PAID] });
       const totals = screen.getByRole("group", { name: "Cobros de la rueda" });
       expect(totals).toHaveTextContent("Cobrado 15,00 € (con 15,00 € de anuladas)");
-      expect(totals).toHaveTextContent("Pendiente 37,50 €");
+      expect(totals).toHaveTextContent("Sin cobrar 37,50 €");
       expect(totals).toHaveTextContent("Total 37,50 €");
     });
 
@@ -373,6 +373,14 @@ describe("RuedaInscritos", () => {
       expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Pareja separada"));
     });
 
+    it("al abrir «Separar la pareja», el foco va a «Cancelar», no a «Separar»", () => {
+      renderInscritos();
+      fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
+      const dialog = within(screen.getByRole("dialog", { name: "Separar la pareja" }));
+      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(dialog.getByRole("button", { name: "Separar" })).not.toHaveFocus();
+    });
+
     it("a una pareja no se le cambia el compañero (borraría el pago del que sale): se separa; a un suelto sí se le pone", () => {
       renderInscritos();
       const pair = section(/^Parejas/).getByText("Ana López").closest("tr")!;
@@ -399,12 +407,12 @@ describe("RuedaInscritos", () => {
   });
 
   describe("cobrar", () => {
-    it("el pago de cada jugador lleva su nombre (también el de un suelto), no solo «Pendiente»", () => {
+    it("el pago de cada jugador lleva su nombre (también el de un suelto), no solo «Sin cobrar»", () => {
       renderInscritos();
       const row = (name: string) => within(screen.getByText(name, { selector: "p" }).closest("tr")!);
-      expect(row("Ana López").getByRole("button", { name: "Pago de Ana López: Pendiente" })).toHaveTextContent("Ana López: Pendiente");
-      expect(row("Ana López").getByRole("button", { name: "Pago de Bea Ruiz: Pendiente" })).toHaveTextContent("Bea Ruiz: Pendiente");
-      expect(row("Carlos Gil").getByRole("button", { name: "Pago de Carlos Gil: Pendiente" })).toHaveTextContent("Carlos Gil: Pendiente");
+      expect(row("Ana López").getByRole("button", { name: "Pago de Ana López: Sin cobrar" })).toHaveTextContent("Ana López: Sin cobrar");
+      expect(row("Ana López").getByRole("button", { name: "Pago de Bea Ruiz: Sin cobrar" })).toHaveTextContent("Bea Ruiz: Sin cobrar");
+      expect(row("Carlos Gil").getByRole("button", { name: "Pago de Carlos Gil: Sin cobrar" })).toHaveTextContent("Carlos Gil: Sin cobrar");
     });
 
     it("«Cobrar pareja» abre el cobro por jugador de esa inscripción", () => {
@@ -461,9 +469,9 @@ describe("RuedaInscritos", () => {
       const row = (name: string) => within(screen.getByText(name, { selector: "p" }).closest("tr")!);
       const highlighted = (el: HTMLElement) => el.className.includes("bg-[#D4AF37]");
 
-      // Nadie ha pagado nada: «Gratis» en vez de «Pendiente», y el botón sigue ahí pero sin el dorado
+      // Nadie ha pagado nada: «Gratis» en vez de «Sin cobrar», y el botón sigue ahí pero sin el dorado
       expect(row("Ana López").getAllByText("Gratis")).toHaveLength(2);
-      expect(row("Ana López").queryByText("Pendiente")).toBeNull();
+      expect(row("Ana López").queryByText("Sin cobrar")).toBeNull();
       const pair = row("Ana López").getByRole("button", { name: /Cobrar pareja/ });
       expect(highlighted(pair)).toBe(false);
       expect(pair).toHaveClass("border");
@@ -472,13 +480,13 @@ describe("RuedaInscritos", () => {
       // Un suelto, igual
       expect(row("Carlos Gil").getAllByText("Gratis")).toHaveLength(1);
       expect(highlighted(row("Carlos Gil").getByRole("button", { name: "Cobrar" }))).toBe(false);
-      // Con un cobro apuntado se ve como hoy: Pagado y Pendiente, y el botón destacado
+      // Con un cobro apuntado se ve como hoy: Cobrado y Sin cobrar, y el botón destacado
       expect(row("Inés Cano").queryByText("Gratis")).toBeNull();
-      expect(row("Inés Cano").getByText("Pagado")).toBeInTheDocument();
-      expect(row("Inés Cano").getByText("Pendiente")).toBeInTheDocument();
+      expect(row("Inés Cano").getByText("Cobrado")).toBeInTheDocument();
+      expect(row("Inés Cano").getByText("Sin cobrar")).toBeInTheDocument();
       expect(highlighted(row("Inés Cano").getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
       // Los totales: a 0 € no se debe nada
-      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Pendiente 0,00 €");
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toHaveTextContent("Sin cobrar 0,00 €");
     });
 
     it("sin permiso de caja no se cobra", () => {

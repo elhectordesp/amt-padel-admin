@@ -342,6 +342,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
         description="Se quitan las partes (con sus nombres y precios) y la reserva se cobra de una vez, como antes."
         confirmLabel="Sí, cobrar entera"
         cancelLabel="No, volver"
+        focusCancel
         loading={partsMut.isPending}
         onClose={() => setConfirmWhole(false)}
         onConfirm={() => {

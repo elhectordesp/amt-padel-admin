@@ -1,5 +1,5 @@
 /**
- * «Pendiente de cobro» de la caja ante un jugador que ya pagó en una inscripción
+ * «Sin cobrar» de la caja ante un jugador que ya pagó en una inscripción
  * anulada del torneo (409 PAYMENT_IN_CANCELLED_REGISTRATION): «Cobrar igualmente»
  * no repite el cobro de un lado que ya se traspasó (reescribiría el cobro
  * traspasado con el método, el importe y la nota de hoy).
@@ -71,7 +71,7 @@ async function chargeAna(...payments: Record<string, unknown>[]) {
   return within(await screen.findByRole("dialog", { name: /Cobros? en (una inscripción|inscripciones) anuladas?/ }));
 }
 
-describe("caja: «Pendiente de cobro» con un cobro en una inscripción anulada", () => {
+describe("caja: «Sin cobrar» con un cobro en una inscripción anulada", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(adminService.registrations.transferPayment).mockResolvedValue({});

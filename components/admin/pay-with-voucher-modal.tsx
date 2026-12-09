@@ -27,7 +27,7 @@ interface Props {
  * «Pagar con bono»: los bonos de su cliente con saldo, sin cancelar y vigentes
  * a la fecha de la reserva; se descuenta una sesión del elegido y la reserva
  * queda pagada (importe 0: el dinero entró al vender el bono). Un bono
- * pendiente de cobro también se puede gastar.
+ * sin cobrar también se puede gastar.
  */
 export function PayWithVoucherModal({ clubId, bookingId, subtitle, timeZone, onDone, onClose }: Props) {
   const usable = useQuery({
@@ -42,7 +42,7 @@ export function PayWithVoucherModal({ clubId, bookingId, subtitle, timeZone, onD
   const pay = useMutation({
     mutationFn: () => clubVouchersService.booking.use(clubId, bookingId, voucherId),
     onSuccess: () => {
-      toast.success("Reserva pagada con bono");
+      toast.success("Reserva cobrada con bono");
       onDone();
       onClose();
     },
@@ -102,7 +102,7 @@ export function PayWithVoucherModal({ clubId, bookingId, subtitle, timeZone, onD
                     <span className="block font-medium">{v.name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {sessionsLabel(v)} · {expiryLabel(v.expiresAt, timeZone)}
-                      {!v.paid && " · pendiente de cobro"}
+                      {!v.paid && " · sin cobrar"}
                     </span>
                   </span>
                 </label>

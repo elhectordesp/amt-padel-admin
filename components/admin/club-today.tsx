@@ -149,7 +149,7 @@ export function ClubToday({ clubId }: { clubId: string }) {
     enabled: !!range,
     refetchInterval: REFRESH_MS,
   });
-  // Lo que se debe, en total: el mismo número que enseña el listado con «Sin pagar»
+  // Lo que se debe, en total: el mismo número que enseña el listado con «Sin cobrar»
   const unpaidFilters = { clubId, unpaid: "true" as const, limit: 1, offset: 0 };
   const unpaidQ = useQuery({
     queryKey: bookingsQK.bookingsList(unpaidFilters),
@@ -220,7 +220,7 @@ export function ClubToday({ clubId }: { clubId: string }) {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Tile label="Reservas de hoy" value={String(view?.count ?? "—")} loading={loading}
               href="/mi-club/reservas/bookings" />
-            <Tile label="Sin pagar" value={String(unpaidQ.data?.total ?? "—")} loading={unpaidQ.isPending}
+            <Tile label="Sin cobrar" value={String(unpaidQ.data?.total ?? "—")} loading={unpaidQ.isPending}
               sub="En total, de cualquier día" href="/mi-club/reservas/bookings?sinpagar=1" />
             <Tile
               label="Ocupación de hoy"

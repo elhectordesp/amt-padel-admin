@@ -197,6 +197,7 @@ export function ProfitShareDialog({ clubId, summary, month, availableCents, onCl
         title="¿Apuntar el reparto?"
         description={`Se apuntan ${formatCents(built.totalCents)} repartidos entre ${built.lines.length === 1 ? "1 socio" : `${built.lines.length} socios`} por ${label}, y salen de ${origin?.label ?? "—"}. Si te equivocas, podrás borrarlo desde la lista de repartos.`}
         confirmLabel="Sí, apuntar"
+        focusCancel
         loading={save.isPending}
         onClose={() => setStep("review")}
         onConfirm={() => save.mutate()}

@@ -122,7 +122,7 @@ describe("Inscripciones según el rol", () => {
     renderPage(<InscripcionesPage />);
     const row = await desktopRow();
 
-    expect(row.getAllByText("Pendiente").length).toBeGreaterThan(0);
+    expect(row.getAllByText("Sin cobrar").length).toBeGreaterThan(0);
     expect(row.queryAllByTitle(/^Pago de /)).toHaveLength(0);
   });
 });

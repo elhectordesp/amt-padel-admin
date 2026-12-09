@@ -1,6 +1,6 @@
 /**
  * Caja con la tienda (M4): los movimientos de ventas enlazados a su reserva y
- * las ventas pendientes de «Pendiente de cobro», que se cobran ahí mismo.
+ * las ventas pendientes de «Sin cobrar», que se cobran ahí mismo.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
@@ -75,7 +75,7 @@ describe("caja del día con la tienda", () => {
   });
 });
 
-describe("Pendiente de cobro con la tienda", () => {
+describe("Sin cobrar con la tienda", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cashMock.debts.mockResolvedValue({

@@ -29,10 +29,10 @@ const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
 // ── Cuotas ──────────────────────────────────────────────────────────────────
 
 export const FEE_STATUS_LABEL: Record<SchoolFeeStatus, string> = {
-  PAID:      "Pagada",
+  PAID:      "Cobrada",
   PARTIAL:   "Parcial",
   OVERDUE:   "Atrasada",
-  PENDING:   "Pendiente",
+  PENDING:   "Sin cobrar",
   CANCELLED: "Anulada",
   ARCHIVED:  "Archivada",
 };
@@ -125,9 +125,9 @@ export function generateFeesText(r: { created: number; existing: number; due: nu
   return r.existing > 0 ? `${created} · ${r.existing} ${r.existing === 1 ? "ya estaba" : "ya estaban"}` : created;
 }
 
-/** «Pagada · Efectivo», «Parcial» o «Atrasada»: el estado de la cuota con el método si está pagada entera. */
+/** «Cobrada · Efectivo», «Parcial» o «Atrasada»: el estado de la cuota con el método si está pagada entera. */
 export function feeStateText(f: Pick<SchoolFee, "status" | "paymentMethod">): string {
-  if (f.status === "PAID" && f.paymentMethod) return `Pagada · ${methodLabel(f.paymentMethod)}`;
+  if (f.status === "PAID" && f.paymentMethod) return `Cobrada · ${methodLabel(f.paymentMethod)}`;
   return FEE_STATUS_LABEL[f.status];
 }
 
@@ -231,10 +231,10 @@ export function classPaymentSummary(c: Pick<SchoolPrivateClass, "students">): st
   return `${paid} de ${c.students.length} ${c.students.length === 1 ? "cobrado" : "cobrados"}`;
 }
 
-/** Lo que dice de un alumno su cobro: «Pendiente», «Cobrado · Efectivo», «Pagado con bono». */
+/** Lo que dice de un alumno su cobro: «Sin cobrar», «Cobrado · Efectivo», «Cobrado con bono». */
 export function studentPaymentText(s: Pick<SchoolPrivateClassStudent, "paid" | "paymentMethod">): string {
-  if (!s.paid) return "Pendiente";
-  return s.paymentMethod === "VOUCHER" ? "Pagado con bono" : `Cobrado · ${methodLabel(s.paymentMethod)}`;
+  if (!s.paid) return "Sin cobrar";
+  return s.paymentMethod === "VOUCHER" ? "Cobrado con bono" : `Cobrado · ${methodLabel(s.paymentMethod)}`;
 }
 
 /** «lun, 23 nov · 18:00–19:00» en la zona del club. */

@@ -461,7 +461,7 @@ function CustomerView({
                   </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
                     {BOOKING_STATUS[b.status] ?? b.status} · {formatCents(b.priceCents)}
-                    {b.paidAt && " · pagada"}
+                    {b.paidAt && " · cobrada"}
                   </div>
                 </Link>
               ))}

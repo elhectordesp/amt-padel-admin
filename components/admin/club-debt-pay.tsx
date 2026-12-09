@@ -2,7 +2,7 @@
 
 /**
  * Cobro de deudas del club (F8, M2) y su píldora del plazo. Los comparten la
- * caja («Pendiente de cobro»), «Cuentas» → «Deudas» y la ficha del cliente: el
+ * caja («Sin cobrar»), «Cuentas» → «Deudas» y la ficha del cliente: el
  * método del mostrador y, con Bizum, a qué móvil llegó (un socio o «Club»). El
  * importe es el de la deuda: para cambiarlo se edita antes, no al cobrar.
  */
@@ -44,7 +44,7 @@ export function DebtPill({ dayNumber, expiryDays, lastDay, longTerm }: {
   );
 }
 
-/** La píldora de una línea de «Pendiente de cobro»; solo las deudas del club la llevan. */
+/** La píldora de una línea de «Sin cobrar»; solo las deudas del club la llevan. */
 export function DebtItemPill({ item }: { item: DebtItem }) {
   if (item.source !== "CLUB_DEBT") return null;
   return (

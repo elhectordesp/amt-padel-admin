@@ -234,7 +234,7 @@ describe("Crear torneo — exigir el pago para confirmar (B4)", () => {
     await waitFor(() => expect(input("registrationDeadline")).toBeTruthy(), WAIT);
     const toggle = screen.getByRole("checkbox", { name: /Exigir el pago para confirmar/ });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByText(/Ninguna pareja pasa a confirmada hasta que se marque pagado/)).toBeInTheDocument();
+    expect(screen.getByText(/Ninguna pareja pasa a confirmada hasta que se cobre/)).toBeInTheDocument();
     fireEvent.click(toggle);
     fireEvent.change(input("registrationDeadline"), { target: { value: "2099-11-10T20:00" } });
     next();

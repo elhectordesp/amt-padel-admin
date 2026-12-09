@@ -42,7 +42,7 @@ function confirmTitle(status: RegistrationStatus): string {
   return "Confirmar";
 }
 
-// UNPAID: «Sin pagar», las no canceladas a las que les falta pagar a alguno de sus jugadores
+// UNPAID: «Sin cobrar», las no canceladas a las que les falta pagar a alguno de sus jugadores
 type StatusFilter = "all" | RegistrationStatus | "UNPAID";
 
 /** La URL de Inscripciones con el torneo elegido (el dashboard enlaza así). */
@@ -413,7 +413,7 @@ function InscripcionesContent({ tournamentId }: { tournamentId: string }) {
                 { key: "CONFIRMED",  label: "Confirmadas", value: counts.confirmed, cls: "text-green-400"   },
                 { key: "PENDING",    label: "Pendientes",  value: counts.pending,   cls: "text-yellow-400"  },
                 { key: "WAITLIST",   label: "En espera",   value: counts.waitlist,  cls: "text-blue-400"    },
-                { key: "UNPAID",     label: "Sin pagar",   value: counts.unpaid,    cls: "text-orange-400"  },
+                { key: "UNPAID",     label: "Sin cobrar",  value: counts.unpaid,    cls: "text-orange-400"  },
               ] as { key: StatusFilter; label: string; value: number; cls: string }[]).map((s) => (
                 <button
                   key={s.key}

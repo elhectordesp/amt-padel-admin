@@ -7,7 +7,7 @@ import { paymentAction, paymentMethodLabel } from "@/lib/utils/booking-payment";
 
 describe("paymentMethodLabel", () => {
   it("cada método, con su nombre", () => {
-    expect(paymentMethodLabel("PENDING")).toBe("Pendiente");
+    expect(paymentMethodLabel("PENDING")).toBe("Sin cobrar");
     expect(paymentMethodLabel("CASH")).toBe("Efectivo");
     expect(paymentMethodLabel("CARD")).toBe("Tarjeta");
     expect(paymentMethodLabel("BIZUM")).toBe("Bizum");
@@ -22,7 +22,7 @@ describe("paymentMethodLabel", () => {
 
   it("los valores antiguos de las reservas conservan su etiqueta", () => {
     expect(paymentMethodLabel("CASH_AT_VENUE")).toBe("En el club");
-    expect(paymentMethodLabel("PAID_MANUAL")).toBe("Pagada");
+    expect(paymentMethodLabel("PAID_MANUAL")).toBe("Cobrada");
   });
 
   it("sin método, que no consta (antes salía «()»)", () => {

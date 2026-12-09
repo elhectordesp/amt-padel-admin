@@ -9,7 +9,7 @@
  *   calendario) y, si no, al listado;
  * - el alta: «Por teléfono» por defecto, precio a la vista, cliente (buscado o
  *   dado de alta) y «Cobrada ahora» en la misma petición;
- * - el listado, en tabla, con «Sin pagar».
+ * - el listado, en tabla, con «Sin cobrar».
  */
 import { Suspense } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -199,7 +199,7 @@ describe("Ficha — volver a donde venías", () => {
   });
 });
 
-describe("Listado — tabla y «Sin pagar»", () => {
+describe("Listado — tabla y «Sin cobrar»", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     adminMock.clubs.findOne.mockResolvedValue({ id: "c1", name: "Club", timezone: "Europe/Madrid" });
@@ -214,15 +214,17 @@ describe("Listado — tabla y «Sin pagar»", () => {
     expect(await screen.findByText("Marta Ruiz")).toBeInTheDocument();
     expect(screen.getAllByText(/Reservada en mostrador/).length).toBeGreaterThan(0);
     expect(screen.queryByText("ADMIN_MANUAL")).not.toBeInTheDocument();
-    expect(screen.getByText("Sin cobrar")).toBeInTheDocument();
-    expect(screen.getByText("Cobrada")).toBeInTheDocument();
+    // En la tabla: la casilla del filtro también se llama «Sin cobrar»
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("Sin cobrar")).toBeInTheDocument();
+    expect(table.getByText("Cobrada")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Titular" })).toBeInTheDocument();
   });
 
-  it("«Sin pagar» pide solo las que se deben, desde la primera página", async () => {
+  it("«Sin cobrar» pide solo las que se deben, desde la primera página", async () => {
     renderWith(<BookingsListPage />);
     await screen.findByText("Marta Ruiz");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Sin pagar" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sin cobrar" }));
     await waitFor(() =>
       expect(svc.bookings.list).toHaveBeenLastCalledWith(expect.objectContaining({ unpaid: "true", offset: 0 })),
     );

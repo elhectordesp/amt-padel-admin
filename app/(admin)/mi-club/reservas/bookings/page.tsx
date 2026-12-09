@@ -5,7 +5,7 @@
  * Búsqueda por el nombre o el email de quien juega (`q`, en el back) y
  * paginación del servidor (`limit` + `offset`).
  * Tabla compacta: hora, pista, titular, jugadores, importe, pago y estado, con
- * «Sin pagar» para ver quién debe dinero. Cada fila, su casilla (cancelar
+ * «Sin cobrar» para ver quién debe dinero. Cada fila, su casilla (cancelar
  * varias) y «Cancelar».
  */
 
@@ -121,7 +121,7 @@ export default function BookingsListPage() {
     return () => clearTimeout(t);
   }, [searchInput, search, setPage]);
 
-  // El enlace de la portada llega con ?sinpagar=1: el filtro «Sin pagar» ya puesto
+  // El enlace de la portada llega con ?sinpagar=1: el filtro «Sin cobrar» ya puesto
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (new URLSearchParams(window.location.search).get("sinpagar") === "1") setUnpaid(true);
@@ -320,7 +320,7 @@ export default function BookingsListPage() {
               onChange={(e) => changeUnpaid(e.target.checked)}
               className="sr-only"
             />
-            Sin pagar
+            Sin cobrar
           </label>
         </div>
 
@@ -388,7 +388,7 @@ export default function BookingsListPage() {
               {search
                 ? "Ninguna reserva coincide con la búsqueda"
                 : unpaid
-                  ? "Ninguna reserva sin pagar en este filtro"
+                  ? "Ninguna reserva sin cobrar en este filtro"
                   : "Sin reservas en este filtro"}
             </div>
           ) : (

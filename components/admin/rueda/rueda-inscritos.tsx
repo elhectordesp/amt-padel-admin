@@ -365,6 +365,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
           ? `${pending.reg.user.name} y ${pending.reg.partner?.name ?? "su compañero"} pasarán a ser dos sueltos, cada uno con su pago, y podrás juntarlos con otros.`
           : ""}
         confirmLabel="Separar"
+        focusCancel
         loading={splitMut.isPending}
         onClose={() => setPending(null)}
         onConfirm={() => pending?.kind === "split" && splitMut.mutate(pending.reg)}

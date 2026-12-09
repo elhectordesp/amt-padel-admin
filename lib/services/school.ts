@@ -74,7 +74,7 @@ export const schoolService = {
       api
         .patch<SchoolMemberUpdateResult>(`${base(clubId)}/groups/${groupId}/members/${memberId}`, payload)
         .then((r) => r.data),
-    /** Baja del alumno (se queda su historial de asistencia): anula sus cuotas sin pagos de los meses siguientes. */
+    /** Baja del alumno (se queda su historial de asistencia): anula sus cuotas sin cobros de los meses siguientes. */
     leave: (clubId: string, groupId: string, memberId: string) =>
       api.post<SchoolMember & { warnings?: string[] }>(`${base(clubId)}/groups/${groupId}/members/${memberId}/leave`).then((r) => r.data),
   },

@@ -81,7 +81,7 @@ export function collectDebt(
       });
 }
 
-/** «Pendiente de cobro»: quién debe al club, por persona, con el cobro ahí mismo. */
+/** «Sin cobrar»: quién debe al club, por persona, con el cobro ahí mismo. */
 export function CajaDebts({ clubId, timeZone }: Props) {
   const qc = useQueryClient();
   const { can } = useClubAccess();
@@ -109,16 +109,16 @@ export function CajaDebts({ clubId, timeZone }: Props) {
     qc.invalidateQueries({ queryKey: ["registrations"] });
   };
 
-  if (query.isError) return <ErrorState title="No se pudo cargar lo pendiente" onRetry={() => query.refetch()} />;
+  if (query.isError) return <ErrorState title="No se pudo cargar lo que está sin cobrar" onRetry={() => query.refetch()} />;
   if (!query.data) return <Loader2 className="mx-auto my-10 h-6 w-6 animate-spin text-muted-foreground" />;
   const { people, totalCents } = query.data;
 
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Reservas y clases privadas ya empezadas sin pagar, inscripciones de torneo con algún jugador sin pagar,
+        Reservas y clases privadas ya empezadas sin cobrar, inscripciones de torneo con algún jugador sin cobrar,
         bonos vendidos sin cobrar y cuotas de la escuela sin cobrar.{" "}
-        <strong className="text-foreground">Total pendiente: {formatCents(totalCents)}</strong>
+        <strong className="text-foreground">Total sin cobrar: {formatCents(totalCents)}</strong>
       </p>
 
       {people.length === 0 ? (

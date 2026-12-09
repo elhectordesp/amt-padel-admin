@@ -151,7 +151,7 @@ describe("ShopSellDialog", () => {
     await pickProduct("Bolas");
     way("Debe");
     expect(submit(/Dejar a deber/)).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Pendiente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sin cobrar" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Nombre de quien compra"), { target: { value: " Pablo " } });
     fireEvent.click(submit(/Dejar a deber/));
 
@@ -193,14 +193,14 @@ describe("ShopSellDialog", () => {
     expect(submit(/Dejar a deber/)).toBeEnabled();
   });
 
-  it("dentro de una reserva: lleva su id, a deber no pide persona y existe «Pendiente»", async () => {
+  it("dentro de una reserva: lleva su id, a deber no pide persona y existe «Sin cobrar»", async () => {
     renderDialog("b9", true);
     await pickProduct("Bolas");
     way("Debe");
     expect(screen.getByText(/debe quien reservó/)).toBeInTheDocument();
     expect(submit(/Dejar a deber/)).toBeEnabled();
-    way("Pendiente");
-    fireEvent.click(submit(/Dejar pendiente/));
+    way("Sin cobrar");
+    fireEvent.click(submit(/Dejar sin cobrar/));
 
     await waitFor(() => expect(shop.sales.sell).toHaveBeenCalledWith("c1", {
       productId: "p1", quantity: 1, bookingId: "b9", payment: { pending: true },

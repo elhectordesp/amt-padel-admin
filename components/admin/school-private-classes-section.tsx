@@ -5,7 +5,7 @@
  * y sus alumnos, cada uno con su precio y su cobro (en el mostrador o con un
  * bono de clases privadas); crear, mover o cambiar alumnos y precios, y
  * cancelar (libera la pista y devuelve a su bono las sesiones gastadas). Todo
- * lo cobrado sale en la caja y lo pendiente, en «Pendiente de cobro».
+ * lo cobrado sale en la caja y lo pendiente, en «Sin cobrar».
  */
 
 import { useState } from "react";
@@ -80,7 +80,7 @@ function PrivateClassesList({ clubId, timeZone, canWrite }: { clubId: string; ti
       schoolBillingService.privateClasses.unpay(clubId, cls.id, student.id),
     onSuccess: () => {
       refresh();
-      toast.success("Cobro quitado: el alumno vuelve a estar pendiente");
+      toast.success("Cobro quitado: el alumno vuelve a estar sin cobrar");
       setUnpaying(null);
     },
     onError: (err: unknown) => {
@@ -260,10 +260,11 @@ function PrivateClassesList({ clubId, timeZone, canWrite }: { clubId: string; ti
         title="Quitar el cobro"
         description={
           unpaying?.student.paymentMethod === "VOUCHER"
-            ? `${unpaying.student.name ?? "El alumno"} volverá a estar pendiente y la sesión vuelve a su bono.`
-            : `${unpaying?.student.name ?? "El alumno"} volverá a estar pendiente de cobro. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si lo cobraste por error.`
+            ? `${unpaying.student.name ?? "El alumno"} volverá a estar sin cobrar y la sesión vuelve a su bono.`
+            : `${unpaying?.student.name ?? "El alumno"} volverá a estar sin cobrar. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si lo cobraste por error.`
         }
         confirmLabel="Quitar el cobro"
+        focusCancel
         loading={unpay.isPending}
         onClose={() => {
           if (!unpay.isPending) setUnpaying(null);
@@ -275,7 +276,7 @@ function PrivateClassesList({ clubId, timeZone, canWrite }: { clubId: string; ti
         open={!!toCancel}
         danger
         title="Cancelar la clase privada"
-        description="Se libera la pista y las sesiones de bono gastadas vuelven a su bono. Si algún alumno ha pagado en dinero, quítale antes el cobro."
+        description="Se libera la pista y las sesiones de bono gastadas vuelven a su bono. Si a algún alumno se le ha cobrado en dinero, quítale antes el cobro."
         confirmLabel="Cancelar clase"
         cancelLabel="Volver"
         loading={cancel.isPending}

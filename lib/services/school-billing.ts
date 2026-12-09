@@ -18,7 +18,7 @@ import type {
  * Cobro de la escuela del club: las cuotas mensuales de los grupos y las
  * clases privadas con su precio por alumno. Todo se cobra en el mostrador (o,
  * una clase privada, con un bono de clases privadas) y sale en la caja y en
- * «Pendiente de cobro». Los importes van en céntimos.
+ * «Sin cobrar». Los importes van en céntimos.
  */
 
 export const schoolBillingQK = {
@@ -85,7 +85,7 @@ export const schoolBillingService = {
     /** Vuelve a calcular la cuota con los datos de hoy (solo sin pagos): si ya no toca, la anula. */
     recalculate: (clubId: string, feeId: string) =>
       api.post<SchoolFee>(`${base(clubId)}/fees/${feeId}/recalculate`).then((r) => r.data),
-    /** Anula la cuota (solo sin pagos): deja de contar como pendiente y no se vuelve a generar. */
+    /** Anula la cuota (solo sin pagos): deja de contar como sin cobrar y no se vuelve a generar. */
     cancel: (clubId: string, feeId: string, note?: string) =>
       api.post<SchoolFee>(`${base(clubId)}/fees/${feeId}/cancel`, note ? { note } : {}).then((r) => r.data),
   },

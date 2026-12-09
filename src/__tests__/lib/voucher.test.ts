@@ -43,14 +43,14 @@ describe("etiquetas", () => {
   });
 
   it("el cobro: pendiente, o cobrado con su método", () => {
-    expect(voucherPaymentLabel({ paid: false, paymentMethod: null })).toBe("Pendiente de cobro");
+    expect(voucherPaymentLabel({ paid: false, paymentMethod: null })).toBe("Sin cobrar");
     expect(voucherPaymentLabel({ paid: true, paymentMethod: "CARD" })).toBe("Cobrado · Tarjeta");
   });
 
   it("un bono archivado sin cobro apuntado no está «pendiente»: ya no tiene datos de cobro", () => {
     expect(voucherPaymentLabel({ paid: false, paymentMethod: null, archived: true })).toBe("Sin datos de cobro");
     expect(voucherPaymentLabel({ paid: true, paymentMethod: "CARD", archived: true })).toBe("Cobrado · Tarjeta");
-    expect(voucherPaymentLabel({ paid: false, paymentMethod: null, archived: false })).toBe("Pendiente de cobro");
+    expect(voucherPaymentLabel({ paid: false, paymentMethod: null, archived: false })).toBe("Sin cobrar");
   });
 
   it("la caducidad se lee en la zona del club: el último instante del día local es ese día", () => {

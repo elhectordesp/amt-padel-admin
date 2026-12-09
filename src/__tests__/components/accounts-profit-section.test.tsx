@@ -184,6 +184,17 @@ describe("Socios y reparto", () => {
     expect(toast.success).toHaveBeenCalledWith("Reparto apuntado");
   });
 
+  it("al abrir «¿Apuntar el reparto?», el foco va a «Cancelar», no a «Sí, apuntar»", async () => {
+    wrap(<AccountsProfitSection clubId="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Repartir" }));
+    const dialog = await screen.findByRole("dialog", { name: "Repartir octubre de 2026" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revisar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apuntar reparto" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "¿Apuntar el reparto?" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Sí, apuntar" })).not.toHaveFocus();
+  });
+
   it("un importe que pasa de lo pendiente no deja revisar", async () => {
     wrap(<AccountsProfitSection clubId="c1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Repartir" }));

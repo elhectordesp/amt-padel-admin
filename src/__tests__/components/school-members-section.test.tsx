@@ -157,6 +157,14 @@ describe("SchoolMembersSection: pago y baja temporal", () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("La cuota de 2026-12 ya tiene pagos: se queda como está"), WAIT);
   });
 
+  it("al abrir «Dar de baja a Ana», el foco va a «Cancelar», no a «Dar de baja»", async () => {
+    renderSection(group([member("m1", "Ana")]));
+    fireEvent.click(screen.getByRole("button", { name: "Dar de baja a Ana" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Dar de baja a Ana" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Dar de baja" })).not.toHaveFocus();
+  });
+
   it("quien solo lee no cambia el pago ni la baja de nadie", () => {
     renderSection(group([member("m1", "Ana")]), false);
     expect(screen.queryByRole("button", { name: /Pago y baja temporal/ })).not.toBeInTheDocument();

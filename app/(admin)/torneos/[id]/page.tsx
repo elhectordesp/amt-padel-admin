@@ -1501,7 +1501,7 @@ function PistasTab({
 
 // «jornadas», «calendario» y «clasificacion» son de las ligas
 type Tab = "resumen" | "inscripciones" | "cuadro" | "jornadas" | "calendario" | "clasificacion" | "horarios" | "mas";
-// El filtro de Inscripciones: por estado o «Sin pagar» (UNPAID: las no
+// El filtro de Inscripciones: por estado o «Sin cobrar» (UNPAID: las no
 // canceladas a las que les falta pagar a alguno de sus jugadores)
 type RegFilter = "all" | RegistrationStatus | "UNPAID";
 
@@ -2917,14 +2917,14 @@ export default function TorneoDetailPage() {
 
             {/* Filters + search */}
             <div className="flex items-center justify-between gap-4 flex-wrap">
-              {/* flex-wrap: con «Sin pagar» son cinco y en el móvil no caben en una línea */}
+              {/* flex-wrap: con «Sin cobrar» son cinco y en el móvil no caben en una línea */}
               <div className="flex items-center flex-wrap gap-1.5 bg-secondary rounded-lg p-1">
                 {([
                   { key: "all",        label: `Todos (${regCounts.all})`            },
                   { key: "CONFIRMED",  label: `Confirmados (${regCounts.confirmed})` },
                   { key: "PENDING",    label: `Pendientes (${regCounts.pending})`    },
                   { key: "WAITLIST",   label: `En espera (${regCounts.waitlist})`    },
-                  { key: "UNPAID",     label: `Sin pagar (${regCounts.unpaid})`      },
+                  { key: "UNPAID",     label: `Sin cobrar (${regCounts.unpaid})`      },
                 ] as { key: RegFilter; label: string }[]).map((f) => (
                   <button
                     key={f.key}

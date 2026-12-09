@@ -84,7 +84,7 @@ describe("Cobro suelto (PaymentModal) con un cobro en una inscripción anulada",
 
   async function chargeTitular() {
     renderWith(<PaymentModal registration={reg()} player="titular" tournamentId="t1" onClose={onClose} />);
-    fireEvent.click(screen.getByText("Pagado").parentElement!.querySelector("button")!);
+    fireEvent.click(screen.getByText("Cobrado").parentElement!.querySelector("button")!);
     fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
     fireEvent.click(screen.getByRole("button", { name: /Guardar/ }));
     return within(await dialog());
@@ -159,7 +159,7 @@ describe("Un jugador con cobros en DOS inscripciones anuladas (mismo lado)", () 
   async function chargeTitular(...payments: Record<string, unknown>[]) {
     updatePayment().mockRejectedValueOnce(cancelledError(...payments));
     renderWith(<PaymentModal registration={reg()} player="titular" tournamentId="t1" onClose={onClose} />);
-    fireEvent.click(screen.getByText("Pagado").parentElement!.querySelector("button")!);
+    fireEvent.click(screen.getByText("Cobrado").parentElement!.querySelector("button")!);
     fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
     fireEvent.click(screen.getByRole("button", { name: /Guardar/ }));
     return within(await dialog());

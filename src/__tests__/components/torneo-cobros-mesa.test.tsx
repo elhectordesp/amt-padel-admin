@@ -64,7 +64,7 @@ const REGISTRATIONS = [
   row("reg-carla", "Carla Gil", { status: "PENDING", paid: true, ...withPartner("Dora Sanz", false) }),
   // Sin pareja y sin pagar, en otra categoría más barata: 0 de 20
   row("reg-elena", "Elena Pons", { status: "WAITLIST", categoryId: "c-2", category: { gender: "F", level: "3a", price: 20 } }),
-  // Cancelada: ni cuenta en «Sin pagar» ni en los totales
+  // Cancelada: ni cuenta en «Sin cobrar» ni en los totales
   row("reg-fani", "Fani Martín", { status: "CANCELLED", ...withPartner("Gema Vidal", false) }),
   // Sin pareja y con el titular pagado: no le falta nadie por pagar (15 de 30)
   row("reg-ines", "Inés Mora", { paid: true }),
@@ -108,10 +108,10 @@ const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElem
 describe("Inscripciones del torneo — cobros para la mesa (B4)", { timeout: 30_000 }, () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("«Sin pagar (1)»: las que tienen plaza (ni canceladas ni en espera) a las que les falta pagar a alguno de sus jugadores", async () => {
+  it("«Sin cobrar (1)»: las que tienen plaza (ni canceladas ni en espera) a las que les falta pagar a alguno de sus jugadores", async () => {
     await openRegistrations();
 
-    fireEvent.click(screen.getByRole("button", { name: "Sin pagar (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sin cobrar (1)" }));
 
     await waitFor(() => expect(screen.queryByText("Ana López")).not.toBeInTheDocument(), WAIT);
     expect(screen.getByText("Carla Gil")).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("Inscripciones del torneo — cobros para la mesa (B4)", { timeout: 30_
   it("cada pareja lleva lo pagado sobre su total y arriba van los cobros del torneo sin las canceladas ni las de la espera", async () => {
     await openRegistrations();
 
-    const amountOf = (name: string) => within(rowOf(name)).getByTitle("Pagado / total de la pareja");
+    const amountOf = (name: string) => within(rowOf(name)).getByTitle("Cobrado / total de la pareja");
     expect(amountOf("Ana López")).toHaveTextContent("30,00 € / 30,00 €");
     expect(amountOf("Carla Gil")).toHaveTextContent("15,00 € / 30,00 €");
     expect(amountOf("Elena Pons")).toHaveTextContent("0,00 € / 20,00 €");
@@ -131,7 +131,7 @@ describe("Inscripciones del torneo — cobros para la mesa (B4)", { timeout: 30_
 
     const totals = screen.getByRole("group", { name: "Cobros del torneo" });
     expect(totals).toHaveTextContent("Cobrado 60,00 €");
-    expect(totals).toHaveTextContent("Pendiente 30,00 €");
+    expect(totals).toHaveTextContent("Sin cobrar 30,00 €");
     expect(totals).toHaveTextContent("Total 90,00 €");
   });
 

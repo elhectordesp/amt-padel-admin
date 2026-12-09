@@ -117,7 +117,7 @@ describe('PaymentModal (pago por jugador)', () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+    fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
     expect(screen.getByLabelText('Importe cobrado')).toHaveValue('15,00');
     // Hay que elegir el método para guardar
     expect(screen.getByText('Guardar').closest('button')).toBeDisabled();
@@ -186,7 +186,7 @@ describe('PaymentModal (pago por jugador)', () => {
 
   it('sin pagar, la nota se ve; al desmarcar un pago no manda su método ni su fecha', async () => {
     render(<PaymentModal registration={registration} player="partner" tournamentId="t1" onClose={vi.fn()} />);
-    fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+    fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
     expect(screen.getByDisplayValue('nota de Bea')).toBeInTheDocument();
     await mutationOptions.mutationFn();
     expect(adminService.registrations.updatePayment).toHaveBeenCalledWith('reg-1', expect.objectContaining({
@@ -218,7 +218,7 @@ describe('PaymentModal (pago por jugador)', () => {
           onClose={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+      fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
       expect(screen.getByDisplayValue('2026-05-03')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -295,7 +295,7 @@ describe('PaymentModal (pago por jugador)', () => {
           onClose={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+      fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
       fireEvent.click(screen.getByRole('button', { name: 'Bizum' }));
       fireEvent.click(screen.getByRole('button', { name: 'Club' }));
       await mutationOptions.mutationFn();

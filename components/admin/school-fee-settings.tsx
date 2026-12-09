@@ -81,7 +81,7 @@ function SettingsForm({ clubId, config, canWrite }: { clubId: string; config: Sc
           disabled={!canWrite || save.isPending}
           className={`${schoolInputCls} mt-1 block w-24`}
         />
-        <span className="mt-1 block">Pasado ese día del mes, la cuota sin pagar sale «atrasada».</span>
+        <span className="mt-1 block">Pasado ese día del mes, la cuota sin cobrar sale «atrasada».</span>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input

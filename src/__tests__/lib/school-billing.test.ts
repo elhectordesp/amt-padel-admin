@@ -105,11 +105,11 @@ describe("cuotas: totales y textos", () => {
   });
 
   it("el estado de una cuota para leer", () => {
-    expect(feeStateText({ status: "PENDING", paymentMethod: null })).toBe("Pendiente");
+    expect(feeStateText({ status: "PENDING", paymentMethod: null })).toBe("Sin cobrar");
     expect(feeStateText({ status: "PARTIAL", paymentMethod: null })).toBe("Parcial");
     expect(feeStateText({ status: "OVERDUE", paymentMethod: null })).toBe("Atrasada");
-    expect(feeStateText({ status: "PAID", paymentMethod: "CARD" })).toBe("Pagada · Tarjeta");
-    expect(feeStateText({ status: "PAID", paymentMethod: "MIXED" })).toBe("Pagada · Varios");
+    expect(feeStateText({ status: "PAID", paymentMethod: "CARD" })).toBe("Cobrada · Tarjeta");
+    expect(feeStateText({ status: "PAID", paymentMethod: "MIXED" })).toBe("Cobrada · Varios");
     expect(feeStateText({ status: "CANCELLED", paymentMethod: null })).toBe("Anulada");
     expect(feeStateText({ status: "ARCHIVED", paymentMethod: null })).toBe("Archivada");
     expect(Object.keys(FEE_STATUS_LABEL)).toEqual(["PAID", "PARTIAL", "OVERDUE", "PENDING", "CANCELLED", "ARCHIVED"]);
@@ -365,9 +365,9 @@ describe("clases privadas: textos", () => {
   });
 
   it("el cobro de un alumno: pendiente, en dinero o con bono", () => {
-    expect(studentPaymentText({ paid: false, paymentMethod: null })).toBe("Pendiente");
+    expect(studentPaymentText({ paid: false, paymentMethod: null })).toBe("Sin cobrar");
     expect(studentPaymentText({ paid: true, paymentMethod: "BIZUM" })).toBe("Cobrado · Bizum");
-    expect(studentPaymentText({ paid: true, paymentMethod: "VOUCHER" })).toBe("Pagado con bono");
+    expect(studentPaymentText({ paid: true, paymentMethod: "VOUCHER" })).toBe("Cobrado con bono");
   });
 
   it("cuántos alumnos han pagado", () => {

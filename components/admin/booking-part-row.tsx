@@ -317,6 +317,7 @@ export function BookingPartRow({
         title="Invitar esta parte"
         description={`${label} no paga. Cuéntanos por qué: queda apuntado en la reserva.`}
         confirmLabel="Marcar como invitada"
+        focusCancel
         confirmDisabled={!inviteReasonValid}
         onClose={closeDialog}
         onConfirm={() => { closeDialog(); onInvite(part.id, inviteReason.trim()); setInviteReason(""); }}
@@ -337,6 +338,7 @@ export function BookingPartRow({
         title="¿Quién debe esta parte?"
         description={`${label} no tiene a nadie. Elige al cliente o escribe un nombre y confirma para apuntar la deuda.`}
         confirmLabel="Apuntar la deuda"
+        focusCancel
         confirmDisabled={!debtValid}
         onClose={closeDialog}
         onConfirm={() => {
@@ -390,6 +392,7 @@ export function BookingPartRow({
         title="Devolver dinero de esta parte"
         description={`Se cobraron ${formatCents(part.priceCents)}. Puedes devolver hasta ${formatCents(refundable)}.`}
         confirmLabel="Devolver"
+        focusCancel
         confirmDisabled={
           refundCents === null || refundCents <= 0 || refundCents > refundable ||
           refundReason.trim().length < REFUND_REASON_MIN

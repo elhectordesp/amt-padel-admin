@@ -1,6 +1,6 @@
 /**
  * El cobro de un importe (CollectModal) deja que quien lo abre atienda un
- * error suyo (p. ej. «Pendiente de cobro» con un jugador que ya pagó en una
+ * error suyo (p. ej. «Sin cobrar» con un jugador que ya pagó en una
  * inscripción anulada): atendido, el modal no avisa y sigue abierto.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";

@@ -68,7 +68,7 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
     onSuccess: ({ price }) => {
       if (price.kept && price.differenceCents !== 0) {
         toast.success(
-          `Reserva cambiada. Estaba pagada y se queda en ${formatCents(price.previousCents)}; ` +
+          `Reserva cambiada. Estaba cobrada y se queda en ${formatCents(price.previousCents)}; ` +
             `en el hueco nuevo costaría ${formatCents(price.newCents)} (${differenceText(price.differenceCents)}): ` +
             `arréglalo con el cliente.`,
           { duration: 10000 },
@@ -203,7 +203,7 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
             </p>
             {options.data!.priceKept && chosen.differenceCents !== 0 && (
               <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-                Está pagada: se queda en {formatCents(options.data!.currentPriceCents)} y la diferencia la arreglas con
+                Está cobrada: se queda en {formatCents(options.data!.currentPriceCents)} y la diferencia la arreglas con
                 el cliente.
               </p>
             )}

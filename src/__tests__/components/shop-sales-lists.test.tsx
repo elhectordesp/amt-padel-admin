@@ -75,7 +75,7 @@ describe("tienda en la ficha de la reserva", () => {
     expect(await screen.findByText(/2 × Bolas/)).toBeInTheDocument();
     expect(shop.sales.list).toHaveBeenCalledWith("c1", { bookingId: "b1" });
     expect(screen.getByText("Cobrada · Efectivo")).toBeInTheDocument();
-    expect(screen.getByText("Pendiente de cobro")).toBeInTheDocument();
+    expect(screen.getByText("Sin cobrar")).toBeInTheDocument();
     expect(screen.getByText("A deber")).toBeInTheDocument();
     expect(screen.getByText("Anulada")).toBeInTheDocument();
   });

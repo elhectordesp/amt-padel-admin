@@ -240,7 +240,7 @@ describe("InscripcionesPage — invitación a la pareja pendiente", () => {
     const fila = screen.getAllByText("Carla Gil").map((el) => el.closest("tr")).find((tr) => tr !== null) as HTMLElement;
 
     const pagos = within(fila).getAllByTitle(/^Pago de /).map((el) => el.textContent?.replace(/ /g, " "));
-    expect(pagos).toEqual(["Carla Gil: Pendiente", "Dora Sanz: Pendiente"]);
+    expect(pagos).toEqual(["Carla Gil: Sin cobrar", "Dora Sanz: Sin cobrar"]);
   });
 });
 
@@ -362,16 +362,17 @@ describe("InscripcionesPage — cobros para la mesa (B4)", () => {
     row("carla", "Carla Gil", { status: "PENDING", paid: true, ...withPartner("Dora Sanz", false) }),
     // Sin pareja y sin pagar, en otra categoría más barata: 0 de 20
     row("elena", "Elena Pons", { status: "WAITLIST", categoryId: "c-2", category: { gender: "F", level: "3a", price: 20 } }),
-    // Cancelada: ni cuenta en «Sin pagar» ni en los totales
+    // Cancelada: ni cuenta en «Sin cobrar» ni en los totales
     row("fani", "Fani Martín", { status: "CANCELLED", ...withPartner("Gema Vidal", false) }),
     // Sin pareja y con el titular pagado: no le falta nadie por pagar (15 de 30)
     row("ines", "Inés Mora", { paid: true }),
   ];
   const tableRowOf = (name: string) =>
     screen.getAllByText(name).map((el) => el.closest("tr")).find((tr) => tr !== null) as HTMLElement;
-  const unpaidCard = () => screen.getByRole("button", { name: /Sin pagar/ });
+  // La tarjeta es «{n} Sin cobrar»; el pago de cada jugador también dice «Sin cobrar»
+  const unpaidCard = () => screen.getByRole("button", { name: /^\d+\s*Sin cobrar$/ });
 
-  it("«Sin pagar» cuenta y filtra las que tienen plaza (ni canceladas ni en espera) a las que les falta pagar a alguno de sus jugadores", async () => {
+  it("«Sin cobrar» cuenta y filtra las que tienen plaza (ni canceladas ni en espera) a las que les falta pagar a alguno de sus jugadores", async () => {
     listRegistrations.mockResolvedValueOnce(REGISTRATIONS);
     renderPage();
     await screen.findAllByText("Ana López");
@@ -391,7 +392,7 @@ describe("InscripcionesPage — cobros para la mesa (B4)", () => {
     renderPage();
     await screen.findAllByText("Ana López");
 
-    const amountOf = (name: string) => within(tableRowOf(name)).getByTitle("Pagado / total de la pareja");
+    const amountOf = (name: string) => within(tableRowOf(name)).getByTitle("Cobrado / total de la pareja");
     expect(amountOf("Ana López")).toHaveTextContent("30,00 € / 30,00 €");
     expect(amountOf("Carla Gil")).toHaveTextContent("15,00 € / 30,00 €");
     expect(amountOf("Elena Pons")).toHaveTextContent("0,00 € / 20,00 €");
@@ -399,7 +400,7 @@ describe("InscripcionesPage — cobros para la mesa (B4)", () => {
 
     const totals = screen.getByRole("group", { name: "Cobros del torneo" });
     expect(totals).toHaveTextContent("Cobrado 60,00 €");
-    expect(totals).toHaveTextContent("Pendiente 30,00 €");
+    expect(totals).toHaveTextContent("Sin cobrar 30,00 €");
     expect(totals).toHaveTextContent("Total 90,00 €");
   });
 

@@ -586,7 +586,7 @@ export default function EditarTorneoPage() {
                   Exigir el pago para confirmar
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  Ninguna pareja pasa a confirmada hasta que se marque pagado a cada uno de sus jugadores. Activarlo no cambia las ya confirmadas.
+                  Ninguna pareja pasa a confirmada hasta que se cobre a cada uno de sus jugadores. Activarlo no cambia las ya confirmadas.
                 </p>
               </Field>
             </div>

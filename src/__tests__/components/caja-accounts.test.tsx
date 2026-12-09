@@ -1,6 +1,6 @@
 /**
  * Caja con el módulo Cuentas: los movimientos de las partes de una reserva
- * enlazados a su reserva, el Bizum por receptor y, en «Pendiente de cobro»,
+ * enlazados a su reserva, el Bizum por receptor y, en «Sin cobrar»,
  * las partes sin cobrar con enlace a su reserva en vez del cobro suelto.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -74,7 +74,7 @@ describe("caja del día con partes", () => {
   });
 });
 
-describe("pendiente de cobro con partes", () => {
+describe("sin cobrar con partes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     accountsOn.value = true;

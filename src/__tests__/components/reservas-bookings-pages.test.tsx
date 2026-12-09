@@ -446,7 +446,7 @@ describe("Detalle de reserva", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
       await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(toast.success).toHaveBeenCalledWith("Pago actualizado");
+      expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
     });
 
     it("si el back falla, avisa con el motivo del back y el diálogo se cierra (la ficha sigue cobrada, a la vista)", async () => {
@@ -967,7 +967,7 @@ describe("Zona del club (B1): un club en Canarias", () => {
 
     expect(await screen.findByText("Lunes, 2 de noviembre de 2026")).toBeInTheDocument();
     expect(screen.getByText(/17:00 – 18:30 · 90 min/)).toBeInTheDocument();
-    expect(screen.getByText(/pagada 27\/10\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/cobrada 27\/10\/2026/)).toBeInTheDocument();
     // Creada y actualizada
     expect(screen.getAllByText("28/10/2026, 10:00")).toHaveLength(2);
     expect(screen.getByText("Hasta el 1/1/99, 0:30")).toBeInTheDocument();
@@ -1281,7 +1281,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     expect(screen.queryByRole("button", { name: /^Cobrar$/ })).not.toBeInTheDocument();
   });
 
-  it("con algo a deber no pone «pagada»: dice «Cobrada · 5,50 € a deber»; sin deuda, sigue «pagada»", async () => {
+  it("con algo a deber no pone «cobrada»: dice «Cobrada · 5,50 € a deber»; sin deuda, sigue «cobrada»", async () => {
     svc.bookings.detail.mockResolvedValue({
       ...BOOKING, clubCustomerId: "cc1", paymentMethod: "MIXED", paidAt: "2026-11-02T18:00:00.000Z", paidAmountCents: 1500,
       partsSummary: { count: 4, paid: 3, pending: 0, debt: 1, invited: 0, debtCents: 550 },
@@ -1289,7 +1289,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     partsSvc.view.mockResolvedValue({ ...PARTS_VIEW, parts: [] });
     await renderDetail();
     expect(await screen.findByText(/Cobrada · 5,50 € a deber/)).toBeInTheDocument();
-    expect(screen.queryByText(/· pagada/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/· cobrada/)).not.toBeInTheDocument();
   });
 
   it("una reserva cobrada entera por Bizum dice a qué móvil llegó", async () => {

@@ -19,7 +19,7 @@ type Tab = "day" | "debts";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "day",   label: "Caja del día" },
-  { id: "debts", label: "Pendiente de cobro" },
+  { id: "debts", label: "Sin cobrar" },
 ];
 
 export default function CajaPage() {

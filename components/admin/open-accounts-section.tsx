@@ -97,7 +97,7 @@ export function OpenAccountsSection({ clubId }: { clubId: string }) {
                   Debe {formatCents(a.openCents)} en {a.openDebts} {a.openDebts === 1 ? "deuda" : "deudas"} ·{" "}
                   {a.lastPaidAt && timeZone
                     ? `último pago el ${formatInTimeZone(a.lastPaidAt, timeZone, DAY)}`
-                    : "todavía no ha pagado"}
+                    : "todavía no se le ha cobrado"}
                 </p>
               </div>
               <div className="flex gap-1">

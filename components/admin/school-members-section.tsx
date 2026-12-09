@@ -170,8 +170,9 @@ export function SchoolMembersSection({
       <ConfirmModal
         open={!!toLeave}
         title={`Dar de baja a ${toLeave?.name ?? "este alumno"}`}
-        description="Deja de salir en la lista de las clases que le queden y se anulan las cuotas sin pagos de los meses siguientes. Se conserva su historial de asistencia y puede volver a apuntarse."
+        description="Deja de salir en la lista de las clases que le queden y se anulan las cuotas sin cobros de los meses siguientes. Se conserva su historial de asistencia y puede volver a apuntarse."
         confirmLabel="Dar de baja"
+        focusCancel
         loading={leave.isPending}
         onClose={() => {
           if (!leave.isPending) setToLeave(null);

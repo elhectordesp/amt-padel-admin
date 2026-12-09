@@ -107,7 +107,7 @@ describe("PayPairModal", () => {
     vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
     renderModal(reg({ paid: true }));
 
-    expect(screen.getByText("Pagado")).toBeInTheDocument();
+    expect(screen.getByText("Cobrado")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Ana López/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Ana López/ })).not.toBeChecked();
 

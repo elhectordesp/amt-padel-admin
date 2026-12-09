@@ -26,7 +26,7 @@ export function bookingHolder(b: Booking): string | null {
   return b.creator?.name ?? null;
 }
 
-/** Se debe: sin cobrar, con importe y no cancelada (como el filtro «Sin pagar» del back). */
+/** Se debe: sin cobrar, con importe y no cancelada (como el filtro «Sin cobrar» del back). */
 export function isUnpaid(b: Pick<Booking, "paymentMethod" | "priceCents" | "status">): boolean {
   return b.paymentMethod === "PENDING" && b.priceCents > 0 && b.status !== "CANCELLED";
 }

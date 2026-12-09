@@ -96,7 +96,7 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
   const unCollect = useMutation({
     mutationFn: (v: ClubVoucher) => clubVouchersService.setPayment(clubId, v.id, "PENDING"),
     onSuccess: () => {
-      toast.success("Cobro quitado: el bono vuelve a estar pendiente de cobro");
+      toast.success("Cobro quitado: el bono vuelve a estar sin cobrar");
       setUncollecting(null);
       refresh();
     },
@@ -290,8 +290,9 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
       <ConfirmModal
         open={!!uncollecting}
         title="Quitar el cobro del bono"
-        description={`«${uncollecting?.name ?? ""}» volverá a estar pendiente de cobro. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si lo marcaste por error.`}
+        description={`«${uncollecting?.name ?? ""}» volverá a estar sin cobrar. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si lo marcaste por error.`}
         confirmLabel="Quitar el cobro"
+        focusCancel
         loading={unCollect.isPending}
         onClose={() => {
           if (!unCollect.isPending) setUncollecting(null);
@@ -304,9 +305,9 @@ export function CustomerVouchersSection({ clubId, customerId, timeZone }: Props)
 
 /** Qué cuentan las sesiones gastadas de cada tipo de bono. */
 function usesTitle(kind: ClubVoucher["kind"]): string {
-  if (kind === "PRIVATE_CLASS") return "Clases privadas pagadas";
+  if (kind === "PRIVATE_CLASS") return "Clases privadas cobradas";
   if (kind === "SCHOOL_CLASS") return "Clases gastadas";
-  return "Reservas pagadas";
+  return "Reservas cobradas";
 }
 
 /** El último uso apuntado a mano (el más reciente): lo único que «Quitar la última» puede quitar. */
@@ -392,7 +393,7 @@ function SellVoucherDialog({
         ...(askReceiver ? { bizumPartnerId: receiver as string | null } : {}),
       }),
     onSuccess: () => {
-      toast.success(payNow ? "Bono vendido y cobrado" : "Bono vendido, pendiente de cobro");
+      toast.success(payNow ? "Bono vendido y cobrado" : "Bono vendido, sin cobrar");
       onDone();
       onClose();
     },
@@ -445,7 +446,7 @@ function SellVoucherDialog({
           )}
           {!payNow && (
             <p className="text-xs text-muted-foreground">
-              Si no lo cobras ahora, queda pendiente de cobro y ya se puede gastar; lo marcas cobrado cuando
+              Si no lo cobras ahora, queda sin cobrar y ya se puede gastar; lo marcas cobrado cuando
               el cliente pague.
             </p>
           )}
@@ -509,14 +510,14 @@ function cancelDescription(voucher: ClubVoucher, offersRefund: boolean): string 
   const parts: string[] = [];
   if (past > 0)
     parts.push(
-      `Las ${past} ${past === 1 ? "sesión ya gastada se queda" : "sesiones ya gastadas se quedan"} (sus ${what} siguen pagadas).`,
+      `Las ${past} ${past === 1 ? "sesión ya gastada se queda" : "sesiones ya gastadas se quedan"} (sus ${what} siguen cobradas).`,
     );
   if (future === 1)
     parts.push(
-      `${what === "clases" ? "La clase" : "La reserva"} que aún no ha empezado vuelve al bono y queda pendiente de cobro.`,
+      `${what === "clases" ? "La clase" : "La reserva"} que aún no ha empezado vuelve al bono y queda sin cobrar.`,
     );
   else if (future > 1)
-    parts.push(`Las ${future} ${what} que aún no han empezado vuelven al bono y quedan pendientes de cobro.`);
+    parts.push(`Las ${future} ${what} que aún no han empezado vuelven al bono y quedan sin cobrar.`);
   const lost = voucher.remainingSessions + future;
   parts.push(
     lost === 0

@@ -95,6 +95,6 @@ describe("RescheduleBookingDialog", () => {
     renderDialog(true);
     fireEvent.change(await screen.findByLabelText(/Hora de inicio/), { target: { value: NEW_SLOT } });
 
-    expect(await screen.findByText(/Está pagada: se queda en/)).toBeInTheDocument();
+    expect(await screen.findByText(/Está cobrada: se queda en/)).toBeInTheDocument();
   });
 });

@@ -80,7 +80,7 @@ export interface ClubVoucher {
   kind:              VoucherKind;
   sessions:          number;
   priceCents:        number;
-  /** Método con el que se cobró (los del mostrador); null: pendiente de cobro. */
+  /** Método con el que se cobró (los del mostrador); null: sin cobrar. */
   paymentMethod:     string | null;
   paidAt:            string | null;
   /** Último instante de validez (fin del día local del club); null: no caduca. */
@@ -102,7 +102,7 @@ export interface ClubVoucher {
 
 export interface SellVoucherPayload {
   typeId: string;
-  /** Cobrado en el momento con este método; sin él, queda pendiente de cobro. */
+  /** Cobrado en el momento con este método; sin él, queda sin cobrar. */
   method?: CounterPaymentMethod;
   /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó, o null para «Club». */
   bizumPartnerId?: string | null;

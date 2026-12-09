@@ -111,7 +111,7 @@ describe("SchoolPrivateClassesSection", () => {
     expect(screen.getByText(/lun, 23 nov · 18:00–19:00/)).toBeInTheDocument();
     expect(screen.getByText("Pista 1")).toBeInTheDocument();
     expect(screen.getByText(/Entrenador: Luis · 1 de 2 cobrados/)).toBeInTheDocument();
-    expect(screen.getByText(/20,00 € · Pendiente/)).toBeInTheDocument();
+    expect(screen.getByText(/20,00 € · Sin cobrar/)).toBeInTheDocument();
     expect(screen.getByText(/20,00 € · Cobrado · Efectivo/)).toBeInTheDocument();
   });
 
@@ -120,7 +120,7 @@ describe("SchoolPrivateClassesSection", () => {
     renderSection(false);
     expect(await screen.findByText("Marta", {}, WAIT)).toBeInTheDocument();
     expect(screen.queryByText(/20,00 €/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Pendiente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sin cobrar/)).not.toBeInTheDocument();
     expect(screen.queryByText(/cobrados/)).not.toBeInTheDocument();
   });
 
@@ -219,7 +219,7 @@ describe("SchoolPrivateClassesSection", () => {
       () => expect(billing.privateClasses.pay).toHaveBeenCalledWith("c1", "pc1", "st1", { voucherId: "v1" }),
       WAIT,
     );
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Clase pagada con bono"), WAIT);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Clase cobrada con bono"), WAIT);
   });
 
   it("sin bonos de clases privadas que sirvan, lo dice y no deja pagar con bono", async () => {
@@ -251,6 +251,15 @@ describe("SchoolPrivateClassesSection", () => {
     expect(billing.privateClasses.unpay).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
     await waitFor(() => expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2"), WAIT);
+  });
+
+  it("al abrir «Quitar el cobro», el foco va a «Cancelar», no al botón que lo quita", async () => {
+    renderSection();
+    await screen.findByText("Pablo", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Quitar el cobro" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
   });
 
   it("cancelar la clase, con su motivo", async () => {

@@ -3,7 +3,7 @@
 /**
  * El alumno dentro de un grupo (F8-C3): cómo paga (cuota mensual o bono de
  * clases), su descuento fijo con motivo y su baja temporal con su vuelta
- * prevista. Al guardar, el back anula las cuotas sin pagos que ya no tocan y
+ * prevista. Al guardar, el back anula las cuotas sin cobros que ya no tocan y
  * avisa de las que tienen pagos y se quedan como están.
  */
 
@@ -89,7 +89,7 @@ export function SchoolMemberDialog({
         {voucher ? (
           <p className="-mt-2 text-xs text-muted-foreground">
             No se le genera cuota: cada clase a la que viene se descuenta de su bono de clases al pasar lista.
-            Al cambiar, se anulan las cuotas sin pagos de los meses siguientes.
+            Al cambiar, se anulan las cuotas sin cobros de los meses siguientes.
           </p>
         ) : groupFeeCents !== null ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

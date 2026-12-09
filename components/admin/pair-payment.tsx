@@ -11,7 +11,7 @@ import type { AdminRegistration } from "@/types";
  * tarjetas del móvil, sin esa columna al lado). Con `readOnly` (sin permiso
  * de caja, que es quien cobra) el estado se ve pero no se abre el pago. En una
  * rueda (`perPlayer`), un suelto debe solo su mitad. A 0 € y sin ningún cobro,
- * no se debe nada: «Gratis», en tono apagado, en lugar de «Pendiente».
+ * no se debe nada: «Gratis», en tono apagado, en lugar de «Sin cobrar».
  */
 export function PairPayment({
   registration,
@@ -35,7 +35,7 @@ export function PairPayment({
     <div className="flex flex-col items-start gap-0.5 min-w-0">
       {pairPlayers(registration).map(({ player, name, payment }) => {
         const tone = payment.paid ? "text-green-400" : free ? "text-muted-foreground" : "text-yellow-400";
-        const status = payment.paid ? "Pagado" : free ? "Gratis" : "Pendiente";
+        const status = payment.paid ? "Cobrado" : free ? "Gratis" : "Sin cobrar";
         // El nombre entero (dos compañeros pueden llamarse igual), cortado si no cabe
         const label = (
           <>
@@ -57,7 +57,7 @@ export function PairPayment({
           </button>
         );
       })}
-      <span className="text-[10px] text-muted-foreground whitespace-nowrap" title={`Pagado / total ${totalOf}`}>
+      <span className="text-[10px] text-muted-foreground whitespace-nowrap" title={`Cobrado / total ${totalOf}`}>
         {formatEuros(amount.paid)} / {formatEuros(amount.total)}
       </span>
     </div>

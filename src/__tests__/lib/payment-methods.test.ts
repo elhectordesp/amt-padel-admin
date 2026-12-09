@@ -18,7 +18,7 @@ describe("catálogo de métodos de cobro", () => {
     expect(methodLabel("CASH")).toBe("Efectivo");
     expect(methodLabel("ONLINE")).toBe("Online");
     expect(methodLabel("CASH_AT_VENUE")).toBe("En el club");
-    expect(methodLabel("PAID_MANUAL")).toBe("Pagada");
+    expect(methodLabel("PAID_MANUAL")).toBe("Cobrada");
     expect(methodLabel(null)).toBe("Sin método");
   });
 

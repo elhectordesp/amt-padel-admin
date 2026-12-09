@@ -106,7 +106,7 @@ describe("cuentas abiertas (pestaña Deudas)", () => {
     wrap(<OpenAccountsSection clubId="c1" />);
     expect(await screen.findByText("Rodri")).toBeInTheDocument();
     expect(screen.getByText(/Debe 90,00 € en 3 deudas · último pago el 10\/11\/2026/)).toBeInTheDocument();
-    expect(screen.getByText(/todavía no ha pagado/)).toBeInTheDocument();
+    expect(screen.getByText(/todavía no se le ha cobrado/)).toBeInTheDocument();
     // Sin deudas abiertas, no hay nada que cobrar
     const rows = screen.getAllByRole("listitem");
     expect(within(rows[1]).getByRole("button", { name: /Cobrar/ })).toBeDisabled();

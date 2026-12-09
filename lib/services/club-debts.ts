@@ -136,7 +136,7 @@ export const clubDebtsService = {
     api.post<ClubDebt>(`${base(clubId)}/${id}/reopen`).then((r) => r.data),
 };
 
-/** Tras cualquier cambio en una deuda: sus listas y la caja (cobros y «Pendiente de cobro»). */
+/** Tras cualquier cambio en una deuda: sus listas y la caja (cobros y «Sin cobrar»). */
 export function invalidateClubDebts(qc: QueryClient, clubId: string) {
   void qc.invalidateQueries({ queryKey: clubDebtsQK.all(clubId) });
   void qc.invalidateQueries({ queryKey: cashQK.all(clubId) });

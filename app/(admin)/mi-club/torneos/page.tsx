@@ -217,7 +217,7 @@ export default function MiClubTorneosPage() {
           />
           <CheckField
             label="Exigir el pago para confirmar"
-            help="Ninguna pareja pasa a confirmada hasta que se marque pagado a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)"
+            help="Ninguna pareja pasa a confirmada hasta que se cobre a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)"
             checked={form.requirePaymentToConfirm}
             onChange={(requirePaymentToConfirm) => set({ requirePaymentToConfirm })}
           />

@@ -1018,7 +1018,7 @@ export default function NuevoTorneoPage() {
                   />
                   <div>
                     <p className="text-sm font-medium text-foreground">Exigir el pago para confirmar</p>
-                    <p className="text-xs text-muted-foreground">Ninguna pareja pasa a confirmada hasta que se marque pagado a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)</p>
+                    <p className="text-xs text-muted-foreground">Ninguna pareja pasa a confirmada hasta que se cobre a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)</p>
                   </div>
                 </label>
               </div>
