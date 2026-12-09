@@ -7,7 +7,7 @@
  * se mandan en la zona del club, no en la de Madrid ni en la del navegador.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -216,7 +216,8 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     fireEvent.click(await screen.findByRole("button", { name: /Publicar al público/ }));
 
     const dialog = screen.getByRole("dialog", { name: "¿Publicar el club al público?" });
-    expect(dialog).toHaveFocus();
+    // Sin danger ni focusCancel, el foco va a la acción principal (ConfirmModal, spec §4.15)
+    expect(within(dialog).getByRole("button", { name: "Sí, publicar" })).toHaveFocus();
     expect(dialog).toHaveTextContent("Tu club aparecerá a todos los jugadores de la app; para retirarlo tendrás que pedírselo a AMT.");
     expect(svc.activation.publish).not.toHaveBeenCalled();
   });

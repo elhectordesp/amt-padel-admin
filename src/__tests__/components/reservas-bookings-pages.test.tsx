@@ -748,7 +748,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     await renderDetail();
     fireEvent.click(await screen.findByRole("button", { name: /Cancelar reserva/ }));
 
-    expect(dialog()).toHaveFocus();
+    // Con danger, el foco empieza en la opción segura (ConfirmModal, spec §4.15)
+    expect(within(dialog()).getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(within(dialog()).getByText("Se avisará por push y email a 2 jugadores.")).toBeInTheDocument();
     expect(within(dialog()).getByText("Pista 1 · lun, 2 nov · 18:00 - 19:30")).toBeInTheDocument();
     expect(within(dialog()).getByPlaceholderText("Motivo (opcional, visible al jugador)")).toBeInTheDocument();
@@ -765,7 +766,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(svc.bookings.cancel).not.toHaveBeenCalled();
-    expect(trigger).toHaveFocus();
+    // El foco vuelve cuando base-ui desmonta la ventana, en el ciclo siguiente
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("ficha: «No, volver» cierra sin cancelar, y al abrirla otra vez el motivo está vacío", async () => {
@@ -888,7 +890,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-    expect(dialog()).toHaveFocus();
+    // Con danger, el foco empieza en la opción segura (ConfirmModal, spec §4.15)
+    expect(within(dialog()).getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(within(dialog()).getByText("Se avisará por push y email a 2 jugadores.")).toBeInTheDocument();
     const loads = svc.bookings.list.mock.calls.length;
     fireEvent.change(within(dialog()).getByPlaceholderText(/Motivo/), { target: { value: "Torneo" } });

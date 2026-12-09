@@ -327,8 +327,9 @@ describe("RuedaRounds — borrar el resultado", () => {
     ] }));
     fireEvent.click(round(1).getByRole("button", { name: "Borrar resultado" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("se borra y se vuelve a montar");
-    // Y corregirlo lo recuerda bajo el marcador
-    expect(round(1).getByText("Corregirlo vuelve a montar la ronda siguiente.")).toBeInTheDocument();
+    // Y corregirlo lo recuerda bajo el marcador (con la confirmación abierta, la página queda inerte: hidden)
+    const ronda1 = within(screen.getByRole("region", { name: "Ronda 1", hidden: true }));
+    expect(ronda1.getByText("Corregirlo vuelve a montar la ronda siguiente.")).toBeInTheDocument();
   });
 
   it("si el back lo rechaza (RUEDA_NEXT_ROUND_PLAYED) enseña su mensaje", async () => {
@@ -336,6 +337,8 @@ describe("RuedaRounds — borrar el resultado", () => {
     renderRounds(withPlayed());
     fireEvent.click(round(2).getByRole("button", { name: "Borrar resultado" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    // Mientras la confirmación sigue abierta la página está inerte: se espera a que se cierre
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await round(2).findByRole("alert")).toHaveTextContent("La ronda siguiente ya tiene resultados");
   });
 });

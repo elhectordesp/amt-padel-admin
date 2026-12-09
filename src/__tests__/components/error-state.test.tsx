@@ -3,14 +3,15 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { ErrorState } from '../../../components/admin/error-state';
 
 describe('ErrorState', () => {
+  // Cambio (E2, spec §4.16 y §5.5): los textos por defecto dicen qué ha pasado y qué hacer
   it('muestra el título por defecto', () => {
     render(<ErrorState />);
-    expect(screen.getByText('Error al cargar los datos')).toBeInTheDocument();
+    expect(screen.getByText('No se han podido cargar los datos')).toBeInTheDocument();
   });
 
   it('muestra el mensaje por defecto', () => {
     render(<ErrorState />);
-    expect(screen.getByText(/Ha ocurrido un error inesperado/)).toBeInTheDocument();
+    expect(screen.getByText('Comprueba la conexión y vuelve a intentarlo.')).toBeInTheDocument();
   });
 
   it('muestra un título personalizado', () => {
