@@ -11,7 +11,7 @@ import { AVISOS_YA_EN_PORTADA } from "@/components/admin/accounts-attention-line
 import { useAmtPlan } from "@/components/admin/club-amt-plan-card";
 import { useLaunchSteps } from "@/components/admin/club-today";
 import { UNCLOSED_DAYS_WINDOW } from "@/components/admin/unclosed-days-notice";
-import { formatCents } from "@/lib/format";
+import { formatAmountCents } from "@/lib/format";
 import { cashClosureService, closureQK } from "@/lib/services/cash-closure";
 import { clubDebtsQK, clubDebtsService } from "@/lib/services/club-debts";
 import { reportsQK, reportsService } from "@/lib/services/club-reports";
@@ -60,7 +60,7 @@ function UnclosedDaysBanner({ clubId }: { clubId: string }) {
               <span className="font-medium">
                 {capitalizeFirst(formatDayKey(d.date, { weekday: "long", day: "numeric", month: "long" }))}
               </span>
-              <span className="text-muted-foreground">{formatCents(d.totalCents)} cobrados</span>
+              <span className="text-muted-foreground">{formatAmountCents(d.totalCents)} cobrados</span>
               {d.changedSinceClose && <StatusChip tone="warning">Cerrado, pero ha cambiado</StatusChip>}
               <span>{d.changedSinceClose ? "Revisar" : "Cerrar"}</span>
             </Link>
@@ -111,7 +111,7 @@ function DebtWarningsBanner({ clubId }: { clubId: string }) {
                   <span className="text-muted-foreground"> · {w.concept}</span>
                 </span>
                 <StatusChip tone={pill.urgent ? "danger" : "neutral"}>{pill.label}</StatusChip>
-                <span className="font-semibold tabular-nums">{formatCents(w.amountCents)}</span>
+                <span className="font-semibold tabular-nums">{formatAmountCents(w.amountCents)}</span>
                 <span>Cobrar</span>
               </Link>
             </li>

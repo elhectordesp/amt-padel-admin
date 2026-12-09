@@ -5,12 +5,12 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  formatCents,
+  formatAmountCents,
   formatCount,
   formatDateLong,
   formatDateShort,
   formatDateTimeShort,
-  formatEuros,
+  formatAmountEuros,
   formatMinutes,
   formatOrdinal,
   formatPercent,
@@ -74,21 +74,21 @@ describe("fechas y horas", () => {
 
 describe("importes", () => {
   it("dos decimales, espacio antes del € y miles desde 1.000: «1.101,00 €»", () => {
-    expect(formatEuros(20)).toBe("20,00 €");
-    expect(formatEuros(1101)).toBe("1.101,00 €");
-    expect(formatEuros(1234567.5)).toBe("1.234.567,50 €");
-    expect(formatCents(110100)).toBe("1.101,00 €");
-    expect(formatCents(2000)).toBe("20,00 €");
+    expect(formatAmountEuros(20)).toBe("20,00 €");
+    expect(formatAmountEuros(1101)).toBe("1.101,00 €");
+    expect(formatAmountEuros(1234567.5)).toBe("1.234.567,50 €");
+    expect(formatAmountCents(110100)).toBe("1.101,00 €");
+    expect(formatAmountCents(2000)).toBe("20,00 €");
   });
 
   it("negativo con el signo menos U+2212: «−2,50 €»", () => {
-    expect(formatEuros(-2.5)).toBe("−2,50 €");
-    expect(formatCents(-250)).toBe("−2,50 €");
+    expect(formatAmountEuros(-2.5)).toBe("−2,50 €");
+    expect(formatAmountCents(-250)).toBe("−2,50 €");
   });
 
   it("lo que redondea a cero no lleva signo", () => {
-    expect(formatEuros(-0.004)).toBe("0,00 €");
-    expect(formatCents(0)).toBe("0,00 €");
+    expect(formatAmountEuros(-0.004)).toBe("0,00 €");
+    expect(formatAmountCents(0)).toBe("0,00 €");
   });
 });
 

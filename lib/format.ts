@@ -6,7 +6,10 @@
  *
  * Las pantallas antiguas siguen con sus helpers (formatCents de
  * booking-price.ts, formatEuros de registration-amounts.ts…): estos los usa
- * cada pantalla al pasar al diseño nuevo.
+ * cada pantalla al pasar al diseño nuevo. Los importes de aquí se llaman
+ * distinto (formatAmountCents, formatAmountEuros) a propósito: dan otro texto
+ * («1.101,00 €» frente a «1101,00 €») y un autoimport equivocado cambiaría
+ * una pantalla antigua sin que nadie lo notara.
  */
 import { addDaysToKey, capitalizeFirst, zonedDayKey, zonedTime } from "./utils/time-zone";
 
@@ -85,16 +88,16 @@ export function formatRelative(value: DateInput, timeZone: string, now: Date = n
 const EUR = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 
 /** Importe en céntimos: «20,00 €», «1.101,00 €», «−2,50 €». */
-export function formatCents(cents: number): string {
+export function formatAmountCents(cents: number): string {
   const rounded = Math.round(cents);
   const sign = rounded < 0 ? MINUS : "";
   return `${sign}${EUR.format(Math.abs(rounded) / 100)} €`;
 }
 
 /** Importe en euros: «20,00 €», «1.101,00 €», «−2,50 €». */
-export function formatEuros(euros: number): string {
+export function formatAmountEuros(euros: number): string {
   // Por céntimos: así −0,004 € no sale como «−0,00 €»
-  return formatCents(euros * 100);
+  return formatAmountCents(euros * 100);
 }
 
 const PERCENT = new Intl.NumberFormat(LOCALE, { style: "percent", maximumFractionDigits: 0 });
