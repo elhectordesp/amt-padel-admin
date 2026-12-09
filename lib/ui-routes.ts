@@ -1,0 +1,80 @@
+/**
+ * Qué rutas del panel se sirven en el diseño nuevo (tema A). Puro, sin
+ * dependencias de navegador: lo usan el middleware (que corre en el edge),
+ * el armazón y los tests.
+ *
+ * Cada bloque del rediseño tiene una ventana de validación: mientras dura
+ * (`window`), solo ven su versión A las cuentas apuntadas, que llevan la copia
+ * `amt_ui=a` del ajuste de su cuenta (`User.panelDesign`, ver lib/ui-copy.ts).
+ * Al cerrarla (`all`), la ve todo el que tenga el rol. La copia no es un
+ * permiso: los permisos los aplican el back y AccessGate.
+ */
+
+/** Las rutas A viven bajo este prefijo; el middleware reescribe a él. */
+export const UI_A_PREFIX = "/ui-a";
+
+/** La copia del ajuste en el aparato: `amt_ui=a`, o ausente. */
+export const UI_COPY_COOKIE = "amt_ui";
+export const UI_COPY_A = "a";
+
+export type UiBlock = "R1" | "R2" | "R3" | "R4" | "R5";
+export type UiBlockState = "window" | "all";
+
+export interface UiARoute {
+  /** Ruta exacta. */
+  path:  string;
+  block: UiBlock;
+  state: UiBlockState;
+  /** Rol del token: «club» (equipo de un club y AMT en soporte) o «admin» (AMT). */
+  roles: readonly ("admin" | "club")[];
+}
+
+/**
+ * Vacía hasta E3, que abre la ventana de R1 con
+ * `{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }`.
+ */
+export const UI_A_ROUTES: readonly UiARoute[] = [];
+
+function hasRole(route: UiARoute, role: string | null | undefined): boolean {
+  return !!role && (route.roles as readonly string[]).includes(role);
+}
+
+/**
+ * Destino de la reescritura (`/ui-a` + ruta), o null si se sirve la ruta tal
+ * cual: la ruta está en la tabla, el rol del token está en sus roles y, además,
+ * su bloque ya es de todos o la copia dice `a`.
+ */
+export function uiARewrite(
+  pathname: string,
+  role: string | null | undefined,
+  uiCopy: string | null | undefined,
+  routes: readonly UiARoute[] = UI_A_ROUTES,
+): string | null {
+  const route = routes.find((r) => r.path === pathname);
+  if (!route || !hasRole(route, role)) return null;
+  if (route.state === "all" || uiCopy === UI_COPY_A) return `${UI_A_PREFIX}${pathname}`;
+  return null;
+}
+
+/** Los bloques con la ventana abierta. Solo puede haber uno a la vez. */
+export function blocksInWindow(routes: readonly UiARoute[] = UI_A_ROUTES): UiBlock[] {
+  return [...new Set(routes.filter((r) => r.state === "window").map((r) => r.block))];
+}
+
+/**
+ * Si hay una ventana abierta con alguna ruta para ese rol del token: solo
+ * entonces tiene sentido ofrecer «Probar el diseño nuevo». Fuera de ella,
+ * encenderlo no cambiaría nada de lo que ve.
+ */
+export function uiAWindowOpenFor(
+  role: string | null | undefined,
+  routes: readonly UiARoute[] = UI_A_ROUTES,
+): boolean {
+  return routes.some((r) => r.state === "window" && hasRole(r, role));
+}
+
+/** `/ui-a/dashboard` → `/dashboard`. Lo demás, tal cual. */
+export function stripUiAPrefix(pathname: string): string {
+  if (pathname === UI_A_PREFIX) return "/";
+  return pathname.startsWith(`${UI_A_PREFIX}/`) ? pathname.slice(UI_A_PREFIX.length) : pathname;
+}

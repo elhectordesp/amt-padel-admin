@@ -3,6 +3,7 @@ import type { AxiosRequestConfig } from "axios";
 import Cookies from "js-cookie";
 import { CLUB_ROLE_FORBIDDEN_MESSAGE } from "./club-permissions";
 import { LOGIN_REASON_NO_ACCESS, NO_ACCESS_MESSAGE, isPanelRole, isPlayerSessionPath, isPublicPath, tokenRole } from "./session";
+import { clearUiCopy } from "./ui-copy";
 
 const TOKEN_KEY         = "amt_admin_token";
 const REFRESH_TOKEN_KEY = "amt_admin_refresh";
@@ -53,6 +54,8 @@ export function setRefreshToken(token: string) {
 export function removeTokens() {
   Cookies.remove(TOKEN_KEY);
   Cookies.remove(REFRESH_TOKEN_KEY);
+  // La copia del ajuste del diseño nuevo es de esta sesión
+  clearUiCopy();
 }
 
 export function getToken() {

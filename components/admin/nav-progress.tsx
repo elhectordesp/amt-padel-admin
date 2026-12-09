@@ -6,7 +6,7 @@ export function NavProgress() {
   return (
     <AppProgressBar
       height="2px"
-      color="#D4AF37"
+      color="var(--primary)"
       options={{ showSpinner: false }}
       shallowRouting
     />

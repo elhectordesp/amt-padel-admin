@@ -36,6 +36,7 @@ import {
   RESET_LINK_EXPIRED_MESSAGE,
 } from '../../../lib/auth';
 import { api, ApiError, setToken, setRefreshToken, removeTokens, getRefreshToken } from '../../../lib/api';
+import Cookies from 'js-cookie';
 
 describe('auth helpers', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -112,6 +113,33 @@ describe('auth helpers', () => {
       expect(user).toHaveProperty('role', 'admin');
     });
 
+    // R1: la copia del ajuste del diseño nuevo se escribe al entrar, antes de navegar
+    describe('copia del diseño nuevo (amt_ui)', () => {
+      const CLUB_JWT = 'x.' + btoa('{"role":"club"}') + '.x';
+      const loginAs = (panelDesign?: 'CURRENT' | 'NEW' | null) =>
+        (api.post as any).mockResolvedValueOnce({
+          data: { token: CLUB_JWT, refreshToken: 'r', user: { id: '1', name: 'Héctor', email: 'h@x.com', panelDesign } },
+        });
+
+      it('con NEW la escribe (amt_ui=a, con los atributos del token)', async () => {
+        loginAs('NEW');
+        const user = await login('h@x.com', 'pass');
+        expect(Cookies.set).toHaveBeenCalledWith('amt_ui', 'a', { expires: 7, sameSite: 'strict', secure: false });
+        expect(Cookies.remove).not.toHaveBeenCalledWith('amt_ui');
+        expect(user.panelDesign).toBe('NEW');
+      });
+
+      it.each([['CURRENT'], [null], [undefined]] as const)(
+        'con %s la borra: en un aparato compartido no se hereda la del anterior',
+        async (panelDesign) => {
+          loginAs(panelDesign);
+          await login('h@x.com', 'pass');
+          expect(Cookies.remove).toHaveBeenCalledWith('amt_ui');
+          expect(Cookies.set).not.toHaveBeenCalledWith('amt_ui', expect.anything(), expect.anything());
+        },
+      );
+    });
+
     it('al admin de un club desactivado por AMT le dice por qué no entra', async () => {
       (api.post as any).mockRejectedValueOnce({
         response: { status: 403, data: { success: false, code: 'CLUB_DEACTIVATED', error: 'Tu club está desactivado.' } },
@@ -161,6 +189,18 @@ describe('auth helpers', () => {
       (api.post as any).mockRejectedValueOnce(new ApiError('Algo concreto', 400, 'OTRO'));
 
       await expect(acceptClubInvite('tok', 'Nombre', 'Clave123!')).rejects.toThrow('Algo concreto');
+    });
+
+    it('la cuenta nueva no hereda la copia del diseño nuevo de quien estuviera dentro', async () => {
+      const CLUB_JWT = 'x.' + btoa('{"role":"club"}') + '.x';
+      (api.post as any).mockResolvedValueOnce({
+        data: { token: CLUB_JWT, refreshToken: 'r', user: { id: '2', name: 'Nuevo', email: 'n@x.com', panelDesign: null } },
+      });
+
+      await acceptClubInvite('tok', 'Nuevo', 'Clave123!');
+
+      expect(setToken).toHaveBeenCalledWith(CLUB_JWT);
+      expect(Cookies.remove).toHaveBeenCalledWith('amt_ui');
     });
   });
 

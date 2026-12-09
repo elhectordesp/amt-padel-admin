@@ -26,6 +26,21 @@ const eslintConfig = defineConfig([
       "react-hooks/preserve-manual-memoization": "warn",
     },
   },
+  {
+    // Tema A (rediseño): con la reescritura del middleware a /ui-a/…,
+    // usePathname da en el servidor la ruta de destino y en el navegador la
+    // URL visible, y la hidratación falla. Ahí va useAppPathname.
+    files: ["app/(a)/**", "components/shell/**", "components/ui/**"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        paths: [{
+          name: "next/navigation",
+          importNames: ["usePathname"],
+          message: "En el tema A usa useAppPathname (@/lib/use-app-pathname): con la reescritura a /ui-a, usePathname da distinto en el servidor y en el navegador.",
+        }],
+      }],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -8,6 +8,8 @@ import {
   TOO_MANY_REQUESTS_MESSAGE,
 } from "./api";
 import type { ClubMembership } from "./club-permissions";
+import type { PanelDesign } from "./services/admin";
+import { setUiCopy } from "./ui-copy";
 
 /** El admin de un club que AMT desactivó no entra hasta que AMT lo reactive. */
 export const CLUB_DEACTIVATED_MESSAGE = "Tu club está desactivado. Contacta con AMT para reactivarlo.";
@@ -24,6 +26,8 @@ export interface AdminUser {
   supportClubId?: string | null;
   /** Entró como jugador con varios clubes: falta elegir con cuál (/elegir-club). */
   needsClubChoice?: boolean;
+  /** Prueba del diseño nuevo (null o sin el campo: no participa). */
+  panelDesign?: PanelDesign | null;
 }
 
 export const NO_ADMIN_PERMISSIONS_MESSAGE = "No tienes permisos de administrador.";
@@ -69,6 +73,9 @@ export async function login(
 
   setToken(data.token);
   if (data.refreshToken) setRefreshToken(data.refreshToken);
+  // La copia del ajuste del diseño nuevo, con el de quien entra (en un aparato
+  // compartido, cada login la reescribe): así la primera pantalla ya sale bien
+  setUiCopy(data.user.panelDesign);
 
   // El role en el JWT es 'admin' (ADMIN/SUPERADMIN AMT), 'club' (equipo de un
   // club, con ese club activo) o 'user' (jugador). Un jugador entra al panel
@@ -179,6 +186,8 @@ export async function acceptClubInvite(
 
   setToken(data.token);
   if (data.refreshToken) setRefreshToken(data.refreshToken);
+  // Es otra cuenta: no hereda la copia del diseño nuevo de quien estuviera dentro
+  setUiCopy(data.user.panelDesign);
   const payload = decodeJwtPayload(data.token);
   return { ...data.user, role: (payload.role as string) ?? "club" };
 }
