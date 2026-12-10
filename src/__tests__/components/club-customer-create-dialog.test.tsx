@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { players: { search: vi.fn() } } }));
 const svc = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), markGuardianConsent: vi.fn() }));
 vi.mock("@/lib/services/club-customers", async () => {

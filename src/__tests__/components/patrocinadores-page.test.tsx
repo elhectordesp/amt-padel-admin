@@ -27,7 +27,7 @@ vi.mock("@/components/admin/header", () => ({
   ),
 }));
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 vi.mock("@/lib/services/admin", () => ({
   adminService: {
@@ -136,7 +136,7 @@ describe("PatrocinadoresPage — URL destino", () => {
   ])("web %s e imagen «%s»: no lo manda y lo dice", async (websiteUrl, imageUrl, message) => {
     useRoleMock.mockReturnValue({ role: "admin", clubId: null });
     const { adminService } = await import("@/lib/services/admin");
-    const { toast } = await import("sonner");
+    const { toast } = await import("@/lib/toast");
 
     renderWithClient(<PatrocinadoresPage />);
     fireEvent.click(await screen.findByRole("button", { name: /Nuevo patrocinador/ }));

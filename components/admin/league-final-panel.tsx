@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { LeagueStandingsGroup } from "@/components/admin/league-tabs";
 import { categoryLabel } from "@/lib/category-gender";
 import { adminService } from "@/lib/services/admin";

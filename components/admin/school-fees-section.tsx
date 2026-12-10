@@ -25,7 +25,7 @@ import {
   UserRound,
   WandSparkles,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { ErrorState } from "@/components/admin/error-state";
 import { AmountField } from "@/components/admin/payment-fields";

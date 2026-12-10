@@ -17,7 +17,7 @@ vi.mock("@/lib/use-role", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 vi.mock("@/components/admin/tournament-image-uploader", () => ({ TournamentImageUploader: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const getConfig = vi.fn(async (clubId: string) => ({
   id: "cfg-1",
   clubId,

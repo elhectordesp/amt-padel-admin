@@ -22,7 +22,7 @@ vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: null, can: () => access.write }),
 }));
 vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const create = vi.fn<(...args: unknown[]) => Promise<{ id: string }>>(async () => ({ id: "r-new" }));
 const courtsList = vi.fn(async (clubId: string) =>

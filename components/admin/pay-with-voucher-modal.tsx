@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { X, Loader2, Ticket } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import {
   clubVouchersQK,

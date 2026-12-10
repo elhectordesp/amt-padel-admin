@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Bell, Calendar, Search, LogOut, ChevronDown, UserRound, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { adminService } from "@/lib/services/admin";
 import { updatePanelDesign } from "@/lib/account";
 import { setUiCopy } from "@/lib/ui-copy";

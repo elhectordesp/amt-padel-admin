@@ -14,7 +14,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, Download, Loader2, FileArchive } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/admin/error-state";
 import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/button";

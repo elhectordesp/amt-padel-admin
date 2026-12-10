@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
 vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can }) }));
 
@@ -21,7 +21,7 @@ vi.mock("@/lib/services/club-vouchers", async (orig) => ({
 }));
 
 import { VoucherTypesSection } from "@/components/admin/voucher-types-section";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const T1 = { id: "t1", clubId: "c1", name: "Bono 10", kind: "COURT", sessions: 10, priceCents: 12000, validDays: 90, active: true };
 const T2 = { id: "t2", clubId: "c1", name: "Bono 5", kind: "PRIVATE_CLASS", sessions: 5, priceCents: 6500, validDays: null, active: false };

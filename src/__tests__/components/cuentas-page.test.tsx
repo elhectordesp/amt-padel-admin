@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // La pestaña sale de ?tab=; los tests de socios y precios viven en «Ajustes»
 const nav = vi.hoisted(() => ({ tab: "ajustes" as string | null, replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -73,7 +73,7 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 
 import CuentasPage from "../../../app/(admin)/mi-club/cuentas/page";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const PRICES = [
   {

@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { AmountField } from "@/components/admin/payment-fields";
 import { CustomSelect, Field, Input } from "@/components/admin/form";

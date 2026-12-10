@@ -7,7 +7,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 const service = vi.hoisted(() => ({ importCsv: vi.fn() }));
 vi.mock("@/lib/services/club-customers", async () => {
   const actual = await vi.importActual<typeof import("@/lib/services/club-customers")>("@/lib/services/club-customers");

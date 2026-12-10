@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Search } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/admin/error-state";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { SchoolDialog, schoolInputCls } from "@/components/admin/school-dialog";

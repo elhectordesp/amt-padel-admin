@@ -41,7 +41,7 @@ vi.mock("@/lib/services/school-billing", async (orig) => {
     },
   };
 });
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import CajaPage from "../../../app/(admin)/caja/page";
 import { ME_QUERY_KEY } from "@/lib/use-me";

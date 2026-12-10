@@ -7,10 +7,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import CollectModal from "../../../components/admin/collect-modal";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 function renderModal(extra: Record<string, unknown>) {
   const onSubmit = vi.fn().mockRejectedValue(new Error("Ya pagó en una anulada"));

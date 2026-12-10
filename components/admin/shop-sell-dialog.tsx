@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Loader2, Minus, Plus, ShoppingBag, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { accountsQK, accountsService } from "@/lib/services/accounts";

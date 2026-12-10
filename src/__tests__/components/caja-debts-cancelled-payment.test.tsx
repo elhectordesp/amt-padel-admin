@@ -23,12 +23,12 @@ vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markP
 vi.mock("@/lib/services/admin", () => ({
   adminService: { registrations: { updatePayment: vi.fn(), transferPayment: vi.fn() } },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { CajaDebts } from "@/components/admin/caja-debts";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const ANA_OLD = {
   player: "titular", playerId: "u-ana", playerName: "Ana López",

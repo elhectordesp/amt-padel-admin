@@ -13,12 +13,12 @@ vi.mock("@/lib/use-me", async (importOriginal) => ({
   useMe: () => ({ data: { id: "u1", name: "Ana López", role: "CLUB" } }),
 }));
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ChangePasswordForm, ProfileForm } from "../../../components/admin/account-forms";
 import { changePassword, updateMyProfile } from "@/lib/account";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });

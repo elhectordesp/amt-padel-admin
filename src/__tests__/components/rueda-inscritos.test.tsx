@@ -18,7 +18,7 @@ vi.mock("@/lib/services/admin", () => ({
   ruedaViewQK:             (id: string) => ["registrations", id, "rueda"],
   invalidateRegistrations: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Los modales de cobro, alta y compañero son los de torneos y tienen sus propios tests
 vi.mock("@/components/admin/enroll-team-modal", () => ({ EnrollTeamModal: () => <div>modal-alta</div> }));
 vi.mock("@/components/admin/pay-pair-modal", () => ({
@@ -34,7 +34,7 @@ vi.mock("@/components/admin/replace-partner-modal", () => ({
 import { RuedaInscritos } from "../../../components/admin/rueda/rueda-inscritos";
 import { adminService, ruedaViewQK, invalidateRegistrations } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const join = vi.mocked(adminService.rueda.joinPairs);
 const split = vi.mocked(adminService.rueda.splitPair);

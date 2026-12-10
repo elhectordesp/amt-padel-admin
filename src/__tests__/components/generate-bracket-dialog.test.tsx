@@ -24,7 +24,7 @@ vi.mock("@/lib/services/admin", () => ({
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
 
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 

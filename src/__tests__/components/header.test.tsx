@@ -12,7 +12,7 @@ import Cookies from "js-cookie";
 import type { UiARoute } from "@/lib/ui-routes";
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 
 const updatePanelDesign = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/account", () => ({ updatePanelDesign }));

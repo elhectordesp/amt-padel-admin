@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { accountsService } from "@/lib/services/accounts";
 import { accountsErrorText } from "@/lib/utils/booking-parts";
 

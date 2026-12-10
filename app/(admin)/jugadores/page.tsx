@@ -13,7 +13,7 @@ import {
   TrendingUp, TrendingDown, Minus, Download, Loader2,
   UserPlus, X, AlertTriangle, Send,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { downloadCsv } from "@/lib/utils/csv";
 import Link from "next/link";
 import { Header } from "@/components/admin/header";

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronDown, Pencil, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { RuedaMatchRow } from "@/components/admin/rueda/rueda-match-row";
 import { RuedaRoundDialog } from "@/components/admin/rueda/rueda-round-dialog";
 import { RuedaStartBlockers } from "@/components/admin/rueda/rueda-start-blockers";

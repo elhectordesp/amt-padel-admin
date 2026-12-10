@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Shuffle, UserPlus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { EnrollTeamModal } from "@/components/admin/enroll-team-modal";
 import { PaymentTotals } from "@/components/admin/payment-totals";

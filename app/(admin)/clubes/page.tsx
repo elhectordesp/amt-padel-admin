@@ -8,7 +8,7 @@ import {
   MapPin, Phone, Mail, Image as ImageIcon, Loader2, Trophy,
   LayoutGrid, X, Navigation, Search, CalendarCheck, Users,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { Pagination, usePagination } from "@/components/admin/pagination";
 import { paginate } from "@/lib/utils/pagination";

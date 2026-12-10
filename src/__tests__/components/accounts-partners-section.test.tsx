@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const accounts = vi.hoisted(() => ({ partners: { list: vi.fn(), create: vi.fn(), update: vi.fn() } }));
 vi.mock("@/lib/services/accounts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/accounts")>()),
@@ -23,7 +23,7 @@ vi.mock("@/lib/services/treasury", async (orig) => ({
 vi.mock("@/components/admin/accounts-partner-shares", () => ({ AccountsPartnerShares: () => null }));
 
 import { AccountsPartnersSection } from "@/components/admin/accounts-partners-section";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const summary = (partners: { partnerId: string; name: string; active: boolean; heldCents: number; accountCents: number }[]) => ({
   started: true, startDate: "2026-11-01", today: "2026-11-25", places: [], totalCents: 0, partners,

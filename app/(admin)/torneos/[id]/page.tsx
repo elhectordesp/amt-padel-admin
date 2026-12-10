@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { kindWord, tournamentsBase } from "@/lib/league";
 import { ShareViewerModal } from "@/components/admin/share-viewer-modal";
 import { PublicViewerActions } from "@/components/admin/public-viewer-actions";

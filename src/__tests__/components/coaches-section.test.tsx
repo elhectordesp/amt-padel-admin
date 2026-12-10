@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
@@ -33,7 +33,7 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 
 import { CoachesSection } from "@/components/admin/coaches-section";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const coach = (extra: Record<string, unknown> = {}) => ({
   coachStaffId: "c1", userId: "u1", name: "Marta", groupMinutes: 150, privateMinutes: 60, extraMinutes: 0,

@@ -16,7 +16,7 @@ import {
   Image as ImageIcon, ToggleLeft, ToggleRight, GripVertical, Loader2,
   Upload, MousePointerClick,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
 import { useClubAccess } from "@/lib/use-club-access";

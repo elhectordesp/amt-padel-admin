@@ -11,7 +11,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, CalendarClock, ClipboardCheck, Loader2, Pencil, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { SchoolCancelSessionModal } from "@/components/admin/school-cancel-session-modal";

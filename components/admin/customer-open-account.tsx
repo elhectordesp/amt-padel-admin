@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { clubCustomersQK } from "@/lib/services/club-customers";
 import { invalidateClubDebts } from "@/lib/services/club-debts";
 import { ledgerQK, ledgerService } from "@/lib/services/ledger";

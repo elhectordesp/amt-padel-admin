@@ -20,14 +20,14 @@ vi.mock("@/lib/services/admin", () => ({
   },
   registrationsQK: { list: (tournamentId: string) => ["registrations", tournamentId] },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => undefined }));
 
 import PaymentModal from "../../../components/admin/payment-modal";
 import PayPairModal from "../../../components/admin/pay-pair-modal";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const reg = (over: Record<string, unknown> = {}): any => ({
   id:           "reg-1",

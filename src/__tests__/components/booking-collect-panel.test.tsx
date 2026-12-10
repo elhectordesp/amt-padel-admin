@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const access = vi.hoisted(() => ({ accounts: true }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: null, can: (area: string) => (area === "accounts" ? access.accounts : true) }),
@@ -37,7 +37,7 @@ const markPaid = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markPaid } } }));
 
 import { BookingCollectPanel } from "@/components/admin/booking-collect-panel";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Booking } from "@/types/bookings";
 import type { BookingPart, BookingPartsView } from "@/lib/services/booking-parts";
 

@@ -38,7 +38,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { kindWord, tournamentsBase } from "@/lib/league";
 import { z } from "zod";
 import type { TournamentStatus } from "@/types";

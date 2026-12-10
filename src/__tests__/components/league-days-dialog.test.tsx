@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const updateSchedule = vi.fn();
 vi.mock("@/lib/services/admin", () => ({
@@ -12,7 +12,7 @@ vi.mock("@/lib/services/admin", () => ({
     tournaments: { updateSchedule: (...args: unknown[]) => updateSchedule(...args) },
   },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { LeagueDaysDialog } from "../../../components/admin/league-days-dialog";
 

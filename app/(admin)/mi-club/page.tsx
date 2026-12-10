@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, AlertCircle, CheckCircle2, Save, LayoutGrid, ImagePlus, Settings2, Trophy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { CourtsManager } from "@/components/admin/courts-manager";
 import { ClubFiscalCard } from "@/components/admin/club-fiscal-card";

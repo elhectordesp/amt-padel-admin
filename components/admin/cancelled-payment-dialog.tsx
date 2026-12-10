@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRightLeft, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { adminService } from "@/lib/services/admin";
 import type { CancelledPaymentPromptState } from "@/lib/use-cancelled-payment-prompt";
 import { cancelledPaymentText, type CancelledPayment } from "@/lib/utils/cancelled-payment";

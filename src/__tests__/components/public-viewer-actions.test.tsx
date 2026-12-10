@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
-vi.mock('sonner', () => ({
+vi.mock('@/lib/toast', () => ({
   toast: { info: vi.fn() },
 }));
 
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { PublicViewerActions } from '../../../components/admin/public-viewer-actions';
 
 const HINT = 'Publica el torneo para compartirlo';

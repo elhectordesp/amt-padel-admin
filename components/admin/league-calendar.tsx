@@ -12,7 +12,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, CheckCircle, Clock, Pencil } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { LeagueMatchScheduleDialog, type LeagueScheduleChange } from "@/components/admin/league-match-schedule-dialog";
 import { ScheduleGrid, type ScheduleTarget } from "@/components/admin/schedule-grid";
 import { scoreText } from "@/components/admin/league-tabs";

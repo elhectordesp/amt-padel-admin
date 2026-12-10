@@ -52,7 +52,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, Info, Loader2, Lock } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const LABEL = "text-xs font-semibold text-muted-foreground uppercase tracking-wide";
 const OPTION_CARD =

@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CreditCard, Loader2, Ticket } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import CollectModal from "@/components/admin/collect-modal";
 import { AmountField, PaymentMethodPicker } from "@/components/admin/payment-fields";

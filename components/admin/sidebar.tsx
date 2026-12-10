@@ -18,7 +18,7 @@ import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
 import { switchClub } from "@/lib/active-club";
 import type { ClubArea } from "@/lib/club-permissions";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const NAV = [
   { href: "/dashboard",     icon: LayoutDashboard, label: "Dashboard"     },

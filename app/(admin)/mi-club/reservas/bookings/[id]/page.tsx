@@ -16,7 +16,7 @@ import {
   Calendar, CalendarClock, Clock, CreditCard, Crown, FileText, Flame,
   Loader2, MapPin, Ticket, Trophy, Users, X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BookingCollectPanel } from "@/components/admin/booking-collect-panel";
 import { FixedBadge } from "@/components/admin/booking-fixed-badge";
 import { BookingSeriesNotice } from "@/components/admin/booking-series-notice";

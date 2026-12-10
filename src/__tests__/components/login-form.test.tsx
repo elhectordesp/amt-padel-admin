@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
   useQueryClient: () => ({ clear: mockClearCache }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('@/lib/toast', () => ({
   toast: { error: vi.fn() },
 }));
 
@@ -32,7 +32,7 @@ vi.mock('@/lib/account', async (importOriginal) => ({
 import { LoginForm }                  from '../../../app/login/login-form';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { login, ACTIVATE_LINK_EXPIRED_MESSAGE, RESET_LINK_EXPIRED_MESSAGE } from '@/lib/auth';
-import { toast }                      from 'sonner';
+import { toast } from '@/lib/toast';
 import { requestPasswordReset }       from '@/lib/account';
 import { ApiError }                   from '@/lib/api';
 

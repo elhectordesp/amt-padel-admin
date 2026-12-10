@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { acceptStaffInvitation, INVITATION_WRONG_ACCOUNT_MESSAGE } from "@/lib/auth";
 import { getToken, removeTokens } from "@/lib/api";
 

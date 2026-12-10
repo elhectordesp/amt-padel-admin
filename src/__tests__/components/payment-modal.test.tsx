@@ -20,7 +20,7 @@ vi.mock('@/lib/services/admin', () => ({
   registrationsQK: { list: (tournamentId: string) => ['registrations', tournamentId] },
 }));
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // Los socios a cuyo móvil puede llegar un Bizum (undefined: el módulo Cuentas apagado)
 let receivers: { id: string; name: string; active: boolean }[] | undefined;
@@ -29,7 +29,7 @@ vi.mock('@/lib/use-bizum-receivers', () => ({ useBizumReceivers: () => receivers
 import PaymentModal from '../../../components/admin/payment-modal';
 import { adminService } from '@/lib/services/admin';
 import { ApiError } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const registration: any = {
   id:            'reg-1',

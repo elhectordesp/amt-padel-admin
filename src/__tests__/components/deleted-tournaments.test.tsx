@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 const tournamentsMock = vi.hoisted(() => ({ deleted: vi.fn(), restore: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { tournaments: tournamentsMock } }));
 

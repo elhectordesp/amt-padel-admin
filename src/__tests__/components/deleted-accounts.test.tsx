@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 const playersMock = vi.hoisted(() => ({ deleted: vi.fn(), anonymize: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { players: playersMock } }));
 

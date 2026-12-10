@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { leaveSupport } from "@/lib/active-club";
 import { activateClub } from "@/lib/auth";
 import { adminService } from "@/lib/services/admin";

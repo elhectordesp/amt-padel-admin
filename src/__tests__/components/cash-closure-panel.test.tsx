@@ -22,9 +22,9 @@ vi.mock("@/lib/services/cash-closure", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/cash-closure")>()),
   cashClosureService: svc,
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CashClosurePanel } from "@/components/admin/cash-closure-panel";
 import { zonedDayKey } from "@/lib/utils/time-zone";
 

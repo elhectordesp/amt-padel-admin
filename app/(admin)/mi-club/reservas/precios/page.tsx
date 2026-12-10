@@ -18,7 +18,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Copy, Loader2, Plus, Save, Trash2, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { MemberDiscountSection } from "@/components/admin/member-discount-section";
 import { PriceOffersSection } from "@/components/admin/price-offers-section";

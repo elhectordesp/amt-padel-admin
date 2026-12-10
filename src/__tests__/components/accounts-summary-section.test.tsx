@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within, waitFor, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
@@ -30,7 +30,7 @@ vi.mock("@/lib/utils/club-reports", async (orig) => ({
   saveDownload: saved,
 }));
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AccountsSummarySection } from "@/components/admin/accounts-summary-section";
 import { ApiError } from "@/lib/api";
 

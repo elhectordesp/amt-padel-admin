@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Loader2, Save, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { moveCourt } from "@/lib/utils/rueda-form";

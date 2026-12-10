@@ -9,7 +9,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CheckCircle2, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { formatInTimeZone, tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { Club } from "@/types";

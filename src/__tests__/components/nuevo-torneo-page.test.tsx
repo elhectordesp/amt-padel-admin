@@ -17,7 +17,7 @@ vi.mock("@/lib/use-role", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 vi.mock("@/components/admin/tournament-image-uploader", () => ({ TournamentImageUploader: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const create = vi.fn().mockResolvedValue({ id: "t-new" });
 // Las opciones de un club sin guardar: los de siempre (lo que da el back)

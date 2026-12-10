@@ -19,7 +19,7 @@ vi.mock("@/lib/services/admin", () => ({
   },
 }));
 const toastError = vi.fn();
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: (...a: unknown[]) => toastError(...a) },
 }));
 

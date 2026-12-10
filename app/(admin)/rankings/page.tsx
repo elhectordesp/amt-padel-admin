@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { Pagination, usePagination } from "@/components/admin/pagination";
 import { clampPage, paginate } from "@/lib/utils/pagination";

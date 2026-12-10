@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock("@/components/admin/courts-manager", () => ({ CourtsManager: () => null }));
 vi.mock("@/components/admin/club-fiscal-card", () => ({ ClubFiscalCard: () => null }));

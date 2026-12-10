@@ -20,7 +20,7 @@ vi.mock("@/lib/services/admin", () => ({
   invalidateRegistrations: vi.fn(),
   registrationsQK: { list: (id: string) => ["registrations", id] },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Con club y escritura en «customers», los buscadores piden también los clientes sin app (darle de alta une su ficha)
 const access = vi.hoisted(() => ({ customers: ["read", "write"] as string[] }));
 vi.mock("@/lib/use-club-access", () => ({
@@ -49,7 +49,7 @@ vi.mock("@/components/admin/pay-pair-modal", () => ({
 import { EnrollTeamModal } from "../../../components/admin/enroll-team-modal";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const LUIS  = { id: "u-luis",  name: "Luis Mora", gender: "M", level: "3a", points: 40 };
 const CARLA = { id: "u-carla", name: "Carla Gil", gender: "F", level: "3a", points: 30 };
