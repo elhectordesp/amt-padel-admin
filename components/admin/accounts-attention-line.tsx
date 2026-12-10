@@ -1,37 +1,20 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { reportsQK, reportsService, type AttentionKey } from "@/lib/services/club-reports";
-import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { useClubAccess } from "@/lib/use-club-access";
-
-const REFRESH_MS = 5 * 60_000;
-
-/** Los avisos que la portada ya enseña con su propio bloque: aquí no se repiten. */
-export const AVISOS_YA_EN_PORTADA: readonly AttentionKey[] = ["DEBTS_WARN", "UNCLOSED_DAYS", "LOW_STOCK"];
+import { useAccountsAttention } from "@/lib/use-today-notices";
 
 /**
  * «Cuentas: N avisos» de la portada (F8, C4): cuántas cosas piden atención en
  * las cuentas del club, con enlace al «Resumen». No cuenta las que la portada
  * ya enseña (deudas que avisan, días sin cerrar, poco stock). Solo con el
- * módulo «Cuentas» y para propietario y gestor; sin avisos, no sale.
+ * módulo «Cuentas» y para propietario y gestor; sin avisos, no sale
+ * (`useAccountsAttention`).
  */
 export function AccountsAttentionLine({ clubId }: { clubId: string }) {
-  const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeAccounts = useClubAccess().can("accounts", "read");
-  const enabled = accountsEnabled && canSeeAccounts;
-  const query = useQuery({
-    queryKey: reportsQK.attention(clubId),
-    queryFn: () => reportsService.attention(clubId),
-    enabled,
-    refetchInterval: REFRESH_MS,
-  });
+  const { visible, count } = useAccountsAttention(clubId);
 
-  if (!enabled || !query.data) return null;
-  const count = query.data.items.filter((i) => !AVISOS_YA_EN_PORTADA.includes(i.key)).length;
-  if (count === 0) return null;
+  if (!visible) return null;
   return (
     <Link
       href="/mi-club/cuentas?tab=resumen"

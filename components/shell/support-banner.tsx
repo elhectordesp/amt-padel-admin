@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { activateClub } from "@/lib/auth";
+import { leaveSupport } from "@/lib/active-club";
 import { adminService } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
-import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
+import { useMe } from "@/lib/use-me";
 
 /**
  * Modo soporte de AMT en el tema A (spec §3.3): un aviso `warning` a todo el
@@ -33,15 +33,10 @@ export function SupportBanner() {
   const leave = async () => {
     setLeaving(true);
     try {
-      await activateClub(null);
-      // Nada del club en la caché ni en el router: carga entera de la vista de AMT
-      qc.clear();
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/clubes";
+      await leaveSupport(qc);
     } catch (err) {
       setLeaving(false);
       toast.error(err instanceof Error ? err.message : "No se pudo salir del modo soporte");
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     }
   };
 

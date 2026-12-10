@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   role: "club" as "club" | "admin",
   can: (() => true) as (area: string, level?: string) => boolean,
   me: undefined as unknown,
+  meError: false,
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
@@ -31,10 +32,10 @@ vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: state.role, clubId: "c1" }),
   isClub: (role: string | null) => role === "club",
 }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: state.can }) }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: state.can, known: state.me !== undefined }) }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
 vi.mock("@/lib/use-me", () => ({
-  useMe: () => ({ data: state.me, isLoading: false, isError: false }),
+  useMe: () => ({ data: state.me, isLoading: false, isError: state.meError }),
   roleLabel: () => "Super Admin",
   ME_QUERY_KEY: ["admin-me"],
 }));
@@ -55,9 +56,9 @@ function ScopeProbe() {
 
 const reload = vi.fn();
 
-function renderShell(children: React.ReactNode = <p>Contenido de la página</p>) {
+function renderShellWithClient(children: React.ReactNode = <p>Contenido de la página</p>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={qc}>
       <SearchProvider>
         <ScopeProbe />
@@ -65,6 +66,11 @@ function renderShell(children: React.ReactNode = <p>Contenido de la página</p>)
       </SearchProvider>
     </QueryClientProvider>,
   );
+  return { qc, ...view };
+}
+
+function renderShell(children?: React.ReactNode) {
+  return renderShellWithClient(children);
 }
 
 beforeEach(() => {
@@ -72,6 +78,7 @@ beforeEach(() => {
   state.pathname = "/dashboard";
   state.role = "club";
   state.can = () => true;
+  state.meError = false;
   state.me = {
     id: "u1",
     name: "Héctor Durá",
@@ -121,6 +128,26 @@ describe("AppShell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Sin acceso" })).toBeInTheDocument();
     expect(screen.getByText("Tu rol en este club no da acceso a esta sección")).toBeInTheDocument();
     expect(screen.queryByText("Contenido de la página")).not.toBeInTheDocument();
+  });
+
+  it("si /auth/me falla: un solo aviso con «Reintentar» y el menú y la barra solo con «Hoy»", async () => {
+    state.me = undefined;
+    state.meError = true;
+    const { qc } = renderShellWithClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent("No se ha podido cargar tu cuenta");
+    for (const menu of screen.getAllByRole("navigation", { name: "Menú principal" })) {
+      expect(within(menu).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy"]);
+    }
+    await userEvent.click(within(alerts[0]).getByRole("button", { name: "Reintentar" }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin-me"] });
+  });
+
+  it("con la cuenta cargada, sin ese aviso", () => {
+    renderShell();
+    expect(screen.queryByText(/No se ha podido cargar tu cuenta/)).not.toBeInTheDocument();
   });
 
   it("Ctrl K abre su ventana de búsqueda, dentro del tema A", async () => {

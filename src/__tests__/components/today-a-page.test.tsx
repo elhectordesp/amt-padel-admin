@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   role: "club" as "club" | "admin",
   roles: ["OWNER"] as string[],
   accounts: false,
+  known: true,
 }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ usePathname: () => "/ui-a/dashboard", useRouter: () => ({ replace }) }));
@@ -34,6 +35,7 @@ vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({
     roles: state.roles,
     can: (area: ClubArea, level: "read" | "write" = "read") => canAccess(state.roles as ClubStaffRole[], area, level),
+    known: state.known,
   }),
 }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => state.accounts }));
@@ -78,6 +80,12 @@ vi.mock("@/lib/services/club-reports", async (importOriginal) => ({
 }));
 
 import TodayPage from "../../../app/(a)/ui-a/dashboard/page";
+import { buttonVariants } from "@/components/ui/button";
+import { shopService } from "@/lib/services/shop";
+import { reportsService } from "@/lib/services/club-reports";
+
+/** Lo que pinta un botón `sm` `secondary`: 44 px de alto con el dedo en A (--control-h-sm). */
+const BUTTON_SM = buttonVariants({ variant: "secondary", size: "sm" });
 
 const BOOKING = {
   id: "b1", courtId: "p1", status: "CONFIRMED", matchMode: "ADMIN_MANUAL",
@@ -109,6 +117,7 @@ beforeEach(() => {
   state.role = "club";
   state.roles = ["OWNER"];
   state.accounts = false;
+  state.known = true;
   document.title = "AMT Admin";
   admin.clubs.findOne.mockResolvedValue({ id: "c1", name: "Helike Padel Club", timezone: "Europe/Madrid", pendingSetup: false });
   admin.clubs.amtPlan.mockResolvedValue({ overdue: false });
@@ -211,12 +220,62 @@ describe("Hoy en A", () => {
     expect(banner).toHaveTextContent("45,00 € cobrados");
   });
 
+  it("las acciones de los avisos son botones `sm` (44 px con el dedo), no enlaces de texto", async () => {
+    state.accounts = true;
+    vi.mocked(shopService.products.list).mockResolvedValueOnce([
+      {
+        id: "s1", name: "Bolas", priceCents: 500, costCents: null, unitsPerBox: null, minStock: 2,
+        active: true, displayOrder: 0, stockTracked: true, stock: 1, lowStock: true,
+      },
+    ]);
+    vi.mocked(reportsService.attention).mockResolvedValueOnce({
+      items: [{ key: "MISSING_RECEIPTS", severity: "normal", title: "Sin justificante", count: 2 } as never],
+    });
+    renderPage();
+    const buy = await screen.findByRole("link", { name: "Apuntar una compra en Cuentas" });
+    expect(buy).toHaveAttribute("data-slot", "button");
+    expect(buy.className).toBe(BUTTON_SM);
+    const summary = await screen.findByRole("link", { name: "Ver el resumen" });
+    expect(summary).toHaveAttribute("href", "/mi-club/cuentas?tab=resumen");
+    expect(summary).toHaveAttribute("data-slot", "button");
+    expect(summary.className).toBe(BUTTON_SM);
+  });
+
+  it("torneos: «Ver todos» es un botón `sm` y las filas de alertas y actividad miden 44 px", async () => {
+    admin.tournaments.list.mockResolvedValue([
+      { id: "t1", name: "Open de otoño", status: "ONGOING", startDate: "2026-10-27", endDate: "2026-10-29", categories: [] },
+    ]);
+    admin.alerts.mockResolvedValue([{ id: "a1", type: "match", message: "Partido sin resultado", href: "/torneos/t1" }]);
+    admin.activity.mockResolvedValue([
+      { id: "x1", type: "registration", message: "Nueva pareja inscrita", href: "/torneos/t1", time: "hace 5 min" },
+    ]);
+    renderPage();
+    const all = await screen.findByRole("link", { name: "Ver todos" });
+    expect(all).toHaveAttribute("data-slot", "button");
+    expect(all.className).toBe(BUTTON_SM);
+    expect(await screen.findByRole("link", { name: "Partido sin resultado" })).toHaveClass("min-h-11", "justify-center");
+    expect(await screen.findByRole("link", { name: /Nueva pareja inscrita/ })).toHaveClass("min-h-11", "justify-center");
+  });
+
   it("si falla el día del club, lo dice con «Reintentar» en lugar de las cifras", async () => {
     admin.courts.list.mockRejectedValue(new Error("caída"));
     renderPage();
     expect(await screen.findByText("No se pudo cargar el día del club")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Cifras de hoy" })).not.toBeInTheDocument();
+  });
+
+  it("sin saber aún qué puede (o si /auth/me falla), Hoy no pide nada: solo la cabecera, sin un error por consulta", async () => {
+    state.known = false;
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: "Hoy" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(bookings.bookings.list).not.toHaveBeenCalled();
+    expect(bookings.bookings.listAll).not.toHaveBeenCalled();
+    expect(admin.stats).not.toHaveBeenCalled();
+    expect(bookings.activation.state).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Cifras de hoy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Nueva reserva" })).not.toBeInTheDocument();
   });
 
   it("AMT no tiene versión A de Hoy: vuelve a su portada", async () => {

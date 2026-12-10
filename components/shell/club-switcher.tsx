@@ -2,9 +2,9 @@
 
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { activateClub } from "@/lib/auth";
+import { switchClub } from "@/lib/active-club";
 import { toast } from "@/lib/toast";
-import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
+import { useMe } from "@/lib/use-me";
 import { isClub, useRole } from "@/lib/use-role";
 
 /** El club con el que trabaja ahora quien tiene la sesión (null si no se sabe o es AMT). */
@@ -39,15 +39,10 @@ export function ClubSwitcher() {
     if (clubId === me?.activeClubId) return;
     setChanging(true);
     try {
-      await activateClub(clubId);
-      // Nada del club anterior en la caché ni en el router: carga entera de la portada
-      qc.clear();
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = "/";
+      await switchClub(qc, clubId);
     } catch (err) {
       setChanging(false);
       toast.error(err instanceof Error ? err.message : "No se pudo cambiar de club");
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     }
   };
 

@@ -81,10 +81,13 @@ function UserMenu() {
       <Menu
         items={items}
         trigger={
+          // Con el dedo, 44 × 44 (el avatar de 32 más 6 por lado). Sin la cuenta aún
+          // (/auth/me no ha llegado), no hay nombre que leer: lleva uno de reserva
           <button
             type="button"
             data-slot="user-menu"
-            className="flex min-w-0 items-center gap-2 rounded-lg p-1 text-left pointer-fine:hover:bg-muted"
+            aria-label={name ? undefined : "Menú de usuario"}
+            className="flex min-w-0 items-center gap-2 rounded-lg p-1 text-left pointer-coarse:p-1.5 pointer-fine:hover:bg-muted"
           >
             <Avatar name={name} className="bg-primary-soft text-primary-strong" />
             {/* El nombre y el rol se leen siempre; se ven desde 1280 px */}

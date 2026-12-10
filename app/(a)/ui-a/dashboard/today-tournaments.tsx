@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
@@ -16,7 +17,8 @@ import { formatDateRange } from "@/lib/utils/formatDateRange";
 import type { TournamentStatus } from "@/types";
 import { StatGroup, STAT_ROW_ON_MOBILE } from "./stat-group";
 
-const LIST_LINK = "block py-2 underline-offset-2 hover:underline";
+/** Cada fila de una lista es un enlace entero: 44 px de alto como mínimo, con el texto centrado. */
+const LIST_LINK = "flex min-h-11 flex-col justify-center py-2 underline-offset-2 hover:underline";
 
 /**
  * Los torneos del club en Hoy, para quien los lee: las mismas cifras, alertas,
@@ -161,7 +163,11 @@ export function TodayTournaments({ launchPending }: { launchPending: boolean }) 
               label="Mis torneos activos y próximos"
               title="Mis torneos activos y próximos"
               actions={
-                <Link href="/torneos" className="text-sm font-medium underline underline-offset-2">
+                <Link
+                  href="/torneos"
+                  data-slot="button"
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
+                >
                   Ver todos
                 </Link>
               }

@@ -4,11 +4,11 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { Popover } from "@base-ui/react/popover";
 import { Bell, CalendarDays, Trophy } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { uiAContainerOf, type PortalContainer } from "@/components/ui/ui-portal";
-import { clubNoticesQK, clubNoticesService, type ClubNotice } from "@/lib/services/club-notices";
+import type { ClubNotice } from "@/lib/services/club-notices";
+import { useClubNotices } from "@/lib/use-club-notices";
 import { noticeHref, timeAgo } from "@/lib/utils/club-notices";
 
 const ROW =
@@ -47,27 +47,15 @@ function NoticeRow({ notice, onOpen }: { notice: ClubNotice; onOpen: (n: ClubNot
  * La campana del equipo de un club en el tema A (spec §3.3): lo que hacen los
  * jugadores (reservas e inscripciones nuevas y anuladas). El número son las no
  * leídas y se refresca cada minuto; al pulsar un aviso va a la reserva o al
- * torneo y lo marca leído. Los mismos datos que la campana del tema actual.
+ * torneo y lo marca leído. Los datos salen del mismo hook que la campana del
+ * tema actual (`useClubNotices`).
  */
 export function NoticesBell({ clubId }: { clubId: string }) {
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [container, setContainer] = useState<PortalContainer>(null);
 
-  const { data, isError, isLoading } = useQuery({
-    queryKey: clubNoticesQK.list(clubId),
-    queryFn: () => clubNoticesService.list(clubId),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
-  const markRead = useMutation({
-    mutationFn: (ids?: string[]) => clubNoticesService.markRead(clubId, ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clubNoticesQK.list(clubId) }),
-  });
-
-  const unread = data?.unread ?? 0;
-  const items = data?.items ?? [];
+  const { unread, items, isError, isLoading, markRead } = useClubNotices(clubId);
 
   const openNotice = (notice: ClubNotice) => {
     if (!notice.read) markRead.mutate([notice.id]);

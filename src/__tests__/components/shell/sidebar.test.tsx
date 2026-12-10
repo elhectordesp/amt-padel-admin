@@ -13,6 +13,7 @@ import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permiss
 const nav = vi.hoisted(() => ({
   pathname: "/dashboard",
   can: (() => true) as (area: string, level?: string) => boolean,
+  known: true,
   me: undefined as unknown,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
@@ -27,7 +28,7 @@ vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: "club", clubId: "c1" }),
   isClub: (role: string | null) => role === "club",
 }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: nav.can }) }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: nav.can, known: nav.known }) }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: nav.me }), ME_QUERY_KEY: ["admin-me"] }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ clear: vi.fn(), invalidateQueries: vi.fn() }) }));
@@ -62,10 +63,20 @@ beforeEach(() => {
   nav.pathname = "/dashboard";
   nav.me = { id: "u1", name: "Héctor", activeClubId: "c1", clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: ["OWNER"] }] };
   asRoles(["OWNER"]);
+  nav.known = true;
   window.localStorage.clear();
 });
 
 describe("Sidebar", () => {
+  it("mientras no se saben los roles del equipo (o /auth/me falla): solo «Hoy», nada por área", () => {
+    nav.known = false;
+    // Sin roles, `can` dice que sí (decide el back): el menú no debe fiarse de eso
+    nav.can = () => true;
+    render(<Sidebar menuOpen={false} onOpenMenu={vi.fn()} />);
+    const menu = screen.getByRole("navigation", { name: "Menú principal" });
+    expect(within(menu).getAllByRole("link").map((a) => a.textContent)).toEqual(["Hoy"]);
+  });
+
   it("«Menú principal» con los grupos y sus entradas; la activa con aria-current", () => {
     nav.pathname = "/mi-club/torneos";
     render(<Sidebar menuOpen={false} onOpenMenu={vi.fn()} />);

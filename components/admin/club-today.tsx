@@ -9,20 +9,15 @@ import { cn } from "@/lib/utils";
 import { adminService } from "@/lib/services/admin";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { bookingHolder } from "@/lib/utils/booking-labels";
-import { dayRangeIso, resolveDayWindow } from "@/lib/utils/booking-day-grid";
-import {
-  launchPending, launchSteps, liveBookings, todayOccupancy, upcomingBookings,
-} from "@/lib/utils/club-today";
+import { launchPending, launchSteps } from "@/lib/utils/club-today";
 import { useClubAccess } from "@/lib/use-club-access";
+import { useClubDay } from "@/lib/use-club-day";
 import { AccountsAttentionLine } from "@/components/admin/accounts-attention-line";
-import { AmtFeeOverdueNotice, useAmtPlan } from "@/components/admin/club-amt-plan-card";
+import { AmtFeeOverdueNotice, useAmtFeeOverdue } from "@/components/admin/club-amt-plan-card";
 import { DebtWarningsNotice } from "@/components/admin/debt-warnings-notice";
 import { ShopLowStockNotice } from "@/components/admin/shop-low-stock-notice";
 import { UnclosedDaysNotice } from "@/components/admin/unclosed-days-notice";
-import { overdueNotice } from "@/lib/utils/amt-plan";
-import { formatInTimeZone, tournamentTimeZone, zonedDayKey } from "@/lib/utils/time-zone";
-
-const REFRESH_MS = 60_000;
+import { formatInTimeZone } from "@/lib/utils/time-zone";
 
 /** Los pasos para arrancar las reservas de un club a medio configurar (null: aún sin datos). */
 export function useLaunchSteps(clubId: string | null) {
@@ -106,87 +101,20 @@ const hours1 = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 
 /** «Hoy en el club»: reservas de hoy, sin pagar, ocupación y las próximas. */
 export function ClubToday({ clubId }: { clubId: string }) {
-  // La cuota con AMT solo se avisa al propietario
-  const { roles, can } = useClubAccess();
-  const isOwner = !!roles?.includes("OWNER");
+  const { can } = useClubAccess();
   // Quien solo lee las reservas no las crea: sin el atajo de «Nueva reserva»
   const canCreateBooking = can("bookings", "write");
-  const amtPlan = useAmtPlan(clubId, isOwner);
-  const club = useQuery({
-    queryKey: ["my-club", clubId],
-    queryFn: () => adminService.clubs.findOne(clubId),
-  });
-  const timeZone = club.data ? tournamentTimeZone(club.data) : null;
-  const dayKey = timeZone ? zonedDayKey(new Date(), timeZone) : null;
-  const range = useMemo(
-    () => (dayKey && timeZone ? dayRangeIso(dayKey, dayKey, timeZone) : null),
-    [dayKey, timeZone],
-  );
-
-  const courtsQ = useQuery({
-    queryKey: ["admin-courts", clubId],
-    queryFn: () => adminService.courts.list(clubId),
-  });
-  const hoursQ = useQuery({
-    queryKey: bookingsQK.operatingHours(clubId),
-    queryFn: () => bookingsService.operatingHours.list(clubId),
-  });
-  const exceptionsQ = useQuery({
-    queryKey: bookingsQK.exceptions(clubId, dayKey ?? "", dayKey ?? ""),
-    queryFn: () => bookingsService.exceptions.list(clubId, { fromDate: dayKey!, toDate: dayKey! }),
-    enabled: !!dayKey,
-  });
-  const bookingsFilters = { clubId, ...(range ?? { fromDate: "", toDate: "" }) };
-  const bookingsQ = useQuery({
-    queryKey: bookingsQK.bookingsAll(bookingsFilters),
-    queryFn: () => bookingsService.bookings.listAll(bookingsFilters),
-    enabled: !!range,
-    refetchInterval: REFRESH_MS,
-  });
-  const occupationsQ = useQuery({
-    queryKey: bookingsQK.occupations(clubId, range?.fromDate ?? "", range?.toDate ?? ""),
-    queryFn: () => bookingsService.occupations.list(clubId, { from: range!.fromDate, to: range!.toDate }),
-    enabled: !!range,
-    refetchInterval: REFRESH_MS,
-  });
+  // La cuota con AMT solo se avisa al propietario
+  const amtFee = useAmtFeeOverdue(clubId);
   // Lo que se debe, en total: el mismo número que enseña el listado con «Sin cobrar»
-  const unpaidFilters = { clubId, unpaid: "true" as const, limit: 1, offset: 0 };
-  const unpaidQ = useQuery({
-    queryKey: bookingsQK.bookingsList(unpaidFilters),
-    queryFn: () => bookingsService.bookings.list(unpaidFilters),
-    refetchInterval: REFRESH_MS,
-  });
-
-  const queries = [club, courtsQ, hoursQ, exceptionsQ, bookingsQ, occupationsQ];
-  const failed = queries.some((q) => q.isLoadingError) || unpaidQ.isLoadingError;
-  const loading = !failed && queries.some((q) => q.isPending);
-
-  const view = useMemo(() => {
-    if (!timeZone || !dayKey || !bookingsQ.data) return null;
-    const courts = (courtsQ.data ?? []).filter((c) => c.active);
-    const window = resolveDayWindow(dayKey, hoursQ.data ?? [], exceptionsQ.data ?? []);
-    const occupancy = todayOccupancy({
-      courtIds: courts.map((c) => c.id),
-      window,
-      bookings: bookingsQ.data,
-      occupations: occupationsQ.data ?? [],
-      dayKey,
-      timeZone,
-    });
-    return {
-      count: liveBookings(bookingsQ.data).length,
-      occupancy,
-      next: upcomingBookings(bookingsQ.data, bookingsQ.dataUpdatedAt),
-      courtNames: new Map(courts.map((c) => [c.id, c.name])),
-    };
-  }, [timeZone, dayKey, bookingsQ.data, bookingsQ.dataUpdatedAt, courtsQ.data, hoursQ.data, exceptionsQ.data, occupationsQ.data]);
+  const { timeZone, view, failed, loading, unpaid: unpaidQ } = useClubDay(clubId);
 
   const hhmm = (iso: string) =>
     timeZone ? formatInTimeZone(iso, timeZone, { hour: "2-digit", minute: "2-digit" }) : "";
 
   return (
     <section className="space-y-3">
-      {isOwner && <AmtFeeOverdueNotice notice={overdueNotice(amtPlan.data)} />}
+      <AmtFeeOverdueNotice notice={amtFee.notice} />
       <UnclosedDaysNotice clubId={clubId} />
       <DebtWarningsNotice clubId={clubId} />
       <ShopLowStockNotice clubId={clubId} />

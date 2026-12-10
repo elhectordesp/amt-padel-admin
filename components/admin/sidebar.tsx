@@ -12,10 +12,10 @@ import {
 import { cn } from "@/lib/utils";
 import { LogoutModal } from "@/components/admin/logout-modal";
 import { useRole, isClub, type Role } from "@/lib/use-role";
-import { useMe, ME_QUERY_KEY } from "@/lib/use-me";
+import { useMe } from "@/lib/use-me";
 import { useClubAccess, type ClubAccess } from "@/lib/use-club-access";
 import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { activateClub } from "@/lib/auth";
+import { switchClub } from "@/lib/active-club";
 import type { ClubArea } from "@/lib/club-permissions";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -286,14 +286,10 @@ function ClubSwitcher() {
     if (clubId === me?.activeClubId) return;
     setChanging(true);
     try {
-      await activateClub(clubId);
-      // Nada del club anterior en la caché
-      qc.clear();
-      window.location.href = "/";
+      await switchClub(qc, clubId);
     } catch (err) {
       setChanging(false);
       toast.error(err instanceof Error ? err.message : "No se pudo cambiar de club");
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     }
   };
 

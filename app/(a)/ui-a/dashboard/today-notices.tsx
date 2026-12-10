@@ -1,60 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusChip } from "@/components/ui/status-chip";
-import { AVISOS_YA_EN_PORTADA } from "@/components/admin/accounts-attention-line";
-import { useAmtPlan } from "@/components/admin/club-amt-plan-card";
+import { useAmtFeeOverdue } from "@/components/admin/club-amt-plan-card";
 import { useLaunchSteps } from "@/components/admin/club-today";
-import { UNCLOSED_DAYS_WINDOW } from "@/components/admin/unclosed-days-notice";
 import { formatAmountCents } from "@/lib/format";
-import { cashClosureService, closureQK } from "@/lib/services/cash-closure";
-import { clubDebtsQK, clubDebtsService } from "@/lib/services/club-debts";
-import { reportsQK, reportsService } from "@/lib/services/club-reports";
-import { shopQK, shopService } from "@/lib/services/shop";
-import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { useClubAccess } from "@/lib/use-club-access";
-import { overdueNotice } from "@/lib/utils/amt-plan";
+import { useAccountsAttention, useDebtWarnings, useLowStock, useUnclosedDays } from "@/lib/use-today-notices";
 import { debtPill } from "@/lib/utils/club-debts";
 import { capitalizeFirst, formatDayKey } from "@/lib/utils/time-zone";
 
 /*
- * Los avisos de Hoy en el tema A, todos con el mismo `Banner` (R0-19). Los mismos
- * datos, con las mismas condiciones, que los del tema actual
- * (club-today.tsx y sus avisos); cambia solo cómo se pintan.
+ * Los avisos de Hoy en el tema A, todos con el mismo `Banner` (R0-19). Los datos
+ * y quién los ve salen de los mismos hooks que los avisos del tema actual
+ * (`lib/use-today-notices.ts` y `useAmtFeeOverdue`); cambia solo cómo se pintan.
  */
 
-const REFRESH_MS = 5 * 60_000;
 const ROW_LINK = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 underline-offset-2 hover:underline";
+/** La acción de un aviso, como botón `sm` `secondary` (§4.12): 44 px con el dedo, como el resto de botones. */
+const NOTICE_ACTION = buttonVariants({ variant: "secondary", size: "sm" });
 
 /** La cuota con AMT vencida: solo al propietario (el back se la niega al resto). */
 function AmtFeeOverdueBanner({ clubId }: { clubId: string }) {
-  const { roles } = useClubAccess();
-  const isOwner = !!roles?.includes("OWNER");
-  const plan = useAmtPlan(clubId, isOwner);
-  const notice = isOwner ? overdueNotice(plan.data) : null;
-  if (!notice) return null;
+  const { visible, notice } = useAmtFeeOverdue(clubId);
+  if (!visible) return null;
   return <Banner tone="danger">{notice}</Banner>;
 }
 
 /** Días recientes con cobros y sin cierre de caja, o cerrados que han cambiado. */
 function UnclosedDaysBanner({ clubId }: { clubId: string }) {
-  const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeCash = useClubAccess().can("cash", "read");
-  const query = useQuery({
-    queryKey: closureQK.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
-    queryFn: () => cashClosureService.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
-    enabled: accountsEnabled && canSeeCash,
-  });
-  if (!accountsEnabled || !canSeeCash || !query.data || query.data.length === 0) return null;
+  const { visible, days } = useUnclosedDays(clubId);
+  if (!visible) return null;
   return (
     <Banner tone="warning" title="Días sin cerrar">
       <ul>
-        {query.data.map((d) => (
+        {days.map((d) => (
           <li key={d.date}>
             <Link href={`/caja?dia=${d.date}`} className={ROW_LINK}>
               <span className="font-medium">
@@ -73,22 +56,14 @@ function UnclosedDaysBanner({ clubId }: { clubId: string }) {
 
 /** Deudas abiertas en un día de aviso o en su último día. */
 function DebtWarningsBanner({ clubId }: { clubId: string }) {
-  const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeCash = useClubAccess().can("cash", "read");
-  const query = useQuery({
-    queryKey: clubDebtsQK.warnings(clubId),
-    queryFn: () => clubDebtsService.warnings(clubId),
-    enabled: accountsEnabled && canSeeCash,
-    refetchInterval: REFRESH_MS,
-  });
-  if (!accountsEnabled || !canSeeCash) return null;
+  const { failed, visible, warnings, retry } = useDebtWarnings(clubId);
   // Un fallo no se pinta como «no hay avisos»
-  if (query.isError) {
+  if (failed) {
     return (
       <Banner
         tone="danger"
         action={
-          <Button variant="secondary" size="sm" onClick={() => query.refetch()}>
+          <Button variant="secondary" size="sm" onClick={retry}>
             Reintentar
           </Button>
         }
@@ -97,11 +72,11 @@ function DebtWarningsBanner({ clubId }: { clubId: string }) {
       </Banner>
     );
   }
-  if (!query.data || query.data.length === 0) return null;
+  if (!visible) return null;
   return (
     <Banner tone="warning" title="Deudas que avisan hoy">
       <ul>
-        {query.data.map((w) => {
+        {warnings.map((w) => {
           const pill = debtPill({ dayNumber: w.dayNumber, expiryDays: null, lastDay: w.lastDay, longTerm: false });
           return (
             <li key={w.id}>
@@ -124,23 +99,15 @@ function DebtWarningsBanner({ clubId }: { clubId: string }) {
 
 /** Productos activos de la tienda por debajo de su aviso. */
 function LowStockBanner({ clubId }: { clubId: string }) {
-  const accountsOn = useAccountsEnabled(clubId);
-  const { can } = useClubAccess();
-  const allowed = accountsOn && can("settings", "read");
-  const query = useQuery({
-    queryKey: shopQK.products(clubId),
-    queryFn: () => shopService.products.list(clubId),
-    enabled: allowed,
-  });
-  const low = (query.data ?? []).filter((p) => p.active && p.stockTracked && p.stock !== null && p.lowStock);
-  if (!allowed || low.length === 0) return null;
+  const { visible, products: low, canEdit } = useLowStock(clubId);
+  if (!visible) return null;
   return (
     <Banner
       tone="warning"
       title="Stock bajo"
       action={
-        can("settings", "write") ? (
-          <Link href="/mi-club/cuentas" className="text-sm font-medium underline underline-offset-2">
+        canEdit ? (
+          <Link href="/mi-club/cuentas" data-slot="button" className={NOTICE_ACTION}>
             Apuntar una compra en Cuentas
           </Link>
         ) : undefined
@@ -159,23 +126,13 @@ function LowStockBanner({ clubId }: { clubId: string }) {
 
 /** «Cuentas: N avisos», sin repetir los que Hoy ya enseña. Propietario y gestor. */
 function AccountsAttentionBanner({ clubId }: { clubId: string }) {
-  const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeAccounts = useClubAccess().can("accounts", "read");
-  const enabled = accountsEnabled && canSeeAccounts;
-  const query = useQuery({
-    queryKey: reportsQK.attention(clubId),
-    queryFn: () => reportsService.attention(clubId),
-    enabled,
-    refetchInterval: REFRESH_MS,
-  });
-  if (!enabled || !query.data) return null;
-  const count = query.data.items.filter((i) => !AVISOS_YA_EN_PORTADA.includes(i.key)).length;
-  if (count === 0) return null;
+  const { visible, count } = useAccountsAttention(clubId);
+  if (!visible) return null;
   return (
     <Banner
       tone="warning"
       action={
-        <Link href="/mi-club/cuentas?tab=resumen" className="text-sm font-medium underline underline-offset-2">
+        <Link href="/mi-club/cuentas?tab=resumen" data-slot="button" className={NOTICE_ACTION}>
           Ver el resumen
         </Link>
       }

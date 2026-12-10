@@ -8,19 +8,18 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-const state = vi.hoisted(() => ({ role: "club" as "club" | "admin" }));
+const ME = {
+  id: "u1", name: "Héctor Durá", activeClubId: "c1",
+  clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: ["OWNER", "MANAGER"] }],
+};
+const state = vi.hoisted(() => ({ role: "club" as "club" | "admin", me: undefined as unknown }));
 vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: state.role, clubId: "c1" }),
   isClub: (role: string | null) => role === "club",
 }));
 vi.mock("@/lib/use-me", () => ({
-  useMe: () => ({
-    data: {
-      id: "u1", name: "Héctor Durá", activeClubId: "c1",
-      clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: ["OWNER", "MANAGER"] }],
-    },
-  }),
-  roleLabel: () => "Super Admin",
+  useMe: () => ({ data: state.me }),
+  roleLabel: (role: string | undefined) => (role ? "Super Admin" : ""),
 }));
 const toggle = vi.hoisted(() => vi.fn());
 vi.mock("@/components/admin/search-context", () => ({ useSearch: () => ({ toggle, open: false, close: vi.fn() }) }));
@@ -45,6 +44,7 @@ const platform = Object.getOwnPropertyDescriptor(window.navigator, "platform");
 beforeEach(() => {
   vi.clearAllMocks();
   state.role = "club";
+  state.me = ME;
 });
 
 afterEach(() => {
@@ -85,6 +85,25 @@ describe("Topbar", () => {
     expect(screen.getAllByText("Helike Padel Club").length).toBeGreaterThan(0);
     expect(screen.getByTestId("campana")).toHaveTextContent("c1");
     expect(screen.getByRole("button", { name: /Héctor Durá/ })).toHaveTextContent("Propietario · Gestor");
+  });
+
+  it("el menú de usuario mide 44 × 44 con el dedo (el avatar de 32 más 6 por lado)", () => {
+    renderTopbar();
+    const trigger = screen.getByRole("button", { name: /Héctor Durá/ });
+    expect(trigger).toHaveClass("p-1", "pointer-coarse:p-1.5");
+    expect(trigger.querySelector('[data-slot="avatar"]')).toHaveClass("size-8");
+  });
+
+  it("mientras no llega la cuenta, el menú de usuario se llama «Menú de usuario»", () => {
+    state.me = undefined;
+    renderTopbar();
+    expect(screen.getByRole("button", { name: "Menú de usuario" })).toHaveAttribute("data-slot", "user-menu");
+  });
+
+  it("con la cuenta, su nombre sale del nombre y el rol, sin el de reserva", () => {
+    renderTopbar();
+    const trigger = screen.getByRole("button", { name: /Héctor Durá/ });
+    expect(trigger).not.toHaveAttribute("aria-label");
   });
 
   it("AMT: sin la campana del club", () => {

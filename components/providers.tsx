@@ -53,6 +53,8 @@ const A_TOAST_OPTIONS: ToasterProps["toastOptions"] = {
 const A_TOAST_DURATION_MS = 8_000;
 /** En A, arriba a la derecha, debajo de la barra superior (60 px + 12): no tapa los pies con los cobros. */
 const A_TOAST_OFFSET = { top: 72 };
+/** En el móvil (≤600 px), arriba y centrado, debajo de la barra de 56 px (+ 8): sonner trae 16 y la tapaba. */
+const A_TOAST_MOBILE_OFFSET = { top: 64 };
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -80,6 +82,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             theme="light"
             position={isMobile ? "top-center" : "top-right"}
             offset={A_TOAST_OFFSET}
+            mobileOffset={A_TOAST_MOBILE_OFFSET}
             duration={A_TOAST_DURATION_MS}
             closeButton
             toastOptions={A_TOAST_OPTIONS}

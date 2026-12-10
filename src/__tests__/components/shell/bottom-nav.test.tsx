@@ -11,13 +11,14 @@ const nav = vi.hoisted(() => ({
   pathname: "/dashboard",
   role: "club" as "club" | "admin" | null,
   can: (() => true) as (area: string, level?: string) => boolean,
+  known: true,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: nav.role, clubId: "c1" }),
   isClub: (role: string | null) => role === "club",
 }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: nav.can }) }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: nav.can, known: nav.known }) }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => true }));
 
 import { BottomNav } from "@/components/shell/bottom-nav";
@@ -40,6 +41,7 @@ describe("BottomNav", () => {
   beforeEach(() => {
     nav.pathname = "/dashboard";
     nav.role = "club";
+    nav.known = true;
     asRoles(["OWNER"]);
   });
 
@@ -84,5 +86,24 @@ describe("BottomNav", () => {
   it("mientras no se sabe el rol (primer pintado), solo «Menú»: el servidor pinta lo mismo", () => {
     nav.role = null;
     expect(labels(renderBar())).toEqual(["Menú"]);
+  });
+
+  it("equipo de un club sin sus roles aún (o /auth/me falla): «Hoy» y «Menú»; un entrenador no ve «Caja» ni un instante", () => {
+    nav.known = false;
+    // Sin roles, `can` dice que sí (decide el back): la barra no debe fiarse de eso
+    nav.can = () => true;
+    expect(labels(renderBar())).toEqual(["Hoy", "Menú"]);
+  });
+
+  it("al llegar los roles del entrenador, sus entradas", () => {
+    nav.known = false;
+    asRoles(["COACH"]);
+    const { rerender } = render(<BottomNav menuOpen={false} onOpenMenu={vi.fn()} />);
+    expect(labels(screen.getByRole("navigation", { name: "Menú principal" }))).toEqual(["Hoy", "Menú"]);
+    nav.known = true;
+    rerender(<BottomNav menuOpen={false} onOpenMenu={vi.fn()} />);
+    expect(labels(screen.getByRole("navigation", { name: "Menú principal" }))).toEqual([
+      "Hoy", "Calendario", "Reservas", "Escuela", "Menú",
+    ]);
   });
 });

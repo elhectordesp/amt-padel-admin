@@ -70,6 +70,8 @@ describe("Providers — los avisos (§4.13)", () => {
     const list = item.closest("[data-sonner-toaster]") as HTMLElement;
     expect(list).toHaveAttribute("data-y-position", "bottom");
     expect(list).toHaveAttribute("data-x-position", "right");
+    // El tema actual no cambia: el margen de sonner en el móvil
+    expect(list.style.getPropertyValue("--mobile-offset-top")).toBe("16px");
     expect(item.style.background).toBe("rgb(26, 26, 26)");
     expect(item.querySelector("[data-close-button]")).toHaveAttribute("aria-label", "Cerrar aviso");
   });
@@ -83,6 +85,8 @@ describe("Providers — los avisos (§4.13)", () => {
     expect(list).toHaveAttribute("data-y-position", "top");
     expect(list).toHaveAttribute("data-x-position", "right");
     expect(list.style.getPropertyValue("--offset-top")).toBe("72px");
+    // En el móvil, debajo de la barra superior de 56 px (sonner trae 16 y la tapaba)
+    expect(list.style.getPropertyValue("--mobile-offset-top")).toBe("64px");
     expect(item.style.background).toBe("var(--surface)");
     expect(item.style.boxShadow).toBe("var(--elev-2)");
     const close = item.querySelector("[data-close-button]") as HTMLElement;

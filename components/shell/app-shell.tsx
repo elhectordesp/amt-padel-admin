@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { UiCopySync } from "@/components/ui-copy-sync";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { AccessGate } from "@/components/shell/access-gate";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { ShellSearchModal } from "@/components/shell/search-modal";
@@ -9,7 +12,32 @@ import { NavDrawer, Sidebar } from "@/components/shell/sidebar";
 import { SupportBanner } from "@/components/shell/support-banner";
 import { Topbar } from "@/components/shell/topbar";
 import { useAppPathname } from "@/lib/use-app-pathname";
+import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
 import { enterUiScopeA } from "@/lib/ui-scope";
+
+/**
+ * Si /auth/me falla, no se sabe quién es: el menú se queda sin las entradas por
+ * área (`useShellNav`) y Hoy no pide nada. Un solo aviso para todo el armazón,
+ * en lugar de un error por cada consulta.
+ */
+function AccountErrorBanner() {
+  const qc = useQueryClient();
+  const { data: me, isError } = useMe();
+  if (me || !isError) return null;
+  return (
+    <Banner
+      tone="danger"
+      className="items-center rounded-none px-4 sm:px-5 xl:px-7"
+      action={
+        <Button variant="secondary" size="sm" onClick={() => qc.invalidateQueries({ queryKey: ME_QUERY_KEY })}>
+          Reintentar
+        </Button>
+      }
+    >
+      No se ha podido cargar tu cuenta. Comprueba la conexión y vuelve a intentarlo.
+    </Banner>
+  );
+}
 
 /**
  * El armazón del diseño nuevo (tema A, spec §2.9 y §3): lleva `data-ui="a"`, así
@@ -53,6 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Saltar al contenido
       </a>
       <SupportBanner />
+      <AccountErrorBanner />
       <div className="flex flex-1">
         <Sidebar menuOpen={menuOpen} onOpenMenu={openMenu} />
         <div className="flex min-w-0 flex-1 flex-col">
