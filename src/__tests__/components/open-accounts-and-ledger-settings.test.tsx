@@ -129,6 +129,18 @@ describe("cuentas abiertas (pestaña Deudas)", () => {
     expect(dialog).toHaveTextContent("15,00");
   });
 
+  // Revisión de C6: cerrar la cuenta cambia el plazo de sus deudas nuevas, así que un Intro de más no debe cerrarla
+  it("al abrir «¿Cerrar la cuenta abierta?», el foco está en «Cancelar»", async () => {
+    ledger.openAccounts.list.mockResolvedValue([
+      { clubCustomerId: "cc1", name: "Rodri", openCents: 1500, openDebts: 2, lastPaidAt: null },
+    ]);
+    wrap(<OpenAccountsSection clubId="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cerrar la cuenta abierta de Rodri" }));
+    const dialog = await screen.findByRole("dialog", { name: "¿Cerrar la cuenta abierta de Rodri?" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Cerrar cuenta" })).not.toHaveFocus();
+  });
+
   it("abrir una cuenta elige un cliente y lo manda encendido", async () => {
     ledger.openAccounts.list.mockResolvedValue([]);
     wrap(<OpenAccountsSection clubId="c1" />);

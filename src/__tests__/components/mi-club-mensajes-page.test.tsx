@@ -4,7 +4,7 @@
  * dice cuántos clientes son y el historial enseña lo enviado.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -106,6 +106,20 @@ describe("Mensajes del club", () => {
     expect(await screen.findByText(/2 clientes sin app ni email: no recibirán nada/, {}, WAIT)).toBeTruthy();
     expect(screen.getByText(/3 menores de 14: el mensaje va por email a su tutor/)).toBeTruthy();
     expect(screen.getByText(/4 clientes quedan fuera: de baja o menor de 14 sin consentimiento/)).toBeTruthy();
+  });
+
+  // Revisión de C6: avisa a terceros y no se puede retirar, así que un Intro de más no debe enviarlo
+  it("al abrir la confirmación de envío, el foco está en «Cancelar»", async () => {
+    renderPage();
+    await screen.findByText("Cerramos el sábado", {}, WAIT);
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: /Ver a cuántos llega/ }));
+    await screen.findByText(/30 clientes/, {}, WAIT);
+
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Enviar a 30 clientes" }, WAIT);
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
   });
 
   it("confirma con el número de clientes y manda título, texto, canales y filtros", async () => {

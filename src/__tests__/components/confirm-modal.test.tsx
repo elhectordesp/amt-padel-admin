@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ConfirmModal } from '../../../components/admin/confirm-modal';
+import { SchoolDialog } from '../../../components/admin/school-dialog';
 
 function baseProps(overrides = {}) {
   return {
@@ -268,6 +269,20 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // Revisión de E2: antes llamaban a onClose aunque la acción siguiera en marcha,
+  // y parecía que se había echado atrás (p. ej. cancelar una reserva con devolución)
+  it('mientras trabaja (loading), «Cancelar» y la X están apagados y no llaman a onClose', () => {
+    const onClose = vi.fn();
+    render(<ConfirmModal {...baseProps({ onClose, loading: true })} />);
+    const cancel = screen.getByRole('button', { name: 'Cancelar' });
+    const close = screen.getByRole('button', { name: 'Cerrar' });
+    expect(cancel).toBeDisabled();
+    expect(close).toBeDisabled();
+    fireEvent.click(cancel);
+    fireEvent.click(close);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('cerrado, Escape no hace nada', () => {
     const onClose = vi.fn();
     render(<ConfirmModal {...baseProps({ onClose, open: false })} />);
@@ -324,6 +339,25 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+});
+
+// Revisión de E2: base-ui no pinta el fondo de un diálogo anidado salvo con
+// forceRender, y «Deshacer este cobro» (dentro de un SchoolDialog) salía sin oscurecer
+describe('ConfirmModal — dentro de otra ventana', () => {
+  it('dentro de un SchoolDialog pinta su propio fondo oscuro, además del de la ventana', () => {
+    render(
+      <SchoolDialog title="Cobros de la cuota" onClose={vi.fn()}>
+        <ConfirmModal {...baseProps({ title: 'Deshacer este cobro' })} />
+      </SchoolDialog>,
+    );
+    const confirm = screen.getByRole('dialog', { name: 'Deshacer este cobro' });
+    // El fondo de la confirmación va en su portal, junto a ella (el de la ventana, en el suyo)
+    const portal = confirm.closest('[data-base-ui-portal]')!;
+    const own = Array.from(portal.children).find((el) => el.classList.contains('bg-black/60'));
+    expect(own).toBeDefined();
+    expect(own).not.toHaveAttribute('hidden');
+    expect(document.querySelectorAll('[class~="bg-black/60"]')).toHaveLength(2);
   });
 });
 

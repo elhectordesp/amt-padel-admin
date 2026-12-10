@@ -68,6 +68,11 @@ function isInToaster(target: EventTarget | null) {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null
 }
 
+/** Con ratón o trackpad. Con el dedo, el foco en un campo saca el teclado y tapa media pantalla. */
+function hasFinePointer() {
+  return window.matchMedia("(pointer: fine)").matches
+}
+
 /**
  * Pone el foco al montarse la ventana, en el mismo ciclo (antes de pintar): así
  * Intro nunca llega a un botón que no toca. base-ui lo haría un fotograma después.
@@ -92,7 +97,11 @@ interface ModalProps {
   busy?: boolean
   /** Con cambios sin guardar: pulsar fuera no la cierra, y Escape o «Cerrar» preguntan antes. */
   dirty?: boolean
-  /** Dónde va el foco al abrir; sin él, al primer campo y, si no hay, a la propia ventana. */
+  /**
+   * Dónde va el foco al abrir en el tema A con ratón; sin él, al primer campo y,
+   * si no hay, a la propia ventana. En el tema actual y con el dedo, el foco va
+   * siempre a la propia ventana.
+   */
   initialFocus?: React.RefObject<HTMLElement | null>
   /** Dónde va el foco al cerrar si lo que la abrió ya no existe. */
   finalFocus?: React.RefObject<HTMLElement | null>
@@ -118,7 +127,7 @@ export function Modal({
   footer,
   children,
 }: ModalProps) {
-  const { mark, container, openerRef } = useUiPortal(open)
+  const { mark, container, inA, openerRef } = useUiPortal(open)
   const [askingDiscard, setAskingDiscard] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
@@ -246,11 +255,11 @@ export function Modal({
                 pick={() => {
                   const body = bodyRef.current
                   // La ref de la propia ventana aún no está puesta: se llega a ella desde el cuerpo
-                  return (
-                    initialFocus?.current ??
-                    body?.querySelector<HTMLElement>(FIELD_SELECTOR) ??
-                    body?.parentElement
-                  )
+                  const popup = body?.parentElement
+                  // En el móvil, el aparato principal de los socios, un campo con el foco saca el
+                  // teclado nada más abrir: al primer campo solo en A y con ratón
+                  if (!inA || !hasFinePointer()) return popup
+                  return initialFocus?.current ?? body?.querySelector<HTMLElement>(FIELD_SELECTOR) ?? popup
                 }}
               />
             </Dialog.Popup>

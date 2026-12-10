@@ -100,6 +100,7 @@ describe("CustomerVouchersSection", () => {
       const dialog = await openSell();
       expect(await dialog.findByText("Bono 10 · 10 sesiones · 120,00 €")).toBeInTheDocument();
       expect(dialog.queryByText(/Bono antiguo/)).not.toBeInTheDocument();
+      expect(dialog.getByText(/Si no lo cobras ahora, el bono ya se puede gastar; lo marcas cobrado cuando el cliente pague\./)).toBeInTheDocument();
       // Sin elegir bono, no se puede vender
       expect(dialog.getByRole("button", { name: "Vender bono" })).toBeDisabled();
 

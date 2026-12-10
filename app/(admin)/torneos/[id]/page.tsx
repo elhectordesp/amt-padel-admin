@@ -4772,6 +4772,7 @@ export default function TorneoDetailPage() {
           : "")
       }
       confirmLabel="Regenerar cuadro"
+      focusCancel
       loading={regenerateBracket.isPending}
       onClose={() => { setRegenCatId(null); setRegenForceLocked(false); }}
       onConfirm={() => regenCatId && regenerateBracket.mutate({ categoryId: regenCatId, forceLocked: regenForceLocked })}
@@ -4782,6 +4783,7 @@ export default function TorneoDetailPage() {
       title="Regenerar eliminatorias"
       description="Borrará los partidos de eliminatoria no jugados y recalculará los emparejamientos según la clasificación de grupos actual. Los partidos de grupos y sus resultados no se tocan."
       confirmLabel="Regenerar eliminatorias"
+      focusCancel
       loading={regenerateElimination.isPending}
       onClose={() => setRegenElimCatId(null)}
       onConfirm={() => regenElimCatId && regenerateElimination.mutate({ categoryId: regenElimCatId })}

@@ -127,6 +127,7 @@ export function OpenAccountsSection({ clubId }: { clubId: string }) {
         title={`¿Cerrar la cuenta abierta de ${removing?.name ?? ""}?`}
         description="Sus deudas actuales se quedan como están (de largo plazo). Las nuevas volverán a caducar con el plazo del club."
         confirmLabel="Cerrar cuenta"
+        focusCancel
         loading={switchOff.isPending}
         onClose={() => { if (!switchOff.isPending) setRemoving(null); }}
         onConfirm={() => { if (removing) switchOff.mutate(removing); }}

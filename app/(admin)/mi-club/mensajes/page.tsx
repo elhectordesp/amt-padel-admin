@@ -442,6 +442,7 @@ export default function MensajesPage() {
           title={`Enviar a ${plural(currentPreview?.recipients ?? 0, "cliente", "clientes")}`}
           description={`«${title.trim()}» se mandará ${[sendPush && "como notificación en la app", sendEmail && "por email"].filter(Boolean).join(" y ")}. No se puede retirar.`}
           confirmLabel="Enviar"
+          focusCancel
           loading={send.isPending}
           onClose={() => { if (!send.isPending) setConfirming(false); }}
           onConfirm={() => send.mutate()}

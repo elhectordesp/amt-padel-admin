@@ -83,11 +83,13 @@ export function middleware(request: NextRequest) {
 
   // Role gate: si el user es CLUB y la ruta cae en un prefijo bloqueado,
   // lo mandamos a su dashboard. Backend ya devuelve 403 en esos endpoints
-  // — esto evita el ruido visual de páginas con botones rotos.
+  // — esto evita el ruido visual de páginas con botones rotos. Se mira sin
+  // el prefijo del diseño nuevo: fuera de producción /ui-a/… se abre tal cual.
+  const appPath = stripUiAPrefix(pathname);
   if (
     !isPublic &&
     payload?.role === "club" &&
-    CLUB_BLOCKED_PREFIXES.some((p) => isUnder(pathname, p))
+    CLUB_BLOCKED_PREFIXES.some((p) => isUnder(appPath, p))
   ) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";

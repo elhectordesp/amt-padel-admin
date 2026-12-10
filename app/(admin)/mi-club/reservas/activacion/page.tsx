@@ -209,6 +209,7 @@ function LifecycleSection({ clubId, timeZone }: { clubId: string; timeZone: stri
                 description="Tu club aparecerá a todos los jugadores de la app; para retirarlo tendrás que pedírselo a AMT."
                 confirmLabel="Sí, publicar"
                 cancelLabel="No, volver"
+                focusCancel
                 loading={publishMut.isPending}
                 onClose={() => setConfirmPublish(false)}
                 onConfirm={() => publishMut.mutate()}

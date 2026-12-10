@@ -420,6 +420,7 @@ function GridEditor({
         title="¿Aplicar a todas las pistas?"
         description={`Sustituye los precios ${seasonId ? `de ${seasonName ?? "la temporada"}` : "base"} de ${allCourts.length} pistas por los de esta cuadrícula.`}
         confirmLabel="Aplicar"
+        focusCancel
         loading={applyAll.isPending}
         onClose={() => setConfirmApplyAll(false)}
         onConfirm={() => applyAll.mutate(undefined, { onSettled: () => setConfirmApplyAll(false) })}

@@ -431,7 +431,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         open={!!toCancel}
         danger
         title="Anular la cuota"
-        description={`La cuota de ${toCancel ? who(toCancel) : "este alumno"} deja de contar como sin cobrar y no se vuelve a generar este mes.`}
+        description={`La cuota de ${toCancel ? who(toCancel) : "este alumno"} ya no se cobra y no se vuelve a generar este mes.`}
         confirmLabel="Anular cuota"
         cancelLabel="Volver"
         loading={cancel.isPending}

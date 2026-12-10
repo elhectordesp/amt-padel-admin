@@ -201,7 +201,7 @@ export function SchoolFeesPayAllDialog({
   const close = () => { if (!pay.isPending) onClose(); };
 
   return (
-    <SchoolDialog title="Cobrar todas las cuotas sin cobrar" onClose={close} busy={pay.isPending}>
+    <SchoolDialog title="Cobrar todas las cuotas que faltan" onClose={close} busy={pay.isPending}>
       <p className="text-sm text-muted-foreground">
         {subtitle}: {count} {count === 1 ? "cuota" : "cuotas"}, <strong className="text-foreground">{formatCents(totalCents)}</strong> en total.
         Se cobran todas con el mismo método.

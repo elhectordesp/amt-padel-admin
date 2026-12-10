@@ -363,6 +363,28 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     expect(nextMock).not.toHaveBeenCalled();
   });
 
+  // Revisión de E1: la puerta de rol miraba la ruta con el prefijo y /ui-a/finanzas se la saltaba
+  it("fuera de producción, un club tampoco entra en /ui-a/<ruta bloqueada>: va a /dashboard", () => {
+    for (const env of ["preview", "development"]) {
+      vi.stubEnv("VERCEL_ENV", env);
+      for (const path of ["/ui-a/finanzas", "/ui-a/jugadores/xyz", "/ui-a/rankings"]) {
+        nextMock.mockClear();
+        redirectMock.mockClear();
+        middleware(makeRequest(path, clubToken, "a"));
+        expect(redirectMock).toHaveBeenCalledTimes(1);
+        expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
+        expect(nextMock).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("un admin sí entra en /ui-a/finanzas fuera de producción", () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    middleware(makeRequest("/ui-a/finanzas", adminToken));
+    expect(nextMock).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
   it("fuera de producción, /ui-a/… se abre directamente para probarla", () => {
     for (const env of ["preview", "development"]) {
       vi.stubEnv("VERCEL_ENV", env);

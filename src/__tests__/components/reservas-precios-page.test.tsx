@@ -226,6 +226,18 @@ describe("Precios de las pistas", () => {
     nativeConfirm.mockRestore();
   });
 
+  // Revisión de C6: sustituye los precios de todas las pistas y no se deshace, así que un Intro de más no debe aplicarlo
+  it("al abrir «¿Aplicar a todas las pistas?», el foco está en «Cancelar»", async () => {
+    vi.mocked(adminService.courts.list).mockResolvedValueOnce([
+      { id: "p1", name: "Pista 1", active: true }, { id: "p2", name: "Pista 2", active: true },
+    ] as never);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Aplicar a todas las pistas/ }));
+    const dialog = await screen.findByRole("dialog", { name: "¿Aplicar a todas las pistas?" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Aplicar" })).not.toHaveFocus();
+  });
+
   it("con una sola pista no ofrece «Aplicar a todas las pistas»", async () => {
     renderPage();
     await screen.findByLabelText("Precio 90 min, franja 1 (€)");

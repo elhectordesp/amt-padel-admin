@@ -48,8 +48,8 @@ const PRIMARY_BUTTON =
 
 /**
  * Confirmación con consecuencia (spec §4.15), sobre `@base-ui/react/alert-dialog`:
- * foco atrapado y fondo inerte, pulsar fuera no la cierra, Escape sí (salvo
- * mientras trabaja) y el foco vuelve a lo que la abrió.
+ * foco atrapado y fondo inerte, pulsar fuera no la cierra, Escape, «Cancelar» y
+ * la X sí (salvo mientras trabaja: van apagados) y el foco vuelve a lo que la abrió.
  *
  * Foco al abrir: en «Cancelar» con `danger` o `focusCancel` (Intro no confirma);
  * si no, en el primer campo que lleve dentro o, si no hay, en la acción principal.
@@ -80,7 +80,8 @@ export function ConfirmModal({
         }}
       >
         <AlertDialog.Portal container={container}>
-          <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none" />
+          {/* forceRender: base-ui no pinta el fondo de un diálogo anidado (dentro de un SchoolDialog) sin él */}
+          <AlertDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none" />
           <AlertDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <AlertDialog.Popup
               role="dialog"
@@ -99,8 +100,9 @@ export function ConfirmModal({
                 <button
                   type="button"
                   onClick={onClose}
+                  disabled={loading}
                   aria-label="Cerrar"
-                  className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted"
+                  className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-40 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted"
                 >
                   <X size={15} className="ui-a:size-5" />
                 </button>
@@ -123,9 +125,10 @@ export function ConfirmModal({
                   ref={cancelRef}
                   type="button"
                   onClick={onClose}
+                  disabled={loading}
                   className={hideConfirm
-                    ? `flex-1 py-2 rounded-md text-sm font-semibold ${PRIMARY_BUTTON} transition-colors ${A_FOOTER_BUTTON}`
-                    : `flex-1 py-2 rounded-md border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors ${A_FOOTER_BUTTON} ui-a:border-control ui-a:bg-surface ui-a:text-foreground ui-a:font-medium ui-a:hover:bg-surface-muted`}
+                    ? `flex-1 py-2 rounded-md text-sm font-semibold ${PRIMARY_BUTTON} transition-colors disabled:opacity-40 ${A_FOOTER_BUTTON}`
+                    : `flex-1 py-2 rounded-md border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40 ${A_FOOTER_BUTTON} ui-a:border-control ui-a:bg-surface ui-a:text-foreground ui-a:font-medium ui-a:hover:bg-surface-muted`}
                 >
                   {exitLabel}
                 </button>

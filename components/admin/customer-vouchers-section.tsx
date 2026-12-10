@@ -446,8 +446,8 @@ function SellVoucherDialog({
           )}
           {!payNow && (
             <p className="text-xs text-muted-foreground">
-              Si no lo cobras ahora, queda sin cobrar y ya se puede gastar; lo marcas cobrado cuando
-              el cliente pague.
+              Si no lo cobras ahora, el bono ya se puede gastar; lo marcas cobrado cuando el
+              cliente pague.
             </p>
           )}
         </>

@@ -148,7 +148,8 @@ function IconButton({ label, icon: Icon, size = "md", variant = "ghost", loading
         loading={loading}
         {...props}
       >
-        {loading ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Icon aria-hidden />}
+        {/* Cargando, el spinner lo pone Button */}
+        {!loading && <Icon aria-hidden />}
       </Button>
     </Tooltip>
   )

@@ -65,9 +65,12 @@ describe("SchoolDialog", () => {
     expect(dialog.className.split(" ")).not.toContain("max-w-md");
   });
 
-  it("al abrir, el foco va al primer campo y el tabulador no sale", async () => {
+  // Cambio (revisión de E2): antes el foco iba al primer campo, y en el móvil
+  // sacaba el teclado nada más abrir. En el tema actual va a la propia ventana.
+  it("al abrir, el foco va a la propia ventana (no al campo) y el tabulador no sale", async () => {
     const { user, dialog } = await openHarness();
-    expect(within(dialog).getByLabelText("Nota")).toHaveFocus();
+    expect(dialog).toHaveFocus();
+    expect(within(dialog).getByLabelText("Nota")).not.toHaveFocus();
     const opener = screen.getByRole("button", { name: "Pasar lista", hidden: true });
     for (let i = 0; i < 6; i++) {
       await user.tab();

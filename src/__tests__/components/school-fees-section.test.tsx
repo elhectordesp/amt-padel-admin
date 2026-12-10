@@ -404,6 +404,9 @@ describe("SchoolFeesSection", () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Anular la cuota de Marta" }));
+    expect(await screen.findByRole("dialog", { name: "Anular la cuota" })).toHaveTextContent(
+      /ya no se cobra y no se vuelve a generar este mes\./,
+    );
     fireEvent.change(await screen.findByLabelText("Motivo de la anulación"), { target: { value: " Se dio de baja " } });
     fireEvent.click(screen.getByRole("button", { name: "Anular cuota" }));
     await waitFor(() => expect(billing.fees.cancel).toHaveBeenCalledWith("c1", "f1", "Se dio de baja"), WAIT);
@@ -513,7 +516,7 @@ describe("SchoolFeesSection", () => {
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.change(screen.getByLabelText("Grupo"), { target: { value: "g1" } });
     fireEvent.click(await screen.findByRole("button", { name: "Cobrar todas (1)" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cobrar todas las cuotas sin cobrar" });
+    const dialog = await screen.findByRole("dialog", { name: "Cobrar todas las cuotas que faltan" });
     expect(dialog).toHaveTextContent("Noviembre de 2026, Iniciación: 1 cuota, 43,75 € en total");
     const confirm = within(dialog).getByRole("button", { name: "Cobrar 43,75 €" });
     expect(confirm).toBeDisabled();

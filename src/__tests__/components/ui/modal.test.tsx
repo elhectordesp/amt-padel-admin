@@ -1,10 +1,11 @@
 /**
- * Ventana base (spec §4.14): diálogo modal con nombre, foco al primer campo o a
- * `initialFocus`, tabulador atrapado, Escape, pulsar fuera solo sin cambios ni
- * ocupada, «¿Descartar los cambios?» con `dirty`, el foco vuelve a quien la
- * abrió (o a `finalFocus`) y, dentro del tema A, el portal va a su contenedor.
+ * Ventana base (spec §4.14): diálogo modal con nombre, foco a la propia ventana
+ * (en A y con ratón, al primer campo o a `initialFocus`), tabulador atrapado,
+ * Escape, pulsar fuera solo sin cambios ni ocupada, «¿Descartar los cambios?»
+ * con `dirty`, el foco vuelve a quien la abrió (o a `finalFocus`) y, dentro del
+ * tema A, el portal va a su contenedor.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { useRef, useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -58,12 +59,32 @@ function Harness({
   );
 }
 
-async function openHarness(props: Parameters<typeof Harness>[0] = {}) {
+async function openHarness(props: Parameters<typeof Harness>[0] = {}, { inA = false } = {}) {
   const user = userEvent.setup();
-  render(<Harness {...props} />);
+  render(inA ? <div data-ui="a"><Harness {...props} /></div> : <Harness {...props} />);
   await user.click(screen.getByRole("button", { name: "Abrir" }));
   const dialog = await screen.findByRole("dialog", { name: "Nueva cuota" });
   return { user, dialog };
+}
+
+/** El puntero principal del aparato: `fine` con ratón, `coarse` con el dedo (jsdom no trae matchMedia). */
+function stubPointer(pointer: "fine" | "coarse") {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === `(pointer: ${pointer})`, media: query }));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** Una ventana con un campo y `initialFocus` en un botón que va después. */
+function WithInitialFocus() {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal open onOpenChange={vi.fn()} title="Con foco" initialFocus={ref}>
+      <input aria-label="Nombre" />
+      <button ref={ref}>Aquí</button>
+    </Modal>
+  );
 }
 
 describe("Modal", () => {
@@ -86,9 +107,12 @@ describe("Modal", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("al abrir, el foco va al primer campo", async () => {
-    await openHarness();
-    expect(screen.getByLabelText("Importe")).toHaveFocus();
+  // Cambio (revisión de E2): antes iba al primer campo, y en el móvil sacaba el
+  // teclado y tapaba media pantalla nada más abrir. En el tema actual, siempre a la ventana.
+  it("en el tema actual, al abrir el foco va a la propia ventana, no al primer campo", async () => {
+    const { dialog } = await openHarness();
+    expect(dialog).toHaveFocus();
+    expect(screen.getByLabelText("Importe")).not.toHaveFocus();
   });
 
   it("sin campos, el foco va a la propia ventana", async () => {
@@ -96,18 +120,9 @@ describe("Modal", () => {
     expect(dialog).toHaveFocus();
   });
 
-  it("initialFocus manda sobre el primer campo", async () => {
-    function WithInitial() {
-      const ref = useRef<HTMLButtonElement>(null);
-      return (
-        <Modal open onOpenChange={vi.fn()} title="Con foco" initialFocus={ref}>
-          <input aria-label="Nombre" />
-          <button ref={ref}>Aquí</button>
-        </Modal>
-      );
-    }
-    render(<WithInitial />);
-    expect(await screen.findByRole("button", { name: "Aquí" })).toHaveFocus();
+  it("en el tema actual, initialFocus tampoco saca el foco de la ventana", async () => {
+    render(<WithInitialFocus />);
+    expect(await screen.findByRole("dialog", { name: "Con foco" })).toHaveFocus();
   });
 
   it("el tabulador no sale de la ventana, ni hacia delante ni hacia atrás", async () => {
@@ -182,6 +197,8 @@ describe("Modal", () => {
   it("con cambios, Escape pregunta antes; «Volver» sigue editando y «Descartar cambios» cierra", async () => {
     const onOpenChange = vi.fn();
     const { user } = await openHarness({ onOpenChange, dirty: true });
+    // Estaba escribiendo en el campo (al abrir, el foco está en la ventana)
+    await user.click(screen.getByLabelText("Importe"));
 
     await user.keyboard("{Escape}");
     const ask = await screen.findByRole("alertdialog", { name: "¿Descartar los cambios?" });
@@ -204,6 +221,7 @@ describe("Modal", () => {
   });
 
   it("dentro del tema A, la ventana se monta en su contenedor; fuera, en <body>", async () => {
+    stubPointer("fine");
     render(
       <div data-ui="a" data-testid="tema-a">
         <Modal open onOpenChange={vi.fn()} title="En A">
@@ -229,5 +247,61 @@ describe("Modal", () => {
   it("las variantes panel y search se marcan en la ventana", async () => {
     await openHarness({ variant: "search" });
     expect(screen.getByRole("dialog", { name: "Nueva cuota" })).toHaveAttribute("data-variant", "search");
+  });
+});
+
+// Revisión de E2: en el tema A, el foco va a un campo solo con ratón; con el
+// dedo se queda en la ventana para no sacar el teclado al abrir
+describe("Modal — foco al abrir en el tema A", () => {
+  it("con ratón, el foco va al primer campo", async () => {
+    stubPointer("fine");
+    const { dialog } = await openHarness({}, { inA: true });
+    const field = within(dialog).getByLabelText("Importe");
+    expect(field).toHaveFocus();
+  });
+
+  it("con ratón, initialFocus manda sobre el primer campo", async () => {
+    stubPointer("fine");
+    render(
+      <div data-ui="a">
+        <WithInitialFocus />
+      </div>,
+    );
+    expect(await screen.findByRole("button", { name: "Aquí" })).toHaveFocus();
+  });
+
+  it("con ratón y sin campos, el foco va a la propia ventana", async () => {
+    stubPointer("fine");
+    const { dialog } = await openHarness({ withField: false }, { inA: true });
+    expect(dialog).toHaveFocus();
+  });
+
+  it("con el dedo, el foco va a la propia ventana, no al primer campo", async () => {
+    stubPointer("coarse");
+    const { dialog } = await openHarness({}, { inA: true });
+    expect(dialog).toHaveFocus();
+    expect(within(dialog).getByLabelText("Importe")).not.toHaveFocus();
+  });
+
+  it("con el dedo, initialFocus tampoco saca el foco de la ventana", async () => {
+    stubPointer("coarse");
+    render(
+      <div data-ui="a">
+        <WithInitialFocus />
+      </div>,
+    );
+    expect(await screen.findByRole("dialog", { name: "Con foco" })).toHaveFocus();
+  });
+
+  it("con el dedo, el tabulador sigue sin salir de la ventana", async () => {
+    stubPointer("coarse");
+    const { user, dialog } = await openHarness({}, { inA: true });
+    // En A el botón lleva él mismo aria-hidden (es hermano del portal) y se queda sin nombre accesible
+    const outside = screen.getByText("Abrir");
+    for (let i = 0; i < 6; i++) {
+      await user.tab();
+      expect(dialog.parentElement!.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(outside);
+    }
   });
 });

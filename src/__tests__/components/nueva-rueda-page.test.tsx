@@ -371,6 +371,19 @@ describe("Nueva rueda", () => {
       fireEvent.click(screen.getByRole("button", { name: "Crear de todos modos" }));
       await waitFor(() => expect(create).toHaveBeenCalledTimes(2), WAIT);
     });
+
+    // Revisión de C6: crearla otra vez puede duplicarla, así que un Intro de más no debe confirmarlo
+    it("al pedir confirmación para reintentar, el foco está en «Cancelar»", async () => {
+      create.mockRejectedValueOnce(new ApiError("Error de conexión"));
+      await renderFilled();
+      submit();
+      await screen.findByText(/No se sabe si la rueda se ha creado/, {}, WAIT);
+
+      submit();
+      const dialog = await screen.findByRole("dialog", { name: "¿Volver a intentarlo?" });
+      expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(within(dialog).getByRole("button", { name: "Crear de todos modos" })).not.toHaveFocus();
+    });
   });
 
   describe("AMT elige el club", () => {

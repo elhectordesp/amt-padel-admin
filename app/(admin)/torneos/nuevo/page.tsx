@@ -1409,6 +1409,7 @@ export default function NuevoTorneoPage() {
         title="¿Volver a intentarlo?"
         description={`El intento anterior no tuvo una respuesta clara y puede que ${league ? "la liga ya se haya creado" : "el torneo ya se haya creado"}. Revisa la lista de ${league ? "ligas" : "torneos"}: si está, volver a crearl${league ? "a la duplicaría" : "o lo duplicaría"}.`}
         confirmLabel="Crear de todos modos"
+        focusCancel
         onClose={() => setConfirmRetry(false)}
         onConfirm={() => {
           setConfirmRetry(false);

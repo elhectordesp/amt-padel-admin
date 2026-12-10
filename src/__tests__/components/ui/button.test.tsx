@@ -226,6 +226,19 @@ describe("IconButton", () => {
     expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-9", "ui-a:size-(--control-h-lg)");
   });
 
+  // Revisión de E2: pintaba dos, el de Button y otro en lugar del icono
+  it("cargando, un solo spinner en lugar del icono, y no responde", async () => {
+    const onClick = vi.fn();
+    render(<IconButton label="Actualizar" icon={MoreHorizontal} loading onClick={onClick} />);
+    const button = screen.getByRole("button", { name: "Actualizar" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    const icons = button.querySelectorAll("svg");
+    expect(icons).toHaveLength(1);
+    expect(icons[0]).toHaveClass("animate-spin");
+    await userEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it("por defecto es ghost, y admite otra variante", () => {
     const { rerender } = render(<IconButton label="Más" icon={MoreHorizontal} />);
     expect(screen.getByRole("button", { name: "Más" })).toHaveClass("hover:bg-muted");

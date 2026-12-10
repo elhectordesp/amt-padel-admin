@@ -107,6 +107,25 @@ describe("TournamentPreparationChecklist", () => {
     await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
   });
 
+  // Revisión de C6: avisan a los jugadores y no se deshacen, así que un Intro de más no debe confirmarlas
+  it("al abrir «Abrir inscripciones», el foco está en «Cancelar»", async () => {
+    preparationMock.mockResolvedValue(prep("DRAFT", 1, { categories: [cat({ hasDraw: false, canDraw: false })] }));
+    renderChecklist();
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir inscripciones" }));
+    const dialog = screen.getByRole("dialog", { name: "Abrir inscripciones" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Abrir y avisar" })).not.toHaveFocus();
+  });
+
+  it("al abrir «Publicar y avisar» (sin forzar), el foco está en «Cancelar»", async () => {
+    preparationMock.mockResolvedValue(prep("DRAW", 5));
+    renderChecklist();
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar y avisar" }));
+    const dialog = screen.getByRole("dialog", { name: "Publicar y avisar" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Publicar y avisar" })).not.toHaveFocus();
+  });
+
   it("abierto: «Cerrar inscripciones» pasa el torneo a Sorteo y refresca también la edición y el listado", async () => {
     preparationMock.mockResolvedValue(prep("OPEN", 2));
     updateMock.mockResolvedValue({});

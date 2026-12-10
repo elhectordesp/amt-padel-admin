@@ -658,6 +658,7 @@ export default function NuevaRuedaPage() {
         title="¿Volver a intentarlo?"
         description="El intento anterior no tuvo una respuesta clara y puede que la rueda ya se haya creado. Revisa el listado de ruedas: si está, volver a crearla la duplicaría."
         confirmLabel="Crear de todos modos"
+        focusCancel
         onClose={() => setConfirmRetry(false)}
         onConfirm={() => {
           setConfirmRetry(false);
