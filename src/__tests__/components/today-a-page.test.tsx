@@ -137,12 +137,16 @@ beforeEach(() => {
 });
 
 describe("Hoy en A", () => {
-  it("«Hoy» con la fecha larga, sin saludo, y la pestaña «Hoy · AMT Pádel»", async () => {
+  it("«Hoy» con la fecha larga y sin saludo", async () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Hoy" })).toBeInTheDocument();
     expect(await screen.findByText("Miércoles, 28 de octubre")).toBeInTheDocument();
     expect(screen.queryByText(/Bienvenid/)).not.toBeInTheDocument();
-    expect(document.title).toBe("Hoy · AMT Pádel");
+  });
+
+  it("la pestaña del navegador es «Hoy · AMT Pádel», por los metadatos de su layout (§7-10)", async () => {
+    const { metadata } = await import("@/app/(a)/ui-a/dashboard/layout");
+    expect(metadata.title).toBe("Hoy · AMT Pádel");
   });
 
   it("«Sin cobrar de días ya jugados»: hasta el inicio de hoy en la zona del club, con enlace a «Histórico»", async () => {

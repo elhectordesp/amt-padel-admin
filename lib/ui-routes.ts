@@ -59,6 +59,15 @@ export function uiARewrite(
   return null;
 }
 
+/**
+ * Si la URL del navegador solo se sirve en A por la copia (su bloque está en
+ * ventana): al borrarse la copia, el servidor ya sirve la versión de siempre
+ * en esa URL. Las rutas que son A de por sí (el catálogo) no cuentan.
+ */
+export function servedInAByCopy(pathname: string, routes: readonly UiARoute[] = UI_A_ROUTES): boolean {
+  return routes.some((r) => r.path === pathname && r.state === "window");
+}
+
 /** Los bloques con la ventana abierta. Solo puede haber uno a la vez. */
 export function blocksInWindow(routes: readonly UiARoute[] = UI_A_ROUTES): UiBlock[] {
   return [...new Set(routes.filter((r) => r.state === "window").map((r) => r.block))];

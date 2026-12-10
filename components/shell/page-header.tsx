@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Ellipsis } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -12,8 +11,8 @@ import { useShellNav } from "@/components/shell/use-shell-nav";
 import type { NavLink } from "@/lib/nav-config";
 import type { StatusTone } from "@/lib/status";
 
-/** Lo que va detrás del título de la página en la pestaña del navegador. */
-export const APP_TITLE = "AMT Pádel";
+// La pestaña del navegador no la pone la cabecera: cada ruta la declara con
+// `metadata` y `pageTitle()` (lib/page-title.ts).
 
 /** Una acción de la cabecera: navega (`href`) o hace algo (`onSelect`). */
 export type PageAction = Omit<MenuItem, "danger">;
@@ -136,14 +135,6 @@ export function PageHeader({
   sections?: "auto" | readonly NavLink[];
 }) {
   const { active } = useShellNav();
-
-  useEffect(() => {
-    const previous = document.title;
-    document.title = `${title} · ${APP_TITLE}`;
-    return () => {
-      document.title = previous;
-    };
-  }, [title]);
 
   const secondary = actions.slice(0, MAX_SECONDARY);
   const overflow = [...actions.slice(MAX_SECONDARY), ...menu];

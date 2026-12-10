@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import {
   UI_A_ROUTES,
   blocksInWindow,
+  servedInAByCopy,
   stripUiAPrefix,
   uiARewrite,
   uiAWindowOpenFor,
@@ -14,6 +15,17 @@ import {
 
 const R1_WINDOW: readonly UiARoute[] = [{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }];
 const R1_ALL: readonly UiARoute[] = [{ path: "/dashboard", block: "R1", state: "all", roles: ["club"] }];
+
+describe("servedInAByCopy", () => {
+  it("una ruta en ventana se sirve en A solo por la copia", () => {
+    expect(servedInAByCopy("/dashboard", R1_WINDOW)).toBe(true);
+  });
+  it("una ruta de todos, una que no está en la tabla o una A de por sí, no", () => {
+    expect(servedInAByCopy("/dashboard", R1_ALL)).toBe(false);
+    expect(servedInAByCopy("/caja", R1_WINDOW)).toBe(false);
+    expect(servedInAByCopy("/catalogo-ui", R1_WINDOW)).toBe(false);
+  });
+});
 
 describe("uiARewrite", () => {
   it("bloque en ventana + rol club + copia «a» → la versión A", () => {

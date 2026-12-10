@@ -33,12 +33,10 @@ beforeEach(() => {
 });
 
 describe("PageHeader", () => {
-  it("un solo h1 con el título y la pestaña del navegador «Hoy · AMT Pádel», que se devuelve al salir", () => {
-    const { unmount } = render(<PageHeader title="Hoy" subtitle="Miércoles, 9 de diciembre" />);
+  it("un solo h1 con el título y el subtítulo; la pestaña del navegador no la toca (la pone la ruta con metadata)", () => {
+    render(<PageHeader title="Hoy" subtitle="Miércoles, 9 de diciembre" />);
     expect(screen.getByRole("heading", { level: 1, name: "Hoy" })).toBeInTheDocument();
     expect(screen.getByText("Miércoles, 9 de diciembre")).toBeInTheDocument();
-    expect(document.title).toBe("Hoy · AMT Pádel");
-    unmount();
     expect(document.title).toBe("AMT Admin");
   });
 
