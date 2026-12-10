@@ -289,6 +289,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false 
         title="¿Enviar el mensaje?"
         description={`Llegará al móvil de ${recipientCount ?? 0} ${recipientCount === 1 ? "jugador" : "jugadores"} y no se puede retirar.`}
         confirmLabel="Enviar"
+        focusCancel
         loading={send.isPending}
         onClose={() => setConfirming(false)}
         onConfirm={() => send.mutate()}

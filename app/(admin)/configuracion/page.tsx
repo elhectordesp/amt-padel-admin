@@ -451,6 +451,7 @@ function TabTemporada() {
         title={`¿Avanzar a temporada ${cfg.currentSeason + 1}?`}
         description={`Se creará la temporada ${cfg.currentSeason + 1} con fechas ${cfg.currentSeason + 1}-01-01 → ${cfg.currentSeason + 1}-12-31 y estado ACTIVA.`}
         confirmLabel={`Avanzar a ${cfg.currentSeason + 1}`}
+        focusCancel
         loading={advanceSeason.isPending}
         onClose={() => setShowAdvance(false)}
         onConfirm={() => advanceSeason.mutate()}

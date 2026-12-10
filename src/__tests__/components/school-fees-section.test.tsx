@@ -210,6 +210,17 @@ describe("SchoolFeesSection", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Se han creado 3 cuotas"), WAIT);
   });
 
+  // Revisión de C6: crea de una vez las cuotas de todos los alumnos, así que un Intro de más no debe generarlas
+  it("al abrir «Generar las cuotas», el foco va a «Cancelar», no a «Generar cuotas»", async () => {
+    renderSection();
+    await screen.findByText("Marta", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: /Generar cuotas de noviembre de 2026/ }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Generar las cuotas de noviembre de 2026" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Generar cuotas" })).not.toHaveFocus();
+    expect(billing.fees.generate).not.toHaveBeenCalled();
+  });
+
   it("los avisos de generar (grupos sin clases en el calendario) se quedan a la vista", async () => {
     billing.fees.generate.mockResolvedValue({
       month: "2026-11", groups: 1, due: 3, created: 3, existing: 0,

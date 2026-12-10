@@ -109,6 +109,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
         title="Terminar la rueda"
         description={finishRuedaMessage(unplayed)}
         confirmLabel="Terminar"
+        focusCancel
         loading={finishMut.isPending}
         onClose={() => setDialog(null)}
         onConfirm={() => finishMut.mutate()}

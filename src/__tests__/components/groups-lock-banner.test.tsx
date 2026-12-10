@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const unpublishMock = vi.fn();
@@ -60,6 +60,16 @@ describe("GroupsLockBanner", () => {
     await waitFor(() => expect(unpublishMock).toHaveBeenCalledWith("t1", "c1"));
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(expect.stringContaining("Se ha avisado a los inscritos")));
     expect(onForcedChange).toHaveBeenCalledWith(false);
+  });
+
+  // Revisión de C6: avisa a los inscritos y el aviso no se retira, así que un Intro de más no debe ocultarlo
+  it("al abrir «Ocultar cuadro», el foco está en «Cancelar»", () => {
+    renderBanner();
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar cuadro" }));
+    const dialog = screen.getByRole("dialog", { name: "Ocultar cuadro" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Ocultar y avisar" })).not.toHaveFocus();
+    expect(unpublishMock).not.toHaveBeenCalled();
   });
 
   it("«Forzar» pide confirmación antes de desbloquear", () => {

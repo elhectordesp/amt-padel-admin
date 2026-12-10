@@ -234,6 +234,17 @@ describe("Escuela: ficha del grupo", () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("2 sin pista libre")), WAIT);
   });
 
+  // Revisión de C6: rehace las clases futuras y no se deshace, así que un Intro de más no debe regenerarlas
+  it("al abrir «Regenerar las clases», el foco está en «Cancelar»", async () => {
+    await renderPage();
+    await screen.findByText("Marta Prueba", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Regenerar clases" }));
+    const dialog = await screen.findByRole("dialog", { name: "Regenerar las clases" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Regenerar clases" })).not.toHaveFocus();
+    expect(school.sessions.generate).not.toHaveBeenCalled();
+  });
+
   it("sin clases, se generan directamente", async () => {
     school.groups.get.mockResolvedValue({ ...GROUP, sessions: [] });
     school.sessions.generate.mockResolvedValue({ created: 38, withoutCourt: 0, skippedClosedDays: 0, skippedOutsideHours: 0, removed: 0 });

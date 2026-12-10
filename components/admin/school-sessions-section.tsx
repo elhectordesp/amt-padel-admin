@@ -223,6 +223,7 @@ export function SchoolSessionsSection({
         title="Regenerar las clases"
         description="Se rehacen las clases futuras que siguen programadas y no tienen asistencia, con el horario y las fechas actuales del grupo. No se tocan las pasadas, las canceladas, las que hayas movido o cambiado de pista a mano ni las que ya tienen asistencia, recuperaciones o solicitudes pendientes."
         confirmLabel="Regenerar clases"
+        focusCancel
         loading={generate.isPending}
         onClose={() => {
           if (!generate.isPending) setConfirmRegenerate(false);

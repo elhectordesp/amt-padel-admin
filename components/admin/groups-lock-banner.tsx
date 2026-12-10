@@ -105,6 +105,7 @@ export function GroupsLockBanner({
         title="Ocultar cuadro"
         description={hideDescription(categoryLabel)}
         confirmLabel="Ocultar y avisar"
+        focusCancel
         loading={hideMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => hideMut.mutate(categoryId)}

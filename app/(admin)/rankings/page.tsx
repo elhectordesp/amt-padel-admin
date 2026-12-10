@@ -508,6 +508,7 @@ export default function RankingsPage() {
         title="Recalcular ranking"
         description="Esta operación recalcula los puntos de circuito y SPA para todos los jugadores. Puede tardar unos segundos. ¿Continuar?"
         confirmLabel="Recalcular"
+        focusCancel
         onClose={() => setShowRecalcConfirm(false)}
         onConfirm={() => { setShowRecalcConfirm(false); recalculate.mutate(); }}
         loading={recalculate.isPending}

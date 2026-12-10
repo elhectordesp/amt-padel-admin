@@ -99,6 +99,7 @@ export function RuedaStartDialog({ tournament, view, onShowRegistrations, onClos
           + "sin repetir rival mientras se pueda. Al empezar, las inscripciones ya no cambian."
         }
         confirmLabel="Empezar"
+        focusCancel
         loading={startMut.isPending}
         onClose={onClose}
         onConfirm={() => startMut.mutate(undefined)}

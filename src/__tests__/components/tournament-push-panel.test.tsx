@@ -8,7 +8,7 @@
  * Mockea `lib/services/tournament-messages` para no depender de la API.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const listMock = vi.fn();
@@ -196,6 +196,21 @@ describe("TournamentPushPanel", () => {
     expect(screen.getByLabelText("Título")).toHaveValue("");
     expect(screen.getByLabelText("Texto")).toHaveValue("");
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+  });
+
+  // Revisión de C6: llega al móvil de los jugadores y no se puede retirar, así que un Intro de más no debe enviarlo
+  it("al abrir la confirmación de envío, el foco está en «Cancelar»", async () => {
+    renderPanel();
+    await screen.findByText("Lluvia");
+    fireEvent.click(screen.getByLabelText("Masc. 3ª"));
+    fillForm();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+
+    fireEvent.click(sendButton());
+    const dialog = screen.getByRole("dialog", { name: "¿Enviar el mensaje?" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("si el back lo rechaza (p. ej. límite del día), enseña su mensaje", async () => {

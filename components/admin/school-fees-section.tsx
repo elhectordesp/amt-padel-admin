@@ -409,6 +409,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         title={`Generar las cuotas de ${monthLabel(month).toLowerCase()}`}
         description={`Se crea una cuota por alumno ${scopeText}: entera, o prorrateada por las clases que quedan si entró a mitad de mes o vuelve de una baja, y con su descuento. No se genera cuota a quien paga con bono ni a quien está de baja todo el mes. Las que ya existen (también las anuladas) no se tocan.`}
         confirmLabel="Generar cuotas"
+        focusCancel
         loading={generate.isPending}
         onClose={() => {
           if (!generate.isPending) setConfirmGenerate(false);
