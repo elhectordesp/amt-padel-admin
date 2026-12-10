@@ -68,9 +68,12 @@ function isInToaster(target: EventTarget | null) {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null
 }
 
-/** Con ratón o trackpad. Con el dedo, el foco en un campo saca el teclado y tapa media pantalla. */
+/**
+ * Con ratón o trackpad. Con el dedo, el foco en un campo saca el teclado y tapa
+ * media pantalla. Sin matchMedia no se sabe: se trata como táctil (lo seguro).
+ */
 function hasFinePointer() {
-  return window.matchMedia("(pointer: fine)").matches
+  return typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches
 }
 
 /**
@@ -100,7 +103,8 @@ interface ModalProps {
   /**
    * Dónde va el foco al abrir en el tema A con ratón; sin él, al primer campo y,
    * si no hay, a la propia ventana. En el tema actual y con el dedo, el foco va
-   * siempre a la propia ventana.
+   * siempre a la propia ventana. La búsqueda (`search`) es la excepción: se abre
+   * para escribir, así que va siempre a su campo, también con el dedo.
    */
   initialFocus?: React.RefObject<HTMLElement | null>
   /** Dónde va el foco al cerrar si lo que la abrió ya no existe. */
@@ -256,10 +260,13 @@ export function Modal({
                   const body = bodyRef.current
                   // La ref de la propia ventana aún no está puesta: se llega a ella desde el cuerpo
                   const popup = body?.parentElement
+                  const field = () => initialFocus?.current ?? body?.querySelector<HTMLElement>(FIELD_SELECTOR)
+                  // La búsqueda se abre para escribir: a su campo, también con el dedo
+                  if (variant === "search") return field() ?? popup
                   // En el móvil, el aparato principal de los socios, un campo con el foco saca el
                   // teclado nada más abrir: al primer campo solo en A y con ratón
                   if (!inA || !hasFinePointer()) return popup
-                  return initialFocus?.current ?? body?.querySelector<HTMLElement>(FIELD_SELECTOR) ?? popup
+                  return field() ?? popup
                 }}
               />
             </Dialog.Popup>

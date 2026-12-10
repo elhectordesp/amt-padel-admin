@@ -293,6 +293,18 @@ describe("Modal — foco al abrir en el tema A", () => {
     expect(await screen.findByRole("dialog", { name: "Con foco" })).toHaveFocus();
   });
 
+  it("la búsqueda va a su campo también con el dedo (se abre para escribir)", async () => {
+    stubPointer("coarse");
+    const { dialog } = await openHarness({ variant: "search" }, { inA: true });
+    expect(within(dialog).getByLabelText("Importe")).toHaveFocus();
+  });
+
+  it("sin matchMedia (no se sabe el puntero) se trata como táctil: el foco va a la ventana", async () => {
+    vi.stubGlobal("matchMedia", undefined);
+    const { dialog } = await openHarness({}, { inA: true });
+    expect(dialog).toHaveFocus();
+  });
+
   it("con el dedo, el tabulador sigue sin salir de la ventana", async () => {
     stubPointer("coarse");
     const { user, dialog } = await openHarness({}, { inA: true });
