@@ -160,7 +160,7 @@ describe("SchoolMembersSection: pago y baja temporal", () => {
   it("al abrir «Dar de baja a Ana», el foco va a «Cancelar», no a «Dar de baja»", async () => {
     renderSection(group([member("m1", "Ana")]));
     fireEvent.click(screen.getByRole("button", { name: "Dar de baja a Ana" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Dar de baja a Ana" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Dar de baja a Ana" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Dar de baja" })).not.toHaveFocus();
   });

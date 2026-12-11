@@ -66,7 +66,7 @@ describe("GroupsLockBanner", () => {
   it("al abrir «Ocultar cuadro», el foco está en «Cancelar»", () => {
     renderBanner();
     fireEvent.click(screen.getByRole("button", { name: "Ocultar cuadro" }));
-    const dialog = screen.getByRole("dialog", { name: "Ocultar cuadro" });
+    const dialog = screen.getByRole("alertdialog", { name: "Ocultar cuadro" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Ocultar y avisar" })).not.toHaveFocus();
     expect(unpublishMock).not.toHaveBeenCalled();

@@ -129,7 +129,7 @@ describe("RankingsPage — recalcular", () => {
   it("al abrir «Recalcular ranking», el foco está en «Cancelar»", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Recalcular ranking" }));
-    const dialog = screen.getByRole("dialog", { name: "Recalcular ranking" });
+    const dialog = screen.getByRole("alertdialog", { name: "Recalcular ranking" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
     expect(rankingsMock.recalculate).not.toHaveBeenCalled();

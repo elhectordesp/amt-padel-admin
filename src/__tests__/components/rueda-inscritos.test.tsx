@@ -364,7 +364,7 @@ describe("RuedaInscritos", () => {
       renderInscritos();
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
       expect(split).not.toHaveBeenCalled();
-      const dialog = within(screen.getByRole("dialog"));
+      const dialog = within(screen.getByRole("alertdialog"));
       expect(dialog.getByText(/Ana López y Bea Ruiz pasarán a ser dos sueltos/)).toBeInTheDocument();
       fireEvent.click(dialog.getByRole("button", { name: "Separar" }));
 
@@ -376,7 +376,7 @@ describe("RuedaInscritos", () => {
     it("al abrir «Separar la pareja», el foco va a «Cancelar», no a «Separar»", () => {
       renderInscritos();
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
-      const dialog = within(screen.getByRole("dialog", { name: "Separar la pareja" }));
+      const dialog = within(screen.getByRole("alertdialog", { name: "Separar la pareja" }));
       expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
       expect(dialog.getByRole("button", { name: "Separar" })).not.toHaveFocus();
     });
@@ -401,7 +401,7 @@ describe("RuedaInscritos", () => {
       split.mockRejectedValue(new ApiError("La rueda ya ha empezado", 409, "RUEDA_ALREADY_STARTED"));
       renderInscritos();
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Separar" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Separar" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado"));
     });
   });
@@ -509,7 +509,7 @@ describe("RuedaInscritos", () => {
       renderInscritos();
       fireEvent.click(screen.getByRole("button", { name: "Anular la inscripción de Elena Mora" }));
       expect(bulkStatus).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Anular" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Anular" }));
       await waitFor(() => expect(bulkStatus).toHaveBeenCalledWith(["s3"], "CANCELLED", undefined));
     });
   });
@@ -546,7 +546,7 @@ describe("RuedaInscritos", () => {
       split.mockRejectedValue(conflict);
       arm();
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Separar" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Separar" }));
       await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
     });
 
@@ -570,7 +570,7 @@ describe("RuedaInscritos", () => {
       fireEvent.click(screen.getByTitle("Confirmar la inscripción de Diana Soto"));
       await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
       fireEvent.click(within(section(/^Parejas/).getByText("Ana López").closest("tr")!).getByRole("button", { name: /Separar/ }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Separar" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Separar" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
       expect(invalidate).not.toHaveBeenCalledWith(viewRefetch);
     });

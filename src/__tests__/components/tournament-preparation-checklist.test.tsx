@@ -112,7 +112,7 @@ describe("TournamentPreparationChecklist", () => {
     preparationMock.mockResolvedValue(prep("DRAFT", 1, { categories: [cat({ hasDraw: false, canDraw: false })] }));
     renderChecklist();
     fireEvent.click(await screen.findByRole("button", { name: "Abrir inscripciones" }));
-    const dialog = screen.getByRole("dialog", { name: "Abrir inscripciones" });
+    const dialog = screen.getByRole("alertdialog", { name: "Abrir inscripciones" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Abrir y avisar" })).not.toHaveFocus();
   });
@@ -121,7 +121,7 @@ describe("TournamentPreparationChecklist", () => {
     preparationMock.mockResolvedValue(prep("DRAW", 5));
     renderChecklist();
     fireEvent.click(await screen.findByRole("button", { name: "Publicar y avisar" }));
-    const dialog = screen.getByRole("dialog", { name: "Publicar y avisar" });
+    const dialog = screen.getByRole("alertdialog", { name: "Publicar y avisar" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Publicar y avisar" })).not.toHaveFocus();
   });

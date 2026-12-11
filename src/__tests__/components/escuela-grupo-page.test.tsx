@@ -226,7 +226,7 @@ describe("Escuela: ficha del grupo", () => {
     await screen.findByText("Marta Prueba", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Regenerar clases" }));
     expect(school.sessions.generate).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/las que hayas movido o cambiado de pista a mano/)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Regenerar clases" }));
 
@@ -239,7 +239,7 @@ describe("Escuela: ficha del grupo", () => {
     await renderPage();
     await screen.findByText("Marta Prueba", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Regenerar clases" }));
-    const dialog = await screen.findByRole("dialog", { name: "Regenerar las clases" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Regenerar las clases" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Regenerar clases" })).not.toHaveFocus();
     expect(school.sessions.generate).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("Escuela: ficha del grupo", () => {
     expect(cancelButtons).toHaveLength(2);
 
     fireEvent.click(cancelButtons[0]);
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     fireEvent.change(within(dialog).getByPlaceholderText(/Lluvia/), { target: { value: " Obras " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar clase" }));
     // Por defecto, los alumnos ganan una recuperación
@@ -277,7 +277,7 @@ describe("Escuela: ficha del grupo", () => {
     await screen.findByText("Marta Prueba", {}, WAIT);
     const sessions = screen.getByRole("region", { name: "Clases" });
     fireEvent.click(within(sessions).getAllByRole("button", { name: /^Cancelar la clase del/ })[0]);
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     const grant = within(dialog).getByRole("checkbox", { name: /Dar recuperación a los alumnos/ });
     expect(grant).toBeChecked();
     fireEvent.click(grant);

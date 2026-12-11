@@ -70,7 +70,7 @@ describe('ConfirmModal', () => {
     render(<ConfirmModal {...baseProps({ onClose })} />);
     await userEvent.click(screen.getByRole('presentation'));
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('muestra "..." y deshabilita el botón cuando loading=true', () => {
@@ -136,7 +136,7 @@ describe('ConfirmModal', () => {
 describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
   it('es un diálogo modal con nombre (el título) y descripción', () => {
     render(<ConfirmModal {...baseProps()} />);
-    const dialog = screen.getByRole('dialog', { name: 'Título de prueba' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Título de prueba' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAccessibleDescription('Descripción de prueba');
   });
@@ -152,7 +152,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     const onConfirm = vi.fn();
     render(<ConfirmModal {...baseProps({ focusCancel: true, onConfirm })} />);
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(screen.getByRole('dialog')).not.toHaveFocus();
+    expect(screen.getByRole('alertdialog')).not.toHaveFocus();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -192,7 +192,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
   it('con danger, el foco va a «Cancelar» aunque no lleve focusCancel', () => {
     render(<ConfirmModal {...baseProps({ danger: true })} />);
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(screen.getByRole('dialog')).not.toHaveFocus();
+    expect(screen.getByRole('alertdialog')).not.toHaveFocus();
   });
 
   it.each([
@@ -226,7 +226,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
   it('si se abre después, el foco pasa a la acción principal en ese momento', () => {
     const props = baseProps({ open: false });
     const { rerender } = render(<ConfirmModal {...props} />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     rerender(<ConfirmModal {...props} open />);
     expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus();
   });
@@ -238,7 +238,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
         <ConfirmModal {...baseProps({ danger: true })} />
       </>,
     );
-    const layer = screen.getByRole('dialog').parentElement!;
+    const layer = screen.getByRole('alertdialog').parentElement!;
     const outside = screen.getByRole('button', { name: 'Fuera', hidden: true });
     for (const shift of [false, true]) {
       for (let i = 0; i < 6; i++) {
@@ -351,7 +351,7 @@ describe('ConfirmModal — dentro de otra ventana', () => {
         <ConfirmModal {...baseProps({ title: 'Deshacer este cobro' })} />
       </SchoolDialog>,
     );
-    const confirm = screen.getByRole('dialog', { name: 'Deshacer este cobro' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Deshacer este cobro' });
     // El fondo de la confirmación va en su portal, junto a ella (el de la ventana, en el suyo)
     const portal = confirm.closest('[data-base-ui-portal]')!;
     const own = Array.from(portal.children).find((el) => el.classList.contains('bg-black/60'));
@@ -368,7 +368,7 @@ describe('ConfirmModal — en el tema A', () => {
         <ConfirmModal {...baseProps({ danger: true })} />
       </div>,
     );
-    const dialog = screen.getByRole('dialog', { name: 'Título de prueba' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Título de prueba' });
     expect(screen.getByTestId('tema-a').contains(dialog)).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Volver' })).toHaveFocus();
     expect(within(dialog).queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
@@ -385,15 +385,15 @@ describe('ConfirmModal — en el tema A', () => {
 
   it('en el tema actual se monta en <body>, fuera del árbol de la pantalla', () => {
     const { container } = render(<ConfirmModal {...baseProps()} />);
-    expect(container.contains(screen.getByRole('dialog'))).toBe(false);
+    expect(container.contains(screen.getByRole('alertdialog'))).toBe(false);
   });
 
   it('en A pasa a la anchura media si lleva algo dentro o más de 2 consecuencias', () => {
     const { rerender } = render(<ConfirmModal {...baseProps()} />);
-    expect(screen.getByRole('dialog').className).not.toContain('ui-a:max-w-md');
+    expect(screen.getByRole('alertdialog').className).not.toContain('ui-a:max-w-md');
     rerender(<ConfirmModal {...baseProps({ consequences: ['Uno', 'Dos', 'Tres'] })} />);
-    expect(screen.getByRole('dialog').className).toContain('ui-a:max-w-md');
+    expect(screen.getByRole('alertdialog').className).toContain('ui-a:max-w-md');
     // En el tema actual se queda la anchura de hoy
-    expect(screen.getByRole('dialog').className).toContain('max-w-sm');
+    expect(screen.getByRole('alertdialog').className).toContain('max-w-sm');
   });
 });

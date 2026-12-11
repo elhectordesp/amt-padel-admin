@@ -133,13 +133,13 @@ describe("AccountsDebtsSection", () => {
     debts.forgive.mockResolvedValue(debt({ status: "FORGIVEN" }));
     renderSection();
     await userEvent.click(await screen.findByRole("button", { name: "Perdonar" }));
-    const first = await screen.findByRole("dialog");
+    const first = await screen.findByRole("alertdialog");
     const next = within(first).getByRole("button", { name: "Continuar" });
     expect(next).toBeDisabled();
     await userEvent.type(within(first).getByLabelText("Motivo"), "Es del club");
     await userEvent.click(next);
     expect(debts.forgive).not.toHaveBeenCalled();
-    const second = await screen.findByRole("dialog");
+    const second = await screen.findByRole("alertdialog");
     expect(second).toHaveTextContent("¿Perdonar de verdad?");
     await userEvent.click(within(second).getByRole("button", { name: "Perdonar la deuda" }));
     await waitFor(() => expect(debts.forgive).toHaveBeenCalledWith("club-1", "d1", "Es del club"));
@@ -171,7 +171,7 @@ describe("AccountsDebtsSection", () => {
     renderSection();
     await userEvent.click(await screen.findByRole("button", { name: /Deshacer cobro/ }));
     // Pide confirmación antes de llamar
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(debts.undoPay).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
     await waitFor(() => expect(debts.undoPay).toHaveBeenCalledWith("club-1", "d1"));
@@ -238,7 +238,7 @@ describe("AccountsDebtsSection", () => {
     ]);
     renderSection();
     await userEvent.click(await screen.findByRole("button", { name: /Deshacer cobro/ }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(debts.undoPay).not.toHaveBeenCalled();
   });

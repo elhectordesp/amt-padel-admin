@@ -158,7 +158,7 @@ describe("Precios de las pistas", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Verano" }));
     expect(svc.seasons.remove).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/se borrarán también todos los precios de esa temporada/i);
     fireEvent.click(screen.getByRole("button", { name: "Borrar temporada" }));
     await waitFor(() => expect(svc.seasons.remove).toHaveBeenCalledWith("c1", "s1"));
@@ -220,7 +220,7 @@ describe("Precios de las pistas", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Aplicar a todas las pistas/ }));
     expect(nativeConfirm).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog", { name: "¿Aplicar a todas las pistas?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Aplicar a todas las pistas?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Aplicar" }));
     await waitFor(() => expect(pricing.replaceMany).toHaveBeenCalled());
     nativeConfirm.mockRestore();
@@ -233,7 +233,7 @@ describe("Precios de las pistas", () => {
     ] as never);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Aplicar a todas las pistas/ }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Aplicar a todas las pistas?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Aplicar a todas las pistas?" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Aplicar" })).not.toHaveFocus();
   });

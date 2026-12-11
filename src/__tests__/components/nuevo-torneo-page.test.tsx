@@ -467,7 +467,7 @@ describe("Crear torneo — reintentar sin respuesta clara", () => {
     // Sin respuesta clara puede haberse creado: el segundo intento pide confirmar
     await waitFor(() => expect(screen.getByRole("button", { name: /Crear torneo/ })).toBeEnabled(), WAIT);
     next();
-    const dialog = await screen.findByRole("dialog", { name: "¿Volver a intentarlo?" }, WAIT);
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Volver a intentarlo?" }, WAIT);
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Crear de todos modos" })).not.toHaveFocus();
     expect(create).toHaveBeenCalledTimes(1);

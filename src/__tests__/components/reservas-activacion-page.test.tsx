@@ -215,7 +215,7 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Publicar al público/ }));
 
-    const dialog = screen.getByRole("dialog", { name: "¿Publicar el club al público?" });
+    const dialog = screen.getByRole("alertdialog", { name: "¿Publicar el club al público?" });
     // Con focusCancel (revisión de C6): publicar no se deshace desde el panel, así que el foco empieza en la opción segura
     expect(within(dialog).getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Sí, publicar" })).not.toHaveFocus();
@@ -227,11 +227,11 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Publicar al público/ }));
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Publicar al público/ }));
     fireEvent.click(screen.getByRole("button", { name: "No, volver" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(svc.activation.publish).not.toHaveBeenCalled();
   });
 
@@ -241,7 +241,7 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     fireEvent.click(screen.getByRole("button", { name: "Sí, publicar" }));
 
     await waitFor(() => expect(svc.activation.publish).toHaveBeenCalledWith("c1"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith("Club publicado");
   });
 
@@ -252,7 +252,7 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     fireEvent.click(screen.getByRole("button", { name: "Sí, publicar" }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El club ya es públicamente visible"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 });
 

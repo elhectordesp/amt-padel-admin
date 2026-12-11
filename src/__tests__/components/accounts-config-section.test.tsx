@@ -56,7 +56,7 @@ describe("AccountsConfigSection: aviso al poner o acortar el plazo", () => {
     fireEvent.click(await screen.findByLabelText(/Caducan a los/));
     fireEvent.change(screen.getByLabelText("Días para que caduque una deuda"), { target: { value: "30" } });
     fireEvent.click(save());
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(debts.expiryPreview).toHaveBeenCalledWith("club-1", 30);
     expect(dialog).toHaveTextContent("3 deudas abiertas");
     expect(dialog).toHaveTextContent("13,50");
@@ -73,7 +73,7 @@ describe("AccountsConfigSection: aviso al poner o acortar el plazo", () => {
     renderSection();
     fireEvent.change(await screen.findByLabelText("Días para que caduque una deuda"), { target: { value: "10" } });
     fireEvent.click(save());
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("1 deuda abierta");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(svc.update).not.toHaveBeenCalled();
@@ -95,7 +95,7 @@ describe("AccountsConfigSection: aviso al poner o acortar el plazo", () => {
     fireEvent.change(await screen.findByLabelText("Días para que caduque una deuda"), { target: { value: "10" } });
     fireEvent.click(save());
     await waitFor(() => expect(svc.update).toHaveBeenCalled());
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("si la comprobación falla, no guarda nada", async () => {

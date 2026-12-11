@@ -149,7 +149,7 @@ describe("Escuela: recuperaciones", () => {
     renderSection();
     await screen.findByRole("list", { name: "Recuperaciones" }, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Anular la recuperación de Ana Prueba" }));
-    const dialog = await screen.findByRole("dialog", { name: "Anular la recuperación" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Anular la recuperación" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Anular recuperación" }));
     await waitFor(() => expect(recovery.credits.void).toHaveBeenCalledWith("c1", "a"), WAIT);
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El crédito acaba de gastarse en una clase"), WAIT);
@@ -160,7 +160,7 @@ describe("Escuela: recuperaciones", () => {
     renderSection();
     await screen.findByRole("list", { name: "Recuperaciones" }, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Anular la recuperación de Ana Prueba" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Anular la recuperación" })).getByRole("button", { name: "Anular recuperación" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Anular la recuperación" })).getByRole("button", { name: "Anular recuperación" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Recuperación anulada"), WAIT);
   });
 });

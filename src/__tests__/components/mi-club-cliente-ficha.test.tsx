@@ -266,7 +266,7 @@ describe("Ficha de un cliente del club: anonimizar (RGPD)", () => {
     await renderPage(asRole("OWNER"));
     fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
 
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("No se puede deshacer");
     const confirm = within(dialog).getByRole("button", { name: "Anonimizar" });
     expect(confirm).toBeDisabled();
@@ -283,25 +283,25 @@ describe("Ficha de un cliente del club: anonimizar (RGPD)", () => {
   it("con la palabra escrita anonimiza el cliente del club y cierra el diálogo", async () => {
     await renderPage(asRole("MANAGER"));
     fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     fireEvent.change(within(dialog).getByLabelText("Palabra de confirmación"), { target: { value: "ANONIMIZAR" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Anonimizar" }));
 
     await waitFor(() => expect(service.anonymize).toHaveBeenCalledWith("c1", "cc-1"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
   it("cancelar no manda nada y al volver a abrir la palabra está vacía", async () => {
     await renderPage(asRole("OWNER"));
     fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
-    let dialog = await screen.findByRole("dialog");
+    let dialog = await screen.findByRole("alertdialog");
     fireEvent.change(within(dialog).getByLabelText("Palabra de confirmación"), { target: { value: "ANONIMIZAR" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(service.anonymize).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Anonimizar cliente/ }));
-    dialog = await screen.findByRole("dialog");
+    dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByLabelText("Palabra de confirmación")).toHaveValue("");
   });
 

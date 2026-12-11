@@ -160,7 +160,7 @@ describe("VoucherTypesSection", () => {
     renderSection();
     await screen.findByText("Bono 10");
     fireEvent.click(screen.getByRole("button", { name: "Borrar Bono 10" }));
-    const dialog = within(await screen.findByRole("dialog"));
+    const dialog = within(await screen.findByRole("alertdialog"));
     expect(dialog.getByText(/Los bonos ya vendidos conservan su nombre, sesiones, precio y saldo/)).toBeInTheDocument();
     expect(svc.types.remove).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Borrar bono" }));

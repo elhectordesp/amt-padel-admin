@@ -236,7 +236,7 @@ describe("RuedaSettings — antes de empezar", () => {
     renderSettings();
     type("Plazas (jugadores)", "6");
     fireEvent.click(savePrice());
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Confirma para reducirlas igualmente/);
     expect(toast.error).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Guardar igualmente" }));

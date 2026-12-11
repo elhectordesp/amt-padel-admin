@@ -160,7 +160,7 @@ describe("detalle", () => {
     expect(within(dialog).getByText("15,00 € (15,00 €/h)")).toBeInTheDocument();
     expect(within(dialog).getByText("Falta la tarifa")).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer pago" }));
-    const confirm = (await screen.findAllByRole("dialog")).at(-1)!;
+    const confirm = (await screen.findAllByRole("alertdialog")).at(-1)!;
     fireEvent.click(within(confirm).getByRole("button", { name: "Deshacer pago" }));
     await waitFor(() => expect(ledger.entries.remove).toHaveBeenCalledWith("c1", "p1"));
   });

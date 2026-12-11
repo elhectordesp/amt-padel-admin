@@ -202,7 +202,7 @@ describe("CustomerVouchersSection", () => {
       expect(screen.getByText(/Cobrado · Tarjeta/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Marcar cobrado" })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro" }));
-      const dialog = within(await screen.findByRole("dialog"));
+      const dialog = within(await screen.findByRole("alertdialog"));
       fireEvent.click(dialog.getByRole("button", { name: "Quitar el cobro" }));
       await waitFor(() => expect(svc.setPayment).toHaveBeenCalledWith("c1", "v1", "PENDING"));
     });
@@ -212,7 +212,7 @@ describe("CustomerVouchersSection", () => {
       renderSection();
       await screen.findByText("Bono 10");
       fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro" }));
-      const dialog = within(await screen.findByRole("dialog", { name: "Quitar el cobro del bono" }));
+      const dialog = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro del bono" }));
       expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
       expect(dialog.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
     });
@@ -319,7 +319,7 @@ describe("CustomerVouchersSection", () => {
       renderSection();
       await screen.findByText("Bono 10");
       fireEvent.click(screen.getByRole("button", { name: "Cancelar bono" }));
-      return within(await screen.findByRole("dialog"));
+      return within(await screen.findByRole("alertdialog"));
     }
 
     // Fechas fijas lejos de hoy: lo gastado ya empezó (2020) o aún no ha empezado (2099)
@@ -561,7 +561,7 @@ describe("CustomerVouchersSection: bono de clases de la escuela (F8-C3)", () => 
     renderSection();
     await screen.findByText("Bono 4 clases");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar bono" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent(/Las 2 sesiones ya gastadas se quedan \(sus clases siguen cobradas\)/);
   });
 });

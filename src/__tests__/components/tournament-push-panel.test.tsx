@@ -207,7 +207,7 @@ describe("TournamentPushPanel", () => {
     await waitFor(() => expect(sendButton()).toBeEnabled());
 
     fireEvent.click(sendButton());
-    const dialog = screen.getByRole("dialog", { name: "¿Enviar el mensaje?" });
+    const dialog = screen.getByRole("alertdialog", { name: "¿Enviar el mensaje?" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
     expect(sendMock).not.toHaveBeenCalled();

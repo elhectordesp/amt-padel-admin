@@ -190,7 +190,7 @@ describe("Socios y reparto", () => {
     const dialog = await screen.findByRole("dialog", { name: "Repartir octubre de 2026" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Revisar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apuntar reparto" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "¿Apuntar el reparto?" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "¿Apuntar el reparto?" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Sí, apuntar" })).not.toHaveFocus();
   });

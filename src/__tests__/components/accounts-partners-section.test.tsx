@@ -67,20 +67,20 @@ describe("desactivar con la tesorería encendida", () => {
     await waitFor(() => expect(button).toBeEnabled());
     expect(treasury.summary).toHaveBeenCalledWith("c1");
     fireEvent.click(button);
-    const dialog = await screen.findByRole("dialog", { name: "¿Desactivar a Marta?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Desactivar a Marta?" });
     expect(dialog).toHaveTextContent("Marta guarda 200,00 € del club. Podrás saldarlo después desde Tesorería.");
     expect(accounts.partners.update).not.toHaveBeenCalled();
 
     // Cancelar no toca nada
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(accounts.partners.update).not.toHaveBeenCalled();
 
     // Confirmar sí
     fireEvent.click(await deactivateOf("Marta"));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s1", { active: false }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     // Tesorería se entera de la baja: el resumen se vuelve a pedir
     await waitFor(() => expect(treasury.summary).toHaveBeenCalledTimes(2));
   });
@@ -94,10 +94,10 @@ describe("desactivar con la tesorería encendida", () => {
     const marta = await deactivateOf("Marta");
     await waitFor(() => expect(marta).toBeEnabled());
     fireEvent.click(marta);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Marta tiene 120,00 € del club. Podrás saldarlo");
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Marta tiene 120,00 € del club. Podrás saldarlo");
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
     fireEvent.click(await deactivateOf("Luis"));
-    expect(await screen.findByRole("dialog")).toHaveTextContent("El club le debe 80,00 € a Luis. Podrás saldarlo");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("El club le debe 80,00 € a Luis. Podrás saldarlo");
   });
 
   it("cuenta las dos cosas cuando las hay", async () => {
@@ -108,7 +108,7 @@ describe("desactivar con la tesorería encendida", () => {
     const marta = await deactivateOf("Marta");
     await waitFor(() => expect(marta).toBeEnabled());
     fireEvent.click(marta);
-    expect(await screen.findByRole("dialog")).toHaveTextContent("Marta guarda 200,00 € del club y el club le debe 80,00 €.");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Marta guarda 200,00 € del club y el club le debe 80,00 €.");
   });
 
   it("sin saldo se desactiva directamente, sin preguntar", async () => {
@@ -117,7 +117,7 @@ describe("desactivar con la tesorería encendida", () => {
     await waitFor(() => expect(luis).toBeEnabled());
     fireEvent.click(luis);
     await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s2", { active: false }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("con la tesorería sin empezar tampoco hay nada que avisar", async () => {
@@ -127,7 +127,7 @@ describe("desactivar con la tesorería encendida", () => {
     await waitFor(() => expect(marta).toBeEnabled());
     fireEvent.click(marta);
     await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s1", { active: false }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("hasta que llega el resumen no se puede desactivar: el aviso depende de él", async () => {
@@ -144,7 +144,7 @@ describe("desactivar con la tesorería encendida", () => {
     const row = (await screen.findByText("Antiguo")).closest("li") as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s3", { active: true }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("si el back rechaza la baja, lo dice y cierra la pregunta", async () => {
@@ -153,9 +153,9 @@ describe("desactivar con la tesorería encendida", () => {
     const marta = await deactivateOf("Marta");
     await waitFor(() => expect(marta).toBeEnabled());
     fireEvent.click(marta);
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desactivar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 });
 
@@ -167,6 +167,6 @@ describe("desactivar con la tesorería apagada", () => {
     fireEvent.click(marta);
     await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s1", { active: false }));
     expect(treasury.summary).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

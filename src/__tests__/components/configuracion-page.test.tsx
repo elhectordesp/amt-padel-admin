@@ -54,7 +54,7 @@ describe("Configuración — Temporada", () => {
   it("al abrir «¿Avanzar a temporada 2027?», el foco está en «Cancelar»", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Avanzar a 2027" }, WAIT));
-    const dialog = screen.getByRole("dialog", { name: "¿Avanzar a temporada 2027?" });
+    const dialog = screen.getByRole("alertdialog", { name: "¿Avanzar a temporada 2027?" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Avanzar a 2027" })).not.toHaveFocus();
     expect(adminMock.config.advanceSeason).not.toHaveBeenCalled();

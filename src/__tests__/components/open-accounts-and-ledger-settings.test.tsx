@@ -136,7 +136,7 @@ describe("cuentas abiertas (pestaña Deudas)", () => {
     ]);
     wrap(<OpenAccountsSection clubId="c1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Cerrar la cuenta abierta de Rodri" }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Cerrar la cuenta abierta de Rodri?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Cerrar la cuenta abierta de Rodri?" });
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Cerrar cuenta" })).not.toHaveFocus();
   });
@@ -172,7 +172,7 @@ describe("fijos", () => {
     ledger.recurring.remove.mockRejectedValue(Object.assign(new Error("x"), { code: "ACCOUNTS_IN_USE" }));
     wrap(<LedgerRecurringSection clubId="c1" categories={CATEGORIES as never} today="2026-11-23" />);
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Alquiler" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Borrar" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Este fijo ya ha apuntado cosas: no se borra, ponlo en pausa."),
     );
@@ -295,7 +295,7 @@ describe("categorías y aviso de justificantes (Ajustes)", () => {
     ledger.categories.remove.mockRejectedValue(Object.assign(new Error("x"), { code: "ACCOUNTS_IN_USE" }));
     wrap(<LedgerCategoriesSection clubId="c1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Césped" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Borrar" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/desactívala/)));
   });
 });

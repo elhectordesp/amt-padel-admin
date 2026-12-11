@@ -443,7 +443,7 @@ describe("Detalle de reserva", () => {
       svc.bookings.markPaid.mockResolvedValue({});
       await renderDetail();
       fireEvent.click(await screen.findByRole("button", { name: "Deshacer el cobro" }));
-      return screen.findByRole("dialog", { name: "¿Deshacer el cobro de la reserva?" });
+      return screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
     };
 
     it("al pulsarlo no manda nada: dice el importe cobrado y el método, y qué pasa con la caja (sin Cuentas, sin cierre)", async () => {
@@ -472,7 +472,7 @@ describe("Detalle de reserva", () => {
     it("«Cancelar» cierra sin tocar el cobro", async () => {
       const dialog = await openDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(svc.bookings.markPaid).not.toHaveBeenCalled();
     });
 
@@ -480,7 +480,7 @@ describe("Detalle de reserva", () => {
       const dialog = await openDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
       await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
     });
 
@@ -491,7 +491,7 @@ describe("Detalle de reserva", () => {
       );
       fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El día está cerrado"));
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(svc.bookings.markPaid).toHaveBeenCalledTimes(1);
       expect(toast.success).not.toHaveBeenCalled();
       // No se perdió nada de vista: la reserva sigue cobrada y se puede volver a intentar
@@ -505,7 +505,7 @@ describe("Detalle de reserva", () => {
       svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "PENDING", paidAt: null });
       await act(async () => { focusManager.setFocused(true); });
       try {
-        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
         expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
         expect(svc.bookings.markPaid).not.toHaveBeenCalled();
       } finally {
@@ -518,13 +518,13 @@ describe("Detalle de reserva", () => {
       svc.bookings.detail.mockResolvedValue({ ...BOOKING, paymentMethod: "PENDING", paidAt: null });
       await act(async () => { focusManager.setFocused(true); });
       try {
-        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
         // Alguien la vuelve a cobrar: vuelve el botón, pero no el diálogo
         svc.bookings.detail.mockResolvedValue(PAID);
         await act(async () => { focusManager.setFocused(false); });
         await act(async () => { focusManager.setFocused(true); });
         expect(await screen.findByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(svc.bookings.markPaid).not.toHaveBeenCalled();
       } finally {
         focusManager.setFocused(undefined);
@@ -602,7 +602,7 @@ describe("Detalle de reserva", () => {
       expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: /Quitar el bono/ }));
-      fireEvent.click(within(await screen.findByRole("dialog", { name: "¿Quitar el bono de la reserva?" })).getByRole("button", { name: "Quitar el bono" }));
+      fireEvent.click(within(await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" })).getByRole("button", { name: "Quitar el bono" }));
       await waitFor(() => expect(voucherSvc.booking.remove).toHaveBeenCalledWith("c1", "b1"));
       expect(svc.bookings.markPaid).not.toHaveBeenCalled();
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado")));
@@ -617,7 +617,7 @@ describe("Detalle de reserva", () => {
         voucherSvc.booking.remove.mockResolvedValue({});
         await renderDetail();
         fireEvent.click(await screen.findByRole("button", { name: /Quitar el bono/ }));
-        return screen.findByRole("dialog", { name: "¿Quitar el bono de la reserva?" });
+        return screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
       };
 
       it("al pulsarlo no manda nada: explica que la sesión vuelve al bono, que la reserva queda sin cobrar y que la caja no cambia", async () => {
@@ -636,7 +636,7 @@ describe("Detalle de reserva", () => {
       it("«Cancelar» cierra sin quitar nada", async () => {
         const dialog = await openDialog();
         fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
         expect(voucherSvc.booking.remove).not.toHaveBeenCalled();
       });
 
@@ -644,7 +644,7 @@ describe("Detalle de reserva", () => {
         const dialog = await openDialog();
         fireEvent.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
         await waitFor(() => expect(voucherSvc.booking.remove).toHaveBeenCalledWith("c1", "b1"));
-        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
         expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado"));
       });
 
@@ -655,7 +655,7 @@ describe("Detalle de reserva", () => {
         svc.bookings.detail.mockResolvedValue({ ...WITH_CUSTOMER, paymentMethod: "PENDING", paidAt: null });
         await act(async () => { focusManager.setFocused(true); });
         try {
-          await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+          await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
           expect(screen.queryByRole("button", { name: /Quitar el bono/ })).not.toBeInTheDocument();
           expect(voucherSvc.booking.remove).not.toHaveBeenCalled();
         } finally {
@@ -777,7 +777,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     svc.bookings.cancel.mockResolvedValue({});
   });
 
-  const dialog = () => screen.getByRole("dialog", { name: "¿Cancelar esta reserva?" });
+  const dialog = () => screen.getByRole("alertdialog", { name: "¿Cancelar esta reserva?" });
 
   it("ficha: «Cancelar reserva» abre un diálogo con el foco dentro, el aviso, qué reserva es y el motivo", async () => {
     await renderDetail();
@@ -799,7 +799,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
 
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(svc.bookings.cancel).not.toHaveBeenCalled();
     // El foco vuelve cuando base-ui desmonta la ventana, en el ciclo siguiente
     await waitFor(() => expect(trigger).toHaveFocus());
@@ -811,7 +811,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     fireEvent.change(within(dialog()).getByPlaceholderText(/Motivo/), { target: { value: "Lluvia" } });
     fireEvent.click(within(dialog()).getByRole("button", { name: "No, volver" }));
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(svc.bookings.cancel).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Cancelar reserva/ }));
     expect(within(dialog()).getByPlaceholderText(/Motivo/)).toHaveValue("");
@@ -824,7 +824,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     fireEvent.click(within(dialog()).getByRole("button", { name: "Sí, cancelar reserva" }));
 
     await waitFor(() => expect(svc.bookings.cancel).toHaveBeenCalledWith("b1", "Pista en obras"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(toast.success).toHaveBeenCalledWith("Reserva cancelada — jugadores notificados");
   });
 
@@ -922,7 +922,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
   it("listado: «Cancelar» de una reserva abre el mismo diálogo y, al confirmar, vuelve a pedir el listado", async () => {
     wrap(<BookingsListPage />);
     await screen.findByText(/AMT-XP9W/);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
     // Con danger, el foco empieza en la opción segura (ConfirmModal, spec §4.15)
@@ -933,7 +933,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     fireEvent.click(within(dialog()).getByRole("button", { name: "Sí, cancelar reserva" }));
 
     await waitFor(() => expect(svc.bookings.cancel).toHaveBeenCalledWith("b1", "Torneo"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await waitFor(() => expect(svc.bookings.list.mock.calls.length).toBeGreaterThan(loads));
   });
 
@@ -943,7 +943,7 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(svc.bookings.cancel).not.toHaveBeenCalled();
   });
 });
@@ -1153,7 +1153,7 @@ describe("Cancelar con devolución: un cobro de otro día es del propietario o e
   };
   const PAID_TODAY = { ...PAID_EARLIER, paidAt: "2026-10-28T08:00:00.000Z" };
   const LOCKED = "Se cobró otro día: devolverlo es del propietario o el gestor. Puedes cancelarla sin devolver.";
-  const dialog = () => screen.getByRole("dialog", { name: "¿Cancelar esta reserva?" });
+  const dialog = () => screen.getByRole("alertdialog", { name: "¿Cancelar esta reserva?" });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1220,7 +1220,7 @@ describe("Cancelar con devolución: un cobro de otro día es del propietario o e
       await screen.findByText(/AMT-XP9W/);
       for (const box of screen.getAllByRole("checkbox", { name: /Seleccionar la reserva/ })) fireEvent.click(box);
       fireEvent.click(screen.getByRole("button", { name: /Cancelar seleccionadas/ }));
-      return await screen.findByRole("dialog");
+      return await screen.findByRole("alertdialog");
     };
 
     it("Recepción, una cobrada de otro día: no ofrece devolver lo cobrado y lo dice", async () => {
@@ -1355,7 +1355,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     });
     await renderDetail();
     fireEvent.click(await screen.findByRole("button", { name: /Cancelar reserva/ }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).queryByLabelText("Importe a devolver")).not.toBeInTheDocument();
     expect(within(dialog).getByText(/se cobró por partes/)).toBeInTheDocument();
   });

@@ -311,12 +311,12 @@ describe("RuedaRounds — borrar el resultado", () => {
     renderRounds(withPlayed({ config: { ...view().config, roundsMode: "MANUAL" } }));
     fireEvent.click(round(2).getByRole("button", { name: "Borrar resultado" }));
     expect(clearResult).not.toHaveBeenCalled();
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     expect(dialog).toHaveTextContent("El partido vuelve a quedar por jugar.");
     expect(dialog).not.toHaveTextContent("vuelve a montar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Borrar" }));
     await waitFor(() => expect(clearResult).toHaveBeenCalledWith("m3"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(round(2).queryByRole("button", { name: "Borrar resultado" })).toBeNull();
   });
 
@@ -326,7 +326,7 @@ describe("RuedaRounds — borrar el resultado", () => {
       ROUND_2,
     ] }));
     fireEvent.click(round(1).getByRole("button", { name: "Borrar resultado" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("se borra y se vuelve a montar");
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("se borra y se vuelve a montar");
     // Y corregirlo lo recuerda bajo el marcador (con la confirmación abierta, la página queda inerte: hidden)
     const ronda1 = within(screen.getByRole("region", { name: "Ronda 1", hidden: true }));
     expect(ronda1.getByText("Corregirlo vuelve a montar la ronda siguiente.")).toBeInTheDocument();
@@ -336,9 +336,9 @@ describe("RuedaRounds — borrar el resultado", () => {
     clearResult.mockRejectedValue(new ApiError("La ronda siguiente ya tiene resultados", 409, "RUEDA_NEXT_ROUND_PLAYED"));
     renderRounds(withPlayed());
     fireEvent.click(round(2).getByRole("button", { name: "Borrar resultado" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Borrar" }));
     // Mientras la confirmación sigue abierta la página está inerte: se espera a que se cierre
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await round(2).findByRole("alert")).toHaveTextContent("La ronda siguiente ya tiene resultados");
   });
 });

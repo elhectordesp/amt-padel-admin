@@ -191,7 +191,7 @@ describe("Ficha de la rueda", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Publicar" }));
     expect(publish).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Publicar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Publicar" }));
     await waitFor(() => expect(publish).toHaveBeenCalledWith("t1"));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Rueda publicada: inscripciones abiertas"));
   });
@@ -208,7 +208,7 @@ describe("Ficha de la rueda", () => {
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
       expect(update).not.toHaveBeenCalled();
-      const dialog = within(screen.getByRole("dialog"));
+      const dialog = within(screen.getByRole("alertdialog"));
       expect(dialog.getByText(/No se puede deshacer/)).toBeInTheDocument();
       expect(dialog.getByText(/los partidos que no tengan resultado se quedan sin jugar/i)).toBeInTheDocument();
       expect(dialog.getByText(/los cobros no se tocan/)).toBeInTheDocument();
@@ -220,14 +220,14 @@ describe("Ficha de la rueda", () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Rueda cancelada"));
       // La ficha vuelve a pedir el torneo: ya sale cancelado
       await waitFor(() => expect(adminDetail.mock.calls.length).toBeGreaterThan(loads));
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
     });
 
     it("«No cancelar» cierra sin hacer nada", async () => {
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "No cancelar" }));
-      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "No cancelar" }));
+      expect(screen.queryByRole("alertdialog")).toBeNull();
       expect(update).not.toHaveBeenCalled();
     });
 
@@ -235,9 +235,9 @@ describe("Ficha de la rueda", () => {
       update.mockRejectedValue(new Error("La rueda ya está terminada"));
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "Cancelar rueda" }));
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar rueda" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelar rueda" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La rueda ya está terminada"));
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
       expect(toast.success).not.toHaveBeenCalled();
     });
 
@@ -296,7 +296,7 @@ describe("Ficha de la rueda", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Eliminar la rueda" }));
     expect(del).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar" }));
     await waitFor(() => expect(del).toHaveBeenCalledWith("t1", undefined));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/ruedas"));
   });
@@ -305,11 +305,11 @@ describe("Ficha de la rueda", () => {
     del.mockRejectedValueOnce(new Error("La rueda tiene inscripciones. Confirma para eliminarla igualmente.")).mockResolvedValueOnce({});
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Eliminar la rueda" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar" }));
     const again = await screen.findByText(/Confirma para eliminarla igualmente/);
     expect(again).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Eliminar igualmente" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Eliminar igualmente" }));
     await waitFor(() => expect(del).toHaveBeenLastCalledWith("t1", true));
   });
 

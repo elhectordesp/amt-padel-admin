@@ -380,7 +380,7 @@ describe("Nueva rueda", () => {
       await screen.findByText(/No se sabe si la rueda se ha creado/, {}, WAIT);
 
       submit();
-      const dialog = await screen.findByRole("dialog", { name: "¿Volver a intentarlo?" });
+      const dialog = await screen.findByRole("alertdialog", { name: "¿Volver a intentarlo?" });
       expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
       expect(within(dialog).getByRole("button", { name: "Crear de todos modos" })).not.toHaveFocus();
     });

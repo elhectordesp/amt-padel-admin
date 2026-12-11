@@ -215,7 +215,7 @@ describe("SchoolFeesSection", () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: /Generar cuotas de noviembre de 2026/ }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Generar las cuotas de noviembre de 2026" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Generar las cuotas de noviembre de 2026" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Generar cuotas" })).not.toHaveFocus();
     expect(billing.fees.generate).not.toHaveBeenCalled();
@@ -354,7 +354,7 @@ describe("SchoolFeesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver los pagos de la cuota de Pablo" }));
     const dialog = await screen.findByRole("dialog", { name: "Pagos de la cuota" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro de 45,00 €" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Deshacer este cobro" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Deshacer este cobro" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Deshacer el cobro" })).not.toHaveFocus();
   });
@@ -386,7 +386,7 @@ describe("SchoolFeesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver los pagos de la cuota de Vieja" }));
     const dialog = await screen.findByRole("dialog", { name: "Pagos de la cuota" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Quitar el cobro de la cuota" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro de la cuota" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
   });
@@ -406,7 +406,7 @@ describe("SchoolFeesSection", () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Recalcular la cuota de Marta" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Recalcular la cuota" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Recalcular la cuota" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
   });
@@ -415,7 +415,7 @@ describe("SchoolFeesSection", () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Anular la cuota de Marta" }));
-    expect(await screen.findByRole("dialog", { name: "Anular la cuota" })).toHaveTextContent(
+    expect(await screen.findByRole("alertdialog", { name: "Anular la cuota" })).toHaveTextContent(
       /ya no se cobra y no se vuelve a generar este mes\./,
     );
     fireEvent.change(await screen.findByLabelText("Motivo de la anulación"), { target: { value: " Se dio de baja " } });

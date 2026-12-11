@@ -257,7 +257,7 @@ describe("SchoolPrivateClassesSection", () => {
     renderSection();
     await screen.findByText("Pablo", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
-    const confirm = within(await screen.findByRole("dialog", { name: "Quitar el cobro" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro" }));
     expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
   });
@@ -266,7 +266,7 @@ describe("SchoolPrivateClassesSection", () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: /Cancelar clase/ }));
-    const dialog = within(await screen.findByRole("dialog"));
+    const dialog = within(await screen.findByRole("alertdialog"));
     fireEvent.change(dialog.getByLabelText("Motivo de la cancelación"), { target: { value: " Se lesionó " } });
     fireEvent.click(dialog.getByRole("button", { name: "Cancelar clase" }));
     await waitFor(() => expect(billing.privateClasses.cancel).toHaveBeenCalledWith("c1", "pc1", "Se lesionó"), WAIT);

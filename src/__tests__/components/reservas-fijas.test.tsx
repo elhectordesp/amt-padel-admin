@@ -515,7 +515,7 @@ describe("Página «Reservas fijas»", () => {
       const { invalidate } = renderWith(<ReservasFijasPage />);
       fireEvent.click(await screen.findByRole("button", { name: "Terminar" }));
 
-      const confirm = await screen.findByRole("dialog", { name: /¿Terminar la reserva fija de Hugo\?/ });
+      const confirm = await screen.findByRole("alertdialog", { name: /¿Terminar la reserva fija de Hugo\?/ });
       expect(confirm).toHaveTextContent("no tienen cobros ni deuda");
       expect(confirm).toHaveTextContent("Las que sí los tienen se quedan");
       expect(confirm).toHaveTextContent("Ahora le quedan 12 reservas por delante.");
@@ -552,14 +552,14 @@ describe("Página «Reservas fijas»", () => {
       renderWith(<ReservasFijasPage />);
       fireEvent.click(await screen.findByRole("button", { name: "Terminar" }));
       fireEvent.click(await screen.findByRole("button", { name: "No, volver" }));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(seriesSvc.end).not.toHaveBeenCalled();
     });
 
     it("un día anterior a hoy no deja confirmar", async () => {
       renderWith(<ReservasFijasPage />);
       fireEvent.click(await screen.findByRole("button", { name: "Terminar" }));
-      const confirm = await screen.findByRole("dialog");
+      const confirm = await screen.findByRole("alertdialog");
       fireEvent.change(within(confirm).getByLabelText("Terminar desde el día"), { target: { value: "2026-10-01" } });
       expect(within(confirm).getByRole("alert")).toHaveTextContent("Solo se puede terminar desde hoy en adelante.");
       expect(within(confirm).getByRole("button", { name: "Sí, terminar" })).toBeDisabled();
@@ -571,7 +571,7 @@ describe("Página «Reservas fijas»", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Terminar" }));
       fireEvent.click(await screen.findByRole("button", { name: "Sí, terminar" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("ya está terminada")));
-      expect(screen.getByRole("dialog", { name: /¿Terminar la reserva fija/ })).toBeInTheDocument();
+      expect(screen.getByRole("alertdialog", { name: /¿Terminar la reserva fija/ })).toBeInTheDocument();
     });
   });
 });

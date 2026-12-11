@@ -188,7 +188,7 @@ describe("Escuela: ficha de clase con recuperaciones", () => {
     await renderPage();
     await screen.findByText("3 huecos libres de 8 plazas", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Deshacer el aviso de Beto Prueba" }));
-    const dialog = await screen.findByRole("dialog", { name: "Deshacer el aviso de ausencia" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Deshacer el aviso de ausencia" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer aviso" }));
     await waitFor(() => expect(recovery.absences.undo).toHaveBeenCalledWith("c1", "ses1", "cc2"), WAIT);
     await waitFor(
@@ -202,7 +202,7 @@ describe("Escuela: ficha de clase con recuperaciones", () => {
     await renderPage();
     await screen.findByText("3 huecos libres de 8 plazas", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Quitar la recuperación de Dani Prueba" }));
-    const dialog = await screen.findByRole("dialog", { name: "Quitar la recuperación" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Quitar la recuperación" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Quitar recuperación" }));
     await waitFor(() => expect(recovery.recoveries.giveBack).toHaveBeenCalledWith("c1", "ses1", "cr-used"), WAIT);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("recupera su crédito")), WAIT);
@@ -251,7 +251,7 @@ describe("Escuela: ficha de clase con recuperaciones", () => {
     await renderPage();
     await screen.findByText("3 huecos libres de 8 plazas", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: /^Cancelar clase/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Cancelar la clase" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Cancelar la clase" });
     fireEvent.change(within(dialog).getByPlaceholderText(/Lluvia/), { target: { value: "Lluvia" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar clase" }));
     await waitFor(() => expect(school.sessions.cancel).toHaveBeenCalledWith("c1", "ses1", "Lluvia", true), WAIT);

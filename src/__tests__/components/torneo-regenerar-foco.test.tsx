@@ -82,13 +82,13 @@ describe("Ficha del torneo — regenerar abre con el foco en «Cancelar»", { ti
     fireEvent.click(await screen.findByRole("button", { name: "Cuadro" }, WAIT));
 
     fireEvent.click(await screen.findByRole("button", { name: "Regenerar todo" }, WAIT));
-    const full = await screen.findByRole("dialog", { name: "Regenerar cuadro completo" }, WAIT);
+    const full = await screen.findByRole("alertdialog", { name: "Regenerar cuadro completo" }, WAIT);
     expect(within(full).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(full).getByRole("button", { name: "Regenerar cuadro" })).not.toHaveFocus();
     fireEvent.click(within(full).getByRole("button", { name: "Cancelar" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Regenerar eliminatorias" }, WAIT));
-    const elim = await screen.findByRole("dialog", { name: "Regenerar eliminatorias" }, WAIT);
+    const elim = await screen.findByRole("alertdialog", { name: "Regenerar eliminatorias" }, WAIT);
     expect(within(elim).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(elim).getByRole("button", { name: "Regenerar eliminatorias" })).not.toHaveFocus();
 

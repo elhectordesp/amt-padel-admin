@@ -286,7 +286,7 @@ describe("CashClosurePanel", () => {
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: /Reabrir el día/ }));
     expect(svc.reopen).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reabrir" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Reabrir" }));
     await waitFor(() => expect(svc.reopen).toHaveBeenCalledWith("club-1", DATE));
   });
 

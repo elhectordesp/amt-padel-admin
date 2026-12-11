@@ -117,7 +117,7 @@ describe("Mensajes del club", () => {
     await screen.findByText(/30 clientes/, {}, WAIT);
 
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Enviar a 30 clientes" }, WAIT);
+    const dialog = await screen.findByRole("alertdialog", { name: "Enviar a 30 clientes" }, WAIT);
     expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
   });

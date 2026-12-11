@@ -481,7 +481,7 @@ describe("extracto y listas", () => {
   it("borrar un traspaso pide confirmación y borra el elegido", async () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: /Borrar el traspaso de 200,00/ }));
-    const confirm = await screen.findByRole("dialog");
+    const confirm = await screen.findByRole("alertdialog");
     expect(confirm).toHaveTextContent("de Caja a Banco");
     expect(svc.transfers.remove).not.toHaveBeenCalled();
     fireEvent.click(within(confirm).getByRole("button", { name: "Borrar traspaso" }));
@@ -493,7 +493,7 @@ describe("extracto y listas", () => {
     svc.counts.remove.mockRejectedValue(Object.assign(new Error("x"), { code: "TREASURY_COUNT_NOT_FOUND" }));
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: /Borrar el cuadre de Caja/ }));
-    const confirm = await screen.findByRole("dialog");
+    const confirm = await screen.findByRole("alertdialog");
     fireEvent.click(within(confirm).getByRole("button", { name: "Borrar cuadre" }));
     await waitFor(() => expect(svc.counts.remove).toHaveBeenCalledWith("c1", "k1"));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ese cuadre ya no existe. Recarga la pantalla."));

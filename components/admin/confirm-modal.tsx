@@ -54,8 +54,7 @@ const PRIMARY_BUTTON =
  * Foco al abrir: en «Cancelar» con `danger` o `focusCancel` (Intro no confirma);
  * si no, en el primer campo que lleve dentro o, si no hay, en la acción principal.
  *
- * Mantiene `role="dialog"`: las pantallas se buscan así en sus tests (139 tests de
- * 28 ficheros, medido el 09/12), y pasar a `alertdialog` es un cambio aparte.
+ * Es un `alertdialog` (el rol que le da base-ui): pide una respuesta antes de seguir.
  */
 export function ConfirmModal({
   open, title, description, confirmLabel = "Confirmar", cancelLabel,
@@ -84,7 +83,6 @@ export function ConfirmModal({
           <AlertDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none" />
           <AlertDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <AlertDialog.Popup
-              role="dialog"
               aria-modal="true"
               initialFocus={false}
               finalFocus={() => {

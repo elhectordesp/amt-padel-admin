@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { leaveSupport } from "@/lib/active-club";
-import { adminService } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { useMe } from "@/lib/use-me";
+import { useSupportClub } from "@/lib/use-support-club";
 
 /**
  * Modo soporte de AMT en el tema A (spec §3.3): un aviso `warning` a todo el
@@ -20,13 +20,7 @@ export function SupportBanner() {
   const qc = useQueryClient();
   const [leaving, setLeaving] = useState(false);
   const clubId = me?.supportClubId ?? null;
-
-  const { data: club } = useQuery({
-    queryKey: ["support-club", clubId],
-    queryFn: () => adminService.clubs.findOne(clubId as string),
-    enabled: !!clubId,
-    staleTime: 5 * 60_000,
-  });
+  const club = useSupportClub(clubId);
 
   if (!clubId) return null;
 

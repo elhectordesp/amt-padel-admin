@@ -109,7 +109,7 @@ describe("BookingCollectPanel", () => {
     expect(within(totals).getByText("Otros precios").nextSibling).toHaveTextContent("−2,00 €");
     expect(within(totals).getByText("A cobrar").nextSibling).toHaveTextContent("17,00 €");
     expect(within(totals).getByText("Cobrado").nextSibling).toHaveTextContent("5,00 €");
-    expect(within(totals).getByText("Sin cobrar").nextSibling).toHaveTextContent("10,00 €");
+    expect(within(totals).getByText("Por cobrar").nextSibling).toHaveTextContent("10,00 €");
     expect(within(totals).getByText("A deber").nextSibling).toHaveTextContent("2,00 €");
     // Cuadra: 20,00 = 17,00 a cobrar + 1,00 invitaciones + 2,00 de otros precios
     expect(screen.getByTestId("totals-equation")).toHaveTextContent(
@@ -234,7 +234,7 @@ describe("BookingCollectPanel", () => {
       renderPanel();
       await screen.findByRole("listitem", { name: "Parte 1" });
       fireEvent.click(within(row(1)).getByRole("button", { name: "Devolver" }));
-      const confirm = within(await screen.findByRole("dialog")).getByRole("button", { name: "Devolver" });
+      const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Devolver" });
       expect(confirm).toBeDisabled();
       fireEvent.change(screen.getByLabelText("Motivo de la devolución"), { target: { value: "ab" } });
       expect(confirm).toBeDisabled();
@@ -249,7 +249,7 @@ describe("BookingCollectPanel", () => {
       renderPanel();
       await screen.findByRole("listitem", { name: "Parte 1" });
       fireEvent.click(within(row(1)).getByRole("button", { name: "Devolver" }));
-      const dialog = within(await screen.findByRole("dialog", { name: "Devolver dinero de esta parte" }));
+      const dialog = within(await screen.findByRole("alertdialog", { name: "Devolver dinero de esta parte" }));
       expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
       expect(dialog.getByRole("button", { name: "Devolver" })).not.toHaveFocus();
     });
@@ -326,7 +326,7 @@ describe("BookingCollectPanel", () => {
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(within(row(1)).getByRole("button", { name: "Debe" }));
     expect(parts.debt).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole("dialog", { name: "¿Quién debe esta parte?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
     const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
     expect(confirm).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText("Nombre de quien debe"), { target: { value: "Pepe" } });
@@ -338,7 +338,7 @@ describe("BookingCollectPanel", () => {
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(within(row(1)).getByRole("button", { name: "Debe" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "¿Quién debe esta parte?" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" }));
     expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(dialog.getByRole("button", { name: "Apuntar la deuda" })).not.toHaveFocus();
   });
@@ -348,7 +348,7 @@ describe("BookingCollectPanel", () => {
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(within(row(1)).getByRole("button", { name: "Debe" }));
-    const dialog = await screen.findByRole("dialog", { name: "¿Quién debe esta parte?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
     const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
     expect(confirm).toBeDisabled();
 
@@ -378,7 +378,7 @@ describe("BookingCollectPanel", () => {
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(within(row(1)).getByRole("button", { name: "Invitado" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Invitar esta parte" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Invitar esta parte" }));
     expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
     expect(dialog.getByRole("button", { name: "Marcar como invitada" })).not.toHaveFocus();
   });
@@ -408,7 +408,7 @@ describe("BookingCollectPanel", () => {
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(screen.getByRole("button", { name: "Volver a cobrar entera" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "¿Volver a cobrar la reserva entera?" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "¿Volver a cobrar la reserva entera?" }));
     expect(dialog.getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(dialog.getByRole("button", { name: "Sí, cobrar entera" })).not.toHaveFocus();
   });

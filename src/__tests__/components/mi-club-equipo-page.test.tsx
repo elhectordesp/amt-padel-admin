@@ -89,7 +89,7 @@ describe("Equipo del club", () => {
   it("quitar del equipo avisa de qué pasa con sus clases y lo que se le deba", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Quitar a Raúl Díaz del equipo" }));
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "Si da clases, las futuras se quedan sin entrenador; lo ya dado y lo que se le deba se conserva.",
     );
   });
@@ -101,7 +101,7 @@ describe("Equipo del club", () => {
     const openRemove = async () => {
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "Quitar a Raúl Díaz del equipo" }));
-      return screen.findByRole("dialog");
+      return screen.findByRole("alertdialog");
     };
 
     it("con el módulo encendido y lo que se le debe, avisa con la suma de lo del mes y lo anterior", async () => {

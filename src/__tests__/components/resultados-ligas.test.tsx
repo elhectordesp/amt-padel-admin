@@ -95,7 +95,7 @@ describe("Resultados: torneo que no está en curso (F17)", () => {
     fireEvent.change(screen.getByLabelText("Set 2 pareja 2"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Guardar resultado" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "¿Registrar el resultado igualmente?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Registrar el resultado igualmente?" });
     expect(nativeConfirm).not.toHaveBeenCalled();
     fireEvent.click(Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Registrar igualmente")!);
     await waitFor(() => expect(setResult).toHaveBeenCalledTimes(2));

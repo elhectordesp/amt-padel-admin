@@ -180,7 +180,7 @@ describe("borrar", () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: "Borrar Recibo de noviembre" }));
     expect(ledger.entries.remove).not.toHaveBeenCalled();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Borrar" }));
     await waitFor(() => expect(ledger.entries.remove).toHaveBeenCalledWith("c1", "e1"));
     expect(toast.success).toHaveBeenCalledWith("Apunte borrado");
   });
