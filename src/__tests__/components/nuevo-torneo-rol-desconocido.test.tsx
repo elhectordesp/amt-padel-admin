@@ -13,7 +13,7 @@ vi.mock("@/lib/use-role", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
 vi.mock("@/components/admin/tournament-image-uploader", () => ({ TournamentImageUploader: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const list = vi.fn(async () => []);
 vi.mock("@/lib/services/admin", async () => {

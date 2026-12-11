@@ -10,7 +10,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 import { api, ApiError, setToken, setRefreshToken } from "@/lib/api";
 import {
   accountErrorMessage, changePassword, initialProfileForm, passwordProblem, profileProblems,
-  requestPasswordReset, updateMyProfile,
+  requestPasswordReset, updateMyProfile, updatePanelDesign,
 } from "../../../lib/account";
 
 describe("cuenta del panel (hueco #5)", () => {
@@ -37,6 +37,16 @@ describe("cuenta del panel (hueco #5)", () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: {} });
     await requestPasswordReset("  ana@club.es ");
     expect(api.post).toHaveBeenCalledWith("/auth/forgot-password", { email: "ana@club.es" });
+  });
+
+  it("el diseño nuevo se enciende o se apaga con PATCH /auth/me/panel-design", async () => {
+    vi.mocked(api.patch)
+      .mockResolvedValueOnce({ data: { panelDesign: "NEW" } })
+      .mockResolvedValueOnce({ data: { panelDesign: "CURRENT" } });
+    await updatePanelDesign("NEW");
+    expect(api.patch).toHaveBeenCalledWith("/auth/me/panel-design", { design: "NEW" });
+    await updatePanelDesign("CURRENT");
+    expect(api.patch).toHaveBeenLastCalledWith("/auth/me/panel-design", { design: "CURRENT" });
   });
 
   it("el perfil se guarda con PATCH /users/me (teléfono null lo borra)", async () => {

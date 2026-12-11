@@ -20,7 +20,7 @@ vi.mock('@/lib/services/admin', () => ({
   registrationsQK: { list: (tournamentId: string) => ['registrations', tournamentId] },
 }));
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // Los socios a cuyo móvil puede llegar un Bizum (undefined: el módulo Cuentas apagado)
 let receivers: { id: string; name: string; active: boolean }[] | undefined;
@@ -29,7 +29,7 @@ vi.mock('@/lib/use-bizum-receivers', () => ({ useBizumReceivers: () => receivers
 import PaymentModal from '../../../components/admin/payment-modal';
 import { adminService } from '@/lib/services/admin';
 import { ApiError } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 const registration: any = {
   id:            'reg-1',
@@ -117,7 +117,7 @@ describe('PaymentModal (pago por jugador)', () => {
         onClose={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+    fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
     expect(screen.getByLabelText('Importe cobrado')).toHaveValue('15,00');
     // Hay que elegir el método para guardar
     expect(screen.getByText('Guardar').closest('button')).toBeDisabled();
@@ -186,7 +186,7 @@ describe('PaymentModal (pago por jugador)', () => {
 
   it('sin pagar, la nota se ve; al desmarcar un pago no manda su método ni su fecha', async () => {
     render(<PaymentModal registration={registration} player="partner" tournamentId="t1" onClose={vi.fn()} />);
-    fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+    fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
     expect(screen.getByDisplayValue('nota de Bea')).toBeInTheDocument();
     await mutationOptions.mutationFn();
     expect(adminService.registrations.updatePayment).toHaveBeenCalledWith('reg-1', expect.objectContaining({
@@ -218,7 +218,7 @@ describe('PaymentModal (pago por jugador)', () => {
           onClose={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+      fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
       expect(screen.getByDisplayValue('2026-05-03')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -295,7 +295,7 @@ describe('PaymentModal (pago por jugador)', () => {
           onClose={vi.fn()}
         />,
       );
-      fireEvent.click(screen.getByText('Pagado').parentElement!.querySelector('button')!);
+      fireEvent.click(screen.getByText('Cobrado').parentElement!.querySelector('button')!);
       fireEvent.click(screen.getByRole('button', { name: 'Bizum' }));
       fireEvent.click(screen.getByRole('button', { name: 'Club' }));
       await mutationOptions.mutationFn();

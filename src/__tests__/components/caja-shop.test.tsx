@@ -1,12 +1,12 @@
 /**
  * Caja con la tienda (M4): los movimientos de ventas enlazados a su reserva y
- * las ventas pendientes de «Pendiente de cobro», que se cobran ahí mismo.
+ * las ventas pendientes de «Sin cobrar», que se cobran ahí mismo.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const cashMock = vi.hoisted(() => ({ day: vi.fn(), debts: vi.fn() }));
 vi.mock("@/lib/services/cash", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/cash")>()),
@@ -75,7 +75,7 @@ describe("caja del día con la tienda", () => {
   });
 });
 
-describe("Pendiente de cobro con la tienda", () => {
+describe("Sin cobrar con la tienda", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     cashMock.debts.mockResolvedValue({

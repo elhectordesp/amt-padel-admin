@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Loader2, Plus, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 import { zonedDateTimeToIso } from "@/lib/utils/time-zone";

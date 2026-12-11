@@ -23,7 +23,7 @@ vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: null, can: (_area: string, level: "read" | "write" = "read") => level === "read" || access.write }),
 }));
 vi.mock("@/lib/use-restore-tournament", () => ({ useRestoreTournament: () => ({ mutate: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Cada pestaña tiene sus propios tests: aquí, que la ficha las monta con lo que recibe
 vi.mock("@/components/admin/rueda/rueda-inscritos", () => ({
   RuedaInscritos: ({ registrations, view, highlight }: any) => (
@@ -69,7 +69,7 @@ vi.mock("@/lib/services/admin", () => ({
 
 import RuedaFichaPage from "../../../app/(admin)/ruedas/[id]/page";
 import { adminService } from "@/lib/services/admin";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const adminDetail = vi.mocked(adminService.tournaments.adminDetail);
 const publish = vi.mocked(adminService.tournaments.publish);

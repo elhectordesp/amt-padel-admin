@@ -23,7 +23,7 @@ vi.mock("@/lib/services/club-debts", async (orig) => ({
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { AccountsConfigSection } from "@/components/admin/accounts-config-section";
 import {

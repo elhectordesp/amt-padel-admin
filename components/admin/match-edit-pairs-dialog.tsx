@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { Loader2, Users, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 import { isGroupsLocked } from "@/lib/utils/groups-lock";

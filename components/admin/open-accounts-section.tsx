@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { CreditCard, Loader2, Plus, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { ClubDebtPayDialog } from "@/components/admin/club-debt-pay";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
@@ -97,7 +97,7 @@ export function OpenAccountsSection({ clubId }: { clubId: string }) {
                   Debe {formatCents(a.openCents)} en {a.openDebts} {a.openDebts === 1 ? "deuda" : "deudas"} ·{" "}
                   {a.lastPaidAt && timeZone
                     ? `último pago el ${formatInTimeZone(a.lastPaidAt, timeZone, DAY)}`
-                    : "todavía no ha pagado"}
+                    : "todavía no se le ha cobrado"}
                 </p>
               </div>
               <div className="flex gap-1">
@@ -127,6 +127,7 @@ export function OpenAccountsSection({ clubId }: { clubId: string }) {
         title={`¿Cerrar la cuenta abierta de ${removing?.name ?? ""}?`}
         description="Sus deudas actuales se quedan como están (de largo plazo). Las nuevas volverán a caducar con el plazo del club."
         confirmLabel="Cerrar cuenta"
+        focusCancel
         loading={switchOff.isPending}
         onClose={() => { if (!switchOff.isPending) setRemoving(null); }}
         onConfirm={() => { if (removing) switchOff.mutate(removing); }}

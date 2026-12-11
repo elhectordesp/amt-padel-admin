@@ -1,13 +1,13 @@
 /**
  * «Pagar con bono» al cobrar una reserva (B14): solo salen los bonos que el
  * back da por válidos para esa reserva (con saldo, sin cancelar y vigentes a
- * su fecha); uno pendiente de cobro también vale; el error del back se enseña.
+ * su fecha); uno sin cobrar también vale; el error del back se enseña.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const svc = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
@@ -15,7 +15,7 @@ vi.mock("@/lib/services/club-vouchers", async (orig) => ({
 }));
 
 import { PayWithVoucherModal } from "@/components/admin/pay-with-voucher-modal";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const base = {
   clubId: "c1", typeId: "t1", clubCustomerId: "cc1", sessions: 10, priceCents: 12000,
@@ -57,7 +57,7 @@ describe("PayWithVoucherModal", () => {
     expect(await screen.findByText("Bono 10")).toBeInTheDocument();
     expect(svc.booking.usable).toHaveBeenCalledWith("c1", "b1");
     expect(screen.getByText(/7 de 10 sesiones · Caduca el 18\/12\/2026/)).toBeInTheDocument();
-    expect(screen.getByText(/1 de 5 sesiones · Sin caducidad · pendiente de cobro/)).toBeInTheDocument();
+    expect(screen.getByText(/1 de 5 sesiones · Sin caducidad · sin cobrar/)).toBeInTheDocument();
   });
 
   it("sin elegir bono no se puede pagar; al elegir uno, descuenta de ese y avisa", async () => {
@@ -70,7 +70,7 @@ describe("PayWithVoucherModal", () => {
     fireEvent.click(pay);
 
     await waitFor(() => expect(svc.booking.use).toHaveBeenCalledWith("c1", "b1", "v2"));
-    expect(toast.success).toHaveBeenCalledWith("Reserva pagada con bono");
+    expect(toast.success).toHaveBeenCalledWith("Reserva cobrada con bono");
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });

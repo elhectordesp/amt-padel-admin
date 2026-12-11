@@ -60,7 +60,7 @@ export function saleStatusInfo(s: Pick<ShopSale, "status" | "cancelledAt" | "pay
     if (s.debtStatus === "LOST") return { label: "Deuda perdida", tone: "cancelled" };
     return { label: "A deber", tone: "debt" };
   }
-  if (s.status === "PENDING") return { label: "Pendiente de cobro", tone: "pending" };
+  if (s.status === "PENDING") return { label: "Sin cobrar", tone: "pending" };
   const method = methodLabel(s.paymentMethod);
   return {
     label: s.paymentMethod === "BIZUM" && s.bizumPartnerName ? `Cobrada · ${method} · ${s.bizumPartnerName}` : `Cobrada · ${method}`,

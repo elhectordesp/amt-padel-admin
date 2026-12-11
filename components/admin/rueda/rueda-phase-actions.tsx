@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Flag, Play, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaFranjaClashesDialog } from "@/components/admin/rueda/rueda-franja-clashes";
 import { RuedaStartDialog } from "@/components/admin/rueda/rueda-start-dialog";
@@ -109,6 +109,7 @@ export function RuedaPhaseActions({ tournament, view, canEdit, onShowRegistratio
         title="Terminar la rueda"
         description={finishRuedaMessage(unplayed)}
         confirmLabel="Terminar"
+        focusCancel
         loading={finishMut.isPending}
         onClose={() => setDialog(null)}
         onConfirm={() => finishMut.mutate()}

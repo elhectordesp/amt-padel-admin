@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Loader2, Minus, Plus, ShoppingBag, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { accountsQK, accountsService } from "@/lib/services/accounts";
@@ -18,7 +18,7 @@ type Way = CounterPaymentMethod | "DEBT" | "PENDING";
 
 interface Props {
   clubId:     string;
-  /** Vender dentro de una reserva: se ve en su ficha y admite «Pendiente» para cobrarlo al final. */
+  /** Vender dentro de una reserva: se ve en su ficha y admite «Sin cobrar» para cobrarlo al final. */
   bookingId?: string;
   /**
    * La reserva tiene cliente del club: si no se elige a nadie, «Debe» lo apunta a él. Sin cliente
@@ -37,7 +37,7 @@ const OFF = "bg-secondary text-muted-foreground border-border hover:border-[rgba
 /**
  * «Vender»: los productos activos en botones grandes, la cantidad con + y −,
  * quién compra (opcional) y cómo se cobra: método, «Debe» o, dentro de una
- * reserva, «Pendiente». Avisa si no queda stock, pero deja vender.
+ * reserva, «Sin cobrar». Avisa si no queda stock, pero deja vender.
  */
 export function ShopSellDialog({ clubId, bookingId, bookingHasCustomer = false, onDone, onClose }: Props) {
   const qc = useQueryClient();
@@ -103,7 +103,7 @@ export function ShopSellDialog({ clubId, bookingId, bookingHasCustomer = false, 
     : needsReceiver ? "Elige a qué móvil llegó el Bizum"
     : null;
 
-  const submitLabel = way === "DEBT" ? "Dejar a deber" : way === "PENDING" ? "Dejar pendiente" : "Cobrar";
+  const submitLabel = way === "DEBT" ? "Dejar a deber" : way === "PENDING" ? "Dejar sin cobrar" : "Cobrar";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -208,7 +208,7 @@ export function ShopSellDialog({ clubId, bookingId, bookingHasCustomer = false, 
                   </button>
                   {bookingId && (
                     <button type="button" aria-pressed={way === "PENDING"} disabled={sell.isPending} onClick={() => setWay("PENDING")} className={`${CHOICE} ${way === "PENDING" ? ON : OFF}`}>
-                      Pendiente
+                      Sin cobrar
                     </button>
                   )}
                 </div>
@@ -220,7 +220,7 @@ export function ShopSellDialog({ clubId, bookingId, bookingHasCustomer = false, 
                   </p>
                 )}
                 {way === "PENDING" && (
-                  <p className="mt-2 text-xs text-muted-foreground">Se cobra al final, desde la ficha de la reserva o en «Pendiente de cobro».</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Se cobra al final, desde la ficha de la reserva o en «Sin cobrar».</p>
                 )}
               </div>
 

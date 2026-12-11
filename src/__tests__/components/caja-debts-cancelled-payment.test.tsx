@@ -1,5 +1,5 @@
 /**
- * «Pendiente de cobro» de la caja ante un jugador que ya pagó en una inscripción
+ * «Sin cobrar» de la caja ante un jugador que ya pagó en una inscripción
  * anulada del torneo (409 PAYMENT_IN_CANCELLED_REGISTRATION): «Cobrar igualmente»
  * no repite el cobro de un lado que ya se traspasó (reescribiría el cobro
  * traspasado con el método, el importe y la nota de hoy).
@@ -23,12 +23,12 @@ vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markP
 vi.mock("@/lib/services/admin", () => ({
   adminService: { registrations: { updatePayment: vi.fn(), transferPayment: vi.fn() } },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { CajaDebts } from "@/components/admin/caja-debts";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const ANA_OLD = {
   player: "titular", playerId: "u-ana", playerName: "Ana López",
@@ -71,7 +71,7 @@ async function chargeAna(...payments: Record<string, unknown>[]) {
   return within(await screen.findByRole("dialog", { name: /Cobros? en (una inscripción|inscripciones) anuladas?/ }));
 }
 
-describe("caja: «Pendiente de cobro» con un cobro en una inscripción anulada", () => {
+describe("caja: «Sin cobrar» con un cobro en una inscripción anulada", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(adminService.registrations.transferPayment).mockResolvedValue({});

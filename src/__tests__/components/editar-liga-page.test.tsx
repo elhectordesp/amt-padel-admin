@@ -20,7 +20,7 @@ vi.mock("@/lib/use-role", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 vi.mock("@/components/admin/tournament-image-uploader", () => ({ TournamentImageUploader: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const tournament = () => ({
   id: "l-1",

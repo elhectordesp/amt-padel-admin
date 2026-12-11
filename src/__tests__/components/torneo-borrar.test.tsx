@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toastMock }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 const roleMock = vi.hoisted(() => ({ role: "admin" as "admin" | "club" }));
 vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: roleMock.role, clubId: roleMock.role === "club" ? "club-1" : null }),

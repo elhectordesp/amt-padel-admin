@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AmountField } from "@/components/admin/payment-fields";
 import { CustomSelect, Field, Input } from "@/components/admin/form";
 import { SchoolDialog } from "@/components/admin/school-dialog";

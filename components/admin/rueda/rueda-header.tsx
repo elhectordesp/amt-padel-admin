@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Ban, Copy, Globe, Loader2, MapPin, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaCloneDialog } from "@/components/admin/rueda/rueda-clone-dialog";
 import { TOURNAMENT_STATUS_COLOR, tournamentStatusLabel } from "@/lib/constants";

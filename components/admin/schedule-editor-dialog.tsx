@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { CalendarDays, Loader2, Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 import { hhmmToMinutes, nextFreeBlock, overlappingBlocks } from "@/lib/utils/schedule-windows";

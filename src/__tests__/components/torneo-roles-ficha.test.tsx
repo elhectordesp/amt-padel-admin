@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 // Qué áreas puede escribir quien tiene la sesión (leer, todas)
 const writable = vi.hoisted(() => ({ tournaments: true, results: true, cash: true }));
@@ -147,7 +147,7 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
       expect(hasTitle("Cambiar categoría")).toBe(false);
       expect(screen.queryByRole("button", { name: /Cobrar pareja/ })).not.toBeInTheDocument();
       // El estado del pago se ve, pero no se abre
-      expect(screen.getAllByText("Pendiente").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Sin cobrar").length).toBeGreaterThan(0);
       expect(screen.queryAllByTitle(/^Pago de /)).toHaveLength(0);
     });
 
@@ -233,11 +233,11 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
 
     it("el pago de cada jugador lleva su nombre y su botón se llama «Pago de {nombre}: {estado}»", async () => {
       const row = await inscripcion();
-      expect(row.getByRole("button", { name: "Pago de Ana López: Pendiente" })).toHaveTextContent("Ana López: Pendiente");
-      expect(row.getByRole("button", { name: "Pago de Bea Ruiz: Pendiente" })).toHaveTextContent("Bea Ruiz: Pendiente");
+      expect(row.getByRole("button", { name: "Pago de Ana López: Sin cobrar" })).toHaveTextContent("Ana López: Sin cobrar");
+      expect(row.getByRole("button", { name: "Pago de Bea Ruiz: Sin cobrar" })).toHaveTextContent("Bea Ruiz: Sin cobrar");
     });
 
-    it("sin cobros sale «Gratis», no «Pendiente», y «Cobrar pareja» sigue ahí sin el dorado", async () => {
+    it("sin cobros sale «Gratis», no «Sin cobrar», y «Cobrar pareja» sigue ahí sin el dorado", async () => {
       listWith(0);
       const row = await inscripcion();
       expect(payments(row)).toEqual(["Ana López: Gratis", "Bea Ruiz: Gratis"]);
@@ -246,16 +246,16 @@ describe("Ficha de un torneo según el rol", { timeout: 30_000 }, () => {
       expect(button).toHaveClass("border");
     });
 
-    it("con un cobro apuntado se ve como siempre: «Pagado», «Pendiente» y el botón dorado", async () => {
+    it("con un cobro apuntado se ve como siempre: «Cobrado», «Sin cobrar» y el botón dorado", async () => {
       listWith(0, { paid: true });
       const row = await inscripcion();
-      expect(payments(row)).toEqual(["Ana López: Pagado", "Bea Ruiz: Pendiente"]);
+      expect(payments(row)).toEqual(["Ana López: Cobrado", "Bea Ruiz: Sin cobrar"]);
       expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
     });
 
-    it("con precio, sin cobros: «Pendiente» y el botón dorado", async () => {
+    it("con precio, sin cobros: «Sin cobrar» y el botón dorado", async () => {
       const row = await inscripcion();
-      expect(payments(row)).toEqual(["Ana López: Pendiente", "Bea Ruiz: Pendiente"]);
+      expect(payments(row)).toEqual(["Ana López: Sin cobrar", "Bea Ruiz: Sin cobrar"]);
       expect(highlighted(row.getByRole("button", { name: /Cobrar pareja/ }))).toBe(true);
     });
   });

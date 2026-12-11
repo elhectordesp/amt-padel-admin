@@ -11,7 +11,7 @@ const cancelManyMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/bookings", () => ({
   bookingsService: { bookings: { cancelMany: cancelManyMock } },
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { CancelManyBookingsDialog } from "@/components/admin/cancel-many-bookings-dialog";
 

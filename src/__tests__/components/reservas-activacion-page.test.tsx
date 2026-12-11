@@ -7,11 +7,11 @@
  * se mandan en la zona del club, no en la de Madrid ni en la del navegador.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/admin/header", () => ({
   Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
 }));
@@ -216,7 +216,9 @@ describe("Activación — «Publicar al público» pide confirmación (UX-22)", 
     fireEvent.click(await screen.findByRole("button", { name: /Publicar al público/ }));
 
     const dialog = screen.getByRole("dialog", { name: "¿Publicar el club al público?" });
-    expect(dialog).toHaveFocus();
+    // Con focusCancel (revisión de C6): publicar no se deshace desde el panel, así que el foco empieza en la opción segura
+    expect(within(dialog).getByRole("button", { name: "No, volver" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Sí, publicar" })).not.toHaveFocus();
     expect(dialog).toHaveTextContent("Tu club aparecerá a todos los jugadores de la app; para retirarlo tendrás que pedírselo a AMT.");
     expect(svc.activation.publish).not.toHaveBeenCalled();
   });

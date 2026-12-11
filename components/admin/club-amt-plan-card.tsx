@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Handshake, AlertTriangle } from "lucide-react";
 import { adminService } from "@/lib/services/admin";
+import { useClubAccess } from "@/lib/use-club-access";
 import { feeText, overdueNotice, paidUntilText, planLabel } from "@/lib/utils/amt-plan";
 
 export const amtPlanQK = (clubId: string) => ["club-amt-plan", clubId] as const;
@@ -15,6 +16,19 @@ export function useAmtPlan(clubId: string, enabled = true) {
     enabled,
     staleTime: 60_000,
   });
+}
+
+/**
+ * El aviso de la cuota con AMT vencida de la portada «Hoy», en los dos temas:
+ * solo al propietario (el back niega el plan al resto). Sin nada que avisar,
+ * `notice` es null.
+ */
+export function useAmtFeeOverdue(clubId: string) {
+  const { roles } = useClubAccess();
+  const isOwner = !!roles?.includes("OWNER");
+  const plan = useAmtPlan(clubId, isOwner);
+  const notice = isOwner ? overdueNotice(plan.data) : null;
+  return { visible: !!notice, notice };
 }
 
 /** Línea roja de cuota vencida; no sale si el plan está al día. */

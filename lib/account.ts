@@ -1,5 +1,6 @@
 import { api, ApiError, setToken, setRefreshToken, TOO_MANY_REQUESTS_MESSAGE } from "./api";
 import { PASSWORD_RULES } from "./password-rules";
+import type { PanelDesign } from "./services/admin";
 
 /**
  * La cuenta con la que se ha entrado al panel: su perfil, cambiar la
@@ -32,6 +33,16 @@ export function getMyProfile(): Promise<MyProfile> {
 
 export function updateMyProfile(data: MyProfileUpdate): Promise<void> {
   return api.patch("/users/me", data).then(() => undefined);
+}
+
+/**
+ * Enciende (NEW) o apaga (CURRENT) el diseño nuevo del panel en la propia
+ * cuenta, mientras dura su prueba. Si la cuenta no participa, el back da 403
+ * PANEL_DESIGN_NOT_AVAILABLE con su texto. La copia del aparato la escribe
+ * quien llama (lib/ui-copy.ts).
+ */
+export function updatePanelDesign(design: PanelDesign): Promise<void> {
+  return api.patch("/auth/me/panel-design", { design }).then(() => undefined);
 }
 
 /**

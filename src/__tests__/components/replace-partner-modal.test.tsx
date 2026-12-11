@@ -16,7 +16,7 @@ vi.mock("@/lib/services/admin", () => ({
   registrationsQK: { list: (tournamentId: string) => ["registrations", tournamentId] },
 }));
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 // El rol del token: admin de AMT salvo que el test diga otra cosa
 const mockRole = vi.hoisted(() => ({ role: "admin" as string | null, clubId: null }));
@@ -28,7 +28,7 @@ vi.mock("@/lib/use-role", () => ({
 import ReplacePartnerModal from "../../../components/admin/replace-partner-modal";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const CARLA = { id: "u-carla", name: "Carla Gil", gender: "F", level: "3a" };
 const BEA   = { id: "u-bea",   name: "Bea Ruiz",  gender: "F", level: "3a" };

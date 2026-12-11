@@ -50,7 +50,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { z } from "zod";
 
 // ── Schemas ──────────────────────────────────────────────────────────────
@@ -1018,7 +1018,7 @@ export default function NuevoTorneoPage() {
                   />
                   <div>
                     <p className="text-sm font-medium text-foreground">Exigir el pago para confirmar</p>
-                    <p className="text-xs text-muted-foreground">Ninguna pareja pasa a confirmada hasta que se marque pagado a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)</p>
+                    <p className="text-xs text-muted-foreground">Ninguna pareja pasa a confirmada hasta que se cobre a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)</p>
                   </div>
                 </label>
               </div>
@@ -1409,6 +1409,7 @@ export default function NuevoTorneoPage() {
         title="¿Volver a intentarlo?"
         description={`El intento anterior no tuvo una respuesta clara y puede que ${league ? "la liga ya se haya creado" : "el torneo ya se haya creado"}. Revisa la lista de ${league ? "ligas" : "torneos"}: si está, volver a crearl${league ? "a la duplicaría" : "o lo duplicaría"}.`}
         confirmLabel="Crear de todos modos"
+        focusCancel
         onClose={() => setConfirmRetry(false)}
         onConfirm={() => {
           setConfirmRetry(false);

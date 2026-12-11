@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 const access = vi.hoisted(() => ({ accounts: true }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: null, can: (area: string) => (area === "accounts" ? access.accounts : true) }),
@@ -37,7 +37,7 @@ const markPaid = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markPaid } } }));
 
 import { BookingCollectPanel } from "@/components/admin/booking-collect-panel";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Booking } from "@/types/bookings";
 import type { BookingPart, BookingPartsView } from "@/lib/services/booking-parts";
 
@@ -109,7 +109,7 @@ describe("BookingCollectPanel", () => {
     expect(within(totals).getByText("Otros precios").nextSibling).toHaveTextContent("−2,00 €");
     expect(within(totals).getByText("A cobrar").nextSibling).toHaveTextContent("17,00 €");
     expect(within(totals).getByText("Cobrado").nextSibling).toHaveTextContent("5,00 €");
-    expect(within(totals).getByText("Pendiente").nextSibling).toHaveTextContent("10,00 €");
+    expect(within(totals).getByText("Sin cobrar").nextSibling).toHaveTextContent("10,00 €");
     expect(within(totals).getByText("A deber").nextSibling).toHaveTextContent("2,00 €");
     // Cuadra: 20,00 = 17,00 a cobrar + 1,00 invitaciones + 2,00 de otros precios
     expect(screen.getByTestId("totals-equation")).toHaveTextContent(
@@ -244,6 +244,16 @@ describe("BookingCollectPanel", () => {
       await waitFor(() => expect(parts.refund).toHaveBeenCalledWith("c1", "b1", "p1", 200, "Cobro por error"));
     });
 
+    it("al abrirla, el foco va a «Cancelar» (la opción segura), no a «Devolver»", async () => {
+      parts.view.mockResolvedValue(paid("2026-11-20T10:00:00.000Z"));
+      renderPanel();
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      fireEvent.click(within(row(1)).getByRole("button", { name: "Devolver" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Devolver dinero de esta parte" }));
+      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(dialog.getByRole("button", { name: "Devolver" })).not.toHaveFocus();
+    });
+
     it.each([
       ["de otro día", "2026-11-19T10:00:00.000Z"],
       ["sin fecha (la borró el plazo de conservación)", null],
@@ -324,6 +334,15 @@ describe("BookingCollectPanel", () => {
     await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", { personName: "Pepe" }));
   });
 
+  it("«Debe»: al abrir «¿Quién debe esta parte?», el foco va a «Cancelar», no a «Apuntar la deuda»", async () => {
+    renderPanel();
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    fireEvent.click(within(row(1)).getByRole("button", { name: "Debe" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "¿Quién debe esta parte?" }));
+    expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(dialog.getByRole("button", { name: "Apuntar la deuda" })).not.toHaveFocus();
+  });
+
   it("«Debe»: elegir un cliente de la lista no apunta la deuda hasta pulsar «Apuntar la deuda»", async () => {
     customers.list.mockResolvedValue({ items: [{ id: "cc9", name: "Marta Ruiz", phone: "600" }], total: 1 });
     renderPanel();
@@ -355,6 +374,15 @@ describe("BookingCollectPanel", () => {
     await waitFor(() => expect(parts.invite).toHaveBeenCalledWith("c1", "b1", "p1", "Cumpleaños"));
   });
 
+  it("«Invitado»: al abrir «Invitar esta parte», el foco va a «Cancelar», no a «Marcar como invitada»", async () => {
+    renderPanel();
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    fireEvent.click(within(row(1)).getByRole("button", { name: "Invitado" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Invitar esta parte" }));
+    expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(dialog.getByRole("button", { name: "Marcar como invitada" })).not.toHaveFocus();
+  });
+
   it("deshacer una parte cobrada pide confirmación antes", async () => {
     parts.view.mockResolvedValue(view({
       parts: [part(1, { status: "PAID", paymentMethod: "BIZUM", bizumPartnerName: "Marta", paidByName: "Recepción" })],
@@ -374,6 +402,15 @@ describe("BookingCollectPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Volver a cobrar entera" }));
     fireEvent.click(await screen.findByRole("button", { name: "Sí, cobrar entera" }));
     await waitFor(() => expect(parts.removeAll).toHaveBeenCalledWith("c1", "b1"));
+  });
+
+  it("al abrir «¿Volver a cobrar la reserva entera?», el foco va a «No, volver», no a «Sí, cobrar entera»", async () => {
+    renderPanel();
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    fireEvent.click(screen.getByRole("button", { name: "Volver a cobrar entera" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "¿Volver a cobrar la reserva entera?" }));
+    expect(dialog.getByRole("button", { name: "No, volver" })).toHaveFocus();
+    expect(dialog.getByRole("button", { name: "Sí, cobrar entera" })).not.toHaveFocus();
   });
 
   it("con una parte ya cobrada no se ofrece volver a cobrar entera", async () => {

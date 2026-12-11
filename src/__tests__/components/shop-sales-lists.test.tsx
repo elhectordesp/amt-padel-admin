@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const shop = vi.hoisted(() => ({ products: { list: vi.fn() }, sales: { list: vi.fn(), sell: vi.fn(), pay: vi.fn(), cancel: vi.fn() } }));
 vi.mock("@/lib/services/shop", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/shop")>()),
@@ -33,7 +33,7 @@ vi.mock("@/lib/services/club-customers", async (orig) => ({
 
 import { BookingShopSales } from "@/components/admin/booking-shop-sales";
 import { ShopDaySales, ShopSellButton } from "@/components/admin/shop-day-sales";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ShopSale } from "@/lib/services/shop";
 
 const sale = (patch: Partial<ShopSale> = {}): ShopSale => ({
@@ -75,7 +75,7 @@ describe("tienda en la ficha de la reserva", () => {
     expect(await screen.findByText(/2 × Bolas/)).toBeInTheDocument();
     expect(shop.sales.list).toHaveBeenCalledWith("c1", { bookingId: "b1" });
     expect(screen.getByText("Cobrada · Efectivo")).toBeInTheDocument();
-    expect(screen.getByText("Pendiente de cobro")).toBeInTheDocument();
+    expect(screen.getByText("Sin cobrar")).toBeInTheDocument();
     expect(screen.getByText("A deber")).toBeInTheDocument();
     expect(screen.getByText("Anulada")).toBeInTheDocument();
   });

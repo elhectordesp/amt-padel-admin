@@ -18,12 +18,12 @@ export const ACCOUNTS_ERROR_MESSAGES: Record<string, string> = {
   ACCOUNTS_IN_USE:           "Ya se ha usado en alguna reserva, así que no se puede borrar. Desactívalo y dejará de ofrecerse.",
   BOOKING_HAS_PARTS:         "Esta reserva se cobra por partes: cobra, deshaz o devuelve cada parte desde «Por jugadores».",
   BOOKING_PARTS_LOCKED:      "Alguna parte ya está cobrada, a deber o invitada. Deshazla primero para cambiar el reparto o el precio.",
-  BOOKING_ALREADY_COLLECTED: "La reserva ya está cobrada entera. Márcala como no pagada si quieres cobrarla por jugadores.",
+  BOOKING_ALREADY_COLLECTED: "La reserva ya está cobrada entera. Deshaz el cobro si quieres cobrarla por jugadores.",
   BOOKING_PART_INVALID:      "Los datos de la parte no valen. Revisa el precio, el motivo y quién es.",
   // Escuela fina (F8-C3)
   SCHOOL_FEE_HAS_PAYMENTS:         "La cuota ya tiene pagos: deshaz el cobro antes de recalcularla o anularla.",
   SCHOOL_FEE_OVERPAID:             "El importe supera lo que falta por cobrar de las cuotas.",
-  SCHOOL_FEE_BELOW_PAID:           "El importe de la cuota no puede ser menor que lo ya pagado.",
+  SCHOOL_FEE_BELOW_PAID:           "El importe de la cuota no puede ser menor que lo ya cobrado.",
   SCHOOL_FEE_ARCHIVED:             "La cuota tiene más de 6 años: está archivada y solo se puede consultar.",
   CLUB_VOUCHER_ARCHIVED:           "El bono tiene más de 6 años: está archivado y su cobro ya no se puede cambiar.",
   SCHOOL_FEE_COLLECTION_NOT_FOUND: "Ese cobro ya no existe. Recarga la pantalla.",
@@ -107,7 +107,7 @@ export function partsDescription(summary: BookingPartsSummary): string {
 
 /**
  * Lo que queda a deber de una reserva con partes cuando ya no hay ninguna sin
- * cobrar: entonces no está «pagada» del todo y se dice cuánto falta. Con algo
+ * cobrar: entonces no está «cobrada» del todo y se dice cuánto falta. Con algo
  * sin cobrar, 0 (la reserva sigue «Sin cobrar»).
  */
 export function partsOpenDebtCents(summary: BookingPartsSummary | null | undefined): number {

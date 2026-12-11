@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Shuffle, UserPlus } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { EnrollTeamModal } from "@/components/admin/enroll-team-modal";
 import { PaymentTotals } from "@/components/admin/payment-totals";
@@ -365,6 +365,7 @@ export function RuedaInscritos({ tournament, view, registrations, canEdit, canCa
           ? `${pending.reg.user.name} y ${pending.reg.partner?.name ?? "su compañero"} pasarán a ser dos sueltos, cada uno con su pago, y podrás juntarlos con otros.`
           : ""}
         confirmLabel="Separar"
+        focusCancel
         loading={splitMut.isPending}
         onClose={() => setPending(null)}
         onConfirm={() => pending?.kind === "split" && splitMut.mutate(pending.reg)}

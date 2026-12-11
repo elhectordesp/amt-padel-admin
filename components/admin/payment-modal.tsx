@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, CreditCard } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import { CancelledPaymentDialog } from "@/components/admin/cancelled-payment-dialog";
@@ -70,7 +70,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
     mutationFn: ({ confirmNewPayment }: { confirmNewPayment?: boolean } = {}) =>
       adminService.registrations.updatePayment(registration.id, {
         paid,
-        // Sin pagar, sin método ni fecha (no los de un pago que se desmarca)
+        // Sin cobrar, sin método ni fecha (no los de un pago que se desmarca)
         paymentMethod: (paid && method) || undefined,
         // Sin dato, el back conserva el móvil del Bizum: reenviarlo daría un 400 si ese socio se dio de baja después
         ...(sendReceiver ? { bizumPartnerId: receiver as string | null } : {}),
@@ -83,7 +83,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
-      toast.success("Pago actualizado");
+      toast.success("Cobro actualizado");
       onClose();
     },
     onError: (err: Error) => {
@@ -100,7 +100,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
         // Si este lado ya se traspasó, cobrar igualmente reescribiría ese cobro con los datos de hoy
         onChargeAnyway: (transferred) => (transferred.includes(player) ? transferredDone() : saveMut.mutate({ confirmNewPayment: true })),
       })) return;
-      toast.error(err.message || "Error al actualizar el pago");
+      toast.error(err.message || "No se pudo actualizar el cobro");
       // Si la inscripción cambió entretanto (otra pareja, sin pareja o ya no
       // está), con la de antes cada reintento fallaría igual: se cierra y se
       // recarga la lista. Con otros errores (red, validación) sigue abierto
@@ -134,7 +134,7 @@ export default function PaymentModal({ registration, player, tournamentId, clubI
         <div className="p-5 flex flex-col gap-4">
           {/* Paid toggle */}
           <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-foreground">Pagado</label>
+            <label className="text-sm font-medium text-foreground">Cobrado</label>
             <button
               onClick={() => {
                 setPaid((v) => {

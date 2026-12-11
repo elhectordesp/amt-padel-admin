@@ -42,7 +42,7 @@ export function pairAmount(reg: AdminRegistration, { perPlayer = false }: Amount
 
 /**
  * Una inscripción gratuita: la categoría vale 0 € y nadie ha pagado nada. No
- * debe nada, así que no está «Pendiente»; en cuanto alguien tiene un cobro
+ * debe nada, así que no está «Sin cobrar»; en cuanto alguien tiene un cobro
  * apuntado deja de serlo y se ve como cualquier otra.
  */
 export function isFreeRegistration(reg: AdminRegistration): boolean {
@@ -59,7 +59,7 @@ function hasSpot(status: PairRegistration["status"]): boolean {
 }
 
 /**
- * «Sin pagar»: una pareja con plaza a la que le falta pagar a alguno de sus
+ * «Sin cobrar»: una pareja con plaza a la que le falta pagar a alguno de sus
  * jugadores (el titular y, si lo hay, el compañero). La misma regla que
  * «exigir el pago para confirmar» del back.
  */

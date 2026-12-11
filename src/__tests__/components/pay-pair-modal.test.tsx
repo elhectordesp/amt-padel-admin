@@ -11,14 +11,14 @@ vi.mock("@/lib/services/admin", () => ({
   adminService: { registrations: { payPair: vi.fn() } },
   registrationsQK: { list: (tournamentId: string) => ["registrations", tournamentId] },
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 // Los socios a cuyo móvil puede llegar un Bizum (undefined: el módulo Cuentas apagado)
 const bizum = vi.hoisted(() => ({ receivers: undefined as { id: string; name: string; active: boolean }[] | undefined }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => bizum.receivers }));
 
 import PayPairModal from "../../../components/admin/pay-pair-modal";
 import { adminService } from "@/lib/services/admin";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const reg = (over: Record<string, unknown> = {}): any => ({
   id:           "reg-1",
@@ -107,7 +107,7 @@ describe("PayPairModal", () => {
     vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
     renderModal(reg({ paid: true }));
 
-    expect(screen.getByText("Pagado")).toBeInTheDocument();
+    expect(screen.getByText("Cobrado")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Ana López/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Ana López/ })).not.toBeChecked();
 

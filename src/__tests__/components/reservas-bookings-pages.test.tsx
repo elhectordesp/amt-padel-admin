@@ -16,9 +16,9 @@ import { Suspense } from "react";
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/components/admin/header", () => ({
   Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
 }));
@@ -146,6 +146,41 @@ describe("Listado de reservas", () => {
         expect.objectContaining({ toDate: "2026-10-27T23:00:00.000Z" }),
       ),
     );
+  });
+
+  it("desde Hoy en A (?sinpagar=1&vista=historial): abre en «Histórico» con «Sin cobrar», hasta el inicio de hoy", async () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/mi-club/reservas/bookings?sinpagar=1&vista=historial");
+    try {
+      wrap(<BookingsListPage />);
+      await screen.findByText(/AMT-XP9W/);
+      expect(svc.bookings.list).toHaveBeenLastCalledWith({
+        clubId: "c1",
+        limit: 50,
+        offset: 0,
+        unpaid: "true",
+        toDate: "2026-10-27T23:00:00.000Z",
+      });
+      expect(screen.getByRole("button", { name: "Histórico" })).toHaveClass("bg-primary");
+      expect(screen.getByRole("checkbox", { name: "Sin cobrar" })).toBeChecked();
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
+  });
+
+  it("sin «vista», con ?sinpagar=1 sigue abriendo en «Hoy»", async () => {
+    const before = window.location.href;
+    window.history.replaceState(null, "", "/mi-club/reservas/bookings?sinpagar=1");
+    try {
+      wrap(<BookingsListPage />);
+      await screen.findByText(/AMT-XP9W/);
+      expect(svc.bookings.list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ unpaid: "true", fromDate: "2026-10-27T23:00:00.000Z", order: "asc" }),
+      );
+      expect(screen.getByRole("button", { name: "Hoy" })).toHaveClass("bg-primary");
+    } finally {
+      window.history.replaceState(null, "", before);
+    }
   });
 
   it("cada reserva con su día y su hora de Madrid", async () => {
@@ -446,7 +481,7 @@ describe("Detalle de reserva", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
       await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(toast.success).toHaveBeenCalledWith("Pago actualizado");
+      expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
     });
 
     it("si el back falla, avisa con el motivo del back y el diálogo se cierra (la ficha sigue cobrada, a la vista)", async () => {
@@ -748,7 +783,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     await renderDetail();
     fireEvent.click(await screen.findByRole("button", { name: /Cancelar reserva/ }));
 
-    expect(dialog()).toHaveFocus();
+    // Con danger, el foco empieza en la opción segura (ConfirmModal, spec §4.15)
+    expect(within(dialog()).getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(within(dialog()).getByText("Se avisará por push y email a 2 jugadores.")).toBeInTheDocument();
     expect(within(dialog()).getByText("Pista 1 · lun, 2 nov · 18:00 - 19:30")).toBeInTheDocument();
     expect(within(dialog()).getByPlaceholderText("Motivo (opcional, visible al jugador)")).toBeInTheDocument();
@@ -765,7 +801,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(svc.bookings.cancel).not.toHaveBeenCalled();
-    expect(trigger).toHaveFocus();
+    // El foco vuelve cuando base-ui desmonta la ventana, en el ciclo siguiente
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it("ficha: «No, volver» cierra sin cancelar, y al abrirla otra vez el motivo está vacío", async () => {
@@ -888,7 +925,8 @@ describe("Cancelar una reserva (UX-08): diálogo centrado, no en línea al final
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
-    expect(dialog()).toHaveFocus();
+    // Con danger, el foco empieza en la opción segura (ConfirmModal, spec §4.15)
+    expect(within(dialog()).getByRole("button", { name: "No, volver" })).toHaveFocus();
     expect(within(dialog()).getByText("Se avisará por push y email a 2 jugadores.")).toBeInTheDocument();
     const loads = svc.bookings.list.mock.calls.length;
     fireEvent.change(within(dialog()).getByPlaceholderText(/Motivo/), { target: { value: "Torneo" } });
@@ -967,7 +1005,7 @@ describe("Zona del club (B1): un club en Canarias", () => {
 
     expect(await screen.findByText("Lunes, 2 de noviembre de 2026")).toBeInTheDocument();
     expect(screen.getByText(/17:00 – 18:30 · 90 min/)).toBeInTheDocument();
-    expect(screen.getByText(/pagada 27\/10\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/cobrada 27\/10\/2026/)).toBeInTheDocument();
     // Creada y actualizada
     expect(screen.getAllByText("28/10/2026, 10:00")).toHaveLength(2);
     expect(screen.getByText("Hasta el 1/1/99, 0:30")).toBeInTheDocument();
@@ -1281,7 +1319,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     expect(screen.queryByRole("button", { name: /^Cobrar$/ })).not.toBeInTheDocument();
   });
 
-  it("con algo a deber no pone «pagada»: dice «Cobrada · 5,50 € a deber»; sin deuda, sigue «pagada»", async () => {
+  it("con algo a deber no pone «cobrada»: dice «Cobrada · 5,50 € a deber»; sin deuda, sigue «cobrada»", async () => {
     svc.bookings.detail.mockResolvedValue({
       ...BOOKING, clubCustomerId: "cc1", paymentMethod: "MIXED", paidAt: "2026-11-02T18:00:00.000Z", paidAmountCents: 1500,
       partsSummary: { count: 4, paid: 3, pending: 0, debt: 1, invited: 0, debtCents: 550 },
@@ -1289,7 +1327,7 @@ describe("Detalle de reserva con el módulo Cuentas", () => {
     partsSvc.view.mockResolvedValue({ ...PARTS_VIEW, parts: [] });
     await renderDetail();
     expect(await screen.findByText(/Cobrada · 5,50 € a deber/)).toBeInTheDocument();
-    expect(screen.queryByText(/· pagada/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/· cobrada/)).not.toBeInTheDocument();
   });
 
   it("una reserva cobrada entera por Bizum dice a qué móvil llegó", async () => {

@@ -23,7 +23,7 @@ export function BookingPartsTotals({ view }: { view: Pick<BookingPartsView, "pri
     { label: "A cobrar", value: formatCents(toCollect), strong: true },
     { label: "Cobrado", value: formatCents(t.collectedCents), tone: "text-green-600 dark:text-green-400" },
     { label: "A deber", value: formatCents(t.debtCents), tone: t.debtCents > 0 ? "text-orange-600 dark:text-orange-400" : undefined },
-    { label: "Pendiente", value: formatCents(t.pendingCents), strong: true, tone: t.pendingCents > 0 ? "text-red-600 dark:text-red-400" : undefined },
+    { label: "Sin cobrar", value: formatCents(t.pendingCents), strong: true, tone: t.pendingCents > 0 ? "text-red-600 dark:text-red-400" : undefined },
   ];
   return (
     <div className="space-y-2">

@@ -9,14 +9,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { LeagueStandingsGroup } from "@/components/admin/league-tabs";
 import type { MatchResult } from "@/types";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const svc = vi.hoisted(() => ({ generateLeagueFinal: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({
   adminService: { tournaments: { generateLeagueFinal: (...a: unknown[]) => svc.generateLeagueFinal(...a) } },
 }));
 
 import { LeagueFinalPanel } from "@/components/admin/league-final-panel";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const CATEGORIES = [
   { id: "c1", gender: "M" as const, level: "3a" as const },

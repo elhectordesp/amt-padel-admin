@@ -16,7 +16,7 @@ import { use, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { AlertTriangle, Archive, ArchiveRestore, Loader2, Save, UserX } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { CustomerDebtsSection } from "@/components/admin/customer-debts-section";
 import { CustomerNoContactNotice } from "@/components/admin/customer-no-contact-notice";
@@ -461,7 +461,7 @@ function CustomerView({
                   </div>
                   <div className="mt-0.5 text-xs text-muted-foreground">
                     {BOOKING_STATUS[b.status] ?? b.status} · {formatCents(b.priceCents)}
-                    {b.paidAt && " · pagada"}
+                    {b.paidAt && " · cobrada"}
                   </div>
                 </Link>
               ))}

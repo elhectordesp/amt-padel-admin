@@ -7,9 +7,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const svc = vi.hoisted(() => ({
   bookings: { rescheduleOptions: vi.fn(), update: vi.fn() },
@@ -95,6 +95,6 @@ describe("RescheduleBookingDialog", () => {
     renderDialog(true);
     fireEvent.change(await screen.findByLabelText(/Hora de inicio/), { target: { value: NEW_SLOT } });
 
-    expect(await screen.findByText(/Está pagada: se queda en/)).toBeInTheDocument();
+    expect(await screen.findByText(/Está cobrada: se queda en/)).toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ export const METHOD_LABEL: Record<string, string> = {
   OTHER:          "Otro",
   VOUCHER:        "Con bono",
   CASH_AT_VENUE:  "Efectivo en el club",
-  PAID_MANUAL:    "Marcado como pagado",
+  PAID_MANUAL:    "Marcada como cobrada",
   MIXED:          "Varios métodos",
 };
 

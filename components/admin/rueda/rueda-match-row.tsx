@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
 import { AlertTriangle, Check, Eraser, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { useRuedaSync } from "@/components/admin/rueda/use-rueda-sync";
 import { adminService } from "@/lib/services/admin";

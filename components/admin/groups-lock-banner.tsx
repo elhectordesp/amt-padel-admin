@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { EyeOff, Lock, LockOpen, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { adminService } from "@/lib/services/admin";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 
@@ -105,6 +105,7 @@ export function GroupsLockBanner({
         title="Ocultar cuadro"
         description={hideDescription(categoryLabel)}
         confirmLabel="Ocultar y avisar"
+        focusCancel
         loading={hideMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => hideMut.mutate(categoryId)}

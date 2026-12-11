@@ -41,7 +41,7 @@ vi.mock("@/lib/services/admin", () => ({
 
 const toastErrorMock = vi.fn();
 const toastSuccessMock = vi.fn();
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     error: (...a: unknown[]) => toastErrorMock(...a),
     success: (...a: unknown[]) => toastSuccessMock(...a),

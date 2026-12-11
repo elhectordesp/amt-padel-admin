@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const shop = vi.hoisted(() => ({
   products: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), addStock: vi.fn(), moves: vi.fn() },
 }));
@@ -32,7 +32,7 @@ vi.mock("@/lib/use-club-access", () => ({
 
 import { AccountsShopSection } from "@/components/admin/accounts-shop-section";
 import { ShopLowStockNotice } from "@/components/admin/shop-low-stock-notice";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ShopProduct } from "@/lib/services/shop";
 
 const product = (patch: Partial<ShopProduct> = {}): ShopProduct => ({

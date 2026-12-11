@@ -7,7 +7,7 @@
  * paga con bono o está de baja), se cobran en el mostrador enteras o por
  * partes, se miran y deshacen sus pagos, se recalculan y se anulan (solo las
  * que no tienen pagos: una anulada no se vuelve a generar). Lo cobrado sale en
- * la caja y lo que falta, en «Pendiente de cobro».
+ * la caja y lo que falta, en «Sin cobrar».
  */
 
 import { useState } from "react";
@@ -25,7 +25,7 @@ import {
   UserRound,
   WandSparkles,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { ErrorState } from "@/components/admin/error-state";
 import { AmountField } from "@/components/admin/payment-fields";
@@ -256,7 +256,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Pendiente: <strong className="text-foreground">{formatCents(totals.pendingCents)}</strong> ({totals.pendingCount}) ·
+            Sin cobrar: <strong className="text-foreground">{formatCents(totals.pendingCents)}</strong> ({totals.pendingCount}) ·
             Cobrado: <strong className="text-foreground">{formatCents(totals.paidCents)}</strong> ({totals.paidCount})
           </p>
           <div className="overflow-x-auto rounded-lg border border-border">
@@ -266,8 +266,8 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
                   <th scope="col" className={th}>Alumno</th>
                   <th scope="col" className={th}>Grupo</th>
                   <th scope="col" className={`${th} text-right`}>Cuota</th>
-                  <th scope="col" className={`${th} text-right`}>Pagado</th>
-                  <th scope="col" className={`${th} text-right`}>Pendiente</th>
+                  <th scope="col" className={`${th} text-right`}>Cobrado</th>
+                  <th scope="col" className={`${th} text-right`}>Sin cobrar</th>
                   <th scope="col" className={th}>Estado</th>
                   {canWrite && <th scope="col" className={th}><span className="sr-only">Acciones</span></th>}
                 </tr>
@@ -409,6 +409,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         title={`Generar las cuotas de ${monthLabel(month).toLowerCase()}`}
         description={`Se crea una cuota por alumno ${scopeText}: entera, o prorrateada por las clases que quedan si entró a mitad de mes o vuelve de una baja, y con su descuento. No se genera cuota a quien paga con bono ni a quien está de baja todo el mes. Las que ya existen (también las anuladas) no se tocan.`}
         confirmLabel="Generar cuotas"
+        focusCancel
         loading={generate.isPending}
         onClose={() => {
           if (!generate.isPending) setConfirmGenerate(false);
@@ -420,6 +421,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         title="Recalcular la cuota"
         description={`La cuota de ${toRecalc ? who(toRecalc) : "este alumno"} se vuelve a calcular con los datos de hoy (descuento, baja temporal y clases que quedan). Si ya no toca cuota, se anula.`}
         confirmLabel="Recalcular"
+        focusCancel
         loading={recalc.isPending}
         onClose={() => {
           if (!recalc.isPending) setToRecalc(null);
@@ -430,7 +432,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         open={!!toCancel}
         danger
         title="Anular la cuota"
-        description={`La cuota de ${toCancel ? who(toCancel) : "este alumno"} deja de contar como pendiente y no se vuelve a generar este mes.`}
+        description={`La cuota de ${toCancel ? who(toCancel) : "este alumno"} ya no se cobra y no se vuelve a generar este mes.`}
         confirmLabel="Anular cuota"
         cancelLabel="Volver"
         loading={cancel.isPending}
@@ -461,7 +463,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
   );
 }
 
-/** Cambiar el importe o la nota de una cuota (un descuento puntual, un mes a medias); el importe no baja de lo ya pagado. */
+/** Cambiar el importe o la nota de una cuota (un descuento puntual, un mes a medias); el importe no baja de lo ya cobrado. */
 function FeeEditDialog({
   clubId, fee, canAdjust, onDone, onClose,
 }: { clubId: string; fee: SchoolFee; canAdjust: boolean; onDone: () => void; onClose: () => void }) {
@@ -497,7 +499,7 @@ function FeeEditDialog({
       <AmountField label="Importe de la cuota" value={amount} onChange={setAmount} invalid={invalid} disabled={save.isPending || legacyPaid || !canAdjust} />
       {fee.paidCents > 0 && !legacyPaid && (
         <p className="-mt-2 text-xs text-muted-foreground">
-          Ya lleva pagados {formatCents(fee.paidCents)}: el importe no puede ser menor.
+          Ya lleva cobrados {formatCents(fee.paidCents)}: el importe no puede ser menor.
         </p>
       )}
       {!canAdjust && (

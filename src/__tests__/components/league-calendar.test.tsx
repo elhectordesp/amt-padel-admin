@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { MatchResult, Tournament } from "@/types";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const svc = vi.hoisted(() => ({
   scheduleLeagueMatch: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("@/lib/services/admin", () => ({
 }));
 
 import { LeagueCalendarTab } from "@/components/admin/league-calendar";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const TOURNAMENT = {
   id: "l1",

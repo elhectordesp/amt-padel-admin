@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Save } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/admin/error-state";
 import { Header } from "@/components/admin/header";
 import { CustomSelect, Field, Input } from "@/components/admin/form";
@@ -217,7 +217,7 @@ export default function MiClubTorneosPage() {
           />
           <CheckField
             label="Exigir el pago para confirmar"
-            help="Ninguna pareja pasa a confirmada hasta que se marque pagado a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)"
+            help="Ninguna pareja pasa a confirmada hasta que se cobre a cada uno de sus jugadores (el cobro se apunta a mano en Inscripciones)"
             checked={form.requirePaymentToConfirm}
             onChange={(requirePaymentToConfirm) => set({ requirePaymentToConfirm })}
           />

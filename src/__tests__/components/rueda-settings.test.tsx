@@ -17,12 +17,12 @@ vi.mock("@/lib/services/admin", () => ({
   ruedaViewQK:             (id: string) => ["registrations", id, "rueda"],
   invalidateRegistrations: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { RuedaSettings } from "../../../components/admin/rueda/rueda-settings";
 import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const updateTournament = vi.mocked(adminService.tournaments.update);
 const updateCategory = vi.mocked(adminService.categories.update);

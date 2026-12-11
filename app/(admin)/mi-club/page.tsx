@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, AlertCircle, CheckCircle2, Save, LayoutGrid, ImagePlus } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, AlertCircle, CheckCircle2, Save, LayoutGrid, ImagePlus, Settings2, Trophy } from "lucide-react";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { CourtsManager } from "@/components/admin/courts-manager";
 import { ClubFiscalCard } from "@/components/admin/club-fiscal-card";
 import { ClubAmtPlanCard } from "@/components/admin/club-amt-plan-card";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { areaForPath } from "@/lib/club-permissions";
 import { adminService } from "@/lib/services/admin";
 import { useRole, isClub } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
@@ -19,6 +23,13 @@ import type { Club } from "@/types";
 // 44 px en tablet, como el resto de controles del panel del club
 const INPUT =
   "w-full h-10 max-[1024px]:h-11 px-3 rounded-md bg-input border border-border text-sm focus:outline-none focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37]";
+
+// Las otras páginas de ajustes del club, que no tenían ningún enlace. Cada una
+// sale solo si el rol puede leer su área (la de su ruta: club-permissions.ts)
+const SETTINGS_LINKS = [
+  { href: "/mi-club/reservas", label: "Ajustes de reservas", icon: Settings2 },
+  { href: "/mi-club/torneos", label: "Opciones de torneo", icon: Trophy },
+] as const;
 
 // Lo que admite el back (JPEG, PNG o WEBP de hasta 2 MB)
 const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -90,6 +101,10 @@ export default function MiClubPage() {
   const canSeeFiscal = roles === null || roles.includes("OWNER") || roles.includes("MANAGER");
   // Quien solo lee la configuración ve los datos del club, sin guardar ni cambiar el logo
   const canWrite = can("settings", "write");
+  const settingsLinks = SETTINGS_LINKS.filter(({ href }) => {
+    const area = areaForPath(href);
+    return !area || can(area, "read");
+  });
 
   const { data: club, isLoading } = useQuery({
     queryKey: ["my-club", clubId],
@@ -215,6 +230,17 @@ export default function MiClubPage() {
               Tu club está <strong>activo</strong> y visible en la app.
             </p>
           </div>
+        )}
+
+        {settingsLinks.length > 0 && (
+          <nav aria-label="Más ajustes del club" className="flex flex-wrap gap-2">
+            {settingsLinks.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                <Icon className="mr-1.5 h-4 w-4" />
+                {label}
+              </Link>
+            ))}
+          </nav>
         )}
 
         {isLoading ? (

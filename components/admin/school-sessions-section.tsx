@@ -11,7 +11,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ban, CalendarClock, ClipboardCheck, Loader2, Pencil, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { SchoolCancelSessionModal } from "@/components/admin/school-cancel-session-modal";
@@ -223,6 +223,7 @@ export function SchoolSessionsSection({
         title="Regenerar las clases"
         description="Se rehacen las clases futuras que siguen programadas y no tienen asistencia, con el horario y las fechas actuales del grupo. No se tocan las pasadas, las canceladas, las que hayas movido o cambiado de pista a mano ni las que ya tienen asistencia, recuperaciones o solicitudes pendientes."
         confirmLabel="Regenerar clases"
+        focusCancel
         loading={generate.isPending}
         onClose={() => {
           if (!generate.isPending) setConfirmRegenerate(false);

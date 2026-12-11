@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Copy, ExternalLink, X, Check } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * Pantalla de "Compartir visor público": QR + enlace + copiar.

@@ -3,22 +3,37 @@
  *  - Auth gate: rutas no-públicas sin token válido → redirect a /login.
  *  - Role gate: CLUB user que pide path bloqueado → redirect a /dashboard.
  *  - Passthrough: ADMIN, rutas públicas, paths permitidos para CLUB.
+ *  - Diseño nuevo: reescritura a /ui-a/… según lib/ui-routes.ts y la copia amt_ui.
  *
  * Mockeamos next/server para evitar el runtime real de Next.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { UiARoute } from "../../lib/ui-routes";
 
 const deleteCookieMock = vi.fn();
 const redirectMock = vi.fn((url: URL) => ({ type: "redirect", url, cookies: { delete: deleteCookieMock } }));
 const nextMock = vi.fn(() => ({ type: "next" }));
+const rewriteMock = vi.fn((url: URL) => ({ type: "rewrite", url }));
 
 vi.mock("next/server", () => ({
   NextResponse: {
     redirect: (url: URL) => redirectMock(url),
     next: () => nextMock(),
+    rewrite: (url: URL) => rewriteMock(url),
   },
 }));
+
+// Cada test puede montar su tabla de rutas A; sin ella, la de verdad
+const uiRoutes = vi.hoisted(() => ({ table: undefined as readonly UiARoute[] | undefined }));
+vi.mock("../../lib/ui-routes", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../lib/ui-routes")>();
+  return {
+    ...real,
+    uiARewrite: (...[path, role, copy]: Parameters<typeof real.uiARewrite>) =>
+      real.uiARewrite(path, role, copy, uiRoutes.table ?? real.UI_A_ROUTES),
+  };
+});
 
 import { middleware } from "../../middleware";
 
@@ -32,16 +47,18 @@ function makeToken(payload: object): string {
   return `header.${body}.sig`;
 }
 
-function makeRequest(pathname: string, token?: string) {
-  const url = new URL(`http://localhost${pathname}`);
+function makeRequest(path: string, token?: string, uiCopy?: string) {
+  const url = new URL(`http://localhost${path}`);
+  const cookies: Record<string, string | undefined> = { amt_admin_token: token, amt_ui: uiCopy };
   return {
+    url: url.toString(),
     nextUrl: {
-      pathname,
+      pathname: url.pathname,
+      search: url.search,
       clone: () => new URL(url.toString()),
     },
     cookies: {
-      get: (k: string) =>
-        token && k === "amt_admin_token" ? { value: token } : undefined,
+      get: (k: string) => (cookies[k] ? { value: cookies[k] } : undefined),
     },
   } as any;
 }
@@ -218,6 +235,8 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
     expect(url.searchParams.get("from")).toBeNull();
     expect(deleteCookieMock).toHaveBeenCalledWith("amt_admin_token");
     expect(deleteCookieMock).toHaveBeenCalledWith("amt_admin_refresh");
+    // y la copia del ajuste del diseño nuevo, que es de esa sesión
+    expect(deleteCookieMock).toHaveBeenCalledWith("amt_ui");
   });
 
   it("token sin rol → tampoco entra", () => {
@@ -255,5 +274,125 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
     nextMock.mockClear();
     middleware(makeRequest("/invitacion-equipo"));
     expect(nextMock).toHaveBeenCalled();
+  });
+});
+
+describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
+  const clubToken = makeToken({ exp: futureExp, role: "club", clubId: "club-1" });
+  const adminToken = makeToken({ exp: futureExp, role: "admin" });
+
+  beforeEach(() => {
+    redirectMock.mockClear();
+    nextMock.mockClear();
+    rewriteMock.mockClear();
+    uiRoutes.table = undefined;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("sin bloques en la tabla, un club con la copia «a» ve /dashboard tal cual", () => {
+    uiRoutes.table = [];
+    middleware(makeRequest("/dashboard", clubToken, "a"));
+    expect(nextMock).toHaveBeenCalled();
+    expect(rewriteMock).not.toHaveBeenCalled();
+  });
+
+  it("E3: con la tabla de verdad (R1 en ventana), un club con la copia «a» ve /ui-a/dashboard; sin ella, no", () => {
+    middleware(makeRequest("/dashboard", clubToken, "a"));
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+
+    rewriteMock.mockClear();
+    middleware(makeRequest("/dashboard", clubToken));
+    expect(rewriteMock).not.toHaveBeenCalled();
+    expect(nextMock).toHaveBeenCalled();
+  });
+
+  describe("con R1 en ventana", () => {
+    beforeEach(() => {
+      uiRoutes.table = [{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }];
+    });
+
+    it("club con la copia «a» → se sirve /ui-a/dashboard, con la misma query", () => {
+      middleware(makeRequest("/dashboard?fecha=2026-12-09", clubToken, "a"));
+      expect(rewriteMock).toHaveBeenCalledTimes(1);
+      expect(rewriteMock.mock.calls[0][0].toString()).toBe("http://localhost/ui-a/dashboard?fecha=2026-12-09");
+      expect(nextMock).not.toHaveBeenCalled();
+      expect(redirectMock).not.toHaveBeenCalled();
+    });
+
+    it("club sin la copia → la ruta tal cual", () => {
+      middleware(makeRequest("/dashboard", clubToken));
+      expect(nextMock).toHaveBeenCalled();
+      expect(rewriteMock).not.toHaveBeenCalled();
+    });
+
+    it("admin con la copia → la ruta tal cual (en R1 AMT no ve A)", () => {
+      middleware(makeRequest("/dashboard", adminToken, "a"));
+      expect(nextMock).toHaveBeenCalled();
+      expect(rewriteMock).not.toHaveBeenCalled();
+    });
+
+    it("otra ruta → tal cual", () => {
+      middleware(makeRequest("/caja", clubToken, "a"));
+      expect(nextMock).toHaveBeenCalled();
+      expect(rewriteMock).not.toHaveBeenCalled();
+    });
+
+    it("las puertas van antes: sin sesión, al login, aunque haya copia", () => {
+      middleware(makeRequest("/dashboard", undefined, "a"));
+      expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
+      expect(rewriteMock).not.toHaveBeenCalled();
+    });
+  });
+
+  it("con el bloque cerrado («all»), un club ve A también sin la copia", () => {
+    uiRoutes.table = [{ path: "/dashboard", block: "R1", state: "all", roles: ["club"] }];
+    middleware(makeRequest("/dashboard", clubToken));
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+  });
+
+  it("en producción, /ui-a/… pedida directamente redirige a la ruta sin el prefijo (con su query)", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    middleware(makeRequest("/ui-a/dashboard?x=1", clubToken, "a"));
+    const url: URL = redirectMock.mock.calls[0][0];
+    expect(url.pathname).toBe("/dashboard");
+    expect(url.search).toBe("?x=1");
+    expect(rewriteMock).not.toHaveBeenCalled();
+    expect(nextMock).not.toHaveBeenCalled();
+  });
+
+  // Revisión de E1: la puerta de rol miraba la ruta con el prefijo y /ui-a/finanzas se la saltaba
+  it("fuera de producción, un club tampoco entra en /ui-a/<ruta bloqueada>: va a /dashboard", () => {
+    for (const env of ["preview", "development"]) {
+      vi.stubEnv("VERCEL_ENV", env);
+      for (const path of ["/ui-a/finanzas", "/ui-a/jugadores/xyz", "/ui-a/rankings"]) {
+        nextMock.mockClear();
+        redirectMock.mockClear();
+        middleware(makeRequest(path, clubToken, "a"));
+        expect(redirectMock).toHaveBeenCalledTimes(1);
+        expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
+        expect(nextMock).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("un admin sí entra en /ui-a/finanzas fuera de producción", () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    middleware(makeRequest("/ui-a/finanzas", adminToken));
+    expect(nextMock).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("fuera de producción, /ui-a/… se abre directamente para probarla", () => {
+    for (const env of ["preview", "development"]) {
+      vi.stubEnv("VERCEL_ENV", env);
+      nextMock.mockClear();
+      redirectMock.mockClear();
+      middleware(makeRequest("/ui-a/dashboard", clubToken));
+      expect(nextMock).toHaveBeenCalled();
+      expect(redirectMock).not.toHaveBeenCalled();
+    }
   });
 });

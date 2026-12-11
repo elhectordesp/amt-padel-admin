@@ -3,7 +3,7 @@
 /**
  * Cobros de la escuela: una cuota mensual (entera o por partes), todo lo que debe un alumno, todas las pendientes de un mes (en el mostrador) y un alumno de una
  * clase privada (en el mostrador o con una sesión de un bono suyo de clases
- * privadas). Los usan las pestañas de Escuela y «Pendiente de cobro» de la
+ * privadas). Los usan las pestañas de Escuela y «Sin cobrar» de la
  * caja. El importe de una clase privada es el del alumno: para cambiarlo se
  * edita antes, no al cobrar.
  */
@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CreditCard, Loader2, Ticket } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import CollectModal from "@/components/admin/collect-modal";
 import { AmountField, PaymentMethodPicker } from "@/components/admin/payment-fields";
@@ -190,7 +190,7 @@ export function SchoolFeesPayAllDialog({
     onSuccess: (result) => {
       toast.success(
         result.paid === 0
-          ? "No quedaba ninguna cuota pendiente"
+          ? "No quedaba ninguna cuota sin cobrar"
           : `${result.paid} ${result.paid === 1 ? "cuota cobrada" : "cuotas cobradas"}: ${formatCents(result.totalCents)}`,
       );
       onDone();
@@ -201,7 +201,7 @@ export function SchoolFeesPayAllDialog({
   const close = () => { if (!pay.isPending) onClose(); };
 
   return (
-    <SchoolDialog title="Cobrar todas las cuotas pendientes" onClose={close} busy={pay.isPending}>
+    <SchoolDialog title="Cobrar todas las cuotas que faltan" onClose={close} busy={pay.isPending}>
       <p className="text-sm text-muted-foreground">
         {subtitle}: {count} {count === 1 ? "cuota" : "cuotas"}, <strong className="text-foreground">{formatCents(totalCents)}</strong> en total.
         Se cobran todas con el mismo método.
@@ -308,7 +308,7 @@ export function SchoolStudentPayDialog({
             ...(askReceiver ? { bizumPartnerId: receiver as string | null } : {}),
           }),
     onSuccess: () => {
-      toast.success(mode === "voucher" ? "Clase pagada con bono" : "Clase cobrada");
+      toast.success(mode === "voucher" ? "Clase cobrada con bono" : "Clase cobrada");
       onDone();
       onClose();
     },
@@ -384,7 +384,7 @@ export function SchoolStudentPayDialog({
                 <span className="block font-medium">{v.name}</span>
                 <span className="block text-xs text-muted-foreground">
                   {sessionsLabel(v)} · {expiryLabel(v.expiresAt, timeZone)}
-                  {!v.paid && " · pendiente de cobro"}
+                  {!v.paid && " · sin cobrar"}
                 </span>
               </span>
             </label>

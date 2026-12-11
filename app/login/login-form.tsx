@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CLUB_DEACTIVATED_MESSAGE, login } from "@/lib/auth";
 import { LOGIN_REASON_CLUB_DEACTIVATED } from "@/lib/api";

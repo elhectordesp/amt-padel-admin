@@ -1,40 +1,28 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { cashClosureService, closureQK } from "@/lib/services/cash-closure";
-import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { useClubAccess } from "@/lib/use-club-access";
+import { useUnclosedDays } from "@/lib/use-today-notices";
 import { formatCents } from "@/lib/utils/booking-price";
 import { capitalizeFirst, formatDayKey } from "@/lib/utils/time-zone";
-
-/** Cuántos días hacia atrás mira el aviso. */
-export const UNCLOSED_DAYS_WINDOW = 14;
 
 /**
  * «Días sin cerrar» de la portada: los días recientes con cobros y sin cierre
  * de caja, y los cerrados que han cambiado después del cierre («Cerrado, pero
  * ha cambiado»), cada uno con enlace a su caja. Solo con el módulo «Cuentas» y para
- * quien lee la caja; sin días pendientes, no sale.
+ * quien lee la caja; sin días pendientes, no sale (`useUnclosedDays`).
  */
 export function UnclosedDaysNotice({ clubId }: { clubId: string }) {
-  const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeCash = useClubAccess().can("cash", "read");
-  const query = useQuery({
-    queryKey: closureQK.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
-    queryFn: () => cashClosureService.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
-    enabled: accountsEnabled && canSeeCash,
-  });
+  const { visible, days } = useUnclosedDays(clubId);
 
-  if (!accountsEnabled || !canSeeCash || !query.data || query.data.length === 0) return null;
+  if (!visible) return null;
   return (
     <section aria-label="Días sin cerrar" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">
       <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-foreground">
         <AlertTriangle size={14} className="text-amber-500" /> Días sin cerrar
       </h4>
       <ul className="divide-y divide-border">
-        {query.data.map((d) => (
+        {days.map((d) => (
           <li key={d.date}>
             <Link
               href={`/caja?dia=${d.date}`}

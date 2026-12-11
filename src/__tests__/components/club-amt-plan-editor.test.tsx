@@ -23,7 +23,7 @@ vi.mock("@/lib/services/admin", () => ({
     },
   },
 }));
-vi.mock("sonner", () => ({
+vi.mock("@/lib/toast", () => ({
   toast: {
     success: (...a: unknown[]) => toastSuccessMock(...a),
     error: (...a: unknown[]) => toastErrorMock(...a),

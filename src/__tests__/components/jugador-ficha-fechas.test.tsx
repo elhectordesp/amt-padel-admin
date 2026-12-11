@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "p-1" }),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 
 const playersMock = vi.hoisted(() => ({

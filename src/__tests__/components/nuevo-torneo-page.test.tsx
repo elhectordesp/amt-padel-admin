@@ -17,7 +17,7 @@ vi.mock("@/lib/use-role", () => ({
 }));
 vi.mock("@/components/admin/header", () => ({ Header: () => null }));
 vi.mock("@/components/admin/tournament-image-uploader", () => ({ TournamentImageUploader: () => null }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const create = vi.fn().mockResolvedValue({ id: "t-new" });
 // Las opciones de un club sin guardar: los de siempre (lo que da el back)
@@ -63,6 +63,7 @@ vi.mock("@/lib/services/admin", async () => {
 });
 
 import NuevoTorneoPage from "../../../app/(admin)/torneos/nuevo/page";
+import { ApiError } from "@/lib/api";
 
 const input = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 // Cada paso valida y vuelve a pintar el asistente: con toda la suite a la
@@ -234,7 +235,7 @@ describe("Crear torneo — exigir el pago para confirmar (B4)", () => {
     await waitFor(() => expect(input("registrationDeadline")).toBeTruthy(), WAIT);
     const toggle = screen.getByRole("checkbox", { name: /Exigir el pago para confirmar/ });
     expect(toggle).not.toBeChecked();
-    expect(screen.getByText(/Ninguna pareja pasa a confirmada hasta que se marque pagado/)).toBeInTheDocument();
+    expect(screen.getByText(/Ninguna pareja pasa a confirmada hasta que se cobre/)).toBeInTheDocument();
     fireEvent.click(toggle);
     fireEvent.change(input("registrationDeadline"), { target: { value: "2099-11-10T20:00" } });
     next();
@@ -433,4 +434,42 @@ describe("Crear torneo — errores a la vista", () => {
     next();
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled(), WAIT);
   });
+});
+
+describe("Crear torneo — reintentar sin respuesta clara", () => {
+  beforeEach(() => create.mockClear());
+
+  // Revisión de C6: crearlo otra vez puede duplicarlo, así que un Intro de más no debe confirmarlo
+  it("la confirmación de «Crear de todos modos» abre con el foco en «Cancelar»", async () => {
+    create.mockRejectedValueOnce(new ApiError("Error de conexión"));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NuevoTorneoPage />
+      </QueryClientProvider>,
+    );
+    await screen.findByDisplayValue("Club Las Palmas — Las Palmas", {}, WAIT);
+    fireEvent.change(input("name"), { target: { value: "Open Gran Canaria" } });
+    fireEvent.change(input("startDate"), { target: { value: "2099-11-20" } });
+    fireEvent.change(input("endDate"), { target: { value: "2099-11-21" } });
+    next();
+    await screen.findByLabelText("Plazas (parejas)", {}, WAIT);
+    next();
+    await waitFor(() => expect(input("registrationDeadline")).toBeTruthy(), WAIT);
+    fireEvent.change(input("registrationDeadline"), { target: { value: "2099-11-10T20:00" } });
+    next();
+    await screen.findByText("Horarios por jornada", {}, WAIT);
+    next();
+    await screen.findByRole("button", { name: /Crear torneo/ }, WAIT);
+    next();
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1), WAIT);
+
+    // Sin respuesta clara puede haberse creado: el segundo intento pide confirmar
+    await waitFor(() => expect(screen.getByRole("button", { name: /Crear torneo/ })).toBeEnabled(), WAIT);
+    next();
+    const dialog = await screen.findByRole("dialog", { name: "¿Volver a intentarlo?" }, WAIT);
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Crear de todos modos" })).not.toHaveFocus();
+    expect(create).toHaveBeenCalledTimes(1);
+  }, 60_000);
 });

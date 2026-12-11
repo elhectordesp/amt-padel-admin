@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CalendarDays, Trophy } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { clubNoticesQK, clubNoticesService, type ClubNotice } from "@/lib/services/club-notices";
+import type { ClubNotice } from "@/lib/services/club-notices";
+import { useClubNotices } from "@/lib/use-club-notices";
 import { noticeHref, timeAgo } from "@/lib/utils/club-notices";
 
 /**
@@ -14,21 +14,10 @@ import { noticeHref, timeAgo } from "@/lib/utils/club-notices";
  * torneo y lo marca leído.
  */
 export function ClubNoticesBell({ clubId }: { clubId: string }) {
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const { data, isError, isLoading } = useQuery({
-    queryKey: clubNoticesQK.list(clubId),
-    queryFn: () => clubNoticesService.list(clubId),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
-
-  const markRead = useMutation({
-    mutationFn: (ids?: string[]) => clubNoticesService.markRead(clubId, ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clubNoticesQK.list(clubId) }),
-  });
+  const { unread, items, isError, isLoading, markRead } = useClubNotices(clubId);
 
   useEffect(() => {
     if (!open) return;
@@ -45,9 +34,6 @@ export function ClubNoticesBell({ clubId }: { clubId: string }) {
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  const unread = data?.unread ?? 0;
-  const items = data?.items ?? [];
 
   const openNotice = (n: ClubNotice) => {
     if (!n.read) markRead.mutate([n.id]);

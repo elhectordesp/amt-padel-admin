@@ -41,7 +41,7 @@ vi.mock("@/lib/services/school-billing", async (orig) => {
     },
   };
 });
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import CajaPage from "../../../app/(admin)/caja/page";
 import { ME_QUERY_KEY } from "@/lib/use-me";
@@ -111,9 +111,9 @@ describe("CajaPage", () => {
     await waitFor(() => expect(cashMock.day).toHaveBeenCalledWith("club-1", "2026-11-09"));
   });
 
-  it("pendiente de cobro: agrupado por persona con su total", async () => {
+  it("sin cobrar: agrupado por persona con su total", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     expect(await screen.findByText("Luis")).toBeInTheDocument();
     expect(screen.getByText("Reserva Pista 2")).toBeInTheDocument();
     expect(screen.getAllByText(/28,00/).length).toBeGreaterThan(0);
@@ -121,7 +121,7 @@ describe("CajaPage", () => {
 
   it("cobrar una reserva: el método de la lista y el importe, en markPaid", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     await screen.findByText("Reserva Pista 2");
     fireEvent.click(screen.getAllByRole("button", { name: /Cobrar/ })[0]);
     expect(screen.getByLabelText("Importe cobrado")).toHaveValue("18,00");
@@ -134,7 +134,7 @@ describe("CajaPage", () => {
 
   it("cobrar a un jugador de una inscripción: updatePayment con su lado, su id, método e importe", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     await screen.findByText("Reserva Pista 2");
     fireEvent.click(screen.getAllByRole("button", { name: /Cobrar/ })[1]);
     fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
@@ -147,17 +147,17 @@ describe("CajaPage", () => {
     );
   });
 
-  it("pendiente de cobro con un rol sin escritura en caja ni reservas (Entrenador): ve lo que se debe, sin «Cobrar»", async () => {
+  it("sin cobrar con un rol sin escritura en caja ni reservas (Entrenador): ve lo que se debe, sin «Cobrar»", async () => {
     renderPage(asRole("COACH"));
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     expect(await screen.findByText("Reserva Pista 2")).toBeInTheDocument();
     expect(screen.getByText("Inscripción Open")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Cobrar/ })).not.toBeInTheDocument();
   });
 
-  it("pendiente de cobro con Recepción: un «Cobrar» por cada deuda", async () => {
+  it("sin cobrar con Recepción: un «Cobrar» por cada deuda", async () => {
     renderPage(asRole("RECEPTION"));
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     await screen.findByText("Reserva Pista 2");
     expect(screen.getAllByRole("button", { name: /Cobrar/ })).toHaveLength(2);
   });
@@ -185,7 +185,7 @@ describe("CajaPage", () => {
 
     it("las cuotas y las clases privadas sin cobrar salen en lo pendiente de su persona", async () => {
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       expect(await screen.findByText("Cuota Iniciación · 2026-11")).toBeInTheDocument();
       expect(screen.getByText("Clase privada Pista 2")).toBeInTheDocument();
       expect(screen.getAllByText(/75,00/).length).toBeGreaterThan(0);
@@ -220,7 +220,7 @@ describe("CajaPage", () => {
       });
       setVoucherPayment.mockResolvedValue({});
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Bono Bono 10");
       fireEvent.click(screen.getByRole("button", { name: /Cobrar/ }));
       const dialog = await screen.findByRole("dialog", { name: "Cobrar bono" });
@@ -231,7 +231,7 @@ describe("CajaPage", () => {
 
     it("cobrar una cuota: lo que falta por defecto, en el servicio de la escuela y con el alumno de la persona", async () => {
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Cuota Iniciación · 2026-11");
       fireEvent.click(screen.getAllByRole("button", { name: /Cobrar/ })[0]);
       const dialog = await screen.findByRole("dialog", { name: "Cobrar cuota" });
@@ -249,7 +249,7 @@ describe("CajaPage", () => {
 
     it("cobrar una parte de una cuota: el importe se puede bajar y no pasar de lo que falta", async () => {
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Cuota Iniciación · 2026-11");
       fireEvent.click(screen.getAllByRole("button", { name: /Cobrar/ })[0]);
       const dialog = await screen.findByRole("dialog", { name: "Cobrar cuota" });
@@ -268,7 +268,7 @@ describe("CajaPage", () => {
 
     it("cobrar a un alumno de una clase privada: con su clase y su alumno, en el servicio de la escuela", async () => {
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Clase privada Pista 2");
       fireEvent.click(screen.getAllByRole("button", { name: /Cobrar/ })[1]);
       const dialog = await screen.findByRole("dialog", { name: "Cobrar clase privada" });
@@ -282,21 +282,21 @@ describe("CajaPage", () => {
 
     it("el cobro de la escuela es del área «school»: la Recepción (con escritura) cobra las dos", async () => {
       renderPage(asRole("RECEPTION"));
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Cuota Iniciación · 2026-11");
       expect(screen.getAllByRole("button", { name: /Cobrar/ })).toHaveLength(2);
     });
 
     it("un rol sin la escuela (Torneos) ve lo que se debe sin «Cobrar»", async () => {
       renderPage(asRole("TOURNAMENTS"));
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Cuota Iniciación · 2026-11");
       expect(screen.queryByRole("button", { name: /Cobrar/ })).not.toBeInTheDocument();
     });
 
     it("un entrenador (lee la escuela, no la escribe) ve lo que se debe sin «Cobrar»", async () => {
       renderPage(asRole("COACH"));
-      fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
       await screen.findByText("Cuota Iniciación · 2026-11");
       expect(screen.queryByRole("button", { name: /Cobrar/ })).not.toBeInTheDocument();
     });
@@ -305,7 +305,7 @@ describe("CajaPage", () => {
   it("nadie debe nada: lo dice", async () => {
     cashMock.debts.mockResolvedValue({ people: [], totalCents: 0 });
     renderPage();
-    fireEvent.click(screen.getByRole("tab", { name: "Pendiente de cobro" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sin cobrar" }));
     expect(await screen.findByText("Nadie debe nada al club.")).toBeInTheDocument();
   });
 });

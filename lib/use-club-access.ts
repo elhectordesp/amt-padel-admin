@@ -9,6 +9,13 @@ export interface ClubAccess {
   roles: ClubStaffRole[] | null;
   /** Si puede ese nivel en el área. AMT, todo; sin saber los roles, sí (el back decide). */
   can: (area: ClubArea, level?: AccessLevel) => boolean;
+  /**
+   * Si ya se sabe qué puede: la sesión no es del equipo de un club, o ya ha
+   * llegado su cuenta (/auth/me; AMT en soporte la trae sin roles y lo puede
+   * todo). Mientras no, o si /auth/me falla, `can` sigue diciendo que sí: quien
+   * no debe enseñar nada sin saberlo (el menú del tema A) lo mira aquí.
+   */
+  known: boolean;
 }
 
 /** Lo que puede hacer quien tiene la sesión puesta, en el club con el que trabaja. */
@@ -22,5 +29,6 @@ export function useClubAccess(): ClubAccess {
   return {
     roles,
     can: (area, level = "read") => (roles ? canAccess(roles, area, level) : true),
+    known: role !== "club" || me !== undefined,
   };
 }

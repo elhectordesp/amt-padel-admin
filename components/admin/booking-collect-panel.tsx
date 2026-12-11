@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BizumReceiverDialog } from "@/components/admin/bizum-receiver";
 import { BookingPartRow } from "@/components/admin/booking-part-row";
 import { BookingPartsTotals } from "@/components/admin/booking-parts-totals";
@@ -342,6 +342,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
         description="Se quitan las partes (con sus nombres y precios) y la reserva se cobra de una vez, como antes."
         confirmLabel="Sí, cobrar entera"
         cancelLabel="No, volver"
+        focusCancel
         loading={partsMut.isPending}
         onClose={() => setConfirmWhole(false)}
         onConfirm={() => {

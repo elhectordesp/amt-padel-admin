@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { SchoolDialog } from "@/components/admin/school-dialog";
@@ -63,7 +63,7 @@ export function SchoolFeePaymentsDialog({
   const unpay = useMutation({
     mutationFn: () => schoolBillingService.fees.unpay(clubId, fee.id),
     onSuccess: () => {
-      toast.success("Cobro quitado: la cuota vuelve a estar pendiente");
+      toast.success("Cobro quitado: la cuota vuelve a estar sin cobrar");
       onDone();
       setUnpaying(false);
       onClose();
@@ -145,6 +145,7 @@ export function SchoolFeePaymentsDialog({
         title="Deshacer este cobro"
         description="Se borran los pagos de este cobro en todas las cuotas que tocó, y esas cuotas vuelven a deber ese dinero. Si ya se contó en la caja de un día, dejará de salir en ella: úsalo solo si lo cobraste por error."
         confirmLabel="Deshacer el cobro"
+        focusCancel
         loading={undo.isPending}
         onClose={() => {
           if (!undo.isPending) setUndoing(null);
@@ -154,8 +155,9 @@ export function SchoolFeePaymentsDialog({
       <ConfirmModal
         open={unpaying}
         title="Quitar el cobro de la cuota"
-        description="La cuota vuelve a estar pendiente de cobro. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si la cobraste por error."
+        description="La cuota vuelve a estar sin cobrar. Si ya se contó en la caja de un día, ese cobro dejará de salir en ella (la caja se calcula con los cobros apuntados, no se guarda): úsalo solo si la cobraste por error."
         confirmLabel="Quitar el cobro"
+        focusCancel
         loading={unpay.isPending}
         onClose={() => {
           if (!unpay.isPending) setUnpaying(false);

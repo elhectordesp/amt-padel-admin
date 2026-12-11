@@ -32,7 +32,7 @@ export function PaymentTotals({
         Cobrado <strong className="font-semibold text-green-400">{formatEuros(collected + cancelledCollected)}</strong>
         {cancelledCollected > 0 && <> (con {formatEuros(cancelledCollected)} de anuladas)</>}
       </span>
-      <span>Pendiente <strong className="font-semibold text-yellow-400">{formatEuros(pending)}</strong></span>
+      <span>Sin cobrar <strong className="font-semibold text-yellow-400">{formatEuros(pending)}</strong></span>
       <span>Total <strong className="font-semibold text-foreground">{formatEuros(total)}</strong></span>
     </div>
   );

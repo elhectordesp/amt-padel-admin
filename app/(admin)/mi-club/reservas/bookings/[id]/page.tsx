@@ -16,7 +16,7 @@ import {
   Calendar, CalendarClock, Clock, CreditCard, Crown, FileText, Flame,
   Loader2, MapPin, Ticket, Trophy, Users, X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BookingCollectPanel } from "@/components/admin/booking-collect-panel";
 import { FixedBadge } from "@/components/admin/booking-fixed-badge";
 import { BookingSeriesNotice } from "@/components/admin/booking-series-notice";
@@ -92,7 +92,7 @@ const DATE_TIME: Intl.DateTimeFormatOptions = { ...DATE, hour: "numeric", minute
 
 /**
  * Lo que pasa de verdad al deshacer el cobro de una reserva (el back la deja
- * «Pendiente»), y solo lo que es cierto en este club y para este cobro: sin
+ * «Sin cobrar»), y solo lo que es cierto en este club y para este cobro: sin
  * `paidAt` (reservas antiguas) el cobro nunca salió en la caja, el cierre de
  * caja solo existe con «Cuentas» y la cuenta del socio solo se mueve con la
  * tesorería encendida.
@@ -180,7 +180,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
     mutationFn: (method: BookingPaymentMethod) =>
       bookingsService.bookings.markPaid(id, { method }),
     onSuccess: () => {
-      toast.success("Pago actualizado");
+      toast.success("Cobro deshecho");
       qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
       qc.invalidateQueries({ queryKey: ["bookings", "list"] });
     },
@@ -188,7 +188,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
         (err as Error)?.message ??
-        "Error al actualizar el pago";
+        "No se pudo deshacer el cobro";
       toast.error(msg);
     },
   });
@@ -210,7 +210,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const removeVoucherMut = useMutation({
     mutationFn: () => clubVouchersService.booking.remove(clubId!, id),
     onSuccess: () => {
-      toast.success("Bono quitado: la sesión vuelve al bono y la reserva queda sin pagar");
+      toast.success("Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar");
       refreshAfterVoucher();
     },
     onError: (err: unknown) => {
@@ -367,14 +367,14 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
             <span className="ml-2 text-xs text-muted-foreground">· {partsDescription(b.partsSummary)}</span>
           )}
           {b.partsSummary && partsOpenDebtCents(b.partsSummary) > 0 ? (
-            // Con algo a deber no está «pagada»: se dice cuánto falta
+            // Con algo a deber no está «cobrada»: se dice cuánto falta
             <span className="ml-2 text-xs font-medium text-orange-600 dark:text-orange-400">
               · {partsDebtLabel(b.partsSummary)}
             </span>
           ) : (
             b.paidAt && (
               <span className="ml-2 text-xs text-green-500">
-                · pagada {formatInTimeZone(b.paidAt, tz, DATE)}
+                · cobrada {formatInTimeZone(b.paidAt, tz, DATE)}
               </span>
             )
           )}

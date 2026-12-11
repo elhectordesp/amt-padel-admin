@@ -9,7 +9,7 @@ import { methodLabel } from "@/lib/utils/payment-methods";
 /**
  * Cómo se cobró, para leer; sin método, que no consta (antes salía «()»).
  * Los métodos son los del catálogo único (lib/utils/payment-methods.ts); las
- * reservas antiguas pueden llevar «En el club» o «Pagada».
+ * reservas antiguas pueden llevar «En el club» o «Cobrada».
  */
 export function paymentMethodLabel(method: BookingPaymentMethod | null): string {
   return method ? methodLabel(method) : "sin datos de cobro";

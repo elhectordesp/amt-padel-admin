@@ -58,14 +58,14 @@ export const VOUCHER_ARCHIVED_LABEL = "Archivado";
 export const VOUCHER_ARCHIVED_HINT = "Más de 6 años: ya no se guardan sus datos de cobro";
 
 /**
- * «Pendiente de cobro» o «Cobrado · Efectivo». Un bono archivado sin cobro
+ * «Sin cobrar» o «Cobrado · Efectivo». Un bono archivado sin cobro
  * apuntado no está «pendiente»: sus datos de cobro ya se borraron.
  */
 export function voucherPaymentLabel(
   v: Pick<ClubVoucher, "paid" | "paymentMethod"> & { archived?: boolean },
 ): string {
   if (v.paid) return `Cobrado · ${methodLabel(v.paymentMethod)}`;
-  return v.archived ? "Sin datos de cobro" : "Pendiente de cobro";
+  return v.archived ? "Sin datos de cobro" : "Sin cobrar";
 }
 
 /** El día en que caduca, en la zona del club; «Sin caducidad» si no caduca. */

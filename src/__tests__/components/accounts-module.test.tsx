@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const accounts = vi.hoisted(() => ({ setEnabled: vi.fn(), setTreasuryEnabled: vi.fn() }));
 vi.mock("@/lib/services/accounts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/accounts")>()),
@@ -24,7 +24,7 @@ import CollectModal from "@/components/admin/collect-modal";
 import { PayWithVoucherModal } from "@/components/admin/pay-with-voucher-modal";
 import { ReservasDayGrid } from "@/components/admin/reservas-day-grid";
 import { navForRole } from "@/components/admin/sidebar";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { Booking } from "@/types/bookings";
 import type { Court } from "@/types";
 

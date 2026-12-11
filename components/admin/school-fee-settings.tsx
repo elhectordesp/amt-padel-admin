@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ErrorState } from "@/components/admin/error-state";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { schoolInputCls } from "@/components/admin/school-dialog";
@@ -81,7 +81,7 @@ function SettingsForm({ clubId, config, canWrite }: { clubId: string; config: Sc
           disabled={!canWrite || save.isPending}
           className={`${schoolInputCls} mt-1 block w-24`}
         />
-        <span className="mt-1 block">Pasado ese día del mes, la cuota sin pagar sale «atrasada».</span>
+        <span className="mt-1 block">Pasado ese día del mes, la cuota sin cobrar sale «atrasada».</span>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input

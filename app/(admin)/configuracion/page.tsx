@@ -9,7 +9,7 @@ import {
   Plus, Trash2, X, ChevronRight, MessageCircleQuestion,
   GripVertical,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { adminService } from "@/lib/services/admin";
@@ -451,6 +451,7 @@ function TabTemporada() {
         title={`¿Avanzar a temporada ${cfg.currentSeason + 1}?`}
         description={`Se creará la temporada ${cfg.currentSeason + 1} con fechas ${cfg.currentSeason + 1}-01-01 → ${cfg.currentSeason + 1}-12-31 y estado ACTIVA.`}
         confirmLabel={`Avanzar a ${cfg.currentSeason + 1}`}
+        focusCancel
         loading={advanceSeason.isPending}
         onClose={() => setShowAdvance(false)}
         onConfirm={() => advanceSeason.mutate()}

@@ -13,12 +13,12 @@ vi.mock("@/lib/services/admin", () => ({
   adminService: { rueda: { start: vi.fn(), finish: vi.fn(), reopen: vi.fn() } },
   ruedaViewQK: (id: string) => ["registrations", id, "rueda"],
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { RuedaPhaseActions } from "../../../components/admin/rueda/rueda-phase-actions";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const start = vi.mocked(adminService.rueda.start);
 const finish = vi.mocked(adminService.rueda.finish);
@@ -180,6 +180,16 @@ describe("RuedaPhaseActions — Empezar", () => {
       expect(toast.success).toHaveBeenCalledWith("La rueda ha empezado");
       // La vista que devuelve repinta la ficha
       expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(started);
+    });
+
+    // Revisión de C6: al empezar, las inscripciones ya no cambian, así que un Intro de más no debe empezarla
+    it("al abrir la confirmación, el foco está en «Cancelar»", () => {
+      renderActions(americana());
+      fireEvent.click(screen.getByRole("button", { name: "Empezar" }));
+      const d = within(screen.getByRole("dialog", { name: "Empezar la rueda" }));
+      expect(d.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(d.getByRole("button", { name: "Empezar" })).not.toHaveFocus();
+      expect(start).not.toHaveBeenCalled();
     });
 
     it("lo que diga el back (un 409 de bloqueo) sale en el diálogo, que sigue abierto", async () => {
@@ -344,6 +354,16 @@ describe("RuedaPhaseActions — Terminar y Reabrir", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(toast.success).toHaveBeenCalledWith("Rueda terminada");
     expect(qc.getQueryData(ruedaViewQK("t1"))).toEqual(finished);
+  });
+
+  // Revisión de C6: cancela los partidos sin resultado y suelta sus pistas, así que un Intro de más no debe terminarla
+  it("al abrir «Terminar la rueda», el foco está en «Cancelar»", () => {
+    renderActions(withRoundsInPlay(), TOURNAMENT({ status: "ONGOING" }));
+    fireEvent.click(screen.getByRole("button", { name: "Terminar" }));
+    const d = within(screen.getByRole("dialog", { name: "Terminar la rueda" }));
+    expect(d.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(d.getByRole("button", { name: "Terminar" })).not.toHaveFocus();
+    expect(finish).not.toHaveBeenCalled();
   });
 
   it("con un solo partido sin jugar, lo dice en singular («se cancela»), y «Cancelar» no termina nada", () => {

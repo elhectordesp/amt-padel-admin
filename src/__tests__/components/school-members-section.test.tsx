@@ -7,7 +7,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/components/admin/booking-customer-picker", () => ({
   BookingCustomerPicker: () => <div>Buscador de clientes</div>,
 }));
@@ -155,6 +155,14 @@ describe("SchoolMembersSection: pago y baja temporal", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Dar de baja" }));
     await waitFor(() => expect(school.members.leave).toHaveBeenCalledWith("c1", "g1", "m1"), WAIT);
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("La cuota de 2026-12 ya tiene pagos: se queda como está"), WAIT);
+  });
+
+  it("al abrir «Dar de baja a Ana», el foco va a «Cancelar», no a «Dar de baja»", async () => {
+    renderSection(group([member("m1", "Ana")]));
+    fireEvent.click(screen.getByRole("button", { name: "Dar de baja a Ana" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Dar de baja a Ana" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Dar de baja" })).not.toHaveFocus();
   });
 
   it("quien solo lee no cambia el pago ni la baja de nadie", () => {

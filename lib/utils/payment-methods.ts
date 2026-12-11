@@ -17,14 +17,14 @@ export type CounterPaymentMethod = (typeof PAYMENT_METHOD_OPTIONS)[number]["valu
 const LABELS: Record<string, string> = {
   ...Object.fromEntries(PAYMENT_METHOD_OPTIONS.map((o) => [o.value, o.label])),
   ONLINE:        "Online",
-  PENDING:       "Pendiente",
+  PENDING:       "Sin cobrar",
   // Reserva pagada con una sesión de un bono (no es un método de cobro: solo se lee)
   VOUCHER:       "Bono",
   // Reserva cobrada por partes con más de un método (módulo Cuentas)
   MIXED:         "Varios",
   // Solo filas antiguas de reservas (no se sabe si fue efectivo o tarjeta)
   CASH_AT_VENUE: "En el club",
-  PAID_MANUAL:   "Pagada",
+  PAID_MANUAL:   "Cobrada",
 };
 
 /** El nombre de un método para leer; sin método, que no consta. */

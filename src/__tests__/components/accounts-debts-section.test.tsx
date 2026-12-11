@@ -39,7 +39,7 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 vi.mock("@/components/admin/booking-customer-picker", () => ({ BookingCustomerPicker: () => null }));
 const toasts = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("@/lib/toast", () => ({ toast: toasts }));
 
 import { AccountsDebtsSection } from "@/components/admin/accounts-debts-section";
 

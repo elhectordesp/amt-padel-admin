@@ -2,7 +2,7 @@
 
 import { useId, type KeyboardEvent } from "react";
 import { Share2, Tv2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const DRAFT_HINT = "Publica el torneo para compartirlo";
 

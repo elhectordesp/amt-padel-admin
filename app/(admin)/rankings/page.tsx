@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { Pagination, usePagination } from "@/components/admin/pagination";
 import { clampPage, paginate } from "@/lib/utils/pagination";
@@ -508,6 +508,7 @@ export default function RankingsPage() {
         title="Recalcular ranking"
         description="Esta operación recalcula los puntos de circuito y SPA para todos los jugadores. Puede tardar unos segundos. ¿Continuar?"
         confirmLabel="Recalcular"
+        focusCancel
         onClose={() => setShowRecalcConfirm(false)}
         onConfirm={() => { setShowRecalcConfirm(false); recalculate.mutate(); }}
         loading={recalculate.isPending}

@@ -9,7 +9,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
@@ -120,12 +120,12 @@ describe("SchoolFeesSection", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("abre el mes de hoy con las columnas Alumno, Grupo, Cuota, Pagado, Pendiente y Estado", async () => {
+  it("abre el mes de hoy con las columnas Alumno, Grupo, Cuota, Cobrado, Sin cobrar y Estado", async () => {
     renderSection();
     expect(await screen.findByText("Marta", {}, WAIT)).toBeInTheDocument();
     expect(screen.getByText("Noviembre de 2026")).toBeInTheDocument();
     expect(billing.fees.list).toHaveBeenCalledWith("c1", { month: "2026-11" });
-    for (const name of ["Alumno", "Grupo", "Cuota", "Pagado", "Pendiente", "Estado"]) {
+    for (const name of ["Alumno", "Grupo", "Cuota", "Cobrado", "Sin cobrar", "Estado"]) {
       expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
     }
   });
@@ -160,7 +160,7 @@ describe("SchoolFeesSection", () => {
     expect(marta.getByText("Automática")).toBeInTheDocument();
     expect(marta.getByText("Hasta el 10")).toBeInTheDocument();
 
-    expect(within(row("Pablo")).getByText("Pagada · Tarjeta")).toBeInTheDocument();
+    expect(within(row("Pablo")).getByText("Cobrada · Tarjeta")).toBeInTheDocument();
     expect(within(row("Pablo")).queryByText("Automática")).not.toBeInTheDocument();
     expect(within(row("Ana")).getByText("Anulada")).toBeInTheDocument();
     // El motivo automático sale aparte de la nota del gestor
@@ -176,8 +176,8 @@ describe("SchoolFeesSection", () => {
   it("los totales: pendiente de las no pagadas y cobrado de todas las no anuladas, también lo de las parciales", async () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
-    // Pendiente: Marta 43,75 + Luis 25 = 68,75 (2). Cobrado: Pablo 45 + Luis 20 + Vieja 45 = 110 (2 pagadas)
-    expect(screen.getByText(/Pendiente:/)).toHaveTextContent("Pendiente: 68,75 € (2) · Cobrado: 110,00 € (2)");
+    // Sin cobrar: Marta 43,75 + Luis 25 = 68,75 (2). Cobrado: Pablo 45 + Luis 20 + Vieja 45 = 110 (2 pagadas)
+    expect(screen.getByText(/Sin cobrar:/)).toHaveTextContent("Sin cobrar: 68,75 € (2) · Cobrado: 110,00 € (2)");
   });
 
   it("cambiar de mes y filtrar por estado y por grupo lo pide al servidor; los cinco estados", async () => {
@@ -189,7 +189,7 @@ describe("SchoolFeesSection", () => {
 
     const status = screen.getByLabelText("Estado");
     expect(within(status).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Todas", "Pagada", "Parcial", "Atrasada", "Pendiente", "Anulada", "Archivada",
+      "Todas", "Cobrada", "Parcial", "Atrasada", "Sin cobrar", "Anulada", "Archivada",
     ]);
     fireEvent.change(status, { target: { value: "OVERDUE" } });
     await waitFor(() => expect(billing.fees.list).toHaveBeenCalledWith("c1", { month: "2026-12", status: "OVERDUE" }), WAIT);
@@ -208,6 +208,17 @@ describe("SchoolFeesSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Generar cuotas" }));
     await waitFor(() => expect(billing.fees.generate).toHaveBeenCalledWith("c1", "2026-11", undefined), WAIT);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Se han creado 3 cuotas"), WAIT);
+  });
+
+  // Revisión de C6: crea de una vez las cuotas de todos los alumnos, así que un Intro de más no debe generarlas
+  it("al abrir «Generar las cuotas», el foco va a «Cancelar», no a «Generar cuotas»", async () => {
+    renderSection();
+    await screen.findByText("Marta", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: /Generar cuotas de noviembre de 2026/ }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Generar las cuotas de noviembre de 2026" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Generar cuotas" })).not.toHaveFocus();
+    expect(billing.fees.generate).not.toHaveBeenCalled();
   });
 
   it("los avisos de generar (grupos sin clases en el calendario) se quedan a la vista", async () => {
@@ -337,6 +348,17 @@ describe("SchoolFeesSection", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobro deshecho"), WAIT);
   });
 
+  it("al abrir «Deshacer este cobro», el foco va a «Cancelar», no a «Deshacer el cobro»", async () => {
+    renderSection();
+    await screen.findByText("Pablo", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Ver los pagos de la cuota de Pablo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pagos de la cuota" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro de 45,00 €" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Deshacer este cobro" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Deshacer el cobro" })).not.toHaveFocus();
+  });
+
   it("un Bizum a un socio sale con su nombre en los pagos", async () => {
     renderSection();
     await screen.findByText("Luis", {}, WAIT);
@@ -358,6 +380,17 @@ describe("SchoolFeesSection", () => {
     await waitFor(() => expect(billing.fees.unpay).toHaveBeenCalledWith("c1", "f5"), WAIT);
   });
 
+  it("al abrir «Quitar el cobro de la cuota», el foco va a «Cancelar», no a «Quitar el cobro»", async () => {
+    renderSection();
+    await screen.findByText("Vieja", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Ver los pagos de la cuota de Vieja" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pagos de la cuota" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Quitar el cobro de la cuota" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
+  });
+
   it("recalcular pide confirmación y llama con la cuota; si ya no toca, lo dice", async () => {
     billing.fees.recalculate.mockResolvedValue({ ...MARTA, status: "CANCELLED" });
     renderSection();
@@ -369,10 +402,22 @@ describe("SchoolFeesSection", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ya no toca cuota: se ha anulado"), WAIT);
   });
 
+  it("al abrir «Recalcular la cuota», el foco va a «Cancelar», no a «Recalcular»", async () => {
+    renderSection();
+    await screen.findByText("Marta", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Recalcular la cuota de Marta" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "Recalcular la cuota" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
+  });
+
   it("anular una cuota pendiente, con su motivo", async () => {
     renderSection();
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.click(screen.getByRole("button", { name: "Anular la cuota de Marta" }));
+    expect(await screen.findByRole("dialog", { name: "Anular la cuota" })).toHaveTextContent(
+      /ya no se cobra y no se vuelve a generar este mes\./,
+    );
     fireEvent.change(await screen.findByLabelText("Motivo de la anulación"), { target: { value: " Se dio de baja " } });
     fireEvent.click(screen.getByRole("button", { name: "Anular cuota" }));
     await waitFor(() => expect(billing.fees.cancel).toHaveBeenCalledWith("c1", "f1", "Se dio de baja"), WAIT);
@@ -386,7 +431,7 @@ describe("SchoolFeesSection", () => {
     const dialog = await screen.findByRole("dialog", { name: "Editar cuota" });
     const amount = within(dialog).getByLabelText("Importe de la cuota");
     expect(amount).toHaveValue("45,00");
-    expect(within(dialog).getByText(/Ya lleva pagados 20,00 €/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Ya lleva cobrados 20,00 €/)).toBeInTheDocument();
 
     fireEvent.change(amount, { target: { value: "abc" } });
     expect(within(dialog).getByRole("button", { name: "Guardar cuota" })).toBeDisabled();
@@ -482,7 +527,7 @@ describe("SchoolFeesSection", () => {
     await screen.findByText("Marta", {}, WAIT);
     fireEvent.change(screen.getByLabelText("Grupo"), { target: { value: "g1" } });
     fireEvent.click(await screen.findByRole("button", { name: "Cobrar todas (1)" }));
-    const dialog = await screen.findByRole("dialog", { name: "Cobrar todas las cuotas pendientes" });
+    const dialog = await screen.findByRole("dialog", { name: "Cobrar todas las cuotas que faltan" });
     expect(dialog).toHaveTextContent("Noviembre de 2026, Iniciación: 1 cuota, 43,75 € en total");
     const confirm = within(dialog).getByRole("button", { name: "Cobrar 43,75 €" });
     expect(confirm).toBeDisabled();

@@ -2,9 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Bell, Calendar, Search, LogOut, ChevronDown, UserRound } from "lucide-react";
+import { Bell, Calendar, Search, LogOut, ChevronDown, UserRound, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "@/lib/toast";
 import { adminService } from "@/lib/services/admin";
+import { updatePanelDesign } from "@/lib/account";
+import { setUiCopy } from "@/lib/ui-copy";
+import { uiAWindowOpenFor } from "@/lib/ui-routes";
 import { useSearch } from "@/components/admin/search-context";
 import { LogoutModal } from "@/components/admin/logout-modal";
 import { ClubNoticesBell } from "@/components/admin/club-notices-bell";
@@ -59,6 +63,22 @@ export function Header({ title }: HeaderProps) {
   const initials = me?.name
     ? me.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
     : "A";
+
+  // Prueba del diseño nuevo: solo mientras haya un bloque en ventana para su
+  // rol y la cuenta participe con el diseño nuevo apagado
+  const offerNewDesign = me?.panelDesign === "CURRENT" && uiAWindowOpenFor(role);
+
+  // Se recarga la página entera para no mezclar versiones en la caché del router
+  const tryNewDesign = async () => {
+    setMenuOpen(false);
+    try {
+      await updatePanelDesign("NEW");
+      setUiCopy("NEW");
+      window.location.reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo encender el diseño nuevo");
+    }
+  };
 
   return (
     <>
@@ -196,6 +216,17 @@ export function Header({ title }: HeaderProps) {
                   <UserRound size={13} />
                   <span>Mi perfil y contraseña</span>
                 </Link>
+                {offerNewDesign && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={tryNewDesign}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                  >
+                    <Sparkles size={13} />
+                    <span>Probar el diseño nuevo</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"

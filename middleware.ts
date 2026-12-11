@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { LOGIN_REASON_NO_ACCESS, isPanelRole, isPlayerSessionPath, isPublicPath, isUnder } from "./lib/session";
+import { UI_A_PREFIX, UI_COPY_COOKIE, stripUiAPrefix, uiARewrite } from "./lib/ui-routes";
 
 const TOKEN_KEY = "amt_admin_token";
 const REFRESH_TOKEN_KEY = "amt_admin_refresh";
@@ -76,22 +77,41 @@ export function middleware(request: NextRequest) {
     const res = NextResponse.redirect(url);
     res.cookies.delete(TOKEN_KEY);
     res.cookies.delete(REFRESH_TOKEN_KEY);
+    res.cookies.delete(UI_COPY_COOKIE);
     return res;
   }
 
   // Role gate: si el user es CLUB y la ruta cae en un prefijo bloqueado,
   // lo mandamos a su dashboard. Backend ya devuelve 403 en esos endpoints
-  // — esto evita el ruido visual de páginas con botones rotos.
+  // — esto evita el ruido visual de páginas con botones rotos. Se mira sin
+  // el prefijo del diseño nuevo: fuera de producción /ui-a/… se abre tal cual.
+  const appPath = stripUiAPrefix(pathname);
   if (
     !isPublic &&
     payload?.role === "club" &&
-    CLUB_BLOCKED_PREFIXES.some((p) => isUnder(pathname, p))
+    CLUB_BLOCKED_PREFIXES.some((p) => isUnder(appPath, p))
   ) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }
+
+  // Diseño nuevo (tema A): en producción sus rutas solo se sirven por la
+  // reescritura de abajo; quien pide /ui-a/… directamente va a la de siempre.
+  // Fuera de producción se abren tal cual, para probarlas.
+  if (process.env.VERCEL_ENV === "production" && isUnder(pathname, UI_A_PREFIX)) {
+    const url = request.nextUrl.clone();
+    url.pathname = stripUiAPrefix(pathname);
+    return NextResponse.redirect(url);
+  }
+
+  // La versión A de la ruta, si le toca (lib/ui-routes.ts). Se decide aquí,
+  // antes de pintar, para que la primera pintura ya sea la buena sin que
+  // ningún layout lea cookies() (las rutas siguen prerenderizadas). La URL
+  // del navegador no cambia.
+  const uiA = uiARewrite(pathname, payload?.role, request.cookies.get(UI_COPY_COOKIE)?.value);
+  if (uiA) return NextResponse.rewrite(new URL(uiA + request.nextUrl.search, request.url));
 
   return NextResponse.next();
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, KeyRound, Loader2, Save, UserRound } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ME_QUERY_KEY, roleLabel, useMe } from "@/lib/use-me";
 import {
   MY_PROFILE_QUERY_KEY,

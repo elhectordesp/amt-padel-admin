@@ -11,12 +11,12 @@ vi.mock("@/lib/services/admin", () => ({
   adminService: { rueda: { setCourts: vi.fn() } },
   ruedaViewQK: (id: string) => ["registrations", id, "rueda"],
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { RuedaCourts } from "../../../components/admin/rueda/rueda-courts";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const setCourts = vi.mocked(adminService.rueda.setCourts);
 

@@ -1,5 +1,5 @@
 /**
- * Las deudas del club fuera de «Cuentas»: «Pendiente de cobro» de la caja
+ * Las deudas del club fuera de «Cuentas»: «Sin cobrar» de la caja
  * (píldora y «Cobrar todo»), «Deudas que avisan hoy» de la portada y la ficha
  * del cliente.
  */
@@ -46,7 +46,7 @@ const clubDebtItem = (extra: Record<string, unknown> = {}) => ({
   dayNumber: 5, lastDay: false, expiryDays: 10, longTerm: false, ...extra,
 });
 
-describe("caja: deudas del club en «Pendiente de cobro»", () => {
+describe("caja: deudas del club en «Sin cobrar»", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     access.enabled = true;

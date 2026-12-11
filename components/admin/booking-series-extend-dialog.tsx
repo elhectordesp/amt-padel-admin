@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SeriesPreviewPanel } from "@/components/admin/booking-series-preview";
 import { SeriesDialogShell } from "@/components/admin/booking-series-shell";
 import { Button } from "@/components/ui/button";

@@ -28,7 +28,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { ErrorState } from "@/components/admin/error-state";
 import { ReservasPage } from "@/components/admin/reservas-page";
@@ -209,6 +209,7 @@ function LifecycleSection({ clubId, timeZone }: { clubId: string; timeZone: stri
                 description="Tu club aparecerá a todos los jugadores de la app; para retirarlo tendrás que pedírselo a AMT."
                 confirmLabel="Sí, publicar"
                 cancelLabel="No, volver"
+                focusCancel
                 loading={publishMut.isPending}
                 onClose={() => setConfirmPublish(false)}
                 onConfirm={() => publishMut.mutate()}

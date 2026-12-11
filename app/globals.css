@@ -2,13 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* «dark:» solo actúa fuera del tema A (antes: &:is(.dark *)) */
+@custom-variant dark (&:is(.dark *):not([data-ui="a"], [data-ui="a"] *));
+/* Para lo poco que en A cambia algo más que el color: p. ej. ui-a:bg-surface */
+@custom-variant ui-a (&:where([data-ui="a"], [data-ui="a"] *));
 
 @theme inline {
+  /* Ya existían: mismo nombre y mismo uso */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
-  --font-heading: var(--font-playfair);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -32,9 +34,52 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+
+  /* La letra pasa por una variable que cambia con el tema */
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-ui-heading);
+
+  /* Nuevos (R1). OJO: «sidebar» no se registra a propósito: sidebar.tsx usa
+     bg-sidebar, que hoy no genera CSS; registrarlo cambiaría el menú actual. */
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-control: var(--control);
+  --color-focus: var(--focus);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-hover: var(--danger-hover);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-event: var(--event);
+  --color-event-soft: var(--event-soft);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-disabled-border: var(--disabled-border);
+  --color-nav: var(--nav);
+  --color-nav-foreground: var(--nav-foreground);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-active: var(--nav-active);
+  --color-nav-active-foreground: var(--nav-active-foreground);
+  --color-nav-border: var(--nav-border);
+  --color-booking: var(--booking);
+  --color-booking-border: var(--booking-border);
+  --color-booking-pending: var(--booking-pending);
+  --color-booking-pending-border: var(--booking-pending-border);
+  --color-backdrop: var(--backdrop);
+  --shadow-e1: var(--elev-1);
+  --shadow-e2: var(--elev-2);
+  --shadow-e3: var(--elev-3);
 }
 
-/* AMT Admin — always dark */
+/* ── Tema actual (oscuro y dorado): lo que se ve hoy no cambia ─────────── */
 :root {
   --background:          #0C0C0C;
   --foreground:          #F5F5F0;
@@ -57,19 +102,206 @@
   --radius:              0.5rem;
   --sidebar:             #111111;
   --sidebar-border:      rgba(212,175,55,0.15);
+
+  /* Nuevos, con el valor del tema actual */
+  --font-ui:             var(--font-inter);
+  --font-ui-heading:     var(--font-playfair), serif;
+  --surface:             #141414;
+  --surface-muted:       #1A1A1A;
+  --subtle-foreground:   #888880;
+  --control:             rgba(255,255,255,0.08);
+  --focus:               #D4AF37;
+  --primary-hover:       #C49F2A;
+  --primary-soft:        rgba(212,175,55,0.12);
+  --primary-strong:      #D4AF37;
+  --success:             oklch(79.2% 0.209 151.711);   /* green-400 */
+  --success-soft:        color-mix(in oklab, oklch(79.2% 0.209 151.711) 10%, transparent);
+  --warning:             oklch(82.8% 0.189 84.429);    /* amber-400 */
+  --warning-soft:        color-mix(in oklab, oklch(82.8% 0.189 84.429) 10%, transparent);
+  --danger:              #EB5757;
+  --danger-soft:         rgba(235,87,87,0.1);
+  --danger-hover:        rgba(235,87,87,0.8);
+  --info:                oklch(70.7% 0.165 254.624);   /* blue-400 */
+  --info-soft:           color-mix(in oklab, oklch(70.7% 0.165 254.624) 10%, transparent);
+  --event:               oklch(71.4% 0.203 305.504);   /* purple-400 */
+  --event-soft:          color-mix(in oklab, oklch(71.4% 0.203 305.504) 10%, transparent);
+  --disabled:            #1E1E1E;
+  --disabled-foreground: #888880;
+  --disabled-border:     rgba(255,255,255,0.08);
+  --nav:                 #111111;
+  --nav-foreground:      #888880;
+  --nav-muted:           #888880;
+  --nav-active:          rgba(212,175,55,0.12);
+  --nav-active-foreground: #D4AF37;
+  --nav-border:          rgba(212,175,55,0.15);
+  --booking:             #1E1E1E;   /* el calendario de hoy no lo usa */
+  --booking-border:      rgba(255,255,255,0.08);
+  --booking-pending:     #1E1E1E;
+  --booking-pending-border: rgba(255,255,255,0.08);
+  --backdrop:            rgba(0,0,0,0.6);
+  --elev-1:              0 1px 2px rgb(0 0 0 / 0.3);
+  --elev-2:              0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --elev-3:              0 25px 50px -12px rgb(0 0 0 / 0.25);
+
+  /* Densidad de hoy (button.tsx): 24/28/32/36 y 44 en ≤1024 px */
+  --control-h-xs: 24px;
+  --control-h-sm: 28px;
+  --control-h:    32px;
+  --control-h-lg: 36px;
+  --tab-h:        36px;
+  --row-h:        44px;
+  --nav-item-h:   36px;
+  --slot-h:       28px;
+  --target-min:   24px;
+  --field-font:   14px;
+
+  /* Movimiento: igual en los dos temas */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
-  h1, h2, h3 {
-    font-family: var(--font-playfair), serif;
+@media (max-width: 1024px) {
+  :root {
+    --control-h-xs: 44px; --control-h-sm: 44px; --control-h: 44px;
+    --control-h-lg: 44px; --tab-h: 44px; --nav-item-h: 44px;
   }
 }
+
+/* ── Dirección A «Tinta» ────────────────────────────────────────────────── */
+/* En @layer base (revisión M7): así una utilidad puesta en el mismo elemento
+   (p. ej. bg-surface en AppShell) gana. Solo el foco va fuera de capas (abajo). */
+@layer base {
+[data-ui="a"] {
+  /* Primitivos: solo se usan aquí dentro */
+  --a-white: #FFFFFF;
+  --a-gray-25: #F7F8FA;  --a-gray-50: #F4F5F7;  --a-gray-100: #ECEEF1;
+  --a-gray-200: #E3E6EA; --a-gray-400: #7F8895; --a-gray-500: #6B7380;
+  --a-gray-600: #5D6673; --a-gray-700: #3E4753; --a-gray-900: #151A21;
+  --a-ink-800: #2B323C;
+  --a-ok-25: #EEF6F3;    --a-ok-50: #E2F3E8;    --a-ok-200: #CFE5DD;   --a-ok-700: #17784A;
+  --a-amber-25: #FFF6E6; --a-amber-50: #FFF0D9; --a-amber-200: #F3D9A8; --a-amber-700: #975400;
+  --a-red-50: #FDE8E6;   --a-red-700: #B42318;  --a-red-800: #912018;
+  --a-blue-50: #E6EDFA;  --a-blue-700: #2A5BB5;
+  --a-violet-50: #F1ECFA; --a-violet-700: #6C3FB5;
+  --a-gold-400: #C9A64B;
+  --a-ink-rgb: 21 26 33;
+
+  /* Semánticos */
+  --background: var(--a-gray-50);
+  --foreground: var(--a-gray-900);
+  --card: var(--a-white);          --card-foreground: var(--a-gray-900);
+  --popover: var(--a-white);       --popover-foreground: var(--a-gray-900);
+  --surface: var(--a-white);       --surface-muted: var(--a-gray-25);
+  --primary: var(--a-gray-900);    --primary-foreground: var(--a-white);
+  --primary-hover: var(--a-ink-800);
+  --primary-soft: var(--a-gray-100);
+  --primary-strong: var(--a-gray-900);
+  --secondary: var(--a-gray-100);  --secondary-foreground: var(--a-gray-900);
+  --muted: var(--a-gray-100);      --muted-foreground: var(--a-gray-600);
+  --subtle-foreground: var(--a-gray-500);
+  --accent: var(--a-gray-100);     --accent-foreground: var(--a-gray-900);
+  --border: var(--a-gray-200);
+  --input: var(--a-gray-400);
+  --control: var(--a-gray-400);
+  --ring: var(--a-gray-900);
+  --focus: var(--a-gray-900);
+  --destructive: var(--a-red-700);
+  --success: var(--a-ok-700);      --success-soft: var(--a-ok-50);
+  --warning: var(--a-amber-700);   --warning-soft: var(--a-amber-50);
+  --danger: var(--a-red-700);      --danger-soft: var(--a-red-50);   --danger-hover: var(--a-red-800);
+  --info: var(--a-blue-700);       --info-soft: var(--a-blue-50);
+  --event: var(--a-violet-700);    --event-soft: var(--a-violet-50);
+  --disabled: var(--a-gray-100);   --disabled-foreground: var(--a-gray-600); --disabled-border: var(--a-gray-200);
+  --nav: var(--a-white);           --nav-foreground: var(--a-gray-700);      --nav-muted: var(--a-gray-600);
+  --nav-active: var(--a-gray-100); --nav-active-foreground: var(--a-gray-900); --nav-border: var(--a-gray-200);
+  --nav-active-mark: var(--a-gold-400);   /* raya decorativa de 3 px de la entrada activa */
+  --booking: var(--a-ok-25);       --booking-border: var(--a-ok-200);
+  --booking-pending: var(--a-amber-25); --booking-pending-border: var(--a-amber-200);
+  --backdrop: rgb(var(--a-ink-rgb) / 0.45);
+  --elev-1: 0 1px 2px rgb(var(--a-ink-rgb) / 0.08);
+  --elev-2: 0 4px 12px rgb(var(--a-ink-rgb) / 0.10), 0 1px 3px rgb(var(--a-ink-rgb) / 0.08);
+  --elev-3: 0 16px 40px rgb(var(--a-ink-rgb) / 0.18), 0 2px 6px rgb(var(--a-ink-rgb) / 0.08);
+  --radius: 8px;
+
+  /* Letra (Geist: la carga app/layout.tsx) */
+  --font-ui: var(--font-geist), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-ui-heading: var(--font-ui);
+
+  /* Densidad con ratón */
+  --control-h-xs: 32px; --control-h-sm: 32px; --control-h: 36px; --control-h-lg: 44px;
+  --tab-h: 40px; --row-h: 42px; --nav-item-h: 36px; --slot-h: 24px;
+  --target-min: 32px; --field-font: 14px;
+
+  /* Lo que hereda todo lo que va dentro */
+  color-scheme: light;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: var(--a-gray-400) transparent;
+}
+
+/* Densidad táctil: por puntero, no por anchura */
+@media (pointer: coarse) {
+  [data-ui="a"] {
+    --control-h-xs: 44px; --control-h-sm: 44px; --control-h: 44px; --control-h-lg: 52px;
+    --tab-h: 44px; --row-h: 52px; --nav-item-h: 44px; --slot-h: 44px;
+    --target-min: 44px; --field-font: 16px;
+  }
+}
+} /* fin de @layer base del tema A */
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
+}
+
+/* Con una pantalla A montada, el fondo de la página también es el de A
+   (franja de la barra de estado del iPad en modo app y rebote al desplazar) */
+body:has([data-ui="a"]) { background-color: #F4F5F7; }
+/* La barra de navegación (nprogress, color var(--primary)) cuelga de <body>, fuera
+   del tema A: con una pantalla A montada, en tinta (--a-gray-900) y no en dorado */
+body:has([data-ui="a"]) #nprogress { --primary: #151A21; }
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground antialiased; }
+  h1, h2, h3 { font-family: var(--font-ui-heading); }
+
+  /* Red de seguridad táctil del tema A, para lo hecho a mano que se cuele en una pantalla migrada.
+     data-touch="expand": el componente garantiza los 44 px con un ::after (chip pulsable,
+     segmento del filtro) y la red no lo estira (revisión C5). tactil.js mide el área ampliada. */
+  @media (pointer: coarse) {
+    :where([data-ui="a"]) :where(
+      button:not([role="checkbox"], [role="radio"], [role="switch"], .sr-only),
+      [role="button"]:not(.sr-only), [role="tab"], [role="menuitem"], [role="option"],
+      a[data-slot="button"], select, textarea,
+      input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"])
+    ):not([data-touch="expand"]) { min-height: 44px; }
+    :where([data-ui="a"]) :where(button, [role="button"], a[data-slot="button"]):has(> svg:only-child):not([data-touch="expand"]) {
+      min-width: 44px;
+    }
+    :where([data-ui="a"]) [data-touch="expand"] { position: relative; }
+    :where([data-ui="a"]) [data-touch="expand"]::after {
+      content: ""; position: absolute; left: 50%; top: 50%;
+      width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+    }
+  }
+}
+
+/* Foco del tema A. Va fuera de capas a propósito: así gana a los «outline-none»
+   del código (I3 §3) sin !important. Un solo aro para todo el panel (I3 §2). */
+[data-ui="a"] :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* Dentro de contenedores que recortan (filas con scroll). No en el bloque de reserva:
+   hacia dentro, el aro pisa la barra de estado (2,98:1 sobre la ámbar) */
+[data-ui="a"] [data-focus="inset"]:focus-visible { outline-offset: -2px; }
+/* Bloque de reserva y piezas contiguas: aro por fuera y por encima del vecino */
+[data-ui="a"] [data-focus="raise"]:focus-visible { z-index: 1; }
 
 /* PWA safe area — pushes content below the iOS status bar in standalone mode */
 html {
@@ -88,31 +320,35 @@ html {
           mask-image: linear-gradient(to right, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
 }
 
-/* Gold scrollbar */
+/* Barra de desplazamiento dorada del tema actual. En A manda scrollbar-color (arriba) */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.3); border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(212,175,55,0.6); }
 
-/* Tablet (1024 px o menos): todo lo pulsable mide 44 px, igual que el modo
-   mostrador, para manejar el panel con el dedo. Es una regla global para no
-   parchear página por página; los componentes base (Button) llevan la suya.
-   Quedan fuera las casillas, interruptores y radios (su caja es pequeña a
-   propósito) y lo que es solo texto para lectores de pantalla. */
+/* Tablet del tema actual (≤1024 px): todo lo pulsable mide 44 px, igual que el
+   modo mostrador, para manejar el panel con el dedo. Quedan fuera las casillas,
+   interruptores y radios (su caja es pequeña a propósito) y lo que es solo
+   texto para lectores de pantalla. No entra en A, donde manda la densidad por
+   puntero. */
 @media (max-width: 1024px) {
-  button:not([role="checkbox"], [role="radio"], [role="switch"], .sr-only),
-  [role="button"]:not(.sr-only),
-  [role="tab"],
-  a[data-slot="button"],
-  select,
-  textarea,
-  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"]) {
+  :is(
+    button:not([role="checkbox"], [role="radio"], [role="switch"], .sr-only),
+    [role="button"]:not(.sr-only),
+    [role="tab"],
+    a[data-slot="button"],
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"])
+  ):not([data-ui="a"] *) {
     min-height: 44px;
   }
   /* Solo icono: también 44 px de ancho */
-  button:has(> svg:only-child),
-  [role="button"]:has(> svg:only-child),
-  a[data-slot="button"]:has(> svg:only-child) {
+  :is(
+    button:has(> svg:only-child),
+    [role="button"]:has(> svg:only-child),
+    a[data-slot="button"]:has(> svg:only-child)
+  ):not([data-ui="a"] *) {
     min-width: 44px;
   }
 }

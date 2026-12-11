@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Eraser, Loader2, Search, UserX } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { ConfirmModal } from "@/components/admin/confirm-modal";

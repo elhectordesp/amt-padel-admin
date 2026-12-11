@@ -22,7 +22,7 @@ vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: null, can: () => access.write }),
 }));
 vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const create = vi.fn<(...args: unknown[]) => Promise<{ id: string }>>(async () => ({ id: "r-new" }));
 const courtsList = vi.fn(async (clubId: string) =>
@@ -370,6 +370,19 @@ describe("Nueva rueda", () => {
       expect(create).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole("button", { name: "Crear de todos modos" }));
       await waitFor(() => expect(create).toHaveBeenCalledTimes(2), WAIT);
+    });
+
+    // Revisión de C6: crearla otra vez puede duplicarla, así que un Intro de más no debe confirmarlo
+    it("al pedir confirmación para reintentar, el foco está en «Cancelar»", async () => {
+      create.mockRejectedValueOnce(new ApiError("Error de conexión"));
+      await renderFilled();
+      submit();
+      await screen.findByText(/No se sabe si la rueda se ha creado/, {}, WAIT);
+
+      submit();
+      const dialog = await screen.findByRole("dialog", { name: "¿Volver a intentarlo?" });
+      expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(within(dialog).getByRole("button", { name: "Crear de todos modos" })).not.toHaveFocus();
     });
   });
 

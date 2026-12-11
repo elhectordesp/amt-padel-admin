@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const clubsMock = vi.hoisted(() => ({ admins: vi.fn(), staff: vi.fn(), removeStaff: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { clubs: clubsMock } }));
 

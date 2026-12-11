@@ -1,6 +1,6 @@
 /**
  * Bonos en la ficha de un cliente (B14): ver su saldo, su caducidad y sus
- * usos; vender uno del catálogo (cobrado o pendiente de cobro); marcarlo
+ * usos; vender uno del catálogo (cobrado o sin cobrar); marcarlo
  * cobrado o quitarle el cobro; y cancelarlo con una devolución que no pase de
  * lo que costó. Sin acceso de escritura a la caja, solo se lee.
  */
@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
 vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can }) }));
 
@@ -29,7 +29,7 @@ vi.mock("@/lib/services/club-vouchers", async (orig) => ({
 }));
 
 import { CustomerVouchersSection } from "@/components/admin/customer-vouchers-section";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const VOUCHER = {
   id: "v1", clubId: "c1", typeId: "t1", clubCustomerId: "cc1", name: "Bono 10", sessions: 10, priceCents: 12000,
@@ -73,7 +73,7 @@ describe("CustomerVouchersSection", () => {
     expect(screen.getByText("7 de 10 sesiones")).toBeInTheDocument();
     const detail = screen.getByText(/Vendido el 18\/11\/2026/);
     expect(detail).toHaveTextContent("120,00 €");
-    expect(detail).toHaveTextContent("Pendiente de cobro");
+    expect(detail).toHaveTextContent("Sin cobrar");
     // 22:59:59.999Z del 18-12 es el 18-12 a las 23:59 en Madrid
     expect(detail).toHaveTextContent("Caduca el 18/12/2026");
     expect(screen.getByRole("link", { name: /Pista 2 · 25\/11\/2026, 18:00/ })).toHaveAttribute(
@@ -96,10 +96,11 @@ describe("CustomerVouchersSection", () => {
       return within(await screen.findByRole("dialog", { name: "Vender bono" }));
     }
 
-    it("ofrece solo los tipos activos y, sin cobrarlo, lo vende pendiente de cobro", async () => {
+    it("ofrece solo los tipos activos y, sin cobrarlo, lo vende sin cobrar", async () => {
       const dialog = await openSell();
       expect(await dialog.findByText("Bono 10 · 10 sesiones · 120,00 €")).toBeInTheDocument();
       expect(dialog.queryByText(/Bono antiguo/)).not.toBeInTheDocument();
+      expect(dialog.getByText(/Si no lo cobras ahora, el bono ya se puede gastar; lo marcas cobrado cuando el cliente pague\./)).toBeInTheDocument();
       // Sin elegir bono, no se puede vender
       expect(dialog.getByRole("button", { name: "Vender bono" })).toBeDisabled();
 
@@ -107,7 +108,7 @@ describe("CustomerVouchersSection", () => {
       fireEvent.click(dialog.getByRole("button", { name: "Vender bono" }));
 
       await waitFor(() => expect(svc.customer.sell).toHaveBeenCalledWith("c1", "cc1", { typeId: "t1" }));
-      expect(toast.success).toHaveBeenCalledWith("Bono vendido, pendiente de cobro");
+      expect(toast.success).toHaveBeenCalledWith("Bono vendido, sin cobrar");
     });
 
     it("cobrado en el momento: pide el método y lo manda", async () => {
@@ -205,6 +206,16 @@ describe("CustomerVouchersSection", () => {
       fireEvent.click(dialog.getByRole("button", { name: "Quitar el cobro" }));
       await waitFor(() => expect(svc.setPayment).toHaveBeenCalledWith("c1", "v1", "PENDING"));
     });
+
+    it("al abrir «Quitar el cobro del bono», el foco va a «Cancelar», no a «Quitar el cobro»", async () => {
+      svc.customer.list.mockResolvedValue([PAID]);
+      renderSection();
+      await screen.findByText("Bono 10");
+      fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Quitar el cobro del bono" }));
+      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(dialog.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
+    });
   });
 
   describe("quitar el cobro sin el área accounts (recepción)", () => {
@@ -238,7 +249,7 @@ describe("CustomerVouchersSection", () => {
       expect(screen.getByText(LOCKED)).toBeInTheDocument();
     });
 
-    it("pendiente de cobro: puede cobrarlo aunque el bono sea viejo, sin aviso", async () => {
+    it("sin cobrar: puede cobrarlo aunque el bono sea viejo, sin aviso", async () => {
       renderSection();
       await screen.findByText("Bono 10");
       expect(screen.getByRole("button", { name: "Marcar cobrado" })).toBeInTheDocument();
@@ -260,14 +271,14 @@ describe("CustomerVouchersSection", () => {
     const ARCHIVED = { ...VOUCHER, archived: true, createdAt: "2019-11-18T09:00:00.000Z" };
     const LOCKED = /Se cobró otro día/;
 
-    it("sale «Archivado» con su explicación, sin «pendiente de cobro» y sin «Marcar cobrado»", async () => {
+    it("sale «Archivado» con su explicación, sin «sin cobrar» y sin «Marcar cobrado»", async () => {
       svc.customer.list.mockResolvedValue([ARCHIVED]);
       renderSection();
       await screen.findByText("Bono 10");
       expect(screen.getByText("Archivado")).toBeInTheDocument();
       expect(screen.getByText("Más de 6 años: ya no se guardan sus datos de cobro")).toBeInTheDocument();
       expect(screen.getByText(/Vendido el 18\/11\/2019/)).toHaveTextContent("Sin datos de cobro");
-      expect(screen.queryByText(/Pendiente de cobro/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Sin cobrar/)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Marcar cobrado" })).not.toBeInTheDocument();
     });
 
@@ -334,7 +345,7 @@ describe("CustomerVouchersSection", () => {
     it("las reservas que aún no han empezado vuelven al bono: el texto lo dice y la devolución las cuenta como sin gastar", async () => {
       const dialog = await openCancel({ ...PAID, usedSessions: 3, remainingSessions: 7, uses: [PAST_USE, PAST_USE, FUTURE_USE] });
       expect(dialog.getByText(/Las 2 sesiones ya gastadas se quedan/)).toBeInTheDocument();
-      expect(dialog.getByText(/La reserva que aún no ha empezado vuelve al bono y queda pendiente de cobro/)).toBeInTheDocument();
+      expect(dialog.getByText(/La reserva que aún no ha empezado vuelve al bono y queda sin cobrar/)).toBeInTheDocument();
       expect(dialog.getByText(/Las 8 sesiones sin gastar se pierden/)).toBeInTheDocument();
       // 7 sin gastar + 1 que vuelve = 8 de 10: 96 €
       expect(dialog.getByLabelText("Importe devuelto (a mano)")).toHaveValue("96,00");
@@ -453,7 +464,7 @@ describe("CustomerVouchersSection", () => {
     renderSection();
     await screen.findByText("Bono 8 clases");
     expect(screen.getByText("Clases privadas")).toBeInTheDocument();
-    expect(screen.getByText("Clases privadas pagadas con este bono (2)")).toBeInTheDocument();
+    expect(screen.getByText("Clases privadas cobradas con este bono (2)")).toBeInTheDocument();
     expect(screen.getByText("Clase privada · Pista 2 · 25/11/2026, 18:00")).toBeInTheDocument();
     // Si la clase se quedó sin pista, no se inventa una
     expect(screen.getByText("Clase privada · 26/11/2026, 18:00")).toBeInTheDocument();
@@ -551,6 +562,6 @@ describe("CustomerVouchersSection: bono de clases de la escuela (F8-C3)", () => 
     await screen.findByText("Bono 4 clases");
     fireEvent.click(screen.getByRole("button", { name: "Cancelar bono" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent(/Las 2 sesiones ya gastadas se quedan \(sus clases siguen pagadas\)/);
+    expect(dialog).toHaveTextContent(/Las 2 sesiones ya gastadas se quedan \(sus clases siguen cobradas\)/);
   });
 });

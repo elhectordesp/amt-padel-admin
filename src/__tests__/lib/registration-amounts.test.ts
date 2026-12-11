@@ -53,7 +53,7 @@ describe('pairAmount — precio por pareja, pago por jugador', () => {
   });
 });
 
-describe('isUnpaidPair — el filtro «Sin pagar»', () => {
+describe('isUnpaidPair — el filtro «Sin cobrar»', () => {
   const pairOf = (r: any) => groupByPair([r])[0];
 
   it('una viva a la que le falta pagar a alguno de sus jugadores', () => {

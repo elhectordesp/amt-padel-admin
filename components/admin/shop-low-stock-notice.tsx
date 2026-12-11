@@ -1,29 +1,18 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { PackageMinus } from "lucide-react";
-import { shopQK, shopService } from "@/lib/services/shop";
-import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { useClubAccess } from "@/lib/use-club-access";
+import { useLowStock } from "@/lib/use-today-notices";
 
 /**
  * «Stock bajo» de la portada: los productos activos de la tienda que están por
  * debajo de su aviso (el mínimo o, sin él, una caja). Solo con el módulo
- * Cuentas encendido y para quien lee el catálogo; sin avisos, no pinta nada.
+ * Cuentas encendido y para quien lee el catálogo; sin avisos, no pinta nada
+ * (`useLowStock`).
  */
 export function ShopLowStockNotice({ clubId }: { clubId: string }) {
-  const accountsOn = useAccountsEnabled(clubId);
-  const { can } = useClubAccess();
-  const allowed = accountsOn && can("settings", "read");
-  const query = useQuery({
-    queryKey: shopQK.products(clubId),
-    queryFn: () => shopService.products.list(clubId),
-    enabled: allowed,
-  });
-  const low = (query.data ?? []).filter((p) => p.active && p.stockTracked && p.stock !== null && p.lowStock);
-  if (!allowed || low.length === 0) return null;
-  const canEdit = can("settings", "write");
+  const { visible, products: low, canEdit } = useLowStock(clubId);
+  if (!visible) return null;
 
   return (
     <section aria-label="Stock bajo" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4">

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, CreditCard, Check } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
 import { BizumReceiverPicker, type BizumReceiver } from "@/components/admin/bizum-receiver";
 import { CancelledPaymentDialog } from "@/components/admin/cancelled-payment-dialog";
@@ -168,7 +168,7 @@ export default function PayPairModal({ registration, tournamentId, clubId = null
                 <span className="flex-1 min-w-0 truncate text-sm text-foreground">{p.name}</span>
                 {p.payment.paid && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-green-400">
-                    <Check size={12} /> Pagado
+                    <Check size={12} /> Cobrado
                   </span>
                 )}
               </label>

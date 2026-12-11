@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Search, Plus, UserPlus, AlertTriangle, Loader2, Check } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
 import { adminService, invalidateRegistrations, registrationsQK } from "@/lib/services/admin";
 import { clubCustomersQK, clubCustomersService, type ClubCustomer } from "@/lib/services/club-customers";

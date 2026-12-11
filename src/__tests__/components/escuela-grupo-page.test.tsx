@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Suspense } from "react";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/admin/header", () => ({
   Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
@@ -232,6 +232,17 @@ describe("Escuela: ficha del grupo", () => {
 
     await waitFor(() => expect(school.sessions.generate).toHaveBeenCalledWith("c1", "g1"), WAIT);
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining("2 sin pista libre")), WAIT);
+  });
+
+  // Revisión de C6: rehace las clases futuras y no se deshace, así que un Intro de más no debe regenerarlas
+  it("al abrir «Regenerar las clases», el foco está en «Cancelar»", async () => {
+    await renderPage();
+    await screen.findByText("Marta Prueba", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Regenerar clases" }));
+    const dialog = await screen.findByRole("dialog", { name: "Regenerar las clases" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Regenerar clases" })).not.toHaveFocus();
+    expect(school.sessions.generate).not.toHaveBeenCalled();
   });
 
   it("sin clases, se generan directamente", async () => {

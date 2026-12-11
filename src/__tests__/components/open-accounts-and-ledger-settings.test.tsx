@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("next/link", () => ({ default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
@@ -47,7 +47,7 @@ import { CustomerOpenAccount } from "@/components/admin/customer-open-account";
 import { LedgerCategoriesSection } from "@/components/admin/ledger-categories-section";
 import { LedgerRecurringSection } from "@/components/admin/ledger-recurring-section";
 import { OpenAccountsSection } from "@/components/admin/open-accounts-section";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 function wrap(ui: React.ReactNode) {
   return render(
@@ -106,7 +106,7 @@ describe("cuentas abiertas (pestaña Deudas)", () => {
     wrap(<OpenAccountsSection clubId="c1" />);
     expect(await screen.findByText("Rodri")).toBeInTheDocument();
     expect(screen.getByText(/Debe 90,00 € en 3 deudas · último pago el 10\/11\/2026/)).toBeInTheDocument();
-    expect(screen.getByText(/todavía no ha pagado/)).toBeInTheDocument();
+    expect(screen.getByText(/todavía no se le ha cobrado/)).toBeInTheDocument();
     // Sin deudas abiertas, no hay nada que cobrar
     const rows = screen.getAllByRole("listitem");
     expect(within(rows[1]).getByRole("button", { name: /Cobrar/ })).toBeDisabled();
@@ -127,6 +127,18 @@ describe("cuentas abiertas (pestaña Deudas)", () => {
     expect(debts.list).toHaveBeenCalledWith("c1", "OPEN", "cc1");
     expect(dialog).toHaveTextContent("Rodri · 2 deudas");
     expect(dialog).toHaveTextContent("15,00");
+  });
+
+  // Revisión de C6: cerrar la cuenta cambia el plazo de sus deudas nuevas, así que un Intro de más no debe cerrarla
+  it("al abrir «¿Cerrar la cuenta abierta?», el foco está en «Cancelar»", async () => {
+    ledger.openAccounts.list.mockResolvedValue([
+      { clubCustomerId: "cc1", name: "Rodri", openCents: 1500, openDebts: 2, lastPaidAt: null },
+    ]);
+    wrap(<OpenAccountsSection clubId="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cerrar la cuenta abierta de Rodri" }));
+    const dialog = await screen.findByRole("dialog", { name: "¿Cerrar la cuenta abierta de Rodri?" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Cerrar cuenta" })).not.toHaveFocus();
   });
 
   it("abrir una cuenta elige un cliente y lo manda encendido", async () => {

@@ -14,7 +14,7 @@
 
 import { useMemo, useState } from "react";
 import { Loader2, Plus, Trash2, Trophy, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 

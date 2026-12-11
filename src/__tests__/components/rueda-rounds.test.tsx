@@ -15,12 +15,12 @@ vi.mock("@/lib/services/admin", () => ({
   adminService: { rueda: { setResult: vi.fn(), clearResult: vi.fn(), setRound: vi.fn() } },
   ruedaViewQK: (id: string) => ["registrations", id, "rueda"],
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { RuedaRounds } from "../../../components/admin/rueda/rueda-rounds";
 import { adminService, ruedaViewQK } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const setResult = vi.mocked(adminService.rueda.setResult);
 const clearResult = vi.mocked(adminService.rueda.clearResult);
@@ -327,8 +327,9 @@ describe("RuedaRounds — borrar el resultado", () => {
     ] }));
     fireEvent.click(round(1).getByRole("button", { name: "Borrar resultado" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("se borra y se vuelve a montar");
-    // Y corregirlo lo recuerda bajo el marcador
-    expect(round(1).getByText("Corregirlo vuelve a montar la ronda siguiente.")).toBeInTheDocument();
+    // Y corregirlo lo recuerda bajo el marcador (con la confirmación abierta, la página queda inerte: hidden)
+    const ronda1 = within(screen.getByRole("region", { name: "Ronda 1", hidden: true }));
+    expect(ronda1.getByText("Corregirlo vuelve a montar la ronda siguiente.")).toBeInTheDocument();
   });
 
   it("si el back lo rechaza (RUEDA_NEXT_ROUND_PLAYED) enseña su mensaje", async () => {
@@ -336,6 +337,8 @@ describe("RuedaRounds — borrar el resultado", () => {
     renderRounds(withPlayed());
     fireEvent.click(round(2).getByRole("button", { name: "Borrar resultado" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Borrar" }));
+    // Mientras la confirmación sigue abierta la página está inerte: se espera a que se cierre
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await round(2).findByRole("alert")).toHaveTextContent("La ronda siguiente ya tiene resultados");
   });
 });

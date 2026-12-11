@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RuedaRoundDialog } from "@/components/admin/rueda/rueda-round-dialog";
 import { RuedaStartBlockers } from "@/components/admin/rueda/rueda-start-blockers";
@@ -99,6 +99,7 @@ export function RuedaStartDialog({ tournament, view, onShowRegistrations, onClos
           + "sin repetir rival mientras se pueda. Al empezar, las inscripciones ya no cambian."
         }
         confirmLabel="Empezar"
+        focusCancel
         loading={startMut.isPending}
         onClose={onClose}
         onConfirm={() => startMut.mutate(undefined)}

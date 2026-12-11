@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 const shop = vi.hoisted(() => ({ products: { list: vi.fn() }, sales: { sell: vi.fn() } }));
 vi.mock("@/lib/services/shop", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/shop")>()),
@@ -23,7 +23,7 @@ vi.mock("@/lib/services/club-customers", async (orig) => ({
 }));
 
 import { ShopSellDialog } from "@/components/admin/shop-sell-dialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import type { ShopProduct, ShopSale } from "@/lib/services/shop";
 
 const product = (patch: Partial<ShopProduct> = {}): ShopProduct => ({
@@ -151,7 +151,7 @@ describe("ShopSellDialog", () => {
     await pickProduct("Bolas");
     way("Debe");
     expect(submit(/Dejar a deber/)).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Pendiente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sin cobrar" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Nombre de quien compra"), { target: { value: " Pablo " } });
     fireEvent.click(submit(/Dejar a deber/));
 
@@ -193,14 +193,14 @@ describe("ShopSellDialog", () => {
     expect(submit(/Dejar a deber/)).toBeEnabled();
   });
 
-  it("dentro de una reserva: lleva su id, a deber no pide persona y existe «Pendiente»", async () => {
+  it("dentro de una reserva: lleva su id, a deber no pide persona y existe «Sin cobrar»", async () => {
     renderDialog("b9", true);
     await pickProduct("Bolas");
     way("Debe");
     expect(screen.getByText(/debe quien reservó/)).toBeInTheDocument();
     expect(submit(/Dejar a deber/)).toBeEnabled();
-    way("Pendiente");
-    fireEvent.click(submit(/Dejar pendiente/));
+    way("Sin cobrar");
+    fireEvent.click(submit(/Dejar sin cobrar/));
 
     await waitFor(() => expect(shop.sales.sell).toHaveBeenCalledWith("c1", {
       productId: "p1", quantity: 1, bookingId: "b9", payment: { pending: true },

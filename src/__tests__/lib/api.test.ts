@@ -6,7 +6,7 @@ vi.mock("js-cookie", () => ({
   default: { get: vi.fn(() => "refresh-token"), set: vi.fn(), remove: vi.fn() },
 }));
 
-import { api } from "../../../lib/api";
+import { api, removeTokens } from "../../../lib/api";
 
 /** Un JWT con ese rol (sin firma: el panel no la comprueba). */
 function tokenWithRole(role: string): string {
@@ -154,4 +154,16 @@ describe("api: sin sesión en una página pública", () => {
       vi.mocked(Cookies.get).mockReturnValue("refresh-token" as never);
     },
   );
+});
+
+describe("api: al salir", () => {
+  it("removeTokens borra el token, el de renovar y la copia del diseño nuevo (amt_ui)", () => {
+    vi.mocked(Cookies.remove).mockClear();
+
+    removeTokens();
+
+    expect(Cookies.remove).toHaveBeenCalledWith("amt_admin_token");
+    expect(Cookies.remove).toHaveBeenCalledWith("amt_admin_refresh");
+    expect(Cookies.remove).toHaveBeenCalledWith("amt_ui");
+  });
 });

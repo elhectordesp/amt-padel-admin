@@ -8,7 +8,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-vi.mock("sonner", () => ({ toast }));
+vi.mock("@/lib/toast", () => ({ toast }));
 vi.mock("@/components/admin/booking-customer-picker", () => ({
   BookingCustomerPicker: ({ onChange }: { onChange: (c: unknown) => void }) => (
     <button onClick={() => onChange({ id: "cc-9", name: "Nuria Nueva" })}>Elegir cliente</button>

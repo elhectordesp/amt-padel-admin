@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, Loader2, Send } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { adminService } from "@/lib/services/admin";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { categoryLabel } from "@/lib/category-gender";
@@ -391,6 +391,7 @@ export function TournamentPreparationChecklist({
           ? "La liga deja de ser un borrador y pasa a «Abierto». La app aún no muestra las ligas: no se avisa a los jugadores."
           : "El torneo se verá en la app y se avisará a los jugadores de sus categorías para que se inscriban."}
         confirmLabel={league ? "Publicar" : "Abrir y avisar"}
+        focusCancel
         loading={openMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => openMut.mutate()}
@@ -416,6 +417,7 @@ export function TournamentPreparationChecklist({
         }
         confirmLabel={confirm === "publish-force" ? "Publicar igualmente" : "Publicar y avisar"}
         danger={confirm === "publish-force"}
+        focusCancel
         loading={publishMut.isPending}
         onClose={() => setConfirm(null)}
         onConfirm={() => publishMut.mutate(confirm === "publish-force")}

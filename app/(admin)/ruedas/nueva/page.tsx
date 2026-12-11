@@ -52,7 +52,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, Info, Loader2, Lock } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const LABEL = "text-xs font-semibold text-muted-foreground uppercase tracking-wide";
 const OPTION_CARD =
@@ -658,6 +658,7 @@ export default function NuevaRuedaPage() {
         title="¿Volver a intentarlo?"
         description="El intento anterior no tuvo una respuesta clara y puede que la rueda ya se haya creado. Revisa el listado de ruedas: si está, volver a crearla la duplicaría."
         confirmLabel="Crear de todos modos"
+        focusCancel
         onClose={() => setConfirmRetry(false)}
         onConfirm={() => {
           setConfirmRetry(false);

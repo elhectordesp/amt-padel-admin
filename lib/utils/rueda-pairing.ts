@@ -46,7 +46,7 @@ export function pendingJoined(view: Pick<RuedaView, "pairs">, joined: readonly (
 export function joinedMessage(total: number, pending: number): string {
   const formed = total === 1 ? "Pareja formada" : `${total} parejas formadas`;
   if (pending === 0) return formed;
-  const why = "Una pareja se confirma sola solo si los dos estaban confirmados (y pagados, si la rueda exige el pago).";
+  const why = "Una pareja se confirma sola solo si los dos estaban confirmados (y cobrados, si la rueda exige el pago).";
   if (pending === total) return `${formed}, pero ${total === 1 ? "queda pendiente" : "quedan pendientes"}. ${why}`;
   return `${formed}; ${pending} ${pending === 1 ? "queda pendiente" : "quedan pendientes"}. ${why}`;
 }

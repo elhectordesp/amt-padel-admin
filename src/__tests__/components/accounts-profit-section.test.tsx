@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const access = vi.hoisted(() => ({ write: true }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: ["OWNER"], can: (_a: string, level = "read") => (level === "write" ? access.write : true) }),
@@ -36,7 +36,7 @@ vi.mock("@/lib/use-club-time-zone", () => ({ useClubTimeZone: () => ({ timeZone:
 
 import { AccountsProfitSection } from "@/components/admin/accounts-profit-section";
 import { AccountsPartnerShares } from "@/components/admin/accounts-partner-shares";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 const place = (p: string, partnerId: string | null, label: string, balanceCents: number) => ({
   place: p, partnerId, label, balanceCents, lastCount: null,
@@ -182,6 +182,17 @@ describe("Socios y reparto", () => {
       lines: [{ partnerId: "a", amountCents: 40000 }, { partnerId: "b", amountCents: 20000 }],
     }));
     expect(toast.success).toHaveBeenCalledWith("Reparto apuntado");
+  });
+
+  it("al abrir «¿Apuntar el reparto?», el foco va a «Cancelar», no a «Sí, apuntar»", async () => {
+    wrap(<AccountsProfitSection clubId="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Repartir" }));
+    const dialog = await screen.findByRole("dialog", { name: "Repartir octubre de 2026" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revisar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apuntar reparto" }));
+    const confirm = within(await screen.findByRole("dialog", { name: "¿Apuntar el reparto?" }));
+    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Sí, apuntar" })).not.toHaveFocus();
   });
 
   it("un importe que pasa de lo pendiente no deja revisar", async () => {

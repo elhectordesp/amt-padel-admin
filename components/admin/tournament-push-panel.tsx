@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, Loader2, Send, Users } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { categoryLabel } from "@/lib/category-gender";
 import { charCount } from "@/lib/utils/char-count";
@@ -289,6 +289,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false 
         title="¿Enviar el mensaje?"
         description={`Llegará al móvil de ${recipientCount ?? 0} ${recipientCount === 1 ? "jugador" : "jugadores"} y no se puede retirar.`}
         confirmLabel="Enviar"
+        focusCancel
         loading={send.isPending}
         onClose={() => setConfirming(false)}
         onConfirm={() => send.mutate()}

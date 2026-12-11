@@ -86,6 +86,13 @@ export interface ScheduleConflict {
  */
 export type AccountRole = "PLAYER" | "ADMIN" | "SUPERADMIN" | "CLUB";
 
+/**
+ * La prueba del diseño nuevo del panel (`User.panelDesign`): NEW, lo ve;
+ * CURRENT, participa y lo ha apagado. null (o sin el campo, un back anterior):
+ * la cuenta no participa.
+ */
+export type PanelDesign = "CURRENT" | "NEW";
+
 /** La cuenta con la que se ha entrado (/auth/me). */
 export interface AdminUser {
   id:     string;
@@ -98,6 +105,8 @@ export interface AdminUser {
   activeClubId?: string | null;
   // Club en el que AMT trabaja como soporte (null: no está en soporte)
   supportClubId?: string | null;
+  // Prueba del diseño nuevo (null o sin el campo: no participa)
+  panelDesign?: PanelDesign | null;
 }
 
 /**

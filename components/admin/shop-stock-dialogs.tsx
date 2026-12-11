@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { accountsQK, accountsService } from "@/lib/services/accounts";
 import { shopQK, shopService, type ShopProduct } from "@/lib/services/shop";
 import { formatCents } from "@/lib/utils/booking-price";

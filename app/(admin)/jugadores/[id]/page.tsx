@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
 import { CustomSelect } from "@/components/admin/form";
@@ -600,7 +600,7 @@ export default function JugadorDetailPage() {
                           </td>
                           <td className="px-3 sm:px-5 py-3">
                             <span className={`text-xs font-medium ${r.paid ? "text-green-400" : "text-yellow-400"}`}>
-                              {r.paid ? "Pagado" : "Pendiente"}
+                              {r.paid ? "Cobrado" : "Sin cobrar"}
                             </span>
                           </td>
                         </tr>

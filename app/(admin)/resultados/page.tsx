@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trophy, Search, CheckCircle, Clock, Download } from "lucide-react";
 import { downloadCsv } from "@/lib/utils/csv";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Header } from "@/components/admin/header";
 import { Pagination, usePagination } from "@/components/admin/pagination";
 import { paginate } from "@/lib/utils/pagination";

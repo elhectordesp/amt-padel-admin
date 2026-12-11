@@ -4,10 +4,10 @@
  * con type=spa, así que al pasar al SPA desde el Mixto se vuelve al Masculino.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/admin/header", () => ({
   Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
 }));
@@ -116,5 +116,22 @@ describe("RankingsPage — el ranking Mixto", () => {
     expect(rankingsMock.list.mock.calls.filter(([gender, type]) => gender === "MX" && type !== "circuit")).toEqual([]);
     expect(screen.queryByRole("button", { name: "Mixto" })).not.toBeInTheDocument();
     expect(screen.getByText("Ranking global — Masculino")).toBeInTheDocument();
+  });
+});
+
+describe("RankingsPage — recalcular", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rankingsMock.list.mockResolvedValue([]);
+  });
+
+  // Revisión de C6: rehace los puntos de todos los jugadores, así que un Intro de más no debe recalcular
+  it("al abrir «Recalcular ranking», el foco está en «Cancelar»", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Recalcular ranking" }));
+    const dialog = screen.getByRole("dialog", { name: "Recalcular ranking" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
+    expect(rankingsMock.recalculate).not.toHaveBeenCalled();
   });
 });

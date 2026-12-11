@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LifeBuoy, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { leaveSupport } from "@/lib/active-club";
 import { activateClub } from "@/lib/auth";
 import { adminService } from "@/lib/services/admin";
-import { useMe, ME_QUERY_KEY } from "@/lib/use-me";
+import { useMe } from "@/lib/use-me";
 
 /**
  * Modo soporte: AMT trabaja dentro del panel de un club tal como lo ve el
@@ -64,13 +65,10 @@ export function SupportBanner() {
   const leave = async () => {
     setLeaving(true);
     try {
-      await activateClub(null);
-      qc.clear();
-      window.location.href = "/clubes";
+      await leaveSupport(qc);
     } catch (err) {
       setLeaving(false);
       toast.error(err instanceof Error ? err.message : "No se pudo salir del modo soporte");
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY });
     }
   };
 
