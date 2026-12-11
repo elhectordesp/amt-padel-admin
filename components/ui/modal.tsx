@@ -1,27 +1,34 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { AlertDialog } from "@base-ui/react/alert-dialog"
 import { Dialog } from "@base-ui/react/dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useVisualViewport } from "@/lib/use-visual-viewport"
 import { Button } from "@/components/ui/button"
 import { useUiPortal } from "@/components/ui/ui-portal"
 
 type ModalSize = "sm" | "md" | "lg" | "xl"
 type ModalVariant = "dialog" | "panel" | "search"
 
+interface ModalStyles {
+  viewport: string
+  popup: string
+  header: string
+  body: string
+  footer: string
+}
+
 /*
  * `dialog` es lo que ya se ve en el tema actual (el marco de SchoolDialog en
  * e371b1e): sus clases sin prefijo no cambian y lo de A va con `ui-a:`. `panel`
- * y `search` son nuevas y solo salen en A; por debajo de 640 px ocupan la
- * pantalla entera (spec §4.14). La hoja inferior del móvil es de R2.
+ * y `search` son nuevas y solo salen en A; por debajo de 640 px, en A, `dialog`
+ * y `panel` son hoja inferior (SHEET) y `search` ocupa la pantalla entera
+ * (spec §4.14).
  */
-const STYLES: Record<
-  ModalVariant,
-  { viewport: string; popup: string; header: string; body: string; footer: string }
-> = {
+const STYLES: Record<ModalVariant, ModalStyles> = {
   dialog: {
     viewport: "fixed inset-0 z-50 flex items-center justify-center p-4",
     popup: cn(
@@ -49,6 +56,52 @@ const STYLES: Record<
     body: "min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3",
     footer: "border-t border-border px-4 py-3",
   },
+}
+
+/**
+ * La hoja inferior del móvil, solo en A (spec §4.14): todo el ancho, arriba
+ * redondeada, y como mucho el 90 % de lo que se ve (`panel`, siempre ese alto).
+ * El cuerpo se desplaza y el pie con la acción principal queda a la vista. Con el
+ * teclado abierto, se apoya encima de él y su alto sigue a lo que se ve
+ * (`--vv-bottom` y `--vv-height`, de useVisualViewport; sin ellos, el 100dvh).
+ * Abajo, el margen del iPhone sin botón de inicio, salvo con el teclado encima.
+ */
+const SHEET_STYLES: ModalStyles = {
+  viewport: "fixed inset-x-0 top-0 bottom-[var(--vv-bottom,0px)] z-50 flex items-end",
+  popup:
+    "relative flex w-full flex-col overflow-hidden rounded-t-xl border-t border-border bg-surface shadow-e3 outline-none transition-[translate] duration-(--motion-slow) ease-(--ease-standard) data-starting-style:translate-y-full data-ending-style:translate-y-full",
+  header: "flex items-start justify-between gap-3 px-5 pt-4 pb-2",
+  body: "min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-1 pb-5",
+  footer:
+    "border-t border-border px-5 pt-3 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)_-_var(--vv-bottom,0px)))]",
+}
+
+const SHEET_HEIGHT: Record<Exclude<ModalVariant, "search">, string> = {
+  dialog: "max-h-[calc(var(--vv-height,100dvh)*0.9)]",
+  panel: "h-[calc(var(--vv-height,100dvh)*0.9)]",
+}
+
+/** Por debajo de 640 px, como `max-sm:` (spec §3.6). */
+const NARROW_QUERY = "(max-width: 639px)"
+
+/**
+ * Si la pantalla es de móvil. Solo se pregunta con `enabled` (en A): en el tema
+ * actual las ventanas no cambian. Sin `matchMedia` no se sabe: ventana centrada,
+ * como hasta ahora.
+ */
+function useNarrowScreen(enabled: boolean) {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!enabled || typeof window.matchMedia !== "function") return () => {}
+      const mql = window.matchMedia(NARROW_QUERY)
+      mql.addEventListener("change", onChange)
+      return () => mql.removeEventListener("change", onChange)
+    },
+    [enabled]
+  )
+  const getSnapshot = () =>
+    enabled && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches
+  return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
 
 /** Anchura de `dialog` (las de hoy: ConfirmModal `max-w-sm`, SchoolDialog `max-w-md` o `max-w-2xl`) y de `panel`. */
@@ -137,7 +190,15 @@ export function Modal({
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   /** Lo que tenía el foco al preguntar «¿Descartar los cambios?»: vuelve ahí con «Volver». */
   const beforeDiscardRef = useRef<HTMLElement | null>(null)
-  const styles = STYLES[variant]
+  const sheetable = inA && variant !== "search"
+  const narrow = useNarrowScreen(sheetable)
+  const sheet = sheetable && narrow
+  useVisualViewport(open && sheet)
+  const styles = sheet ? SHEET_STYLES : STYLES[variant]
+  const popupClass =
+    variant !== "search" && sheet
+      ? cn(styles.popup, SHEET_HEIGHT[variant])
+      : cn(styles.popup, WIDTH[variant][size])
 
   const requestClose = () => {
     if (busy) return
@@ -169,13 +230,14 @@ export function Modal({
             <Dialog.Popup
               aria-modal="true"
               data-variant={variant}
+              data-sheet={sheet ? "" : undefined}
               initialFocus={false}
               finalFocus={() => {
                 const opener = openerRef.current
                 if (opener?.isConnected) return opener
                 return finalFocus?.current ?? true
               }}
-              className={cn(styles.popup, WIDTH[variant][size])}
+              className={popupClass}
             >
               <div className={styles.header}>
                 <div className="ui-a:min-w-0">

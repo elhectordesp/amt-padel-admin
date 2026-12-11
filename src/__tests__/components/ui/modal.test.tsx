@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useRef, useState } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -68,9 +68,21 @@ async function openHarness(props: Parameters<typeof Harness>[0] = {}, { inA = fa
   return { user, dialog };
 }
 
-/** El puntero principal del aparato: `fine` con ratón, `coarse` con el dedo (jsdom no trae matchMedia). */
+/**
+ * El aparato (jsdom no trae matchMedia): el puntero principal, `fine` con ratón y
+ * `coarse` con el dedo, y si la pantalla es de móvil (menos de 640 px).
+ */
+function stubScreen({ pointer, narrow = false }: { pointer: "fine" | "coarse"; narrow?: boolean }) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === `(pointer: ${pointer})` || (narrow && query === "(max-width: 639px)"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 function stubPointer(pointer: "fine" | "coarse") {
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === `(pointer: ${pointer})`, media: query }));
+  stubScreen({ pointer });
 }
 
 afterEach(() => {
@@ -314,5 +326,89 @@ describe("Modal — foco al abrir en el tema A", () => {
       await tabAndStayInside(user, dialog.parentElement!);
       expect(document.activeElement).not.toBe(outside);
     }
+  });
+});
+
+// R2a E2: en el móvil (<640 px) y solo en A, `dialog` y `panel` salen de abajo
+describe("Modal — hoja inferior en el móvil (tema A)", () => {
+  const classes = (el: Element) => el.className.split(" ");
+
+  it("a 390 px, `dialog` es hoja inferior: todo el ancho, arriba redondeada y como mucho el 90 % de lo que se ve", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    const { dialog } = await openHarness({}, { inA: true });
+    expect(dialog).toHaveAttribute("data-variant", "dialog");
+    expect(dialog).toHaveAttribute("data-sheet");
+    expect(classes(dialog)).toEqual(
+      expect.arrayContaining(["w-full", "rounded-t-xl", "max-h-[calc(var(--vv-height,100dvh)*0.9)]"]),
+    );
+    expect(classes(dialog)).not.toContain("max-w-md");
+    // Pegada abajo, encima del teclado si está abierto
+    expect(classes(dialog.parentElement!)).toEqual(expect.arrayContaining(["items-end", "bottom-[var(--vv-bottom,0px)]"]));
+  });
+
+  it("el pie con la acción principal queda fuera de lo que se desplaza: se ve siempre", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    const { dialog } = await openHarness({}, { inA: true });
+    const scrolling = screen.getByText("Texto de la ventana").parentElement!;
+    expect(classes(scrolling)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]));
+    const save = within(dialog).getByRole("button", { name: "Guardar" });
+    expect(scrolling.contains(save)).toBe(false);
+  });
+
+  it("`panel` también es hoja inferior, de alto fijo del 90 % de lo que se ve", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    const { dialog } = await openHarness({ variant: "panel" }, { inA: true });
+    expect(dialog).toHaveAttribute("data-variant", "panel");
+    expect(dialog).toHaveAttribute("data-sheet");
+    expect(classes(dialog)).toEqual(expect.arrayContaining(["rounded-t-xl", "h-[calc(var(--vv-height,100dvh)*0.9)]"]));
+    expect(classes(dialog)).not.toContain("h-dvh");
+  });
+
+  it("`search` sigue a pantalla completa, sin hoja", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    const { dialog } = await openHarness({ variant: "search" }, { inA: true });
+    expect(dialog).not.toHaveAttribute("data-sheet");
+    expect(classes(dialog)).toContain("max-sm:h-dvh");
+  });
+
+  it("en A con pantalla ancha, la ventana sigue centrada", async () => {
+    stubScreen({ pointer: "fine" });
+    const { dialog } = await openHarness({}, { inA: true });
+    expect(dialog).not.toHaveAttribute("data-sheet");
+    expect(classes(dialog)).toContain("max-w-md");
+    expect(classes(dialog.parentElement!)).toContain("items-center");
+  });
+
+  it("en el tema actual, a 390 px nada cambia: las mismas clases que en una pantalla ancha", async () => {
+    stubScreen({ pointer: "coarse" });
+    const wide = await openHarness();
+    const wideClasses = { popup: wide.dialog.className, viewport: wide.dialog.parentElement!.className };
+    cleanup();
+
+    stubScreen({ pointer: "coarse", narrow: true });
+    const { dialog } = await openHarness();
+    expect(dialog).not.toHaveAttribute("data-sheet");
+    expect(dialog.className).toBe(wideClasses.popup);
+    expect(dialog.parentElement!.className).toBe(wideClasses.viewport);
+  });
+
+  it("abierta como hoja, sigue a lo que se ve (--vv-height); al cerrarse lo deja", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    vi.stubGlobal("innerHeight", 844);
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
+    const { user } = await openHarness({}, { inA: true });
+    expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("508px");
+    expect(document.documentElement.style.getPropertyValue("--vv-bottom")).toBe("336px");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("");
+  });
+
+  it("en el tema actual no toca --vv-height aunque sea un móvil", async () => {
+    stubScreen({ pointer: "coarse", narrow: true });
+    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
+    await openHarness();
+    expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("");
   });
 });
