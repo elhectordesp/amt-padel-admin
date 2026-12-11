@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { ConfirmModal } from '../../../components/admin/confirm-modal';
 import { SchoolDialog } from '../../../components/admin/school-dialog';
+import { tabAndStayInside } from '../focus-trap';
 
 function baseProps(overrides = {}) {
   return {
@@ -241,8 +242,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     const outside = screen.getByRole('button', { name: 'Fuera', hidden: true });
     for (const shift of [false, true]) {
       for (let i = 0; i < 6; i++) {
-        await userEvent.tab({ shift });
-        expect(layer.contains(document.activeElement)).toBe(true);
+        await tabAndStayInside(userEvent, layer, shift);
         expect(document.activeElement).not.toBe(outside);
       }
     }

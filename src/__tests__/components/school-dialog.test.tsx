@@ -8,6 +8,7 @@ import { useState } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SchoolDialog } from "@/components/admin/school-dialog";
+import { tabAndStayInside } from "../focus-trap";
 
 function Harness({ busy = false, wide = false, onClose = vi.fn() }: { busy?: boolean; wide?: boolean; onClose?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -73,8 +74,7 @@ describe("SchoolDialog", () => {
     expect(within(dialog).getByLabelText("Nota")).not.toHaveFocus();
     const opener = screen.getByRole("button", { name: "Pasar lista", hidden: true });
     for (let i = 0; i < 6; i++) {
-      await user.tab();
-      expect(dialog.parentElement!.contains(document.activeElement)).toBe(true);
+      await tabAndStayInside(user, dialog.parentElement!);
       expect(document.activeElement).not.toBe(opener);
     }
   });

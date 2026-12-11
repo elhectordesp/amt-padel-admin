@@ -34,6 +34,7 @@ vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: nav.me }), ME_QUERY_KEY: 
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ clear: vi.fn(), invalidateQueries: vi.fn() }) }));
 
 import { NavDrawer, Sidebar } from "@/components/shell/sidebar";
+import { tabAndStayInside } from "../../focus-trap";
 
 function asRoles(roles: ClubStaffRole[]) {
   nav.can = (area, level = "read") => canAccess(roles, area as ClubArea, level as "read" | "write");
@@ -148,8 +149,7 @@ describe("NavDrawer", () => {
     const layer = drawer.parentElement!;
     for (const shift of [false, true]) {
       for (let i = 0; i < 15; i += 1) {
-        await user.tab({ shift });
-        expect(layer.contains(document.activeElement)).toBe(true);
+        await tabAndStayInside(user, layer, shift);
         expect(document.activeElement).not.toBe(opener);
       }
     }

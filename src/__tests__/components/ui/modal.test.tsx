@@ -11,6 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { tabAndStayInside } from "../../focus-trap";
 
 function Harness({
   onOpenChange = vi.fn(),
@@ -136,8 +137,7 @@ describe("Modal", () => {
     const visited = new Set<Element | null>();
     for (const shift of [false, true]) {
       for (let i = 0; i < 10; i++) {
-        await user.tab({ shift });
-        expect(layer.contains(document.activeElement)).toBe(true);
+        await tabAndStayInside(user, layer, shift);
         expect(outside).not.toContain(document.activeElement);
         visited.add(document.activeElement);
       }
@@ -311,8 +311,7 @@ describe("Modal — foco al abrir en el tema A", () => {
     // En A el botón lleva él mismo aria-hidden (es hermano del portal) y se queda sin nombre accesible
     const outside = screen.getByText("Abrir");
     for (let i = 0; i < 6; i++) {
-      await user.tab();
-      expect(dialog.parentElement!.contains(document.activeElement)).toBe(true);
+      await tabAndStayInside(user, dialog.parentElement!);
       expect(document.activeElement).not.toBe(outside);
     }
   });
