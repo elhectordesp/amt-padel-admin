@@ -26,14 +26,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { CalendarPlus, Loader2, Plus, Search, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
-import { bookingSeriesQK, bookingSeriesService, type SeriesPreview } from "@/lib/services/booking-series";
+import type { SeriesPreview } from "@/lib/services/booking-series";
 import type { ClubCustomer } from "@/lib/services/club-customers";
+import { useBookingCreate, useBookingSeriesCreate } from "@/lib/use-booking-create";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { SeriesPreviewPanel } from "@/components/admin/booking-series-preview";
 import { SeriesRepeatFields } from "@/components/admin/booking-series-repeat-fields";
@@ -46,16 +47,15 @@ import {
   type CounterPaymentMethod,
 } from "@/lib/utils/payment-methods";
 import { formatCents } from "@/lib/utils/booking-price";
+import { buildBookingCreatePayload, type BookingCreateMode as Mode } from "@/lib/utils/booking-create-payload";
 import {
   buildSeriesPlan,
   createButtonLabel,
   createdCount,
-  createdMessage,
   defaultSeriesEndDate,
   everyWeekdayText,
   isoWeekday,
   seriesEndDateError,
-  seriesErrorText,
   seriesMaxEndDate,
   seriesRangeLabel,
   seriesSlotLabel,
@@ -63,8 +63,6 @@ import {
 import { zonedDayKey, zonedTime } from "@/lib/utils/time-zone";
 import type { Court, Player } from "@/types";
 import type { CreateBookingPayload } from "@/types/bookings";
-
-type Mode = "OPEN" | "PLAYERS" | "PHONE";
 
 interface Guest {
   guestName: string;
@@ -116,8 +114,6 @@ export function lspaRangeError(min: string, max: string): string | null {
 }
 
 export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }: Props) {
-  const qc = useQueryClient();
-
   const [courtId, setCourtId] = useState(initial?.courtId ?? "");
   // Sin día elegido, hoy en el club
   const [date, setDate] = useState(() => initial?.date ?? zonedDayKey(new Date(), timeZone));
@@ -252,24 +248,7 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
   const courtName = courts.find((c) => c.id === courtId)?.name ?? "";
   const payInvalid = !repeatOn && payNow && payCents === null;
 
-  const create = useMutation({
-    mutationFn: (payload: CreateBookingPayload) => bookingsService.bookings.create(payload),
-    onSuccess: (_booking, payload) => {
-      toast.success("Reserva creada");
-      qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-      // Nace cobrada: su cobro ya está en la caja del día
-      if (payload.payNow) qc.invalidateQueries({ queryKey: ["club-cash"] });
-      resetAndClose();
-    },
-    onError: (err: unknown) => {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data
-          ?.message ??
-        (err as Error)?.message ??
-        "No se pudo crear la reserva";
-      toast.error(msg);
-    },
-  });
+  const create = useBookingCreate({ onCreated: () => resetAndClose() });
 
   const seriesPlan = repeatOn
     ? buildSeriesPlan({
@@ -282,26 +261,13 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
       })
     : null;
 
-  const previewSeries = useMutation({
-    mutationFn: () => bookingSeriesService.preview(clubId, seriesPlan!),
-    onSuccess: (result) => {
+  const { preview: previewSeries, create: createSeries } = useBookingSeriesCreate(clubId, {
+    onPreview: (result) => {
       setSeriesError(null);
       setPreview(result);
     },
-    onError: (err: unknown) => setSeriesError(seriesErrorText(err)),
-  });
-
-  const createSeries = useMutation({
-    mutationFn: () =>
-      bookingSeriesService.create(clubId, { ...seriesPlan!, ...(notes.trim() ? { notes: notes.trim() } : {}) }),
-    onSuccess: (result) => {
-      toast.success(createdMessage(result.occurrences));
-      // Las reservas nuevas, en las listas y en el calendario (cuelgan de «list»)
-      qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-      qc.invalidateQueries({ queryKey: bookingSeriesQK.all(clubId) });
-      resetAndClose();
-    },
-    onError: (err: unknown) => setSeriesError(seriesErrorText(err)),
+    onError: setSeriesError,
+    onCreated: () => resetAndClose(),
   });
 
   if (!open) return null;
@@ -358,44 +324,24 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
   }
 
   function buildPayload(): CreateBookingPayload {
-    const base = {
+    return buildBookingCreatePayload({
       courtId,
       startsAt,
       durationMinutes: duration,
-      isCompetitive: isCompetitive && !started,
-      ...(notes.trim() ? { notes: notes.trim() } : {}),
-      ...(customer ? { clubCustomerId: customer.id } : {}),
-      ...(skipPlayerNotices ? { skipPlayerNotices: true } : {}),
-      ...(!repeatOn && payNow && (pickedSlot?.priceCents ?? 0) > 0
-        ? { payNow: { method: payMethod, ...(payCents !== null ? { amountCents: payCents } : {}) } }
-        : {}),
-    };
-
-    if (mode === "OPEN") {
-      const min = minLspa.trim() ? Number(minLspa) : undefined;
-      const max = maxLspa.trim() ? Number(maxLspa) : undefined;
-      return {
-        ...base,
-        matchMode: "OPEN",
-        ...(min !== undefined ? { openMatchMinLspa: min } : {}),
-        ...(max !== undefined ? { openMatchMaxLspa: max } : {}),
-      };
-    }
-
-    if (mode === "PHONE") {
-      return { ...base, matchMode: "ADMIN_MANUAL" };
-    }
-
-    // PLAYERS
-    const participants = [
-      ...players.map((p) => ({ userId: p.id })),
-      ...guests.map((g) => ({ guestName: g.guestName })),
-    ];
-    return {
-      ...base,
-      matchMode: guests.length > 0 ? "PRIVATE_WITH_GUESTS" : "PRIVATE_AMT",
-      ...(participants.length > 0 ? { participants } : {}),
-    };
+      mode,
+      isCompetitive,
+      started,
+      notes,
+      clubCustomerId: customer?.id ?? null,
+      skipPlayerNotices,
+      repeat: repeatOn,
+      payNow: payNow ? { method: payMethod, amountCents: payCents } : null,
+      slotPriceCents: pickedSlot?.priceCents ?? 0,
+      minLspa,
+      maxLspa,
+      players,
+      guests,
+    });
   }
 
   const lspaError = mode === "OPEN" ? lspaRangeError(minLspa, maxLspa) : null;
@@ -430,7 +376,11 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
             <Button variant="outline" size="sm" onClick={backToForm} disabled={createSeries.isPending}>
               Atrás
             </Button>
-            <Button size="sm" onClick={() => createSeries.mutate()} disabled={n === 0 || createSeries.isPending}>
+            <Button
+              size="sm"
+              onClick={() => createSeries.mutate({ ...seriesPlan!, ...(notes.trim() ? { notes: notes.trim() } : {}) })}
+              disabled={n === 0 || createSeries.isPending}
+            >
               {createSeries.isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
               {createButtonLabel(n)}
             </Button>
@@ -876,7 +826,7 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
           </Button>
           <Button
             size="sm"
-            onClick={() => (repeatOn ? previewSeries.mutate() : create.mutate(buildPayload()))}
+            onClick={() => (repeatOn ? previewSeries.mutate(seriesPlan!) : create.mutate(buildPayload()))}
             disabled={!canSubmit || (repeatOn && !seriesPlan)}
           >
             {(create.isPending || previewSeries.isPending) && (

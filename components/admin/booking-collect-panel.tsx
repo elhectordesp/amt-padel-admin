@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { toast } from "@/lib/toast";
 import { BizumReceiverDialog } from "@/components/admin/bizum-receiver";
 import { BookingPartRow } from "@/components/admin/booking-part-row";
 import { BookingPartsTotals } from "@/components/admin/booking-parts-totals";
@@ -11,20 +10,16 @@ import CollectModal from "@/components/admin/collect-modal";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { ErrorState } from "@/components/admin/error-state";
 import { accountsQK, accountsService } from "@/lib/services/accounts";
-import {
-  bookingPartsQK, bookingPartsService,
-  type BookingPartsView, type PayPartsPayload, type UpdatePartPayload,
-} from "@/lib/services/booking-parts";
-import { bookingsService } from "@/lib/services/bookings";
+import { useBookingParts } from "@/lib/use-booking-parts";
+import { bookingCollectRequest, useBookingPayment } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import {
-  PARTS_MAX_COUNT, PARTS_MIN_COUNT, accountsErrorText, canCollectWhole,
+  PARTS_MAX_COUNT, PARTS_MIN_COUNT, canCollectWhole,
 } from "@/lib/utils/booking-parts";
-import { daysText } from "@/lib/utils/accounts-config";
+import { partPaymentActions } from "@/lib/utils/booking-payment";
 import { formatCents } from "@/lib/utils/booking-price";
 import { PAYMENT_METHOD_OPTIONS, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
-import { isBeforeToday } from "@/lib/utils/time-zone";
 import type { Booking } from "@/types/bookings";
 
 type Tab = "all" | "players";
@@ -53,10 +48,9 @@ const BIG = "min-h-14 rounded-lg border border-border bg-secondary text-base fon
  * que ya tenga partes aunque el módulo se haya apagado.
  */
 export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: Props) {
-  const qc = useQueryClient();
   const bookingId = booking.id;
-  // Devolver un cobro de otro día es del área «accounts»; el de hoy, de la caja
-  const canAccounts = useClubAccess().can("accounts", "write");
+  // Devolver o deshacer un cobro de otro día es del área «accounts»; el de hoy, de la caja
+  const { can } = useClubAccess();
   const { timeZone } = useClubTimeZone(clubId);
   const [tab, setTab] = useState<Tab>(booking.partsSummary != null ? "players" : "all");
   const [count, setCount] = useState<number | null>(null);
@@ -64,10 +58,10 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
   const [otherAmount, setOtherAmount] = useState(false);
   const [confirmWhole, setConfirmWhole] = useState(false);
 
-  const viewQuery = useQuery({
-    queryKey: bookingPartsQK.view(clubId, bookingId),
-    queryFn: () => bookingPartsService.view(clubId, bookingId),
-  });
+  // La hoja y sus escrituras (cada una devuelve la hoja entera), y el cobro de la reserva entera
+  const parts = useBookingParts(clubId, bookingId, onChanged);
+  const viewQuery = parts.view;
+  const payment = useBookingPayment({ clubId, bookingId, onChanged });
   const partnersQuery = useQuery({
     queryKey: accountsQK.partners(clubId),
     queryFn: () => accountsService.partners.list(clubId),
@@ -75,29 +69,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
   });
   const partners = (partnersQuery.data ?? []).filter((p) => p.active);
 
-  // Toda escritura de partes devuelve la vista completa: se queda como la de la pantalla
-  const partsMut = useMutation({
-    mutationFn: (run: () => Promise<BookingPartsView>) => run(),
-    onSuccess: (view) => {
-      qc.setQueryData(bookingPartsQK.view(clubId, bookingId), view);
-      // Una deuda que nace vencida se apunta de largo plazo: se dice por qué
-      if (view.debtNotice)
-        toast.info(`Se apunta como de largo plazo porque ya ha pasado el plazo de ${daysText(view.debtNotice.expiryDays)}`);
-      onChanged();
-    },
-    onError: (err: unknown) => toast.error(accountsErrorText(err)),
-  });
-  const wholeMut = useMutation({
-    mutationFn: (v: { method: CounterPaymentMethod; bizumPartnerId?: string | null }) =>
-      bookingsService.bookings.markPaid(bookingId, v),
-    onSuccess: () => {
-      toast.success("Cobrado");
-      void qc.invalidateQueries({ queryKey: bookingPartsQK.view(clubId, bookingId) });
-      onChanged();
-    },
-    onError: (err: unknown) => toast.error(accountsErrorText(err)),
-  });
-  const busy = partsMut.isPending || wholeMut.isPending;
+  const busy = parts.isPending || payment.collect.isPending;
 
   if (viewQuery.isLoading) return <Loader2 className="my-4 h-5 w-5 animate-spin text-muted-foreground" />;
   if (viewQuery.isError || !viewQuery.data) {
@@ -110,16 +82,14 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
   const chosenCount = count ?? (hasParts ? view.parts.length : view.defaultCount);
   const countValid = Number.isInteger(chosenCount) && chosenCount >= PARTS_MIN_COUNT && chosenCount <= PARTS_MAX_COUNT;
   const toCollect = hasParts ? view.totals.pendingCents : view.priceCents;
-
-  const writeParts = (run: () => Promise<BookingPartsView>) => partsMut.mutate(run);
-  const payParts = (payload: PayPartsPayload) =>
-    writeParts(() => bookingPartsService.pay(clubId, bookingId, payload));
+  // Para saber si el cobro de una parte es de hoy
+  const now = new Date();
 
   /** «Cobrar todo» con un método: las partes sin cobrar, o la reserva entera si no tiene partes. */
   const collectAll = (method: CounterPaymentMethod, receiver?: string | null) => {
     const bizum = method === "BIZUM" ? { bizumPartnerId: receiver } : {};
-    if (hasParts) payParts({ method, ...bizum });
-    else wholeMut.mutate({ method, ...bizum });
+    if (hasParts) parts.pay({ method, ...bizum });
+    else payment.collect.mutate({ method, ...bizum });
   };
 
   const onMethod = (method: CounterPaymentMethod) => {
@@ -128,17 +98,13 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
   };
 
   const rowActions = {
-    onUpdate: (partId: string, data: UpdatePartPayload) =>
-      writeParts(() => bookingPartsService.update(clubId, bookingId, partId, data)),
+    onUpdate: parts.update,
     onPay: (partId: string, method: CounterPaymentMethod, bizumPartnerId?: string | null) =>
-      payParts({ partIds: [partId], method, ...(method === "BIZUM" ? { bizumPartnerId } : {}) }),
-    onInvite: (partId: string, reason: string) =>
-      writeParts(() => bookingPartsService.invite(clubId, bookingId, partId, reason)),
-    onDebt: (partId: string, who: { clubCustomerId?: string; personName?: string }) =>
-      writeParts(() => bookingPartsService.debt(clubId, bookingId, partId, who)),
-    onUndo: (partId: string) => writeParts(() => bookingPartsService.undo(clubId, bookingId, partId)),
-    onRefund: (partId: string, amountCents: number, reason: string) =>
-      writeParts(() => bookingPartsService.refund(clubId, bookingId, partId, amountCents, reason)),
+      parts.pay({ partIds: [partId], method, ...(method === "BIZUM" ? { bizumPartnerId } : {}) }),
+    onInvite: parts.invite,
+    onDebt: parts.debt,
+    onUndo: parts.undo,
+    onRefund: parts.refund,
   };
 
   const subtitle = `${booking.shortCode} · ${formatCents(toCollect)}`;
@@ -216,7 +182,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
             <button
               type="button"
               disabled={busy || !countValid}
-              onClick={() => writeParts(() => bookingPartsService.split(clubId, bookingId, chosenCount))}
+              onClick={() => parts.split(chosenCount)}
               className="min-h-11 rounded-md bg-[#D4AF37] px-5 text-sm font-semibold text-[#0C0C0C] disabled:opacity-50"
             >
               Repartir por jugadores
@@ -232,7 +198,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
             <button
               type="button"
               disabled={busy || !hasPending}
-              onClick={() => payParts({ method: "CASH" })}
+              onClick={() => parts.pay({ method: "CASH" })}
               className="min-h-11 rounded-md border border-border bg-secondary px-4 text-sm font-semibold hover:border-[rgba(212,175,55,0.5)] disabled:opacity-50"
             >
               Todos efectivo
@@ -240,7 +206,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
             <button
               type="button"
               disabled={busy || !hasPending}
-              onClick={() => payParts({ method: "CARD" })}
+              onClick={() => parts.pay({ method: "CARD" })}
               className="min-h-11 rounded-md border border-border bg-secondary px-4 text-sm font-semibold hover:border-[rgba(212,175,55,0.5)] disabled:opacity-50"
             >
               Todos tarjeta
@@ -265,7 +231,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
                       type="button"
                       disabled={busy || !countValid || chosenCount === view.parts.length}
                       onClick={() =>
-                        writeParts(() => bookingPartsService.split(clubId, bookingId, chosenCount))
+                        parts.split(chosenCount)
                       }
                       className="min-h-11 rounded-md border border-border px-4 text-sm hover:bg-secondary disabled:opacity-50"
                     >
@@ -294,8 +260,8 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
                 view={view}
                 partners={partners}
                 busy={busy}
-                canRefund={canAccounts || (!!part.paidAt && !isBeforeToday(part.paidAt, timeZone))}
-                canUndoPayment={canAccounts || (!!part.paidAt && !isBeforeToday(part.paidAt, timeZone))}
+                canRefund={partPaymentActions(part, can, { timeZone, now }).refund}
+                canUndoPayment={partPaymentActions(part, can, { timeZone, now }).undo}
                 {...rowActions}
               />
             ))}
@@ -323,16 +289,9 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
           defaultCents={booking.priceCents}
           bizumReceivers={partners}
           onSubmit={(method, amountCents, bizumPartnerId) =>
-            bookingsService.bookings.markPaid(bookingId, {
-              method,
-              amountCents,
-              ...(method === "BIZUM" ? { bizumPartnerId } : {}),
-            })
+            bookingCollectRequest(bookingId, { method, amountCents, bizumPartnerId })
           }
-          onDone={() => {
-            void qc.invalidateQueries({ queryKey: bookingPartsQK.view(clubId, bookingId) });
-            onChanged();
-          }}
+          onDone={payment.collected}
           onClose={() => setOtherAmount(false)}
         />
       )}
@@ -343,11 +302,11 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
         confirmLabel="Sí, cobrar entera"
         cancelLabel="No, volver"
         focusCancel
-        loading={partsMut.isPending}
+        loading={parts.isPending}
         onClose={() => setConfirmWhole(false)}
         onConfirm={() => {
           setConfirmWhole(false);
-          writeParts(() => bookingPartsService.removeAll(clubId, bookingId));
+          parts.removeAll();
           setTab("all");
         }}
       />

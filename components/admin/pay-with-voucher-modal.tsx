@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { X, Loader2, Ticket } from "lucide-react";
-import { toast } from "@/lib/toast";
-import { errorText } from "@/components/admin/price-seasons-panel";
 import {
   clubVouchersQK,
   clubVouchersService,
 } from "@/lib/services/club-vouchers";
+import { useBookingPayment } from "@/lib/use-booking-payment";
 import { expiryLabel, sessionsLabel } from "@/lib/utils/voucher";
 
 interface Props {
@@ -18,7 +17,7 @@ interface Props {
   subtitle:  string;
   /** Zona horaria del club: la caducidad se lee en ella. */
   timeZone:  string;
-  /** Tras pagar: recargar lo que corresponda. */
+  /** Tras pagar: recargar la reserva y lo que corresponda (los bonos ya se recargan aquí). */
   onDone:    () => void;
   onClose:   () => void;
 }
@@ -39,15 +38,7 @@ export function PayWithVoucherModal({ clubId, bookingId, subtitle, timeZone, onD
   const vouchers = usable.data ?? [];
   const voucherId = picked ?? (vouchers.length === 1 ? vouchers[0].id : "");
 
-  const pay = useMutation({
-    mutationFn: () => clubVouchersService.booking.use(clubId, bookingId, voucherId),
-    onSuccess: () => {
-      toast.success("Reserva cobrada con bono");
-      onDone();
-      onClose();
-    },
-    onError: (err: unknown) => toast.error(errorText(err)),
-  });
+  const pay = useBookingPayment({ clubId, bookingId, onChanged: onDone }).payWithVoucher;
 
   // Mientras guarda no se cierra: la respuesta cerraría el modal que se abriera después
   const close = () => { if (!pay.isPending) onClose(); };
@@ -120,7 +111,7 @@ export function PayWithVoucherModal({ clubId, bookingId, subtitle, timeZone, onD
             Cancelar
           </button>
           <button
-            onClick={() => pay.mutate()}
+            onClick={() => pay.mutate(voucherId, { onSuccess: onClose })}
             disabled={!canPay}
             className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#D4AF37] py-2 text-sm font-semibold text-[#0C0C0C] transition-colors hover:bg-[#C49F2A] disabled:opacity-60"
           >

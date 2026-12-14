@@ -11,12 +11,11 @@
 
 import { Suspense, use, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Calendar, CalendarClock, Clock, CreditCard, Crown, FileText, Flame,
   Loader2, MapPin, Ticket, Trophy, Users, X,
 } from "lucide-react";
-import { toast } from "@/lib/toast";
 import { BookingCollectPanel } from "@/components/admin/booking-collect-panel";
 import { FixedBadge } from "@/components/admin/booking-fixed-badge";
 import { BookingSeriesNotice } from "@/components/admin/booking-series-notice";
@@ -31,8 +30,8 @@ import { RescheduleBookingDialog } from "@/components/admin/reschedule-booking-d
 import { ReservasPage } from "@/components/admin/reservas-page";
 import { Button } from "@/components/ui/button";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
-import { clubVouchersQK, clubVouchersService } from "@/lib/services/club-vouchers";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
+import { bookingCollectRequest, refreshBookingMoney, useBookingPayment } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { useRole, isClub } from "@/lib/use-role";
@@ -40,17 +39,17 @@ import { MODE_LABELS } from "@/lib/utils/booking-labels";
 import { isFixedBooking } from "@/lib/utils/booking-series";
 import { bookingCapacity } from "@/lib/utils/booking-participants";
 import { partsDebtLabel, partsDescription, partsOpenDebtCents } from "@/lib/utils/booking-parts";
-import { paymentAction, paymentMethodLabel } from "@/lib/utils/booking-payment";
+import {
+  bookingPaymentActions, paymentMethodLabel, removeVoucherText, undoPaymentText,
+} from "@/lib/utils/booking-payment";
 import { formatCents } from "@/lib/utils/booking-price";
 import {
   capitalizeFirst,
   formatInTimeZone,
-  isBeforeToday,
   zonedTime,
 } from "@/lib/utils/time-zone";
 import type {
-  Booking, BookingParticipant, BookingParticipantStatus,
-  BookingPaymentMethod, BookingStatus,
+  BookingParticipant, BookingParticipantStatus, BookingStatus,
 } from "@/types/bookings";
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
@@ -89,35 +88,6 @@ function backTarget(volver: string | null): { href: string; label: string } {
 // Como toLocaleDateString y toLocaleString («27/10/2026», «27/10/2026, 9:05»), en la zona del club
 const DATE: Intl.DateTimeFormatOptions = { day: "numeric", month: "numeric", year: "numeric" };
 const DATE_TIME: Intl.DateTimeFormatOptions = { ...DATE, hour: "numeric", minute: "2-digit" };
-
-/**
- * Lo que pasa de verdad al deshacer el cobro de una reserva (el back la deja
- * «Sin cobrar»), y solo lo que es cierto en este club y para este cobro: sin
- * `paidAt` (reservas antiguas) el cobro nunca salió en la caja, el cierre de
- * caja solo existe con «Cuentas» y la cuenta del socio solo se mueve con la
- * tesorería encendida.
- */
-function undoPaymentText(b: Booking, club: { accountsOn: boolean; treasuryOn: boolean }): string {
-  const amount = formatCents(b.paidAmountCents ?? b.priceCents);
-  const bizum = b.paymentMethod === "BIZUM";
-  const how = bizum ? `Bizum · ${b.bizumPartnerName ?? "Club"}` : paymentMethodLabel(b.paymentMethod);
-  const parts = [`Cobro de ${amount} (${how}). La reserva vuelve a quedar sin cobrar.`];
-  if (b.paidAt) {
-    parts.push("Ese cobro deja de salir en la caja del día en que se cobró; no se apunta como una devolución.");
-    if (club.accountsOn) parts.push("Si ese día ya estaba cerrado, su cierre saldrá como «Ha cambiado después del cierre».");
-  }
-  if (bizum && b.bizumPartnerName) {
-    parts.push(`Lo recibió ${b.bizumPartnerName} en su Bizum.`);
-    if (club.treasuryOn) parts.push("Si ese día no está cuadrado, también sale de su cuenta con el club.");
-  }
-  parts.push("Podrás volver a cobrarla.");
-  return parts.join(" ");
-}
-
-/** Lo que pasa al quitar el bono de una reserva: la sesión vuelve al bono y la reserva queda sin cobrar. */
-function removeVoucherText(b: Booking): string {
-  return `Reserva de ${formatCents(b.priceCents)} pagada con una sesión de un bono. La sesión vuelve al bono y la reserva queda sin cobrar. El bono no movió dinero, así que la caja no cambia de importe. Podrás volver a cobrarla.`;
-}
 
 const PARTICIPANT_STATUS_LABELS: Record<BookingParticipantStatus, string> = {
   INVITED: "Invitado",
@@ -160,13 +130,10 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   // Deshacer un cobro mueve dinero: antes de hacerlo se pide confirmación
   const [undoing, setUndoing] = useState<"payment" | "voucher" | null>(null);
   const clubTimeZone = useClubTimeZone(clubId, isClub(role));
-  // Mover, cancelar y cobrar la reserva son del área «bookings»; pagar con
-  // bono es un cobro de caja: el área «cash» (el back lo exige igual)
+  // Mover y cancelar la reserva son del área «bookings»; lo que se puede hacer
+  // con su cobro lo dice bookingPaymentActions
   const { can } = useClubAccess();
   const canWrite = can("bookings", "write");
-  const canVoucher = can("cash", "write");
-  // Deshacer un cobro de otro día es del área «accounts»: ya está en una caja que pudo cerrarse
-  const canAccounts = can("accounts", "write");
   // Con el módulo Cuentas, cobrar es la hoja de partes (el back la pide en el área «cash»)
   const { on: accountsOn, treasuryOn } = useClubAccounts(clubId, isClub(role));
 
@@ -176,53 +143,9 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
     enabled: !!id && !!clubId && isClub(role),
   });
 
-  const markPaidMut = useMutation({
-    mutationFn: (method: BookingPaymentMethod) =>
-      bookingsService.bookings.markPaid(id, { method }),
-    onSuccess: () => {
-      toast.success("Cobro deshecho");
-      qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
-      qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-      // El cobro deja de estar en la caja: sin esto, la Caja lo enseña hasta que caduca
-      qc.invalidateQueries({ queryKey: ["club-cash"] });
-    },
-    onError: (err: unknown) => {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        (err as Error)?.message ??
-        "No se pudo deshacer el cobro";
-      toast.error(msg);
-    },
-  });
-
-  // Qué cambia al cobrar con la hoja de partes: la reserva, sus listas y la caja
-  const refreshAfterCollect = () => {
-    qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
-    qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-    qc.invalidateQueries({ queryKey: ["club-cash"] });
-  };
-
-  // Qué cambia al pagar con bono o quitárselo: la reserva, sus listas, la caja y los bonos
-  const refreshAfterVoucher = () => {
-    qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
-    qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-    qc.invalidateQueries({ queryKey: ["club-cash"] });
-    if (clubId) qc.invalidateQueries({ queryKey: clubVouchersQK.all(clubId) });
-  };
-  const removeVoucherMut = useMutation({
-    mutationFn: () => clubVouchersService.booking.remove(clubId!, id),
-    onSuccess: () => {
-      toast.success("Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar");
-      refreshAfterVoucher();
-    },
-    onError: (err: unknown) => {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        (err as Error)?.message ??
-        "Error al quitar el bono";
-      toast.error(msg);
-    },
-  });
+  // Qué cambia al mover el dinero de la reserva: ella, sus listas y la caja
+  const refresh = () => refreshBookingMoney(qc, id);
+  const payment = useBookingPayment({ clubId, bookingId: id, onChanged: refresh });
 
   if (role === null || query.isLoading) {
     return (
@@ -281,20 +204,11 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   // Solo una que aún no ha empezado: después ya no tiene sentido moverla
   const canReschedule =
     canWrite && ["PENDING_INVITES", "CONFIRMED"].includes(b.status) && new Date(b.startsAt) > new Date();
-  const payment = b.status === "CANCELLED" ? null : paymentAction(b.paymentMethod);
   // Qué botones de cobro le tocan a quien mira: así no queda una fila vacía
-  // Con partes, la reserva se cobra, se deshace y se devuelve parte a parte (el back responde 409 si no)
-  const hasParts = b.partsSummary != null;
-  // Con el módulo apagado, una reserva que ya tiene partes sigue con su hoja
-  const showCollectPanel =
-    canVoucher && b.status !== "CANCELLED" && (hasParts || (accountsOn && payment === "markPaid"));
-  const showCollectBtn = canWrite && payment === "markPaid" && !hasParts && !showCollectPanel;
-  const showVoucherBtn = canVoucher && payment === "markPaid" && !hasParts && !!b.clubCustomerId;
-  const showRemoveVoucherBtn = canVoucher && payment === "removeVoucher";
-  // Sin fecha de cobro no se sabe de qué día es: como de otro día (el back hace lo mismo)
-  const paidToday = !!b.paidAt && !isBeforeToday(b.paidAt, tz);
-  const undoLocked = canWrite && payment === "markUnpaid" && !hasParts && !canAccounts && !paidToday;
-  const showUnpaidBtn = canWrite && payment === "markUnpaid" && !hasParts && !undoLocked;
+  const {
+    sheet: showCollectPanel, collect: showCollectBtn, voucher: showVoucherBtn,
+    removeVoucher: showRemoveVoucherBtn, undo: showUnpaidBtn, undoLocked,
+  } = bookingPaymentActions(b, can, { accountsOn, timeZone: tz, now: new Date() });
   // Si la reserva cambia por fuera con el diálogo abierto, se olvida: no vuelve a abrirse solo si luego vuelve a su estado
   if ((undoing === "payment" && !showUnpaidBtn) || (undoing === "voucher" && !showRemoveVoucherBtn)) setUndoing(null);
 
@@ -395,13 +309,13 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
               </Button>
             )}
             {showRemoveVoucherBtn && (
-              <Button variant="outline" size="sm" onClick={() => setUndoing("voucher")} disabled={removeVoucherMut.isPending}>
-                {removeVoucherMut.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Quitar el bono
+              <Button variant="outline" size="sm" onClick={() => setUndoing("voucher")} disabled={payment.removeVoucher.isPending}>
+                {payment.removeVoucher.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Quitar el bono
               </Button>
             )}
             {showUnpaidBtn && (
-              <Button variant="outline" size="sm" onClick={() => setUndoing("payment")} disabled={markPaidMut.isPending}>
-                {markPaidMut.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Deshacer el cobro
+              <Button variant="outline" size="sm" onClick={() => setUndoing("payment")} disabled={payment.undo.isPending}>
+                {payment.undo.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Deshacer el cobro
               </Button>
             )}
           </div>
@@ -426,11 +340,11 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
       {/* Cobro por partes: la hoja del club (módulo Cuentas) */}
       {showCollectPanel && (
         <Section title="Cobro">
-          <BookingCollectPanel clubId={clubId} booking={b} accountsOn={accountsOn} onChanged={refreshAfterCollect} />
+          <BookingCollectPanel clubId={clubId} booking={b} accountsOn={accountsOn} onChanged={refresh} />
         </Section>
       )}
 
-      <BookingShopSales clubId={clubId} bookingId={b.id} status={b.status} hasCustomer={!!b.clubCustomerId} onChanged={refreshAfterCollect} />
+      <BookingShopSales clubId={clubId} bookingId={b.id} status={b.status} hasCustomer={!!b.clubCustomerId} onChanged={refresh} />
 
       {/* Participantes */}
       <Section title={`Participantes (${b.participants?.length ?? 0})`}>
@@ -514,12 +428,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
           title="Cobrar reserva"
           subtitle={`${b.shortCode} · ${b.court?.name ?? "—"}`}
           defaultCents={b.priceCents}
-          onSubmit={(method, amountCents) => bookingsService.bookings.markPaid(id, { method, amountCents })}
-          onDone={() => {
-            qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
-            qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-            qc.invalidateQueries({ queryKey: ["club-cash"] });
-          }}
+          onSubmit={(method, amountCents) => bookingCollectRequest(id, { method, amountCents })}
+          onDone={refresh}
           onClose={() => setShowCollect(false)}
         />
       )}
@@ -529,9 +439,9 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
         description={undoPaymentText(b, { accountsOn, treasuryOn })}
         confirmLabel="Deshacer el cobro"
         focusCancel
-        loading={markPaidMut.isPending}
-        onClose={() => { if (!markPaidMut.isPending) setUndoing(null); }}
-        onConfirm={() => markPaidMut.mutate("PENDING", { onSettled: () => setUndoing(null) })}
+        loading={payment.undo.isPending}
+        onClose={() => { if (!payment.undo.isPending) setUndoing(null); }}
+        onConfirm={() => payment.undo.mutate(undefined, { onSettled: () => setUndoing(null) })}
       />
       <ConfirmModal
         open={undoing === "voucher" && showRemoveVoucherBtn}
@@ -539,9 +449,9 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
         description={removeVoucherText(b)}
         confirmLabel="Quitar el bono"
         focusCancel
-        loading={removeVoucherMut.isPending}
-        onClose={() => { if (!removeVoucherMut.isPending) setUndoing(null); }}
-        onConfirm={() => removeVoucherMut.mutate(undefined, { onSettled: () => setUndoing(null) })}
+        loading={payment.removeVoucher.isPending}
+        onClose={() => { if (!payment.removeVoucher.isPending) setUndoing(null); }}
+        onConfirm={() => payment.removeVoucher.mutate(undefined, { onSettled: () => setUndoing(null) })}
       />
       {showVoucher && (
         <PayWithVoucherModal
@@ -549,7 +459,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
           bookingId={id}
           subtitle={`${b.shortCode} · ${b.court?.name ?? "—"} · ${dateStr}, ${timeStr}`}
           timeZone={tz}
-          onDone={refreshAfterVoucher}
+          onDone={refresh}
           onClose={() => setShowVoucher(false)}
         />
       )}

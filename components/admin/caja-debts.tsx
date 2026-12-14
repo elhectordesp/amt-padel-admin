@@ -14,11 +14,11 @@ import { ShopSalePayDialog } from "@/components/admin/shop-sale-pay-dialog";
 import { Button } from "@/components/ui/button";
 import { accountsQK, accountsService } from "@/lib/services/accounts";
 import { adminService } from "@/lib/services/admin";
-import { bookingsService } from "@/lib/services/bookings";
 import { cashQK, cashService, type DebtItem } from "@/lib/services/cash";
 import { clubVouchersQK } from "@/lib/services/club-vouchers";
 import { invalidateSchoolBilling } from "@/lib/services/school-billing";
 import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
+import { bookingCollectRequest } from "@/lib/use-booking-payment";
 import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import { useClubAccess } from "@/lib/use-club-access";
 import { formatCents } from "@/lib/utils/booking-price";
@@ -65,11 +65,7 @@ export function collectDebt(
   confirmNewPayment?: boolean,
 ) {
   return item.source === "BOOKING"
-    ? bookingsService.bookings.markPaid(item.refId, {
-        method,
-        amountCents,
-        ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
-      })
+    ? bookingCollectRequest(item.refId, { method, amountCents, bizumPartnerId })
     : adminService.registrations.updatePayment(item.refId, {
         paid: true,
         paymentMethod: method,

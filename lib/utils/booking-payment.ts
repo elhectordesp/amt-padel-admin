@@ -3,8 +3,12 @@
  * sus datos de cobro (RGPD, lo que dice /privacidad): el método llega vacío
  * (null) y no consta.
  */
-import type { BookingPaymentMethod } from "@/types/bookings";
+import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
+import type { BookingPart } from "@/lib/services/booking-parts";
+import type { Booking, BookingPaymentMethod } from "@/types/bookings";
+import { formatCents } from "@/lib/utils/booking-price";
 import { methodLabel } from "@/lib/utils/payment-methods";
+import { isBeforeToday } from "@/lib/utils/time-zone";
 
 /**
  * Cómo se cobró, para leer; sin método, que no consta (antes salía «()»).
@@ -28,4 +32,104 @@ export function paymentAction(
   if (method === null || method === "MIXED") return null;
   if (method === "VOUCHER") return "removeVoucher";
   return method === "PENDING" ? "markPaid" : "markUnpaid";
+}
+
+/** Lo que puede quien mira, en el club con el que trabaja (`useClubAccess().can`). */
+type Can = (area: ClubArea, level?: AccessLevel) => boolean;
+
+/** Qué ofrece la ficha para el cobro de una reserva entera. */
+export interface BookingPaymentActions {
+  /** La hoja de cobro (`BookingCollectPanel`). */
+  sheet:         boolean;
+  /** «Cobrar», con su ventana: sin la hoja. */
+  collect:       boolean;
+  /** «Pagar con bono». */
+  voucher:       boolean;
+  /** «Quitar el bono». */
+  removeVoucher: boolean;
+  /** «Deshacer el cobro». */
+  undo:          boolean;
+  /** Se cobró otro día y quien mira no lleva las cuentas: lo dice en vez de ofrecer deshacerlo. */
+  undoLocked:    boolean;
+}
+
+/**
+ * Qué se puede hacer con el cobro de una reserva entera, según quién mira y el
+ * club, en los dos temas. Mover, cancelar y cobrar la reserva son del área
+ * «bookings»; pagar con bono es un cobro de caja: el área «cash», como la hoja
+ * de cobro (el back lo exige igual). Deshacer un cobro de otro día es del área
+ * «accounts»: ya está en una caja que pudo cerrarse.
+ *
+ * `accountsOn`: el módulo Cuentas, con el que cobrar es la hoja de partes.
+ * `timeZone`: la del club, para saber si el cobro es de hoy.
+ */
+export function bookingPaymentActions(
+  b: Pick<Booking, "status" | "paymentMethod" | "partsSummary" | "clubCustomerId" | "paidAt">,
+  can: Can,
+  { accountsOn, timeZone, now }: { accountsOn: boolean; timeZone: string | null; now: Date },
+): BookingPaymentActions {
+  const canWrite = can("bookings", "write");
+  const canVoucher = can("cash", "write");
+  const canAccounts = can("accounts", "write");
+  const payment = b.status === "CANCELLED" ? null : paymentAction(b.paymentMethod);
+  // Con partes, la reserva se cobra, se deshace y se devuelve parte a parte (el back responde 409 si no)
+  const hasParts = b.partsSummary != null;
+  // Con el módulo apagado, una reserva que ya tiene partes sigue con su hoja
+  const sheet =
+    canVoucher && b.status !== "CANCELLED" && (hasParts || (accountsOn && payment === "markPaid"));
+  // Sin fecha de cobro no se sabe de qué día es: como de otro día (el back hace lo mismo)
+  const paidToday = !!b.paidAt && !isBeforeToday(b.paidAt, timeZone, now);
+  const undoLocked = canWrite && payment === "markUnpaid" && !hasParts && !canAccounts && !paidToday;
+  return {
+    sheet,
+    collect: canWrite && payment === "markPaid" && !hasParts && !sheet,
+    // Un bono solo paga reservas de su dueño: sin cliente, no hay bono que elegir
+    voucher: canVoucher && payment === "markPaid" && !hasParts && !!b.clubCustomerId,
+    removeVoucher: canVoucher && payment === "removeVoucher",
+    undo: canWrite && payment === "markUnpaid" && !hasParts && !undoLocked,
+    undoLocked,
+  };
+}
+
+/**
+ * Qué se puede hacer con el cobro de una parte ya resuelta: devolverlo o
+ * deshacerlo. El de hoy, con la caja; el de otro día (o sin fecha), solo con
+ * el área «accounts», como en el back.
+ */
+export function partPaymentActions(
+  part: Pick<BookingPart, "paidAt">,
+  can: Can,
+  { timeZone, now }: { timeZone: string | null; now: Date },
+): { refund: boolean; undo: boolean } {
+  const allowed = can("accounts", "write") || (!!part.paidAt && !isBeforeToday(part.paidAt, timeZone, now));
+  return { refund: allowed, undo: allowed };
+}
+
+/**
+ * Lo que pasa de verdad al deshacer el cobro de una reserva (el back la deja
+ * «Sin cobrar»), y solo lo que es cierto en este club y para este cobro: sin
+ * `paidAt` (reservas antiguas) el cobro nunca salió en la caja, el cierre de
+ * caja solo existe con «Cuentas» y la cuenta del socio solo se mueve con la
+ * tesorería encendida.
+ */
+export function undoPaymentText(b: Booking, club: { accountsOn: boolean; treasuryOn: boolean }): string {
+  const amount = formatCents(b.paidAmountCents ?? b.priceCents);
+  const bizum = b.paymentMethod === "BIZUM";
+  const how = bizum ? `Bizum · ${b.bizumPartnerName ?? "Club"}` : paymentMethodLabel(b.paymentMethod);
+  const parts = [`Cobro de ${amount} (${how}). La reserva vuelve a quedar sin cobrar.`];
+  if (b.paidAt) {
+    parts.push("Ese cobro deja de salir en la caja del día en que se cobró; no se apunta como una devolución.");
+    if (club.accountsOn) parts.push("Si ese día ya estaba cerrado, su cierre saldrá como «Ha cambiado después del cierre».");
+  }
+  if (bizum && b.bizumPartnerName) {
+    parts.push(`Lo recibió ${b.bizumPartnerName} en su Bizum.`);
+    if (club.treasuryOn) parts.push("Si ese día no está cuadrado, también sale de su cuenta con el club.");
+  }
+  parts.push("Podrás volver a cobrarla.");
+  return parts.join(" ");
+}
+
+/** Lo que pasa al quitar el bono de una reserva: la sesión vuelve al bono y la reserva queda sin cobrar. */
+export function removeVoucherText(b: Booking): string {
+  return `Reserva de ${formatCents(b.priceCents)} pagada con una sesión de un bono. La sesión vuelve al bono y la reserva queda sin cobrar. El bono no movió dinero, así que la caja no cambia de importe. Podrás volver a cobrarla.`;
 }
