@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Input, SearchInput } from "@/components/ui/input";
+import { Input, MoneyInput, SearchInput } from "@/components/ui/input";
 
 describe("Input", () => {
   it("es un campo normal con su etiqueta y los tokens de alto y letra", () => {
@@ -76,5 +76,44 @@ describe("SearchInput", () => {
     expect(input).toHaveValue("");
     expect(input).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Borrar búsqueda" })).not.toBeInTheDocument();
+  });
+});
+
+function Money({ onValueChange }: { onValueChange?: (text: string, cents: number | null) => void }) {
+  const [value, setValue] = useState("20,00");
+  return (
+    <label>
+      Importe cobrado
+      <MoneyInput
+        value={value}
+        onValueChange={(text, cents) => {
+          onValueChange?.(text, cents);
+          setValue(text);
+        }}
+      />
+    </label>
+  );
+}
+
+describe("MoneyInput", () => {
+  it("teclado decimal, el «€» a la vista y fuera del nombre", () => {
+    render(<Money />);
+    const input = screen.getByRole("textbox", { name: "Importe cobrado" });
+    expect(input).toHaveAttribute("inputmode", "decimal");
+    expect(input).toHaveValue("20,00");
+    expect(screen.getByText("€")).toHaveAttribute("aria-hidden");
+  });
+
+  it("da el texto y los céntimos; si no es un importe, null", async () => {
+    const onValueChange = vi.fn();
+    render(<Money onValueChange={onValueChange} />);
+    const input = screen.getByRole("textbox", { name: "Importe cobrado" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "12,5");
+    expect(onValueChange).toHaveBeenLastCalledWith("12,5", 1250);
+    await userEvent.type(input, "0");
+    expect(onValueChange).toHaveBeenLastCalledWith("12,50", 1250);
+    await userEvent.type(input, "x");
+    expect(onValueChange).toHaveBeenLastCalledWith("12,50x", null);
   });
 });

@@ -4,19 +4,40 @@ import { useId, useRef } from "react"
 import { Search, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { eurosToCents } from "@/lib/utils/booking-price"
 import { IconButton } from "@/components/ui/button"
+import { joinDescribedBy, useFieldControl } from "@/components/ui/field"
 
 /**
  * El control de los campos (spec §4.2): alto `--control-h`, borde de control y
  * letra `--field-font` (16 px con el dedo, para que Safari no haga zoom).
- * El error lo marca quien lo usa con `aria-invalid`; la etiqueta, con `<label>`
- * o `aria-label` (el `Field` completo llega en R2).
+ * El error lo marca quien lo usa con `aria-invalid`, o el `Field` que lo
+ * contiene; la etiqueta, el `Field`, un `<label>` o `aria-label`.
  */
-const INPUT_CLASS =
+export const INPUT_CLASS =
   "h-(--control-h) w-full min-w-0 rounded-lg border border-control bg-surface px-3 text-(length:--field-font) text-foreground placeholder:text-subtle-foreground transition-colors pointer-fine:hover:border-muted-foreground aria-invalid:border-danger disabled:cursor-not-allowed disabled:border-disabled-border disabled:bg-surface-muted [&[readonly]]:border-transparent [&[readonly]]:px-0"
 
+/**
+ * Dentro de un `Field`: su `id` (el de la etiqueta: otro se elige en el `Field`),
+ * su ayuda y su error. La descripción se suma a la que pase quien usa la
+ * entrada, y su `aria-invalid` manda sobre el del `Field`.
+ */
+export function useFieldControlProps(props: {
+  id?: string
+  "aria-describedby"?: string
+  "aria-invalid"?: React.AriaAttributes["aria-invalid"]
+}) {
+  const field = useFieldControl()
+  return {
+    id: field?.id ?? props.id,
+    "aria-describedby": joinDescribedBy(props["aria-describedby"], field?.describedBy),
+    "aria-invalid": props["aria-invalid"] ?? (field?.invalid ? true : undefined),
+  }
+}
+
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
-  return <input data-slot="input" className={cn(INPUT_CLASS, className)} {...props} />
+  const fieldProps = useFieldControlProps(props)
+  return <input data-slot="input" className={cn(INPUT_CLASS, className)} {...props} {...fieldProps} />
 }
 
 /**
@@ -69,6 +90,41 @@ export function SearchInput({
           }}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * Importe en euros (spec §4.2): teclado decimal, «€» al final y la conversión
+ * a céntimos de `eurosToCents` («12,50» → 1250; `null` si no es un importe).
+ * Es controlado por el texto, para no pelear con lo que se está escribiendo
+ * («12,»): quien lo usa guarda el texto y recibe también los céntimos.
+ */
+export function MoneyInput({
+  value,
+  onValueChange,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"input">, "value" | "onChange" | "type" | "inputMode"> & {
+  value: string
+  onValueChange: (text: string, cents: number | null) => void
+}) {
+  const fieldProps = useFieldControlProps(props)
+  return (
+    <div data-slot="money-input" className={cn("relative w-full", className)}>
+      <input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        onChange={(e) => onValueChange(e.target.value, eurosToCents(e.target.value))}
+        className={cn(INPUT_CLASS, "pr-8 text-right tabular-nums")}
+        {...props}
+        {...fieldProps}
+      />
+      <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(length:--field-font) text-muted-foreground">
+        €
+      </span>
     </div>
   )
 }
