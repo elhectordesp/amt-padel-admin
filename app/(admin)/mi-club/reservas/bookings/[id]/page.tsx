@@ -183,6 +183,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
       toast.success("Cobro deshecho");
       qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(id) });
       qc.invalidateQueries({ queryKey: ["bookings", "list"] });
+      // El cobro deja de estar en la caja: sin esto, la Caja lo enseña hasta que caduca
+      qc.invalidateQueries({ queryKey: ["club-cash"] });
     },
     onError: (err: unknown) => {
       const msg =

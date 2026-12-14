@@ -19,7 +19,8 @@
  * ahí, «Crear N reservas» las crea todas (bookingSeriesService). Sin avisos a
  * jugadores, sin «Cobrada ahora» y sin competitiva: se cobra cada una a su tiempo.
  *
- * Submit → bookingsService.bookings.create. Al éxito cierra + refresca la lista.
+ * Submit → bookingsService.bookings.create. Al éxito cierra + refresca la lista
+ * (y la caja, si nace cobrada).
  */
 
 "use client";
@@ -252,10 +253,12 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
   const payInvalid = !repeatOn && payNow && payCents === null;
 
   const create = useMutation({
-    mutationFn: () => bookingsService.bookings.create(buildPayload()),
-    onSuccess: () => {
+    mutationFn: (payload: CreateBookingPayload) => bookingsService.bookings.create(payload),
+    onSuccess: (_booking, payload) => {
       toast.success("Reserva creada");
       qc.invalidateQueries({ queryKey: ["bookings", "list"] });
+      // Nace cobrada: su cobro ya está en la caja del día
+      if (payload.payNow) qc.invalidateQueries({ queryKey: ["club-cash"] });
       resetAndClose();
     },
     onError: (err: unknown) => {
@@ -873,7 +876,7 @@ export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }
           </Button>
           <Button
             size="sm"
-            onClick={() => (repeatOn ? previewSeries.mutate() : create.mutate())}
+            onClick={() => (repeatOn ? previewSeries.mutate() : create.mutate(buildPayload()))}
             disabled={!canSubmit || (repeatOn && !seriesPlan)}
           >
             {(create.isPending || previewSeries.isPending) && (

@@ -296,23 +296,25 @@ export const ROWS: GoldenRow[] = [
     calls: [["bookings.markPaid", BOOKING_ID, { method: "TRANSFER", amountCents: 1500 }]],
     refresh: BOOKING_MONEY, toasts: COBRADO,
   },
+  // Deshacer recarga también la caja (arreglo de E1): antes solo la ficha y las
+  // listas, y la Caja enseñaba el cobro deshecho hasta medio minuto
   {
     name: "deshacer el cobro de hoy (propietario)",
     screen: "ficha", context: ctx({ booking: "paidToday" }), action: { kind: "undo" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
-    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+    refresh: BOOKING_MONEY, toasts: [["success", "Cobro deshecho"]],
   },
   {
     name: "deshacer el cobro de hoy (recepción)",
     screen: "ficha", context: ctx({ booking: "paidToday", role: "RECEPTION" }), action: { kind: "undo" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
-    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+    refresh: BOOKING_MONEY, toasts: [["success", "Cobro deshecho"]],
   },
   {
     name: "deshacer el cobro de otro día (gestor)",
     screen: "ficha", context: ctx({ booking: "paidOtherDay", role: "MANAGER" }), action: { kind: "undo" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
-    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+    refresh: BOOKING_MONEY, toasts: [["success", "Cobro deshecho"]],
   },
 
   // ── Bono ──
@@ -420,26 +422,28 @@ export const ROWS: GoldenRow[] = [
     calls: [["bookings.create", { ...CREATE_BASE, clubCustomerId: "cc1", matchMode: "ADMIN_MANUAL" }]],
     refresh: [LISTS], toasts: [["success", "Reserva creada"]],
   },
+  // Crearla ya cobrada recarga también la caja (arreglo de E1): antes solo las
+  // listas, y el cobro tardaba hasta medio minuto en salir en la Caja
   {
     name: "alta cobrada ahora en efectivo",
     screen: "alta", context: ALTA, action: { kind: "create", customer: "Hugo", payNow: { method: "CASH" } },
     calls: [["bookings.create", {
       ...CREATE_BASE, clubCustomerId: "cc1", payNow: { method: "CASH", amountCents: 2000 }, matchMode: "ADMIN_MANUAL",
     }]],
-    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
   },
   {
     // Sin receptor: el Bizum del alta va a «Club» (en A, E3 pregunta el socio)
     name: "alta cobrada ahora por Bizum: no pregunta a qué móvil",
     screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM" } },
     calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000 }, matchMode: "ADMIN_MANUAL" }]],
-    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
   },
   {
     name: "alta cobrada ahora con otro importe",
     screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "CARD", euros: "15" } },
     calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "CARD", amountCents: 1500 }, matchMode: "ADMIN_MANUAL" }]],
-    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
   },
   {
     name: "alta abierta con nivel mínimo",
