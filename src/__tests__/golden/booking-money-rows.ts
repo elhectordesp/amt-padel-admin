@@ -1,0 +1,519 @@
+/**
+ * Dorados del dinero de las reservas (R2a, E1; spec §2.9, «La lógica común,
+ * antes de pintar dinero»). Cada fila es una entrada (la reserva o su hoja de
+ * partes, el rol y si el club tiene Cuentas), una acción y lo que tiene que
+ * pasar: lo que sale hacia el back (servicio y argumentos, en orden), lo que se
+ * recarga después y lo que dice el aviso.
+ *
+ * Las filas no saben de botones: cada tema es una columna, un test que hace la
+ * acción en sus pantallas y compara. En E1 solo está la del tema actual
+ * (`tema-actual.test.tsx`); E3 añade la del tema A con estas mismas filas, y
+ * E1b cambia las que tocan sus guardas, una a una y con su porqué.
+ *
+ * Hoy es el miércoles 28/10/2026 a las 11:00 de Madrid. La reserva es la del
+ * lunes 2/11 de 18:00 a 19:30 en la Pista 1, de 20,00 €, a nombre de Carlos.
+ */
+import { CLUB_STAFF_ROLES, type ClubStaffRole } from "@/lib/club-permissions";
+import type { ClubPartner } from "@/lib/services/accounts";
+import type { BookingPart, BookingPartsView } from "@/lib/services/booking-parts";
+import type { SeriesOccurrence, SeriesPreview } from "@/lib/services/booking-series";
+import type { Debts } from "@/lib/services/cash";
+import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
+import type { Booking } from "@/types/bookings";
+
+export const NOW = "2026-10-28T10:00:00.000Z";
+export const CLUB_ID = "c1";
+export const BOOKING_ID = "b1";
+/** El hueco del alta: lunes 2/11 a las 18:00 de Madrid. */
+export const SLOT = "2026-11-02T17:00:00.000Z";
+
+// ── La entrada ──────────────────────────────────────────────────────────────
+
+/** Cómo está la reserva: sin cobrar, cobrada hoy, cobrada otro día o pagada con un bono. */
+export type BookingState = "pending" | "paidToday" | "paidOtherDay" | "voucher";
+/** Su hoja de partes: ninguna, cuatro sin cobrar, o la 1 cobrada (hoy u otro día) y las demás sin cobrar. */
+export type PartsState = "none" | "pending" | "paidToday" | "paidOtherDay";
+
+export interface GoldenContext {
+  role:     ClubStaffRole;
+  accounts: boolean;
+  booking:  BookingState;
+  parts:    PartsState;
+}
+
+const ctx = (patch: Partial<GoldenContext> = {}): GoldenContext => ({
+  role: "OWNER", accounts: true, booking: "pending", parts: "none", ...patch,
+});
+
+const PAID_TODAY_AT = "2026-10-28T09:30:00.000Z";
+const PAID_OTHER_DAY_AT = "2026-10-27T10:00:00.000Z";
+
+const BASE_BOOKING = {
+  id: BOOKING_ID, shortCode: "AMT-XP9W", clubId: CLUB_ID, courtId: "p1", creatorUserId: "staff",
+  matchMode: "ADMIN_MANUAL", status: "CONFIRMED", isCompetitive: false,
+  startsAt: SLOT, endsAt: "2026-11-02T18:30:00.000Z", durationMinutes: 90,
+  priceCents: 2000, priceBreakdown: { slot: 2000, extras: [] },
+  paymentMethod: "PENDING", paidAt: null, paidAmountCents: null, bizumPartnerName: null,
+  openMatchSlotsRemaining: null, openMatchMinLspa: null, openMatchMaxLspa: null,
+  notes: null, rulesAcceptedAt: null, rulesVersion: null, reminder24hSentAt: null, reminder2hSentAt: null,
+  createdAt: "2026-10-28T08:00:00.000Z", updatedAt: "2026-10-28T08:00:00.000Z",
+  court: { id: "p1", name: "Pista 1", type: "DOUBLES", isIndoor: false },
+  clubCustomerId: "cc1", clubCustomer: { id: "cc1", name: "Carlos", phone: null },
+  participants: [], partsSummary: null, recurringGroupId: null,
+};
+
+const PAYMENT_OF: Record<BookingState, Record<string, unknown>> = {
+  pending:      {},
+  paidToday:    { paymentMethod: "CASH", paidAt: PAID_TODAY_AT, paidAmountCents: 2000 },
+  paidOtherDay: { paymentMethod: "CASH", paidAt: PAID_OTHER_DAY_AT, paidAmountCents: 2000 },
+  voucher:      { paymentMethod: "VOUCHER", paidAt: PAID_TODAY_AT, paidAmountCents: 0 },
+};
+
+const part = (n: number, patch: Partial<BookingPart> = {}): BookingPart => ({
+  id: `p${n}`, position: n, kind: "NORMAL", partPriceId: null, partPriceName: null, priceCents: 500, reason: null,
+  status: "PENDING", clubCustomerId: null, customerName: null, label: null, isStudent: false, isMember: false,
+  paymentMethod: null, bizumPartnerId: null, bizumPartnerName: null, paidAt: null, paidByName: null,
+  refundedAt: null, refundAmountCents: null, debtId: null, debtStatus: null, ...patch,
+});
+
+/** La 2 ya tiene nombre (Ana): «Debe» no pregunta quién. */
+const PENDING_PARTS = [part(1), part(2, { clubCustomerId: "cc2", customerName: "Ana" }), part(3), part(4)];
+const paidFirst = (paidAt: string) => [
+  part(1, { status: "PAID", paymentMethod: "CASH", paidAt, paidByName: "Gestor" }),
+  ...PENDING_PARTS.slice(1),
+];
+const PARTS_OF: Record<PartsState, BookingPart[]> = {
+  none:         [],
+  pending:      PENDING_PARTS,
+  paidToday:    paidFirst(PAID_TODAY_AT),
+  paidOtherDay: paidFirst(PAID_OTHER_DAY_AT),
+};
+
+/** La reserva tal y como la da el back en su ficha. */
+export function bookingFor(c: GoldenContext): Booking {
+  const parts = PARTS_OF[c.parts];
+  const paid = parts.filter((p) => p.status === "PAID").length;
+  return {
+    ...BASE_BOOKING,
+    ...PAYMENT_OF[c.booking],
+    partsSummary: parts.length > 0 ? { count: parts.length, paid, pending: parts.length - paid, debt: 0, invited: 0 } : null,
+  } as unknown as Booking;
+}
+
+/** Su hoja de partes, tal y como la da el back. */
+export function partsViewFor(c: GoldenContext): BookingPartsView {
+  const parts = PARTS_OF[c.parts];
+  const collected = parts.filter((p) => p.status === "PAID").reduce((s, p) => s + p.priceCents, 0);
+  const partsCents = parts.reduce((s, p) => s + p.priceCents, 0);
+  return {
+    bookingId: BOOKING_ID, priceCents: 2000, courtType: "DOUBLES", defaultCount: 4, status: "CONFIRMED", startsAt: SLOT,
+    parts,
+    totals: {
+      partsCents, discountCents: 0, collectedCents: collected, pendingCents: partsCents - collected,
+      debtCents: 0, invitedCents: 0, adjustmentCents: parts.length > 0 ? partsCents - 2000 : 0,
+    },
+    priceOptions: [],
+    member: { discountPercent: 10, offered: true },
+  };
+}
+
+/** Los socios del club: Marta (activa) y uno de baja, que no sale como receptor de un Bizum. */
+export const PARTNERS: ClubPartner[] = [
+  { id: "s1", name: "Marta", active: true },
+  { id: "s2", name: "Antiguo", active: false },
+];
+
+/** Los bonos de Carlos que valen para esta reserva. */
+export const USABLE_VOUCHERS = [{
+  id: "v1", name: "Bono 10", clubId: CLUB_ID, typeId: "t1", clubCustomerId: "cc1", sessions: 10, priceCents: 12000,
+  paymentMethod: "CASH", paidAt: "2026-10-01T09:00:00.000Z", cancelledAt: null, refundAmountCents: null,
+  cancelNotes: null, soldById: "u1", createdAt: "2026-10-01T09:00:00.000Z", paid: true,
+  usedSessions: 3, remainingSessions: 7, status: "ACTIVE", uses: [], expiresAt: null,
+}];
+
+/** Los clientes que encuentra el buscador. */
+export const CUSTOMERS = [
+  { id: "cc1", name: "Hugo", phone: null },
+  { id: "cc9", name: "Marta Ruiz", phone: "600" },
+];
+
+/** «Sin cobrar» de la Caja: la reserva de Carlos, ya jugada. */
+export const CAJA_DEBTS: Debts = {
+  people: [{
+    key: "cc1", name: "Carlos", userId: null, customerId: "cc1", totalCents: 2000,
+    items: [{ source: "BOOKING", refId: BOOKING_ID, concept: "Reserva · Pista 1", date: "2026-10-26T17:00:00.000Z", amountCents: 2000 }],
+  }],
+  totalCents: 2000,
+};
+
+const FREE_DATE: SeriesOccurrence = {
+  date: "2026-11-02", startsAt: SLOT, endsAt: "2026-11-02T18:30:00.000Z", status: "FREE",
+  courtId: "p1", courtName: "Pista 1", priceCents: 2000, reason: null,
+};
+/** La vista previa de una fija: una fecha libre. */
+export const SERIES_PREVIEW: SeriesPreview = {
+  weekday: 1, occurrences: [FREE_DATE], totals: { free: 1, otherCourt: 0, unavailable: 0, priceCents: 2000 },
+};
+
+// ── La acción ───────────────────────────────────────────────────────────────
+
+/** A qué móvil llegó un Bizum: un socio por su nombre, o «Club». */
+export type Receiver = "Marta" | "Club";
+
+export type GoldenAction =
+  /** Cobrar la reserva entera con su importe. */
+  | { kind: "collect"; method: CounterPaymentMethod; receiver?: Receiver }
+  /** Cobrar la reserva entera con otro importe. */
+  | { kind: "collectAmount"; method: CounterPaymentMethod; euros: string; receiver?: Receiver }
+  /** Deshacer el cobro de la reserva entera. */
+  | { kind: "undo" }
+  | { kind: "voucherUse"; voucher: string }
+  | { kind: "voucherRemove" }
+  /** Repartir en partes (o cambiar el reparto si ya las hay). */
+  | { kind: "split"; count: number }
+  | { kind: "partPay"; part: number; method: "CASH" | "CARD" | "BIZUM"; receiver?: Receiver }
+  /** «Todos efectivo» o «Todos tarjeta». */
+  | { kind: "partsPayAll"; method: "CASH" | "CARD" }
+  /** «Debe»: a quien ya tiene la parte, a un nombre escrito o a un cliente del club. */
+  | { kind: "partDebt"; part: number; personName?: string; customer?: string }
+  | { kind: "partInvite"; part: number; reason: string }
+  | { kind: "partUndo"; part: number }
+  | { kind: "partRefund"; part: number; euros: string; reason: string }
+  | { kind: "partPrice"; part: number; price: "member" | { euros: string; reason: string } }
+  /** «Volver a cobrar entera»: quitar las partes. */
+  | { kind: "partsWhole" }
+  /** «Nueva reserva» en el hueco del lunes a las 18:00. */
+  | {
+      kind: "create";
+      customer?: string;
+      open?: { minLspa: string };
+      payNow?: { method: CounterPaymentMethod; euros?: string };
+    }
+  /** Una fija: «Ver fechas» y, con `create`, también crearlas. */
+  | { kind: "series"; customer: string; create: boolean };
+
+// ── Lo que tiene que pasar ──────────────────────────────────────────────────
+
+/** Una llamada a un servicio: su nombre («bookings.markPaid») y sus argumentos. */
+export type ServiceCall = [service: string, ...args: unknown[]];
+export type ToastCall = ["success" | "error" | "info", string];
+
+export interface GoldenRow {
+  name:    string;
+  /** Dónde se hace hoy: la ficha (con su hoja de partes), la Caja o el alta. La Caja no tiene versión A en R2a. */
+  screen:  "ficha" | "caja" | "alta";
+  context: GoldenContext;
+  action:  GoldenAction;
+  /** Lo que sale hacia el back, en orden. */
+  calls:   ServiceCall[];
+  /** Las consultas que quedan por recargar. */
+  refresh: (readonly unknown[])[];
+  /** Las que se reescriben con lo que devuelve el back (la hoja de partes). */
+  stored?: (readonly unknown[])[];
+  /** Lo que dice el aviso en el tema actual. */
+  toasts:  ToastCall[];
+}
+
+const DETAIL = ["bookings", "detail", BOOKING_ID];
+const LISTS = ["bookings", "list"];
+const CASH = ["club-cash"];
+const PARTS = ["booking-parts", CLUB_ID, BOOKING_ID];
+const VOUCHERS = ["club-vouchers", CLUB_ID];
+const SERIES = ["booking-series", CLUB_ID];
+const CAJA = ["club-cash", CLUB_ID];
+const REGISTRATIONS = ["registrations"];
+
+/** Lo que recarga cobrar o deshacer en la ficha: la reserva, sus listas y la caja. */
+const BOOKING_MONEY = [DETAIL, LISTS, CASH];
+const COBRADO: ToastCall[] = [["success", "Cobrado"]];
+
+/** Una escritura de la hoja de partes: guarda la hoja que devuelve el back y recarga lo demás. */
+const partsWrite = (name: string, context: GoldenContext, action: GoldenAction, call: ServiceCall): GoldenRow => ({
+  name, screen: "ficha", context, action, calls: [call], stored: [PARTS], refresh: BOOKING_MONEY, toasts: [],
+});
+
+const WITH_PARTS = ctx({ parts: "pending" });
+const PART_PAID = ctx({ parts: "paidToday" });
+const NO_ACCOUNTS = ctx({ accounts: false });
+const ALTA = ctx();
+
+/** Lo que manda el alta en el hueco del lunes a las 18:00, sin más. */
+const CREATE_BASE = { courtId: "p1", startsAt: SLOT, durationMinutes: 90, isCompetitive: false };
+const SERIES_PLAN = {
+  courtId: "p1", clubCustomerId: "cc1", startDate: "2026-11-02", endDate: "2027-06-30", startTime: "18:00", durationMinutes: 90,
+};
+
+export const ROWS: GoldenRow[] = [
+  // ── Reserva entera ──
+  // Con Cuentas, la hoja de cobro manda solo el método (el back pone el precio);
+  // sin Cuentas, la ventana de cobro manda también el importe. Son las dos
+  // formas de hoy y no se unifican en R2a (contrato, «Fuera de R2a»).
+  {
+    name: "entera con Cuentas, en efectivo: solo el método",
+    screen: "ficha", context: ctx(), action: { kind: "collect", method: "CASH" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH" }]],
+    refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+  },
+  {
+    name: "entera con Cuentas, por Bizum a un socio",
+    screen: "ficha", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Marta" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", bizumPartnerId: "s1" }]],
+    refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+  },
+  {
+    name: "entera con Cuentas, por Bizum al club",
+    screen: "ficha", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Club" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", bizumPartnerId: null }]],
+    refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+  },
+  {
+    name: "entera con Cuentas, otro importe con tarjeta",
+    screen: "ficha", context: ctx(), action: { kind: "collectAmount", method: "CARD", euros: "15" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "CARD", amountCents: 1500 }]],
+    refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+  },
+  {
+    name: "entera con Cuentas, otro importe por Bizum a un socio",
+    screen: "ficha", context: ctx(), action: { kind: "collectAmount", method: "BIZUM", euros: "15", receiver: "Marta" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 1500, bizumPartnerId: "s1" }]],
+    refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+  },
+  {
+    name: "entera sin Cuentas, en efectivo: método e importe",
+    screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collect", method: "CASH" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000 }]],
+    refresh: BOOKING_MONEY, toasts: COBRADO,
+  },
+  {
+    name: "entera sin Cuentas, por Bizum: no pregunta a qué móvil",
+    screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collect", method: "BIZUM" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000 }]],
+    refresh: BOOKING_MONEY, toasts: COBRADO,
+  },
+  {
+    name: "entera sin Cuentas, otro importe",
+    screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collectAmount", method: "TRANSFER", euros: "15" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "TRANSFER", amountCents: 1500 }]],
+    refresh: BOOKING_MONEY, toasts: COBRADO,
+  },
+  {
+    name: "deshacer el cobro de hoy (propietario)",
+    screen: "ficha", context: ctx({ booking: "paidToday" }), action: { kind: "undo" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
+    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+  },
+  {
+    name: "deshacer el cobro de hoy (recepción)",
+    screen: "ficha", context: ctx({ booking: "paidToday", role: "RECEPTION" }), action: { kind: "undo" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
+    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+  },
+  {
+    name: "deshacer el cobro de otro día (gestor)",
+    screen: "ficha", context: ctx({ booking: "paidOtherDay", role: "MANAGER" }), action: { kind: "undo" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING" }]],
+    refresh: [DETAIL, LISTS], toasts: [["success", "Cobro deshecho"]],
+  },
+
+  // ── Bono ──
+  {
+    name: "pagar con bono",
+    screen: "ficha", context: NO_ACCOUNTS, action: { kind: "voucherUse", voucher: "Bono 10" },
+    calls: [["vouchers.use", CLUB_ID, BOOKING_ID, "v1"]],
+    refresh: [...BOOKING_MONEY, VOUCHERS], toasts: [["success", "Reserva cobrada con bono"]],
+  },
+  {
+    name: "quitar el bono",
+    screen: "ficha", context: ctx({ booking: "voucher" }), action: { kind: "voucherRemove" },
+    calls: [["vouchers.remove", CLUB_ID, BOOKING_ID]],
+    refresh: [...BOOKING_MONEY, VOUCHERS],
+    toasts: [["success", "Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar"]],
+  },
+
+  // ── Partes ──
+  partsWrite("repartir en 4", ctx(), { kind: "split", count: 4 }, ["parts.split", CLUB_ID, BOOKING_ID, 4]),
+  partsWrite("cambiar el reparto a 3", WITH_PARTS, { kind: "split", count: 3 }, ["parts.split", CLUB_ID, BOOKING_ID, 3]),
+  partsWrite(
+    "una parte en efectivo", WITH_PARTS, { kind: "partPay", part: 1, method: "CASH" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "CASH" }],
+  ),
+  partsWrite(
+    "una parte con tarjeta", WITH_PARTS, { kind: "partPay", part: 3, method: "CARD" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p3"], method: "CARD" }],
+  ),
+  partsWrite(
+    "una parte por Bizum a un socio", WITH_PARTS, { kind: "partPay", part: 1, method: "BIZUM", receiver: "Marta" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "BIZUM", bizumPartnerId: "s1" }],
+  ),
+  partsWrite(
+    "una parte por Bizum al club", WITH_PARTS, { kind: "partPay", part: 1, method: "BIZUM", receiver: "Club" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "BIZUM", bizumPartnerId: null }],
+  ),
+  // Sin `partIds`: cobra las que estén pendientes en el back (lo cambia E1b)
+  partsWrite(
+    "«Todos efectivo»", WITH_PARTS, { kind: "partsPayAll", method: "CASH" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { method: "CASH" }],
+  ),
+  partsWrite(
+    "«Todos tarjeta»", WITH_PARTS, { kind: "partsPayAll", method: "CARD" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { method: "CARD" }],
+  ),
+  partsWrite(
+    "«Cobrar todo» con partes, por Bizum a un socio", WITH_PARTS, { kind: "collect", method: "BIZUM", receiver: "Marta" },
+    ["parts.pay", CLUB_ID, BOOKING_ID, { method: "BIZUM", bizumPartnerId: "s1" }],
+  ),
+  partsWrite(
+    "a deber, a quien ya tiene la parte", WITH_PARTS, { kind: "partDebt", part: 2 },
+    ["parts.debt", CLUB_ID, BOOKING_ID, "p2", {}],
+  ),
+  partsWrite(
+    "a deber, a un nombre escrito", WITH_PARTS, { kind: "partDebt", part: 1, personName: "Pepe" },
+    ["parts.debt", CLUB_ID, BOOKING_ID, "p1", { personName: "Pepe" }],
+  ),
+  partsWrite(
+    "a deber, a un cliente del club", WITH_PARTS, { kind: "partDebt", part: 1, customer: "Marta Ruiz" },
+    ["parts.debt", CLUB_ID, BOOKING_ID, "p1", { clubCustomerId: "cc9" }],
+  ),
+  partsWrite(
+    "invitar una parte", WITH_PARTS, { kind: "partInvite", part: 1, reason: "Cumpleaños" },
+    ["parts.invite", CLUB_ID, BOOKING_ID, "p1", "Cumpleaños"],
+  ),
+  partsWrite("deshacer una parte cobrada", PART_PAID, { kind: "partUndo", part: 1 }, ["parts.undo", CLUB_ID, BOOKING_ID, "p1"]),
+  partsWrite(
+    "devolver parte de una parte", PART_PAID, { kind: "partRefund", part: 1, euros: "3", reason: "Lluvia" },
+    ["parts.refund", CLUB_ID, BOOKING_ID, "p1", 300, "Lluvia"],
+  ),
+  partsWrite(
+    "precio de socio", WITH_PARTS, { kind: "partPrice", part: 1, price: "member" },
+    ["parts.update", CLUB_ID, BOOKING_ID, "p1", { kind: "MEMBER" }],
+  ),
+  partsWrite(
+    "otro precio, con motivo", WITH_PARTS, { kind: "partPrice", part: 1, price: { euros: "4", reason: "Amigo" } },
+    ["parts.update", CLUB_ID, BOOKING_ID, "p1", { kind: "CUSTOM", priceCents: 400, reason: "Amigo" }],
+  ),
+  partsWrite("volver a cobrar entera", WITH_PARTS, { kind: "partsWhole" }, ["parts.removeAll", CLUB_ID, BOOKING_ID]),
+
+  // ── Caja («Sin cobrar») ──
+  {
+    name: "Caja, en efectivo",
+    screen: "caja", context: ctx(), action: { kind: "collect", method: "CASH" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000 }]],
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+  },
+  {
+    name: "Caja con Cuentas, por Bizum a un socio",
+    screen: "caja", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Marta" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, bizumPartnerId: "s1" }]],
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+  },
+  {
+    name: "Caja sin Cuentas, por Bizum: no pregunta a qué móvil",
+    screen: "caja", context: NO_ACCOUNTS, action: { kind: "collect", method: "BIZUM" },
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000 }]],
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+  },
+
+  // ── Alta ──
+  {
+    name: "alta por teléfono con cliente",
+    screen: "alta", context: ALTA, action: { kind: "create", customer: "Hugo" },
+    calls: [["bookings.create", { ...CREATE_BASE, clubCustomerId: "cc1", matchMode: "ADMIN_MANUAL" }]],
+    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    name: "alta cobrada ahora en efectivo",
+    screen: "alta", context: ALTA, action: { kind: "create", customer: "Hugo", payNow: { method: "CASH" } },
+    calls: [["bookings.create", {
+      ...CREATE_BASE, clubCustomerId: "cc1", payNow: { method: "CASH", amountCents: 2000 }, matchMode: "ADMIN_MANUAL",
+    }]],
+    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    // Sin receptor: el Bizum del alta va a «Club» (en A, E3 pregunta el socio)
+    name: "alta cobrada ahora por Bizum: no pregunta a qué móvil",
+    screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM" } },
+    calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000 }, matchMode: "ADMIN_MANUAL" }]],
+    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    name: "alta cobrada ahora con otro importe",
+    screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "CARD", euros: "15" } },
+    calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "CARD", amountCents: 1500 }, matchMode: "ADMIN_MANUAL" }]],
+    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    name: "alta abierta con nivel mínimo",
+    screen: "alta", context: ALTA, action: { kind: "create", open: { minLspa: "45" } },
+    calls: [["bookings.create", { ...CREATE_BASE, matchMode: "OPEN", openMatchMinLspa: 45 }]],
+    refresh: [LISTS], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    name: "fija: vista previa",
+    screen: "alta", context: ALTA, action: { kind: "series", customer: "Hugo", create: false },
+    calls: [["series.preview", CLUB_ID, SERIES_PLAN]],
+    refresh: [], toasts: [],
+  },
+  {
+    name: "fija: vista previa y creación",
+    screen: "alta", context: ALTA, action: { kind: "series", customer: "Hugo", create: true },
+    calls: [["series.preview", CLUB_ID, SERIES_PLAN], ["series.create", CLUB_ID, SERIES_PLAN]],
+    refresh: [LISTS, SERIES], toasts: [["success", "Reserva fija creada: 1 reserva"]],
+  },
+];
+
+// ── Permisos ────────────────────────────────────────────────────────────────
+
+/** Lo que la ficha ofrece para cobrar una reserva entera. */
+export type PaymentOffer =
+  | "sheet"          // la hoja de cobro (Cuentas o partes)
+  | "collect"        // «Cobrar» con su ventana (sin Cuentas)
+  | "voucher"        // «Pagar con bono»
+  | "removeVoucher"  // «Quitar el bono»
+  | "undo"           // «Deshacer el cobro»
+  | "undoLocked";    // «Se cobró otro día: deshacer el cobro es del propietario o el gestor.»
+
+export interface PermissionRow {
+  context: GoldenContext;
+  offers:  PaymentOffer[];
+}
+
+type ByRole = Partial<Record<ClubStaffRole, PaymentOffer[]>>;
+/** Propietario, gestor y recepción ven lo mismo; el resto (entrenador, Torneos y Resultados), nada. */
+const staff = (offers: PaymentOffer[]): ByRole => ({ OWNER: offers, MANAGER: offers, RECEPTION: offers });
+
+const PERMISSION_TABLE: { booking: BookingState; accounts: boolean; offers: ByRole }[] = [
+  { booking: "pending", accounts: true, offers: staff(["sheet", "voucher"]) },
+  { booking: "pending", accounts: false, offers: staff(["collect", "voucher"]) },
+  { booking: "paidToday", accounts: true, offers: staff(["undo"]) },
+  { booking: "paidToday", accounts: false, offers: staff(["undo"]) },
+  // Recepción solo deshace cobros de hoy: el de otro día es del área «accounts»
+  { booking: "paidOtherDay", accounts: true, offers: { OWNER: ["undo"], MANAGER: ["undo"], RECEPTION: ["undoLocked"] } },
+  { booking: "paidOtherDay", accounts: false, offers: { OWNER: ["undo"], MANAGER: ["undo"], RECEPTION: ["undoLocked"] } },
+  { booking: "voucher", accounts: true, offers: staff(["removeVoucher"]) },
+  { booking: "voucher", accounts: false, offers: staff(["removeVoucher"]) },
+];
+
+/** Los 6 roles × Cuentas sí o no × sin cobrar, cobrada hoy, cobrada otro día o con bono. */
+export const PERMISSION_ROWS: PermissionRow[] = PERMISSION_TABLE.flatMap((t) =>
+  CLUB_STAFF_ROLES.map((role) => ({
+    context: ctx({ role, accounts: t.accounts, booking: t.booking }),
+    offers: t.offers[role] ?? [],
+  })),
+);
+
+/** Lo que la hoja de partes ofrece en una parte ya cobrada. */
+export type PartOffer = "refund" | "undo";
+
+export interface PartPermissionRow {
+  context: GoldenContext;
+  /** Lo que ofrece la parte 1, cobrada. */
+  offers:  PartOffer[];
+}
+
+export const PART_PERMISSION_ROWS: PartPermissionRow[] = [
+  { context: ctx({ role: "MANAGER", parts: "paidToday" }), offers: ["refund", "undo"] },
+  { context: ctx({ role: "MANAGER", parts: "paidOtherDay" }), offers: ["refund", "undo"] },
+  { context: ctx({ role: "RECEPTION", parts: "paidToday" }), offers: ["refund", "undo"] },
+  // Devolver o deshacer un cobro de otro día es del área «accounts»
+  { context: ctx({ role: "RECEPTION", parts: "paidOtherDay" }), offers: [] },
+];
