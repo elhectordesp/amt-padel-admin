@@ -8,9 +8,14 @@
  *   errores que piden una acción (WCAG 2.2.1); el resto, 10 s, para no tapar
  *   una franja del móvil con cada error.
  *
+ * - `toast.undo({ message, onUndo, href })`: lo hecho, con «Deshacer» durante
+ *   10 s (spec §4.13 y §5.4). Solo donde el back sabe deshacer.
+ *
  * El botón de cerrar se agranda con `classNames` y con `!`: los estilos de sonner
  * van fuera de capas y ganarían a una utilidad normal.
  */
+import { createElement, type ButtonHTMLAttributes, type ComponentProps } from "react";
+import Link from "next/link";
 import { toast as sonnerToast, type ExternalToast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -43,12 +48,123 @@ function error(message: Message, options: ErrorToastOptions = {}) {
   });
 }
 
-type Toast = ((message: Message, data?: ExternalToast) => string | number) &
-  Omit<typeof sonnerToast, "error"> & { error: typeof error };
+/** Plazo para deshacer desde el aviso (spec §5.4). */
+export const UNDO_SECONDS = 10;
+export const UNDO_EXPIRED_TEXT = "Ya no se puede deshacer desde aquí: hazlo desde la reserva";
+export const UNDO_DONE_TEXT = "Cobro deshecho";
+/** Si el back no dice por qué no se ha podido. */
+export const UNDO_FAILED_TEXT = "No se ha podido deshacer el cobro. Hazlo desde la reserva.";
+/** Lo que se ven «Cobro deshecho» y el aviso de plazo pasado: como los avisos de A. */
+const UNDO_NOTICE_MS = 8_000;
+/**
+ * Pasado el plazo, se espera esto antes de cambiar el texto: si nadie ha tocado
+ * el aviso, sonner ya lo ha cerrado (su reloj empieza un poco después) y no se
+ * vuelve a abrir solo para decir que ya no se puede.
+ */
+const EXPIRED_TEXT_DELAY_MS = 1_000;
+/** «Deshacer» y «Abrir la reserva»: 44 px de alto con el dedo; apagado, sin la mano. */
+const UNDO_ACTION_CLASS = "pointer-coarse:!h-11 pointer-coarse:!px-4 disabled:!cursor-default disabled:opacity-60";
 
-/** `toast` de sonner con el `error` del panel. */
+type DataAttributes = { [key: `data-${string}`]: string };
+
+export interface UndoToastOptions {
+  /** Lo que se ha hecho: «Cobrada en efectivo: 20,00 €». */
+  message: Message;
+  /** Lo deshace en el back. Si falla, el aviso enseña su mensaje. */
+  onUndo: () => Promise<unknown>;
+  /** La ficha donde se deshace a mano: el enlace «Abrir la reserva» si falla. */
+  href: string;
+  seconds?: number;
+}
+
+let undoCount = 0;
+
+/**
+ * Lo hecho, con «Deshacer». El plazo se fija al crear el aviso y no se pausa:
+ * sonner sí pausa el aviso al pasar el ratón, y el aviso sobrevive al cambiar de
+ * pantalla, pero pasado el plazo el botón ya no deshace y el aviso lo dice.
+ * Mientras deshace, el botón se apaga y no se puede cerrar; un segundo toque no
+ * vuelve a llamar a `onUndo`. Sale «Cobro deshecho» o, si falla, el error hasta
+ * que se cierre, con el enlace a la ficha.
+ */
+function undo({ message, onUndo, href, seconds = UNDO_SECONDS }: UndoToastOptions) {
+  const id = `undo-${++undoCount}`;
+  const deadline = Date.now() + seconds * 1000;
+  let state: "waiting" | "undoing" | "settled" = "waiting";
+  let open = true;
+
+  const expire = () => {
+    state = "settled";
+    sonnerToast(message, { id, description: UNDO_EXPIRED_TEXT, action: undefined, duration: UNDO_NOTICE_MS });
+  };
+
+  const press = () => {
+    if (state !== "waiting") return;
+    if (Date.now() >= deadline) {
+      expire();
+      return;
+    }
+    state = "undoing";
+    sonnerToast(message, { id, action: undoButton(true), duration: Infinity, dismissible: false });
+    void onUndo().then(
+      () => {
+        state = "settled";
+        sonnerToast.success(UNDO_DONE_TEXT, { id, description: undefined, action: undefined, duration: UNDO_NOTICE_MS });
+      },
+      (err: unknown) => {
+        state = "settled";
+        const linkProps: ComponentProps<typeof Link> & DataAttributes = {
+          href,
+          "data-button": "",
+          "data-action": "",
+          className: UNDO_ACTION_CLASS,
+        };
+        error(err instanceof Error && err.message ? err.message : UNDO_FAILED_TEXT, {
+          id,
+          persist: true,
+          description: undefined,
+          action: createElement(Link, linkProps, "Abrir la reserva"),
+        });
+      },
+    );
+  };
+
+  // Un botón propio, no el `action` de sonner: este se puede apagar
+  function undoButton(busy: boolean) {
+    const props: ButtonHTMLAttributes<HTMLButtonElement> & DataAttributes = {
+      type: "button",
+      "data-button": "",
+      "data-action": "",
+      disabled: busy,
+      onClick: press,
+      className: UNDO_ACTION_CLASS,
+    };
+    return createElement("button", props, busy ? "Deshaciendo…" : "Deshacer");
+  }
+
+  // Si sigue a la vista pasado el plazo (en pausa o en otra pestaña), lo dice
+  setTimeout(() => {
+    if (open && state === "waiting") expire();
+  }, seconds * 1000 + EXPIRED_TEXT_DELAY_MS);
+
+  const closed = () => {
+    open = false;
+  };
+  return sonnerToast(message, {
+    id,
+    action: undoButton(false),
+    duration: seconds * 1000,
+    onAutoClose: closed,
+    onDismiss: closed,
+  });
+}
+
+type Toast = ((message: Message, data?: ExternalToast) => string | number) &
+  Omit<typeof sonnerToast, "error"> & { error: typeof error; undo: typeof undo };
+
+/** `toast` de sonner con el `error` y el `undo` del panel. */
 export const toast: Toast = Object.assign(
   (message: Message, data?: ExternalToast) => sonnerToast(message, data),
   sonnerToast,
-  { error },
+  { error, undo },
 );
