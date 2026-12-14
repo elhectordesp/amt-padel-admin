@@ -22,6 +22,7 @@ import { SchoolDialog } from "@/components/admin/school-dialog";
 import { STATUS_TONES } from "@/lib/status";
 import { toast } from "@/lib/toast";
 import { UiCatalogR2a } from "./ui-catalog-r2a";
+import { R2aCobroRejillaSections } from "./ui-catalog-r2a-cobro-rejilla";
 
 /*
  * Los datos de este catálogo son de ejemplo (fixtures, como los de los tests):
@@ -465,6 +466,8 @@ export function UiCatalog() {
       </Section>
 
       <UiCatalogR2a />
+      <R2aCobroRejillaSections />
+
     </div>
   );
 }
