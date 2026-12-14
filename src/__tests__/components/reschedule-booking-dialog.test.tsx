@@ -5,7 +5,8 @@
  * - si estaba pagada, avisa de que el precio se mantiene.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 
@@ -96,5 +97,54 @@ describe("RescheduleBookingDialog", () => {
     fireEvent.change(await screen.findByLabelText(/Hora de inicio/), { target: { value: NEW_SLOT } });
 
     expect(await screen.findByText(/Está cobrada: se queda en/)).toBeInTheDocument();
+  });
+});
+
+// R2a E2, pieza 10: sobre `Modal`, con el mismo aspecto en el tema actual
+describe("RescheduleBookingDialog — sobre la ventana base", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const classes = (el: Element) => el.className.split(" ");
+
+  it("en el tema actual, el aspecto de antes: un bloque con 12 px entre partes y los dos botones a todo el ancho", async () => {
+    renderDialog();
+    const dialog = await screen.findByRole("dialog", { name: "Cambiar hora o pista" });
+    expect(classes(dialog)).toEqual(
+      expect.arrayContaining(["relative", "w-full", "max-w-md", "space-y-3", "rounded-xl", "border", "border-border", "bg-card", "p-5", "shadow-2xl"]),
+    );
+    expect(classes(within(dialog).getByRole("heading", { name: "Cambiar hora o pista" }))).toEqual(["font-heading", "text-lg", "text-foreground"]);
+    expect(dialog).toHaveAccessibleDescription("Elige el nuevo hueco. Se avisará a los jugadores con cuenta.");
+    expect(classes(screen.getByText(/Elige el nuevo hueco/))).toEqual(["mt-0.5", "text-sm", "text-muted-foreground"]);
+    expect(classes(within(dialog).getByRole("button", { name: "Cerrar" }))).toEqual(
+      expect.arrayContaining(["rounded-md", "p-1.5", "text-muted-foreground", "hover:bg-secondary"]),
+    );
+    const keep = within(dialog).getByRole("button", { name: "No cambiar" });
+    expect(keep).toHaveClass("flex-1");
+    expect(keep.parentElement).toHaveClass("flex", "gap-3", "pt-1");
+  });
+
+  it("Escape la cierra (antes no), y el foco se queda dentro", async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderDialog();
+    const dialog = await screen.findByRole("dialog", { name: "Cambiar hora o pista" });
+    expect(dialog).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("mientras guarda, ni Escape ni pulsar fuera la cierran, y «Cerrar» y «No cambiar» están apagados", async () => {
+    const user = userEvent.setup();
+    svc.bookings.update.mockReturnValue(new Promise(() => {}));
+    const { onClose } = renderDialog();
+    fireEvent.change(await screen.findByLabelText(/Hora de inicio/), { target: { value: NEW_SLOT } });
+    fireEvent.click(screen.getByRole("button", { name: /Guardar cambio/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "No cambiar" })).toBeDisabled());
+
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("presentation"));
+    expect(screen.getByRole("button", { name: "Cerrar" })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

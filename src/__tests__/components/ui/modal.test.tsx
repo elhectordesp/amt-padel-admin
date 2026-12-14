@@ -329,6 +329,61 @@ describe("Modal — foco al abrir en el tema A", () => {
   });
 });
 
+// R2a E2: las ventanas hechas a mano pasan a Modal sin cambiar de aspecto en el tema actual
+describe("Modal — currentTheme, el aspecto de antes en el tema actual", () => {
+  const OLD_LOOK = {
+    icon: <svg data-testid="icono-de-antes" />,
+    classNames: {
+      popup: "relative flex max-h-[90vh] flex-col rounded-xl bg-card",
+      header: "flex border-b px-5 py-4",
+      title: "text-sm font-semibold",
+      description: "text-xs text-muted-foreground",
+      close: "rounded-md p-1.5 max-[1024px]:p-3",
+      closeIcon: "h-4 w-4",
+      body: "min-h-0 flex-1 space-y-3 p-5",
+      footer: "shrink-0 border-t px-5 py-4",
+    },
+  };
+
+  function OldLook() {
+    return (
+      <Modal open onOpenChange={vi.fn()} title="Reserva fija" description="Revisa las fechas" currentTheme={OLD_LOOK} footer={<button>Crear</button>}>
+        <p>Cuerpo</p>
+      </Modal>
+    );
+  }
+
+  it("en el tema actual, sus clases sustituyen a las de cada parte (la anchura sigue siendo la de size) y el icono va delante del título", async () => {
+    render(<OldLook />);
+    const dialog = await screen.findByRole("dialog", { name: "Reserva fija" });
+    expect(dialog.className).toBe("relative flex max-h-[90vh] flex-col rounded-xl bg-card max-w-md");
+    expect(within(dialog).getByRole("heading").className).toBe("text-sm font-semibold");
+    expect(screen.getByText("Revisa las fechas").className).toBe("text-xs text-muted-foreground");
+    const close = within(dialog).getByRole("button", { name: "Cerrar" });
+    expect(close.className).toBe("rounded-md p-1.5 max-[1024px]:p-3");
+    expect(close.querySelector("svg")!.getAttribute("class")).toContain("h-4 w-4");
+    expect(screen.getByText("Cuerpo").parentElement!.className).toBe("min-h-0 flex-1 space-y-3 p-5");
+    expect(within(dialog).getByRole("button", { name: "Crear" }).parentElement!.className).toBe("shrink-0 border-t px-5 py-4");
+    const header = close.parentElement!;
+    expect(header.className).toBe("flex border-b px-5 py-4");
+    expect(within(header).getByTestId("icono-de-antes")).toBeInTheDocument();
+  });
+
+  it("en A no se usa: la ventana es la de todas, sin el icono", async () => {
+    stubPointer("fine");
+    render(
+      <div data-ui="a">
+        <OldLook />
+      </div>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Reserva fija" });
+    expect(dialog.className).toContain("ui-a:bg-surface");
+    expect(dialog.className).not.toContain("max-h-[90vh] flex-col rounded-xl bg-card max-w-md");
+    expect(within(dialog).getByRole("heading").className).toContain("ui-a:text-lg");
+    expect(screen.queryByTestId("icono-de-antes")).not.toBeInTheDocument();
+  });
+});
+
 // R2a E2: en el móvil (<640 px) y solo en A, `dialog` y `panel` salen de abajo
 describe("Modal — hoja inferior en el móvil (tema A)", () => {
   const classes = (el: Element) => el.className.split(" ");

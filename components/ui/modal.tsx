@@ -114,6 +114,27 @@ const WIDTH: Record<ModalVariant, Record<ModalSize, string>> = {
 const BACKDROP =
   "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none ui-a:transition-opacity ui-a:duration-(--motion-slow) ui-a:data-starting-style:opacity-0 ui-a:data-ending-style:opacity-0"
 
+const TITLE_CLASS = "font-heading text-base ui-a:text-lg ui-a:leading-7 ui-a:font-semibold"
+const DESCRIPTION_CLASS = "mt-1 text-sm text-muted-foreground"
+const CLOSE_CLASS =
+  "rounded-md p-1.5 text-muted-foreground hover:bg-secondary ui-a:-mt-1 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:shrink-0 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted ui-a:disabled:text-disabled-foreground"
+const CLOSE_ICON_CLASS = "ui-a:size-5"
+
+/** Las partes de una ventana que pueden llevar su aspecto de antes en el tema actual. */
+type ModalPart = "popup" | "header" | "title" | "description" | "close" | "closeIcon" | "body" | "footer"
+
+/**
+ * El aspecto que tenía en el tema actual una ventana hecha a mano antes de pasar
+ * a `Modal`, para que ahí se vea igual que hoy (spec §4.0, «Pantallas
+ * antiguas»). Cada clase sustituye a la de esa parte (la anchura sigue siendo
+ * la de `size`), y `icon` va delante del título. En A no se usa: ahí todas las
+ * ventanas son iguales.
+ */
+export interface ModalCurrentTheme {
+  classNames?: Partial<Record<ModalPart, string>>
+  icon?: React.ReactNode
+}
+
 const FIELD_SELECTOR =
   'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'
 
@@ -162,6 +183,8 @@ interface ModalProps {
   initialFocus?: React.RefObject<HTMLElement | null>
   /** Dónde va el foco al cerrar si lo que la abrió ya no existe. */
   finalFocus?: React.RefObject<HTMLElement | null>
+  /** Solo para las ventanas que se pasan a `Modal` sin cambiar de aspecto en el tema actual. */
+  currentTheme?: ModalCurrentTheme
   footer?: React.ReactNode
   children?: React.ReactNode
 }
@@ -181,6 +204,7 @@ export function Modal({
   dirty = false,
   initialFocus,
   finalFocus,
+  currentTheme,
   footer,
   children,
 }: ModalProps) {
@@ -195,10 +219,19 @@ export function Modal({
   const sheet = sheetable && narrow
   useVisualViewport(open && sheet)
   const styles = sheet ? SHEET_STYLES : STYLES[variant]
+  // El aspecto de antes, solo en el tema actual
+  const current = inA ? undefined : currentTheme
+  const cls = (part: ModalPart, standard: string) => current?.classNames?.[part] ?? standard
   const popupClass =
     variant !== "search" && sheet
       ? cn(styles.popup, SHEET_HEIGHT[variant])
-      : cn(styles.popup, WIDTH[variant][size])
+      : cn(cls("popup", styles.popup), WIDTH[variant][size])
+  const heading = (
+    <>
+      <Dialog.Title className={cls("title", TITLE_CLASS)}>{title}</Dialog.Title>
+      {description && <Dialog.Description className={cls("description", DESCRIPTION_CLASS)}>{description}</Dialog.Description>}
+    </>
+  )
 
   const requestClose = () => {
     if (busy) return
@@ -239,31 +272,29 @@ export function Modal({
               }}
               className={popupClass}
             >
-              <div className={styles.header}>
-                <div className="ui-a:min-w-0">
-                  <Dialog.Title className="font-heading text-base ui-a:text-lg ui-a:leading-7 ui-a:font-semibold">
-                    {title}
-                  </Dialog.Title>
-                  {description && (
-                    <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                      {description}
-                    </Dialog.Description>
-                  )}
-                </div>
+              <div className={cls("header", styles.header)}>
+                {current?.icon ? (
+                  <div className="flex items-center gap-2">
+                    {current.icon}
+                    <div>{heading}</div>
+                  </div>
+                ) : (
+                  <div className="ui-a:min-w-0">{heading}</div>
+                )}
                 <button
                   type="button"
                   onClick={requestClose}
                   disabled={busy}
                   aria-label="Cerrar"
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary ui-a:-mt-1 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:shrink-0 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted ui-a:disabled:text-disabled-foreground"
+                  className={cls("close", CLOSE_CLASS)}
                 >
-                  <X size={15} className="ui-a:size-5" />
+                  <X size={15} className={cls("closeIcon", CLOSE_ICON_CLASS)} />
                 </button>
               </div>
-              <div ref={bodyRef} className={styles.body}>
+              <div ref={bodyRef} className={cls("body", styles.body)}>
                 {children}
               </div>
-              {footer && <div className={styles.footer}>{footer}</div>}
+              {footer && <div className={cls("footer", styles.footer)}>{footer}</div>}
 
               <AlertDialog.Root
                 open={askingDiscard}
