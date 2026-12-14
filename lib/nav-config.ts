@@ -8,7 +8,7 @@
  * con él en R5.
  */
 import {
-  BarChart3, Building2, Calendar, CalendarDays, CalendarRange, Contact, DollarSign, GraduationCap,
+  BarChart3, Building2, Calendar, CalendarDays, Contact, DollarSign, GraduationCap,
   History, Landmark, LayoutDashboard, LineChart, MessageSquare, Scale, Settings, Trophy, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -50,19 +50,18 @@ const CLUB_GROUPS: readonly NavGroup[] = [
     label: "Día a día",
     entries: [
       { href: "/dashboard", label: "Hoy", icon: LayoutDashboard, match: ["/dashboard"] },
+      // Reservas es un solo sitio (R2a, decisión del 11/12): abre el calendario,
+      // con la lista y las fijas en pestañas. Las URLs no cambian.
       {
-        href: "/mi-club/reservas/calendario", label: "Calendario", icon: CalendarDays, area: "bookings",
-        match: ["/mi-club/reservas/calendario"],
-      },
-      { href: "/caja", label: "Caja", icon: Wallet, area: "cash", match: ["/caja"] },
-      {
-        href: "/mi-club/reservas/bookings", label: "Reservas", icon: CalendarRange, area: "bookings",
-        match: ["/mi-club/reservas/bookings", "/mi-club/reservas/fijas"],
+        href: "/mi-club/reservas/calendario", label: "Reservas", icon: CalendarDays, area: "bookings",
+        match: ["/mi-club/reservas/calendario", "/mi-club/reservas/bookings", "/mi-club/reservas/fijas"],
         sections: [
-          { label: "Reservas", href: "/mi-club/reservas/bookings" },
+          { label: "Calendario", href: "/mi-club/reservas/calendario" },
+          { label: "Lista", href: "/mi-club/reservas/bookings" },
           { label: "Fijas", href: "/mi-club/reservas/fijas" },
         ],
       },
+      { href: "/caja", label: "Caja", icon: Wallet, area: "cash", match: ["/caja"] },
       {
         href: "/mi-club/clientes", label: "Clientes", icon: Contact, area: "customers",
         match: ["/mi-club/clientes", "/mi-club/mensajes"],

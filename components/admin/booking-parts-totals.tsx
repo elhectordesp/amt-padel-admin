@@ -20,7 +20,8 @@ export function BookingPartsTotals({ view }: { view: Pick<BookingPartsView, "pri
     { label: "Precio de la pista", value: formatCents(view.priceCents) },
     { label: "Invitaciones", value: formatCents(t.invitedCents), tone: t.invitedCents > 0 ? "text-violet-600 dark:text-violet-400" : undefined },
     { label: "Otros precios", value: signedCents(adjustment) },
-    { label: "A cobrar", value: formatCents(toCollect), strong: true },
+    // «Total a cobrar» (R2a): «A cobrar» decía casi lo mismo que «Por cobrar», a su lado
+    { label: "Total a cobrar", value: formatCents(toCollect), strong: true },
     { label: "Cobrado", value: formatCents(t.collectedCents), tone: "text-green-600 dark:text-green-400" },
     { label: "A deber", value: formatCents(t.debtCents), tone: t.debtCents > 0 ? "text-orange-600 dark:text-orange-400" : undefined },
     { label: "Por cobrar", value: formatCents(t.pendingCents), strong: true, tone: t.pendingCents > 0 ? "text-red-600 dark:text-red-400" : undefined },
@@ -38,7 +39,7 @@ export function BookingPartsTotals({ view }: { view: Pick<BookingPartsView, "pri
         ))}
       </dl>
       <p className="text-xs text-muted-foreground tabular-nums" data-testid="totals-equation">
-        Precio {formatCents(view.priceCents)} = a cobrar {formatCents(toCollect)} + invitaciones {formatCents(t.invitedCents)}{" "}
+        Precio {formatCents(view.priceCents)} = total a cobrar {formatCents(toCollect)} + invitaciones {formatCents(t.invitedCents)}{" "}
         {adjustment > 0 ? "−" : "+"} otros precios {formatCents(Math.abs(adjustment))}
       </p>
     </div>

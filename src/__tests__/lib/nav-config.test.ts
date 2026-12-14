@@ -25,7 +25,7 @@ describe("navForRole — resultado por rol (§3.1)", () => {
   it("propietario y gestor: Cuentas solo con el módulo encendido", () => {
     for (const role of ["OWNER", "MANAGER"] as ClubStaffRole[]) {
       expect(shape(navForRole("club", accessOf([role]), true))).toEqual([
-        "Día a día: Hoy, Calendario, Caja, Reservas, Clientes",
+        "Día a día: Hoy, Reservas, Caja, Clientes",
         "Actividades: Escuela, Torneos",
         "Gestión: Cuentas, Mi club",
       ]);
@@ -36,7 +36,7 @@ describe("navForRole — resultado por rol (§3.1)", () => {
   it("recepción: Mi club sin Equipo ni Historial, que piden «staff»", () => {
     const groups = navForRole("club", accessOf(["RECEPTION"]), true);
     expect(shape(groups)).toEqual([
-      "Día a día: Hoy, Calendario, Caja, Reservas, Clientes",
+      "Día a día: Hoy, Reservas, Caja, Clientes",
       "Actividades: Escuela, Torneos",
       "Gestión: Mi club",
     ]);
@@ -48,11 +48,11 @@ describe("navForRole — resultado por rol (§3.1)", () => {
 
   it("entrenador, torneos y resultados: un grupo sin entradas no sale", () => {
     expect(shape(navForRole("club", accessOf(["COACH"]), true))).toEqual([
-      "Día a día: Hoy, Calendario, Reservas",
+      "Día a día: Hoy, Reservas",
       "Actividades: Escuela",
     ]);
     expect(shape(navForRole("club", accessOf(["TOURNAMENTS"]), true))).toEqual([
-      "Día a día: Hoy, Calendario, Reservas, Clientes",
+      "Día a día: Hoy, Reservas, Clientes",
       "Actividades: Torneos",
     ]);
     expect(shape(navForRole("club", accessOf(["RESULTS"]), true))).toEqual([
@@ -64,8 +64,13 @@ describe("navForRole — resultado por rol (§3.1)", () => {
   it("las pestañas se filtran con el área de su página: Resultados ve las de Torneos", () => {
     const torneos = navForRole("club", accessOf(["RESULTS"]))[1].entries[0];
     expect(torneos.sections?.map((s) => s.label)).toEqual(["Torneos", "Ligas", "Ruedas", "Patrocinadores", "Opciones"]);
-    const reservas = navForRole("club", accessOf(["COACH"]))[0].entries[2];
-    expect(reservas.sections?.map((s) => s.href)).toEqual(["/mi-club/reservas/bookings", "/mi-club/reservas/fijas"]);
+    const reservas = navForRole("club", accessOf(["COACH"]))[0].entries[1];
+    expect(reservas.label).toBe("Reservas");
+    expect(reservas.sections?.map((s) => s.href)).toEqual([
+      "/mi-club/reservas/calendario",
+      "/mi-club/reservas/bookings",
+      "/mi-club/reservas/fijas",
+    ]);
   });
 
   it("SUPERADMIN: Operación, Personas y Plataforma", () => {
@@ -118,7 +123,7 @@ describe("activeNavEntry — por el prefijo más largo (§3.1)", () => {
 
   it("cada sección, en su entrada", () => {
     expect(active("/dashboard")).toBe("Hoy");
-    expect(active("/mi-club/reservas/calendario")).toBe("Calendario");
+    expect(active("/mi-club/reservas/calendario")).toBe("Reservas");
     expect(active("/mi-club/reservas/bookings/b1")).toBe("Reservas");
     expect(active("/mi-club/reservas/fijas")).toBe("Reservas");
     expect(active("/mi-club/mensajes")).toBe("Clientes");
@@ -164,9 +169,9 @@ describe("bottomNavEntries — la barra inferior del móvil (§3.2)", () => {
 
   it("las cuatro primeras visibles del rol, en su orden", () => {
     for (const role of ["OWNER", "MANAGER", "RECEPTION"] as ClubStaffRole[]) {
-      expect(labels([role])).toEqual(["Hoy", "Calendario", "Caja", "Reservas"]);
+      expect(labels([role])).toEqual(["Hoy", "Reservas", "Caja", "Clientes"]);
     }
-    expect(labels(["COACH"])).toEqual(["Hoy", "Calendario", "Reservas", "Escuela"]);
+    expect(labels(["COACH"])).toEqual(["Hoy", "Reservas", "Escuela"]);
     expect(labels(["RESULTS"])).toEqual(["Hoy", "Torneos"]);
   });
 });

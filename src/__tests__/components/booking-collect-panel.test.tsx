@@ -107,13 +107,13 @@ describe("BookingCollectPanel", () => {
     expect(within(totals).getByText("Precio de la pista").nextSibling).toHaveTextContent("20,00 €");
     expect(within(totals).getByText("Invitaciones").nextSibling).toHaveTextContent("1,00 €");
     expect(within(totals).getByText("Otros precios").nextSibling).toHaveTextContent("−2,00 €");
-    expect(within(totals).getByText("A cobrar").nextSibling).toHaveTextContent("17,00 €");
+    expect(within(totals).getByText("Total a cobrar").nextSibling).toHaveTextContent("17,00 €");
     expect(within(totals).getByText("Cobrado").nextSibling).toHaveTextContent("5,00 €");
     expect(within(totals).getByText("Por cobrar").nextSibling).toHaveTextContent("10,00 €");
     expect(within(totals).getByText("A deber").nextSibling).toHaveTextContent("2,00 €");
     // Cuadra: 20,00 = 17,00 a cobrar + 1,00 invitaciones + 2,00 de otros precios
     expect(screen.getByTestId("totals-equation")).toHaveTextContent(
-      "Precio 20,00 € = a cobrar 17,00 € + invitaciones 1,00 € + otros precios 2,00 €",
+      "Precio 20,00 € = total a cobrar 17,00 € + invitaciones 1,00 € + otros precios 2,00 €",
     );
   });
 
