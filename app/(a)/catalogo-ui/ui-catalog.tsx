@@ -21,6 +21,7 @@ import { ErrorState } from "@/components/admin/error-state";
 import { SchoolDialog } from "@/components/admin/school-dialog";
 import { STATUS_TONES } from "@/lib/status";
 import { toast } from "@/lib/toast";
+import { UiCatalogR2a } from "./ui-catalog-r2a";
 
 /*
  * Los datos de este catálogo son de ejemplo (fixtures, como los de los tests):
@@ -462,6 +463,8 @@ export function UiCatalog() {
           </Tooltip>
         </Row>
       </Section>
+
+      <UiCatalogR2a />
     </div>
   );
 }
