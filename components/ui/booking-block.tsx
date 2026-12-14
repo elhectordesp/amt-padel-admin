@@ -25,15 +25,25 @@ export interface BookingBlockPlayers {
 
 const isPending = (p?: BookingBlockPayment) => p?.state === "unpaid" || p?.state === "partial"
 
-/** Fondo, borde y barra izquierda de 4 px por tipo; la barra de la reserva es el cobro (§4.22, 09/12). */
+/** Fondo y borde por tipo (spec §4.22). */
 function surfaceClass(kind: BookingBlockKind, payment?: BookingBlockPayment): string {
-  if (kind === "class") return "border-info-soft bg-info-soft border-l-info"
-  if (kind === "event") return "border-event-soft bg-event-soft border-l-event"
+  if (kind === "class") return "border-info-soft bg-info-soft"
+  if (kind === "event") return "border-event-soft bg-event-soft"
   if (kind === "blocked")
     return "border-border bg-muted bg-[repeating-linear-gradient(135deg,var(--border)_0_6px,transparent_6px_12px)]"
-  return isPending(payment)
-    ? "border-booking-pending-border bg-booking-pending border-l-warning"
-    : "border-booking-border bg-booking border-l-success"
+  return isPending(payment) ? "border-booking-pending-border bg-booking-pending" : "border-booking-border bg-booking"
+}
+
+/**
+ * La barra izquierda de 4 px: en la reserva, el cobro (§4.22, 09/12). Va aparte
+ * y al final: «pasada» cambia el borde entero y no debe quitarla (una pasada sin
+ * cobrar se sigue viendo).
+ */
+function barClass(kind: BookingBlockKind, payment?: BookingBlockPayment): string | null {
+  if (kind === "class") return "border-l-info"
+  if (kind === "event") return "border-l-event"
+  if (kind === "blocked") return null
+  return isPending(payment) ? "border-l-warning" : "border-l-success"
 }
 
 function paymentChip(payment: BookingBlockPayment) {
@@ -162,10 +172,11 @@ export function BookingBlock({
       // Abierta su ventana, la rejilla queda inerte detrás: el estado es solo visual
       data-selected={selected || undefined}
       className={cn(
-        "@container absolute inset-0.5 overflow-hidden rounded-md border border-l-4 px-1.5 py-1 text-left transition-colors pointer-fine:hover:border-control",
+        // flex-col y arriba: un botón centra su contenido en vertical
+        "@container absolute inset-0.5 flex flex-col items-stretch justify-start overflow-hidden rounded-md border border-l-4 px-1.5 py-1 text-left transition-colors pointer-fine:hover:border-control",
         surfaceClass(kind, payment),
         past && "border-border bg-surface bg-none",
-        cancelled && "border-l-border text-muted-foreground line-through",
+        cancelled ? "border-l-border text-muted-foreground line-through" : barClass(kind, payment),
         selected && "inset-ring-2 inset-ring-primary",
         className
       )}

@@ -85,14 +85,16 @@ describe("BookingBlock · colores y textos (tabla de §4.22)", () => {
     expect(chip?.querySelector("svg")).not.toBeNull();
   });
 
-  it("el foco va por fuera, para no pisar la barra", () => {
+  it("el foco va por fuera, para no pisar la barra; el contenido, arriba", () => {
     render(<BookingBlock {...BASE} payment={{ state: "paid" }} />);
     expect(screen.getByRole("button")).toHaveAttribute("data-focus", "raise");
+    expect(screen.getByRole("button")).toHaveClass("flex", "flex-col", "justify-start");
   });
 
   it("pasada: fondo blanco y borde, con el texto y el chip iguales; cancelada, tachada; abierta, borde primary", () => {
     const { rerender } = render(<BookingBlock {...BASE} payment={{ state: "unpaid", amountCents: 2000 }} past />);
-    expect(screen.getByRole("button")).toHaveClass("bg-surface", "border-border");
+    // La barra del cobro se queda: una pasada sin cobrar se sigue viendo
+    expect(screen.getByRole("button")).toHaveClass("bg-surface", "border-border", "border-l-warning");
     expect(screen.getByText("20,00 €")).toBeInTheDocument();
     rerender(<BookingBlock {...BASE} payment={{ state: "paid" }} cancelled />);
     expect(screen.getByRole("button")).toHaveClass("line-through");
