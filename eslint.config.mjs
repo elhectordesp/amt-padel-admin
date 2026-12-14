@@ -30,7 +30,7 @@ const eslintConfig = defineConfig([
     // Tema A (rediseño): con la reescritura del middleware a /ui-a/…,
     // usePathname da en el servidor la ruta de destino y en el navegador la
     // URL visible, y la hidratación falla. Ahí va useAppPathname.
-    files: ["app/(a)/**", "components/shell/**", "components/ui/**"],
+    files: ["app/(a)/**", "components/shell/**", "components/ui/**", "components/admin/payment/**"],
     rules: {
       "no-restricted-imports": ["error", {
         paths: [{
