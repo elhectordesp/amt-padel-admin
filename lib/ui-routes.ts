@@ -21,7 +21,10 @@ export type UiBlock = "R1" | "R2" | "R3" | "R4" | "R5";
 export type UiBlockState = "window" | "all";
 
 export interface UiARoute {
-  /** Ruta exacta. */
+  /**
+   * Ruta exacta, o con segmentos dinámicos escritos como en el App Router
+   * (`/mi-club/reservas/bookings/[id]`): ver `matchUiARoute`.
+   */
   path:  string;
   block: UiBlock;
   state: UiBlockState;
@@ -42,10 +45,29 @@ function hasRole(route: UiARoute, role: string | null | undefined): boolean {
   return !!role && (route.roles as readonly string[]).includes(role);
 }
 
+/** Un segmento dinámico del patrón, como una carpeta `[id]` del App Router. */
+const DYNAMIC_SEGMENT = /^\[\w+\]$/;
+
+/**
+ * Si la ruta casa con el patrón de la tabla, segmento a segmento: los fijos,
+ * iguales; uno dinámico (`[id]`), con cualquier segmento no vacío (sin `/`).
+ * Así `/mi-club/reservas/bookings/[id]` casa con `/mi-club/reservas/bookings/abc`
+ * y no con `/mi-club/reservas/bookings` ni con `…/abc/x`. Sin segmentos
+ * dinámicos, la ruta tiene que ser la misma.
+ */
+export function matchUiARoute(pattern: string, pathname: string): boolean {
+  const expected = pattern.split("/");
+  const actual = pathname.split("/");
+  return (
+    expected.length === actual.length &&
+    expected.every((segment, i) => (DYNAMIC_SEGMENT.test(segment) ? actual[i] !== "" : segment === actual[i]))
+  );
+}
+
 /**
  * Destino de la reescritura (`/ui-a` + ruta), o null si se sirve la ruta tal
- * cual: la ruta está en la tabla, el rol del token está en sus roles y, además,
- * su bloque ya es de todos o la copia dice `a`.
+ * cual: la ruta casa con una de la tabla, el rol del token está en sus roles y,
+ * además, su bloque ya es de todos o la copia dice `a`.
  */
 export function uiARewrite(
   pathname: string,
@@ -53,7 +75,7 @@ export function uiARewrite(
   uiCopy: string | null | undefined,
   routes: readonly UiARoute[] = UI_A_ROUTES,
 ): string | null {
-  const route = routes.find((r) => r.path === pathname);
+  const route = routes.find((r) => matchUiARoute(r.path, pathname));
   if (!route || !hasRole(route, role)) return null;
   if (route.state === "all" || uiCopy === UI_COPY_A) return `${UI_A_PREFIX}${pathname}`;
   return null;
@@ -65,7 +87,7 @@ export function uiARewrite(
  * en esa URL. Las rutas que son A de por sí (el catálogo) no cuentan.
  */
 export function servedInAByCopy(pathname: string, routes: readonly UiARoute[] = UI_A_ROUTES): boolean {
-  return routes.some((r) => r.path === pathname && r.state === "window");
+  return routes.some((r) => matchUiARoute(r.path, pathname) && r.state === "window");
 }
 
 /** Los bloques con la ventana abierta. Solo puede haber uno a la vez. */
