@@ -43,7 +43,7 @@ vi.mock("next/navigation", async () => {
   return {
     useSearchParams: () => useSyncExternalStore(url.subscribe, url.get),
     // Servida en A por la reescritura: la ruta de destino lleva /ui-a
-    usePathname: () => "/ui-a/mi-club/reservas/calendario",
+    usePathname: () => "/mi-club/reservas/calendario",
     useRouter: () => ({ push, replace: vi.fn() }),
   };
 });
@@ -87,7 +87,7 @@ vi.mock("@/lib/services/club-customers", async (orig) => ({
   clubCustomersService: customers,
 }));
 
-import CalendarioPage from "../../../../app/(a)/ui-a/mi-club/reservas/calendario/page";
+import CalendarioPage from "@/app/(a)/mi-club/reservas/calendario/page";
 import { NOW, PARTNERS } from "../../golden/booking-money-rows";
 
 const COURTS = [
@@ -424,5 +424,24 @@ describe("Calendario A · URL, franja y semana", () => {
     await qc.refetchQueries({ queryKey: ["bookings", "list"] });
     expect(await screen.findByText("No se pudo actualizar el día; se ve lo último que llegó y se vuelve a intentar solo.")).toBeInTheDocument();
     expect(screen.getByRole("grid")).toBeInTheDocument();
+  });
+});
+
+describe("Calendario A · reservas fijas (la marca «Fija»)", () => {
+  it("el bloque de una reserva fija lleva «Fija» y la leyenda lo explica", async () => {
+    svc.bookings.listAll.mockResolvedValue([{ ...CARLOS, recurringGroupId: "s1" }]);
+    renderPage();
+    const table = await grid();
+    const block = within(table).getByRole("button", { name: /Carlos/ });
+    expect(block).toHaveAccessibleName(expect.stringContaining("fija"));
+    expect(block).toHaveTextContent("Fija");
+    expect(screen.getByRole("list", { name: "Leyenda" })).toHaveTextContent("Fija: se repite cada semana");
+  });
+
+  it("el de una reserva normal, no, ni la leyenda", async () => {
+    renderPage();
+    const table = await grid();
+    expect(within(table).getByRole("button", { name: carlos })).not.toHaveTextContent("Fija");
+    expect(screen.getByRole("list", { name: "Leyenda" })).not.toHaveTextContent("Fija");
   });
 });

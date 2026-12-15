@@ -7,10 +7,10 @@ import { bookingsQK, bookingsService } from "@/lib/services/bookings";
 import { dayRangeIso, resolveDayWindow } from "@/lib/utils/booking-day-grid";
 
 /**
- * Los datos del calendario de A: las mismas consultas, con las mismas claves,
- * que el calendario del tema actual (`app/(admin)/mi-club/reservas/calendario`).
- * Así lo que recargan los hooks comunes al cobrar o crear (`["bookings", "list"]`)
- * recarga también este calendario.
+ * Los datos del calendario de A: las consultas del día o la semana (reservas,
+ * ocupaciones, pistas, horario y excepciones). Las reservas cuelgan de la clave
+ * de las listas, así que lo que recargan los hooks comunes al cobrar o crear
+ * (`["bookings", "list"]`) recarga también este calendario.
  */
 
 /** Recepción tiene el día abierto: lo que reservan otros (la app, otro puesto) entra solo. */

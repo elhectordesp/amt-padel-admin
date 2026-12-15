@@ -1,8 +1,9 @@
 /**
  * La puerta de las pantallas del tema A con las rutas de Reservas (R2a E3-10,
  * spec §2.9): con los roles de verdad (useClubAccess y la tabla de permisos) y
- * la ruta leída con useAppPathname, igual con el prefijo /ui-a (lo que da
- * usePathname en el servidor tras la reescritura) que sin él (en el navegador).
+ * la ruta leída con useAppPathname. Reservas se sirve en su ruta, sin /ui-a; con el
+ * prefijo (lo que da usePathname en el servidor tras la reescritura de las rutas
+ * que aún lo usan) lo cubre «Resultados entra en su sección».
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -47,8 +48,6 @@ const RESERVAS = [
   "/mi-club/reservas/bookings/abc",
   "/mi-club/reservas/fijas",
 ];
-/** Cada ruta, sin el prefijo y con él. */
-const PATHS = RESERVAS.flatMap((path) => [path, `/ui-a${path}`]);
 
 function renderAt(pathname: string, roles: string[]) {
   state.pathname = pathname;
@@ -66,31 +65,31 @@ beforeEach(() => {
 });
 
 describe("AccessGate (A) en Reservas", () => {
-  it.each(PATHS)("Resultados en %s: «Sin acceso» en lugar de la pantalla", (path) => {
+  it.each(RESERVAS)("Resultados en %s: «Sin acceso» en lugar de la pantalla", (path) => {
     renderAt(path, ["RESULTS"]);
     expect(screen.getByRole("heading", { level: 1, name: "Sin acceso" })).toBeInTheDocument();
     expect(screen.getByText("Tu rol en este club no da acceso a esta sección")).toBeInTheDocument();
     expect(screen.queryByText(/^Pantalla ·/)).not.toBeInTheDocument();
   });
 
-  it.each(PATHS)("el entrenador en %s entra, en solo lectura", (path) => {
+  it.each(RESERVAS)("el entrenador en %s entra, en solo lectura", (path) => {
     renderAt(path, ["COACH"]);
     expect(screen.getByText("Pantalla · reservas en solo lectura")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sin acceso" })).not.toBeInTheDocument();
   });
 
-  it.each(PATHS)("Torneos en %s entra, en solo lectura", (path) => {
+  it.each(RESERVAS)("Torneos en %s entra, en solo lectura", (path) => {
     renderAt(path, ["TOURNAMENTS"]);
     expect(screen.getByText("Pantalla · reservas en solo lectura")).toBeInTheDocument();
   });
 
-  it.each(PATHS)("recepción en %s entra y puede cambiarlas", (path) => {
+  it.each(RESERVAS)("recepción en %s entra y puede cambiarlas", (path) => {
     renderAt(path, ["RECEPTION"]);
     expect(screen.getByText("Pantalla · puede cambiar reservas")).toBeInTheDocument();
   });
 
   it("con Resultados y otro rol que sí lee reservas, entra (basta un rol)", () => {
-    renderAt("/ui-a/mi-club/reservas/calendario", ["RESULTS", "COACH"]);
+    renderAt("/mi-club/reservas/calendario", ["RESULTS", "COACH"]);
     expect(screen.getByText("Pantalla · reservas en solo lectura")).toBeInTheDocument();
   });
 

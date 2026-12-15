@@ -47,6 +47,11 @@ vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
 }));
+const customers = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }));
+vi.mock("@/lib/services/club-customers", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/club-customers")>()),
+  clubCustomersService: customers,
+}));
 const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn(), remove: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
@@ -109,14 +114,17 @@ function renderSection(booking: Booking = BOOKING) {
   const user = userEvent.setup();
   const tree = (b: Booking) => (
     <QueryClientProvider client={qc}>
-      <BookingPaymentSection
-        clubId="c1"
-        booking={b}
-        timeZone="Europe/Madrid"
-        accountsOn={state.accounts}
-        treasuryOn={false}
-        onChanged={onChanged}
-      />
+      {/* Como en la ficha: dentro del armazón del tema A (sus ventanas dicen «Volver», no «Cancelar») */}
+      <div data-ui="a">
+        <BookingPaymentSection
+          clubId="c1"
+          booking={b}
+          timeZone="Europe/Madrid"
+          accountsOn={state.accounts}
+          treasuryOn={false}
+          onChanged={onChanged}
+        />
+      </div>
     </QueryClientProvider>
   );
   const { rerender } = render(tree(booking));
@@ -151,6 +159,7 @@ beforeEach(() => {
   parts.undo.mockResolvedValue(view());
   parts.undoPayments.mockResolvedValue(view());
   parts.split.mockResolvedValue(view());
+  customers.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 6 });
   vouchers.booking.usable.mockResolvedValue([]);
   vouchers.booking.use.mockResolvedValue({ id: "b1" });
   vouchers.booking.remove.mockResolvedValue({ id: "b1" });
@@ -175,6 +184,17 @@ describe("Cobro de una reserva sin partes", () => {
     expect(markPaid).toHaveBeenLastCalledWith("b1", {
       method: "PENDING", expected: { method: "CASH", amountCents: 2000, paidAt: NOW },
     });
+  });
+
+  it("la hoja de cobro ofrece los cinco métodos del mostrador (y «Bono» solo si su cliente tiene uno)", async () => {
+    renderSection();
+    // Con Cuentas, el Bizum espera a los socios: llegan los cinco
+    await screen.findByRole("radio", { name: "Bizum" });
+    const methods = screen.getAllByRole("radio");
+    expect(methods.map((m) => m.getAttribute("aria-label") ?? m.textContent)).toEqual(
+      expect.arrayContaining(["Efectivo", "Tarjeta", "Bizum", "Transferencia", "Otro"]),
+    );
+    expect(screen.queryByRole("radio", { name: "Bono" })).not.toBeInTheDocument();
   });
 
   it("sin Cuentas, Efectivo cobra a un toque con el importe (la otra forma del cobro entero)", async () => {
@@ -349,6 +369,14 @@ describe("Cobro de una reserva con partes", () => {
     })));
   });
 
+  it("sin nada pendiente, «Cobrar lo que queda» no ofrece métodos: lo dice", async () => {
+    parts.view.mockResolvedValue(view({ parts: PARTS.map((p) => ({ ...p, status: "PAID", paymentMethod: "CASH", paidAt: NOW })) }));
+    renderSection(WITH_PARTS);
+    const rest = await screen.findByRole("region", { name: "Cobrar lo que queda" });
+    expect(within(rest).getByText("No queda nada por cobrar: todas las partes están resueltas.")).toBeInTheDocument();
+    expect(within(rest).queryByRole("radio")).not.toBeInTheDocument();
+  });
+
   it("una parte se cobra a un toque y el aviso deshace ese cobro y no otro", async () => {
     parts.pay.mockResolvedValue(paidNow(["p2"]));
     const { user } = renderSection(WITH_PARTS);
@@ -505,5 +533,608 @@ describe("Cobro de una reserva con partes", () => {
     const totals = await screen.findByLabelText("Totales de la reserva");
     expect(within(totals).getByText("Por cobrar").nextSibling).toHaveTextContent("15,00 €");
     expect(within(totals).getByText("Cobrado").nextSibling).toHaveTextContent("5,00 €");
+  });
+});
+
+// ── Las reglas de cada acción de una parte (las que probaba el cobro del tema actual) ──
+
+describe("Partes: precio, deuda, invitación y devolución", () => {
+  const PRICE_OPTIONS = [{ partPriceId: "pp-alumno", name: "Alumno", kind: "STUDENT" as const, perCourt: false, priceCents: 350 }];
+  const menuOf = (user: ReturnType<typeof userEvent.setup>, n: number) =>
+    user.click(within(partRow(n)).getByRole("button", { name: new RegExp(`^Más acciones de la parte ${n}`) }));
+  const choose = async (user: ReturnType<typeof userEvent.setup>, n: number, item: string) => {
+    await menuOf(user, n);
+    await user.click(await screen.findByRole("menuitem", { name: item }));
+  };
+  /** Cuatro partes sin cobrar y sin nombre, como las deja «Repartir». */
+  const allPending = (patch: Partial<BookingPartsView> = {}) => view({ parts: [part(1), part(2), part(3), part(4)], ...patch });
+  const PAID_TODAY = part(1, { status: "PAID", customerName: "Ana", paymentMethod: "CASH", paidAt: "2026-10-28T08:00:00.000Z", paidByName: "Marta" });
+
+  beforeEach(() => {
+    parts.update.mockResolvedValue(view());
+    parts.invite.mockResolvedValue(view());
+    parts.debt.mockResolvedValue(view());
+    parts.refund.mockResolvedValue(view());
+    parts.removeAll.mockResolvedValue(view({ parts: [] }));
+  });
+
+  it("una parte de un alumno ofrece, con un toque, el precio de alumno; las demás no", async () => {
+    parts.view.mockResolvedValue(
+      allPending({ priceOptions: PRICE_OPTIONS, parts: [part(1, { isStudent: true, customerName: "Lucía" }), part(2)] }),
+    );
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    expect(within(partRow(1)).getByText("Alumno")).toBeInTheDocument();
+
+    await menuOf(user, 2);
+    expect(screen.queryByRole("menuitem", { name: /Precio de alumno/ })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await menuOf(user, 1);
+    await user.click(await screen.findByRole("menuitem", { name: "Precio de alumno · 3,50 €" }));
+    await waitFor(() =>
+      expect(parts.update).toHaveBeenCalledWith("c1", "b1", "p1", { kind: "SPECIAL", partPriceId: "pp-alumno" }),
+    );
+  });
+
+  it("el precio Socio solo se ofrece si el back lo ofrece; los precios con nombre del club, siempre", async () => {
+    parts.view.mockResolvedValue(allPending({ priceOptions: PRICE_OPTIONS, member: { discountPercent: 10, offered: true } }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Otro precio");
+    const dialog = await screen.findByRole("dialog", { name: "Precio de la parte 1" });
+    const price = within(dialog).getByRole("combobox", { name: "Precio" });
+    expect(within(price).getByRole("option", { name: "Socio (−10 %)" })).toBeInTheDocument();
+    expect(within(price).getByRole("option", { name: "Alumno · 3,50 €" })).toBeInTheDocument();
+  });
+
+  it("sin el precio Socio ofrecido, el selector no lo trae", async () => {
+    parts.view.mockResolvedValue(allPending({ priceOptions: PRICE_OPTIONS, member: { discountPercent: 10, offered: false } }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Otro precio");
+    const price = within(await screen.findByRole("dialog", { name: "Precio de la parte 1" })).getByRole("combobox", { name: "Precio" });
+    expect(within(price).queryByRole("option", { name: /Socio/ })).not.toBeInTheDocument();
+  });
+
+  it("«Otro precio» pide importe y motivo, y no se aplica sin motivo", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Otro precio");
+    const dialog = await screen.findByRole("dialog", { name: "Precio de la parte 1" });
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Precio" }), "Otro precio…");
+
+    const amount = within(dialog).getByLabelText("Importe");
+    await user.clear(amount);
+    await user.type(amount, "3,25");
+    await user.click(within(dialog).getByRole("button", { name: "Aplicar precio" }));
+    expect(parts.update).not.toHaveBeenCalled();
+    expect(within(dialog).getByLabelText("Motivo")).toHaveAccessibleDescription(expect.stringContaining("Escribe el motivo del otro precio"));
+
+    await user.type(within(dialog).getByLabelText("Motivo"), "Cuadre");
+    await user.click(within(dialog).getByRole("button", { name: "Aplicar precio" }));
+    await waitFor(() =>
+      expect(parts.update).toHaveBeenCalledWith("c1", "b1", "p1", { kind: "CUSTOM", priceCents: 325, reason: "Cuadre" }),
+    );
+  });
+
+  it("«Queda a deber» en una parte con nombre apunta la deuda sin preguntar; si nace vencida, avisa de que va a largo plazo y por qué", async () => {
+    parts.view.mockResolvedValue(allPending({ parts: [part(1, { customerName: "Ana", clubCustomerId: "cc1" }), part(2), part(3), part(4)] }));
+    parts.debt.mockResolvedValue(view({ debtNotice: { longTermAuto: true, expiryDays: 10 } }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Queda a deber");
+
+    await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", {}));
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith("Se apunta como de largo plazo porque ya ha pasado el plazo de 10 días"),
+    );
+  });
+
+  it("«Queda a deber» en una parte sin nadie pide quién debe", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Queda a deber");
+    expect(parts.debt).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
+    const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText("O escribe un nombre"), "Pepe");
+    await user.click(confirm);
+    await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", { personName: "Pepe" }));
+  });
+
+  it("«Queda a deber»: elegir un cliente de la lista no apunta la deuda hasta pulsar «Apuntar la deuda»", async () => {
+    customers.list.mockResolvedValue({ items: [{ id: "cc9", name: "Marta Ruiz", phone: "600" }], total: 1, page: 1, pageSize: 6 });
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Queda a deber");
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
+
+    await user.type(within(dialog).getByLabelText("Buscar cliente"), "Marta");
+    await user.click(await within(dialog).findByRole("button", { name: /Marta Ruiz/ }));
+    // Elegido, pero aún sin apuntar
+    expect(parts.debt).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
+    expect(confirm).toBeEnabled();
+
+    await user.click(confirm);
+    await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", { clubCustomerId: "cc9" }));
+  });
+
+  it("«Invitar» pide el motivo (3 caracteres como mínimo) y no confirma al abrir", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Invitar");
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Invitar a la parte 1?" });
+    const reason = within(dialog).getByLabelText("Motivo");
+    const confirm = within(dialog).getByRole("button", { name: "Marcar como invitada" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(reason, "ab");
+    expect(confirm).toBeDisabled();
+    await user.type(reason, "c");
+    expect(confirm).toBeEnabled();
+    await user.clear(reason);
+    await user.type(reason, "Cumpleaños");
+    await user.click(confirm);
+    await waitFor(() => expect(parts.invite).toHaveBeenCalledWith("c1", "b1", "p1", "Cumpleaños"));
+  });
+
+  it("«Devolver» pide el motivo (3 caracteres como mínimo) y manda el importe", async () => {
+    parts.view.mockResolvedValue(view({ parts: [PAID_TODAY, ...PARTS.slice(1)] }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Devolver");
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Devolver dinero de esta parte?" });
+    const confirm = within(dialog).getByRole("button", { name: "Devolver" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText("Motivo de la devolución"), "ab");
+    expect(confirm).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("Motivo de la devolución"));
+    await user.type(within(dialog).getByLabelText("Motivo de la devolución"), "Cobro por error");
+    const amount = within(dialog).getByLabelText("Importe a devolver");
+    await user.clear(amount);
+    await user.type(amount, "2");
+    await user.click(confirm);
+    await waitFor(() => expect(parts.refund).toHaveBeenCalledWith("c1", "b1", "p1", 200, "Cobro por error"));
+  });
+
+  it("recepción deshace un cobro de hoy y una parte invitada; el cobro sin fecha (lo borró el plazo) solo lo deshace quien tiene Cuentas", async () => {
+    state.roles = ["RECEPTION"];
+    parts.view.mockResolvedValue(
+      view({ parts: [PAID_TODAY, part(2, { status: "INVITED", reason: "Cumpleaños" }), part(3, { status: "PAID", paymentMethod: "CASH", paidAt: null }), part(4)] }),
+    );
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+
+    await menuOf(user, 1);
+    expect(await screen.findByRole("menuitem", { name: "Deshacer" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await menuOf(user, 2);
+    expect(await screen.findByRole("menuitem", { name: "Deshacer" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(within(partRow(3)).queryByRole("button", { name: /Más acciones/ })).not.toBeInTheDocument();
+  });
+
+  it("un cobro de hoy se devuelve con la caja: recepción, sin el área Cuentas, también ve «Devolver»", async () => {
+    state.roles = ["RECEPTION"];
+    parts.view.mockResolvedValue(view({ parts: [PAID_TODAY, ...PARTS.slice(1)] }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await menuOf(user, 1);
+    expect(await screen.findByRole("menuitem", { name: "Devolver" })).toBeInTheDocument();
+  });
+
+  it("el cobro sin fecha lo deshace el gestor (área Cuentas)", async () => {
+    state.roles = ["MANAGER"];
+    parts.view.mockResolvedValue(view({ parts: [part(1, { status: "PAID", customerName: "Ana", paymentMethod: "CASH", paidAt: null }), ...PARTS.slice(1)] }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await menuOf(user, 1);
+    expect(await screen.findByRole("menuitem", { name: "Deshacer" })).toBeInTheDocument();
+  });
+
+  it("«Volver a cobrar entera» pide confirmación (con el foco en «Volver») y quita las partes; con una parte cobrada no se ofrece", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await user.click(screen.getByRole("button", { name: "Volver a cobrar entera" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Volver a cobrar la reserva entera?" });
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus());
+    expect(parts.removeAll).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Cobrar entera" }));
+    await waitFor(() => expect(parts.removeAll).toHaveBeenCalledWith("c1", "b1"));
+  });
+
+  it("con una parte ya cobrada no se ofrece volver a cobrar entera", async () => {
+    renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    expect(screen.queryByRole("button", { name: "Volver a cobrar entera" })).not.toBeInTheDocument();
+  });
+
+  it("un error del back al cobrar una parte se enseña con su mensaje en castellano", async () => {
+    parts.pay.mockRejectedValue(Object.assign(new Error("x"), { code: "ACCOUNTS_DISABLED" }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 2" });
+    await user.click(within(partRow(2)).getByRole("radio", { name: "Tarjeta" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/no está activado en este club/)));
+  });
+
+  describe("con el módulo apagado y partes ya creadas", () => {
+    beforeEach(() => {
+      state.accounts = false;
+    });
+
+    it("la hoja sigue ahí y se puede cobrar, pero no repartir de nuevo ni pedir socios", async () => {
+      parts.view.mockResolvedValue(allPending());
+      const { user } = renderSection(WITH_PARTS);
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      expect(screen.queryByRole("button", { name: "Cambiar el reparto" })).not.toBeInTheDocument();
+      expect(accounts.partners.list).not.toHaveBeenCalled();
+
+      await user.click(within(partRow(2)).getByRole("radio", { name: "Efectivo" }));
+      await waitFor(() => expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p2"], method: "CASH" }));
+    });
+
+    it("quitar el reparto sigue permitido", async () => {
+      parts.view.mockResolvedValue(allPending());
+      const { user } = renderSection(WITH_PARTS);
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      await user.click(screen.getByRole("button", { name: "Volver a cobrar entera" }));
+      await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cobrar entera" }));
+      await waitFor(() => expect(parts.removeAll).toHaveBeenCalledWith("c1", "b1"));
+    });
+  });
+
+  describe("el reparto («Repartir por jugadores» y «Cambiar el reparto»)", () => {
+    beforeEach(() => {
+      parts.view.mockResolvedValue(view({ parts: [], totals: { ...view().totals, partsCents: 0, collectedCents: 0, pendingCents: 0 } }));
+    });
+
+    it("sale con 4 jugadores y se puede cambiar el número", async () => {
+      const { user } = renderSection(BOOKING);
+      const players = await screen.findByLabelText("Jugadores");
+      expect(players).toHaveValue(4);
+      await user.clear(players);
+      await user.type(players, "3");
+      await user.click(screen.getByRole("button", { name: "Repartir por jugadores" }));
+      await waitFor(() => expect(parts.split).toHaveBeenCalledWith("c1", "b1", 3));
+    });
+
+    it.each(["9", "0"])("no deja repartir entre %s jugadores: dice entre cuántos se puede y no manda nada", async (n) => {
+      const { user } = renderSection(BOOKING);
+      const players = await screen.findByLabelText("Jugadores");
+      await user.clear(players);
+      await user.type(players, n);
+      await user.click(screen.getByRole("button", { name: "Repartir por jugadores" }));
+      expect(parts.split).not.toHaveBeenCalled();
+      expect(players).toHaveAccessibleDescription(expect.stringContaining("Pon entre 1 y 8 jugadores."));
+    });
+  });
+});
+
+// ── Deshacer el cobro y quitar el bono: la confirmación y sus consecuencias (lo que probaba la ficha de hoy, E0-3 y E0-3b) ──
+
+describe("Deshacer el cobro de la reserva: la confirmación", () => {
+  const PAID = { ...BOOKING, paymentMethod: "CASH", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 1800 } as Booking;
+  const GUARD = { method: "CASH", amountCents: 1800, paidAt: "2026-10-27T10:00:00.000Z" };
+  const openUndo = async (booking: Booking = PAID) => {
+    const view = renderSection(booking);
+    await view.user.click(screen.getByRole("button", { name: "Deshacer el cobro" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
+    return { ...view, dialog };
+  };
+
+  it("al pulsarlo no manda nada: dice el importe cobrado, el método y qué pasa con la caja y el cierre del día", async () => {
+    const { dialog } = await openUndo();
+    expect(dialog).toHaveAccessibleDescription(
+      "Cobro de 18,00 € (Efectivo). La reserva vuelve a quedar sin cobrar. " +
+        "Ese cobro deja de salir en la caja del día en que se cobró; no se apunta como una devolución. " +
+        "Si ese día ya estaba cerrado, su cierre saldrá como «Ha cambiado después del cierre». " +
+        "Podrás volver a cobrarla.",
+    );
+    expect(markPaid).not.toHaveBeenCalled();
+  });
+
+  it("el foco inicial va a «Volver», la opción segura (no a «Deshacer el cobro»)", async () => {
+    const { dialog } = await openUndo();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus());
+    expect(within(dialog).getByRole("button", { name: "Deshacer el cobro" })).not.toHaveFocus();
+  });
+
+  it("«Volver» cierra sin tocar el cobro", async () => {
+    const { user, dialog } = await openUndo();
+    await user.click(within(dialog).getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(markPaid).not.toHaveBeenCalled();
+  });
+
+  it("«Deshacer el cobro» la deja pendiente en el back, avisa y cierra el diálogo", async () => {
+    const { user, dialog, onChanged } = await openUndo();
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+    await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: GUARD }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("un Bizum lleva también a qué móvil llegó, para no deshacer uno que otro corrigió", async () => {
+    const { user, dialog } = await openUndo({ ...PAID, paymentMethod: "BIZUM", bizumPartnerId: "s9", bizumPartnerName: "Socio B" } as Booking);
+    expect(dialog).toHaveAccessibleDescription(expect.stringContaining("Cobro de 18,00 € (Bizum · Socio B)."));
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+    await waitFor(() =>
+      expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: { ...GUARD, method: "BIZUM", bizumPartnerId: "s9" } }),
+    );
+  });
+
+  it("sin fecha de cobro (reserva antigua), con la guarda y `paidAt: null`; no habla de la caja ni del cierre", async () => {
+    const { user, dialog } = await openUndo({ ...PAID, paidAt: null } as Booking);
+    expect(dialog).toHaveAccessibleDescription("Cobro de 18,00 € (Efectivo). La reserva vuelve a quedar sin cobrar. Podrás volver a cobrarla.");
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+    await waitFor(() =>
+      expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: { ...GUARD, paidAt: null } }),
+    );
+  });
+
+  it("si el back falla, avisa con el motivo del back y el diálogo se cierra (la sección sigue cobrada, a la vista)", async () => {
+    markPaid.mockRejectedValue(new ApiError("El día está cerrado", 400));
+    const { user, dialog } = await openUndo();
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El día está cerrado"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(markPaid).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    // No se perdió nada de vista: sigue cobrada y se puede volver a intentar
+    expect(screen.getByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+  });
+
+  it("si la reserva cambia con el diálogo abierto y ya no está cobrada, el diálogo se cierra y no se deshace nada", async () => {
+    const { dialog, update } = await openUndo();
+    expect(dialog).toBeInTheDocument();
+    // Otro gestor la deja pendiente y la ficha se refresca
+    update({ ...PAID, paymentMethod: "PENDING", paidAt: null, paidAmountCents: null } as Booking);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
+    expect(markPaid).not.toHaveBeenCalled();
+  });
+
+  it("si después la reserva vuelve a estar cobrada, el diálogo no se abre solo", async () => {
+    const { update } = await openUndo();
+    update({ ...PAID, paymentMethod: "PENDING", paidAt: null, paidAmountCents: null } as Booking);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    // Alguien la vuelve a cobrar: vuelve el botón, pero no el diálogo
+    update(PAID);
+    expect(await screen.findByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(markPaid).not.toHaveBeenCalled();
+  });
+});
+
+describe("Quitar el bono de la reserva: la confirmación", () => {
+  const WITH_VOUCHER = { ...BOOKING, paymentMethod: "VOUCHER", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 0 } as Booking;
+  const openRemove = async () => {
+    const view = renderSection(WITH_VOUCHER);
+    expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
+    await view.user.click(screen.getByRole("button", { name: "Quitar el bono" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
+    return { ...view, dialog };
+  };
+
+  it("al pulsarlo no manda nada: explica que la sesión vuelve al bono, que la reserva queda sin cobrar y que la caja no cambia", async () => {
+    const { dialog } = await openRemove();
+    expect(dialog).toHaveAccessibleDescription(
+      "Reserva de 20,00 € pagada con una sesión de un bono. La sesión vuelve al bono y la reserva queda sin cobrar. El bono no movió dinero, así que la caja no cambia de importe. Podrás volver a cobrarla.",
+    );
+    expect(vouchers.booking.remove).not.toHaveBeenCalled();
+  });
+
+  it("el foco inicial va a «Volver», la opción segura", async () => {
+    const { dialog } = await openRemove();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus());
+  });
+
+  it("«Volver» cierra sin quitar nada", async () => {
+    const { user, dialog } = await openRemove();
+    await user.click(within(dialog).getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(vouchers.booking.remove).not.toHaveBeenCalled();
+  });
+
+  it("«Quitar el bono» lo manda al back, avisa, recarga y cierra el diálogo; no toca el cobro de la reserva", async () => {
+    const { user, dialog, onChanged } = await openRemove();
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(vouchers.booking.remove).toHaveBeenCalledWith("c1", "b1"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado"));
+    expect(onChanged).toHaveBeenCalled();
+    expect(markPaid).not.toHaveBeenCalled();
+  });
+
+  it("si el back lo rechaza, enseña su motivo", async () => {
+    vouchers.booking.remove.mockRejectedValue(new ApiError("El bono ya se había quitado", 409));
+    const { user, dialog } = await openRemove();
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El bono ya se había quitado"));
+  });
+
+  it("si la reserva cambia con el diálogo abierto y ya no está pagada con bono, el diálogo se cierra y no se quita nada", async () => {
+    const { update } = await openRemove();
+    // Otro gestor le quita el bono y la ficha se refresca
+    update({ ...WITH_VOUCHER, paymentMethod: "PENDING", paidAt: null } as Booking);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Quitar el bono" })).not.toBeInTheDocument();
+    expect(vouchers.booking.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("Quién deshace un cobro y cómo se lee uno ya hecho", () => {
+  const PAID = { ...BOOKING, paymentMethod: "CASH_AT_VENUE", paidAmountCents: null } as Booking;
+  const LOCKED_HINT = "Se cobró otro día: deshacer el cobro es del propietario o el gestor.";
+
+  it("el entrenador ve la reserva cobrada, pero sin «Deshacer el cobro»", () => {
+    state.roles = ["COACH"];
+    renderSection({ ...PAID, paidAt: "2026-10-27T10:00:00.000Z" } as Booking);
+    expect(screen.getByText(/Cobrada · 20,00 € · En el club/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["de otro día", "2026-10-27T10:00:00.000Z"],
+    ["sin fecha", null],
+  ])("una cobrada %s, Recepción: sin «Deshacer el cobro» y dice de quién es", (_n, paidAt) => {
+    state.roles = ["RECEPTION"];
+    renderSection({ ...PAID, paidAt } as Booking);
+    expect(screen.getByText(LOCKED_HINT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
+  });
+
+  it("una cobrada hoy, Recepción: «Deshacer el cobro»", () => {
+    state.roles = ["RECEPTION"];
+    renderSection({ ...PAID, paidAt: "2026-10-28T08:00:00.000Z" } as Booking);
+    expect(screen.getByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByText(LOCKED_HINT)).not.toBeInTheDocument();
+  });
+
+  it("una cobrada otro día, Gestor: «Deshacer el cobro»", () => {
+    state.roles = ["MANAGER"];
+    renderSection({ ...PAID, paidAt: "2026-10-27T10:00:00.000Z" } as Booking);
+    expect(screen.getByRole("button", { name: "Deshacer el cobro" })).toBeInTheDocument();
+    expect(screen.queryByText(LOCKED_HINT)).not.toBeInTheDocument();
+  });
+
+  it("sin datos de cobro (el back los borra a los 6 años): lo dice, sin «()» ni botones de pago", () => {
+    renderSection({ ...BOOKING, paymentMethod: null, paidAt: null } as unknown as Booking);
+    expect(screen.getByText("Sin datos de cobro")).toBeInTheDocument();
+    expect(screen.queryByText("()")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  });
+
+  it("una cobrada entera por Bizum dice a qué móvil llegó", () => {
+    renderSection({
+      ...BOOKING, paymentMethod: "BIZUM", paidAt: "2026-10-28T08:00:00.000Z", bizumPartnerName: "Socio B", paidAmountCents: 2000,
+    } as Booking);
+    expect(screen.getByText(/Cobrada · 20,00 € · Bizum · Socio B/)).toBeInTheDocument();
+  });
+
+  it("cobrada por partes, quien solo lee: con algo a deber no pone «cobrada» a secas, dice lo que queda a deber; sin deuda, lo cobrado", () => {
+    state.roles = ["COACH"];
+    const byParts = {
+      ...BOOKING, paymentMethod: "MIXED", paidAt: "2026-10-28T08:00:00.000Z", paidAmountCents: 1500,
+      partsSummary: { count: 4, paid: 3, pending: 0, debt: 1, invited: 0, debtCents: 550 },
+    } as unknown as Booking;
+    const { update } = renderSection(byParts);
+    expect(screen.getByText("Cobrada · 5,50 € a deber")).toBeInTheDocument();
+    // Cobrada por partes: ni cobrar entera, ni bono, ni deshacer el cobro
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    update({ ...byParts, partsSummary: { count: 4, paid: 3, pending: 0, debt: 0, invited: 1 } } as unknown as Booking);
+    expect(screen.getByText("3 cobradas, 1 invitada")).toBeInTheDocument();
+  });
+
+  it("cobrada por partes, con Cuentas: se opera con su hoja y no se ofrece ni cobrar entera, ni bono, ni deshacer el cobro", async () => {
+    const byParts = {
+      ...BOOKING, paymentMethod: "MIXED", paidAt: "2026-10-28T08:00:00.000Z", paidAmountCents: 1500,
+      partsSummary: { count: 4, paid: 3, pending: 0, debt: 1, invited: 0, debtCents: 550 },
+    } as unknown as Booking;
+    renderSection(byParts);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    expect(screen.queryByRole("button", { name: /Deshacer el cobro|Quitar el bono/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Bono" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Pagar la reserva entera con un bono (lo que probaba «Pagar con bono» de hoy)", () => {
+  const V1 = { id: "v1", name: "Bono 10", sessions: 10, remainingSessions: 7, expiresAt: "2026-12-18T22:59:59.999Z", paid: true };
+  const V2 = { id: "v2", name: "Bono 5", sessions: 5, remainingSessions: 1, expiresAt: null, paid: false };
+  const chooseVoucherMethod = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("radio", { name: "Bono" }));
+    return screen.getByRole("radiogroup", { name: "¿Qué bono?" });
+  };
+
+  it("pide los bonos de ESA reserva y enseña saldo, caducidad y si falta cobrarlos", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1, V2]);
+    const { user } = renderSection();
+    const group = await chooseVoucherMethod(user);
+    expect(vouchers.booking.usable).toHaveBeenCalledWith("c1", "b1");
+    expect(within(group).getByText("Bono 10")).toBeInTheDocument();
+    expect(within(group).getByText("7 de 10 sesiones · Caduca el 18/12/2026")).toBeInTheDocument();
+    expect(within(group).getByText("1 de 5 sesiones · Sin caducidad · sin cobrar")).toBeInTheDocument();
+  });
+
+  it("sin elegir bono no se puede pagar; al elegir uno, descuenta de ese y avisa", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1, V2]);
+    const { user } = renderSection();
+    await chooseVoucherMethod(user);
+    await user.click(screen.getByRole("button", { name: "Cobrar con bono" }));
+    expect(vouchers.booking.use).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("radio", { name: /Bono 5/ }));
+    await user.click(screen.getByRole("button", { name: "Cobrar con bono" }));
+    await waitFor(() => expect(vouchers.booking.use).toHaveBeenCalledWith("c1", "b1", "v2"));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado con bono · Reserva de Carlos Fernández"));
+  });
+
+  it("con un solo bono que sirve, no hay que elegir: sale ya elegido y se paga sin más", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1]);
+    const { user } = renderSection();
+    await user.click(await screen.findByRole("radio", { name: "Bono" }));
+    expect(screen.queryByRole("radiogroup", { name: "¿Qué bono?" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cobrar con bono" }));
+    await waitFor(() => expect(vouchers.booking.use).toHaveBeenCalledWith("c1", "b1", "v1"));
+  });
+
+  it("con varios bonos que sirven, ninguno sale elegido y «Cobrar con bono» no manda nada", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1, V2]);
+    const { user } = renderSection();
+    const group = await chooseVoucherMethod(user);
+    expect(within(group).getByRole("radio", { name: /Bono 10/ })).not.toBeChecked();
+    expect(within(group).getByRole("radio", { name: /Bono 5/ })).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Cobrar con bono" }));
+    expect(vouchers.booking.use).not.toHaveBeenCalled();
+  });
+
+  it("sin ningún bono válido, no se ofrece «Bono» (queda cobrar con un método)", async () => {
+    vouchers.booking.usable.mockResolvedValue([]);
+    renderSection();
+    await screen.findByRole("radio", { name: "Efectivo" });
+    await waitFor(() => expect(vouchers.booking.usable).toHaveBeenCalled());
+    expect(screen.queryByRole("radio", { name: "Bono" })).not.toBeInTheDocument();
+  });
+
+  it("si el back lo rechaza (agotado, caducado...), enseña su mensaje, no avisa de cobro y deja volver a probar", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1]);
+    vouchers.booking.use.mockRejectedValue(new ApiError("Ese bono está agotado", 409));
+    const { user, onChanged } = renderSection();
+    await user.click(await screen.findByRole("radio", { name: "Bono" }));
+    await user.click(screen.getByRole("button", { name: "Cobrar con bono" }));
+
+    expect(await screen.findByText("Ese bono está agotado")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cobrar con bono" })).toBeEnabled();
+  });
+
+  it("sin cliente del club no hay bono que elegir: no se pide ninguno y queda cobrar con un método", async () => {
+    vouchers.booking.usable.mockResolvedValue([V1]);
+    renderSection({ ...BOOKING, clubCustomerId: null, clubCustomer: null } as Booking);
+    await screen.findByRole("radio", { name: "Efectivo" });
+    expect(screen.queryByRole("radio", { name: "Bono" })).not.toBeInTheDocument();
+    expect(vouchers.booking.usable).not.toHaveBeenCalled();
+  });
+
+  it("quien no tiene caja ni reservas no ve ni cobrar ni bono", async () => {
+    state.roles = ["COACH"];
+    vouchers.booking.usable.mockResolvedValue([V1]);
+    renderSection();
+    expect(screen.queryByRole("radio", { name: "Bono" })).not.toBeInTheDocument();
+    expect(vouchers.booking.usable).not.toHaveBeenCalled();
   });
 });
