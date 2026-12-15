@@ -47,7 +47,13 @@ import {
   type CounterPaymentMethod,
 } from "@/lib/utils/payment-methods";
 import { formatCents } from "@/lib/utils/booking-price";
-import { buildBookingCreatePayload, type BookingCreateMode as Mode } from "@/lib/utils/booking-create-payload";
+import {
+  MIN_LSPA,
+  buildBookingCreatePayload,
+  hasStarted,
+  lspaRangeError,
+  type BookingCreateMode as Mode,
+} from "@/lib/utils/booking-create-payload";
 import {
   buildSeriesPlan,
   createButtonLabel,
@@ -85,33 +91,8 @@ interface Props {
   initial?: BookingCreateInitial;
 }
 
-// Lo que pide el back para el rango de un partido abierto (enteros, mín. 40)
-const MIN_LSPA = 40;
-
-/**
- * Si la reserva ya ha empezado (el club apunta una ya jugada o en juego). El
- * back la guarda como registro de la pista: nunca competitiva ni abierta
- * (fila 39; BOOKING_PAST_NOT_COMPETITIVE y BOOKING_PAST_OPEN_MATCH).
- */
-export function hasStarted(startsAtIso: string, nowMs: number = Date.now()): boolean {
-  return !!startsAtIso && Date.parse(startsAtIso) <= nowMs;
-}
-
-/** Error del rango LSPA (vacío = sin límite), o null si vale. */
-export function lspaRangeError(min: string, max: string): string | null {
-  const parse = (v: string) => (v.trim() ? Number(v) : null);
-  const lo = parse(min);
-  const hi = parse(max);
-  for (const v of [lo, hi]) {
-    if (v !== null && (!Number.isInteger(v) || v < MIN_LSPA)) {
-      return `El LSPA es un número entero de ${MIN_LSPA} o más.`;
-    }
-  }
-  if (lo !== null && hi !== null && lo > hi) {
-    return "El LSPA mínimo no puede ser mayor que el máximo.";
-  }
-  return null;
-}
+// Viven con el cuerpo del alta (lib/utils/booking-create-payload.ts): las usan también el alta de A
+export { hasStarted, lspaRangeError };
 
 export function BookingCreateDialog({ open, onClose, clubId, timeZone, initial }: Props) {
   const [courtId, setCourtId] = useState(initial?.courtId ?? "");

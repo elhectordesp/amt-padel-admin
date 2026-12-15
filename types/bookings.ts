@@ -478,7 +478,12 @@ export interface CreateBookingPayload {
   /** Cliente del club a quien se reserva (solo el personal del club). */
   clubCustomerId?: string;
   /** Cobrada en el mostrador: nace cobrada, en la misma operación (solo el personal del club). */
-  payNow?: { method: CounterPaymentMethod; amountCents?: number };
+  payNow?: {
+    method: CounterPaymentMethod;
+    amountCents?: number;
+    /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó, o null para «Club». Sin él, «Club». */
+    bizumPartnerId?: string | null;
+  };
   /** No avisar a los jugadores de la reserva (copias de reservas que ya existen en otro sistema). */
   skipPlayerNotices?: boolean;
 }
