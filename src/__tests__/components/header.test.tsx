@@ -2,8 +2,9 @@
  * El interruptor del diseño nuevo en el menú de usuario del tema actual
  * («Probar el diseño nuevo», spec R1 §2.9): sale solo con un bloque en ventana
  * para el rol de la sesión y la cuenta en CURRENT; al pulsarlo, PATCH, copia y
- * recarga. Desde E3 la tabla de verdad tiene R1 en ventana; los tests pueden
- * montar otra.
+ * recarga. Con la tabla de verdad ya no queda ningún bloque en ventana (Hoy es
+ * de todos), así que no sale a nadie; los tests montan otra para probar el
+ * mecanismo hasta que R5 borre el interruptor.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -77,9 +78,10 @@ describe("Header — «Probar el diseño nuevo»", () => {
     expect(screen.queryByRole("menuitem", { name: OPTION })).not.toBeInTheDocument();
   });
 
-  it("E3: con la tabla de verdad (R1 en ventana para los clubes) sale a un club en CURRENT", () => {
+  it("con la tabla de verdad (Hoy es de todos, sin ventana) no sale ni a un club con la cuenta en CURRENT", () => {
     renderHeader();
-    expect(screen.getByRole("menuitem", { name: OPTION })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Cerrar sesión" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: OPTION })).not.toBeInTheDocument();
   });
 
   it("con R1 en ventana y la cuenta en CURRENT sale; al pulsarla: PATCH, copia y recarga", async () => {

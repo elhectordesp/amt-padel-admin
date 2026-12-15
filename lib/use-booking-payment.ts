@@ -5,7 +5,6 @@ import { toast } from "@/lib/toast";
 import { bookingPartsQK } from "@/lib/services/booking-parts";
 import { bookingsQK, bookingsService } from "@/lib/services/bookings";
 import { clubVouchersQK, clubVouchersService } from "@/lib/services/club-vouchers";
-import { accountsErrorText } from "@/lib/utils/booking-parts";
 import {
   bookingPaymentExpected, isPaymentConflict, unpaidExpected, type BookingPaymentSeen,
 } from "@/lib/utils/booking-payment";
@@ -84,10 +83,9 @@ interface Options {
 }
 
 /**
- * El cobro de una reserva entera, en los dos temas: cobrarla, deshacer el
- * cobro, pagarla con un bono y quitárselo. Cada uno con su petición, lo que
- * recarga y sus avisos. Durante la ventana de R2a, los arreglos van aquí y
- * llegan a los dos temas (spec §2.9, «Congelación»).
+ * El cobro de una reserva entera: cobrarla (con el «Deshacer» de ese cobro),
+ * deshacer el cobro, pagarla con un bono y quitárselo. Cada uno con su
+ * petición, lo que recarga y sus avisos.
  *
  * Los avisos y la recarga van en las opciones de la mutación, no en las de
  * `mutate`: así se ejecutan aunque la pantalla ya se haya cerrado.
@@ -111,8 +109,7 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
    * Un 409 de la guarda de cobro (R2a): otro aparato ha cobrado o deshecho
    * esta reserva, o alguna de sus partes, entretanto. Se recarga la reserva y
    * su hoja de partes, y sale el mensaje del back, que dice qué ha pasado.
-   * `true` si era eso y ya está avisado: lo usan también las ventanas de cobro
-   * (`CollectModal`, con `onSubmitError`).
+   * `true` si era eso y ya está avisado.
    */
   const onConflict = (err: unknown): boolean => {
     if (!isPaymentConflict(err)) return false;
@@ -120,18 +117,6 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     toast.error((err as Error).message);
     return true;
   };
-
-  /** Cobrarla entera desde su hoja de cobro, con un toque al método. */
-  const collect = useMutation({
-    mutationFn: (v: BookingCollect) => bookingCollectRequest(bookingId, v),
-    onSuccess: () => {
-      toast.success("Cobrado");
-      collected();
-    },
-    onError: (err: unknown) => {
-      if (!onConflict(err)) toast.error(accountsErrorText(err));
-    },
-  });
 
   /**
    * Deshacer el cobro desde la ficha, con la reserva tal como se veía al abrir
@@ -164,10 +149,11 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     );
 
   /**
-   * Cobrarla entera desde la ventana de cobro de A (`PaymentForm`): la misma
-   * petición que `collect` y la misma recarga, sin su aviso «Cobrado» (en A lo
-   * da `notifyPaid`), y con el «Deshacer» de ese cobro. Si falla, rechaza y la
-   * ventana enseña el error; un 409 de la guarda, además, recarga y avisa.
+   * Cobrarla entera desde la ventana de cobro (`PaymentForm`): la petición de
+   * `bookingCollectRequest`, la recarga de la hoja y de la pantalla, sin aviso
+   * «Cobrado» (lo da `notifyPaid`) y con el «Deshacer» de ese cobro. Si falla,
+   * rechaza y la ventana enseña el error; un 409 de la guarda, además, recarga
+   * y avisa.
    */
   const collectWithUndo = (v: BookingCollect): Promise<{ undo: () => Promise<void> }> =>
     bookingCollectRequest(bookingId, v).then(
@@ -181,21 +167,12 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
       },
     );
 
-  const payWithVoucher = useMutation({
-    mutationFn: (voucherId: string) => clubVouchersService.booking.use(clubId!, bookingId, voucherId),
-    onSuccess: () => {
-      toast.success("Reserva cobrada con bono");
-      voucherChanged();
-    },
-    onError: (err: unknown) => toast.error(backMessage(err, "Error")),
-  });
-
   /**
-   * Pagarla con un bono desde la ventana de cobro de A (`PaymentForm`): la
-   * misma petición y la misma recarga que `payWithVoucher`, sin su aviso (en A
-   * lo da `notifyPaid`) y sin «Deshacer»: el bono no es dinero y se quita con
-   * «Quitar el bono» (tabla de deshacer de R2a). Si falla, rechaza y la ventana
-   * enseña el error (el back ya dice si la reserva está pagada).
+   * Pagarla con un bono desde la ventana de cobro (`PaymentForm`): pide al back
+   * gastar la sesión del bono y recarga, sin aviso (lo da `notifyPaid`) y sin
+   * «Deshacer»: el bono no es dinero y se quita con «Quitar el bono» (tabla de
+   * deshacer de R2a). Si falla, rechaza y la ventana enseña el error (el back
+   * ya dice si la reserva está pagada).
    */
   const payWithVoucherInForm = (voucherId: string): Promise<Record<string, never>> =>
     clubVouchersService.booking.use(clubId!, bookingId, voucherId).then(() => {
@@ -212,5 +189,5 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     onError: (err: unknown) => toast.error(backMessage(err, "Error al quitar el bono")),
   });
 
-  return { collect, collected, undo, payWithVoucher, removeVoucher, collectWithUndo, payWithVoucherInForm, onConflict };
+  return { undo, removeVoucher, collectWithUndo, payWithVoucherInForm };
 }

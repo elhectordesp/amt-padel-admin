@@ -83,7 +83,7 @@ type Can = (area: ClubArea, level?: AccessLevel) => boolean;
 
 /** Qué ofrece la ficha para el cobro de una reserva entera. */
 export interface BookingPaymentActions {
-  /** La hoja de cobro (`BookingCollectPanel`). */
+  /** La hoja de cobro (`BookingPaymentSection`). */
   sheet:         boolean;
   /** «Cobrar», con su ventana: sin la hoja. */
   collect:       boolean;

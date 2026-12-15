@@ -19,7 +19,7 @@ import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permiss
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ui-a/mi-club/reservas/fijas",
+  usePathname: () => "/mi-club/reservas/fijas",
   useSearchParams: () => new URLSearchParams(nav.search),
   useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
 }));
@@ -66,7 +66,7 @@ vi.mock("@/components/admin/booking-series-end-dialog", () => ({
   SeriesEndDialog: ({ series: s }: { series: { id: string } }) => <div role="dialog" aria-label={`Terminar ${s.id}`} />,
 }));
 
-import SeriesAPage from "../../../../app/(a)/ui-a/mi-club/reservas/fijas/page";
+import SeriesAPage from "@/app/(a)/mi-club/reservas/fijas/page";
 import type { SeriesView } from "@/lib/services/booking-series";
 
 const HUGO: SeriesView = {
@@ -129,6 +129,40 @@ describe("Reservas fijas (A)", () => {
     expect(within(row).getByRole("rowheader")).toHaveTextContent("Hugo");
     expect(within(row).getByText("Pista 3")).toBeInTheDocument();
     expect(within(row).getByText(/22/)).toBeInTheDocument();
+  });
+
+  it("lista cada reserva fija: titular, día y hora, pista, fechas y próximas con la siguiente", async () => {
+    renderPage();
+    const table = await screen.findByRole("table", { name: "Reservas fijas activas" });
+    const row = within(table).getAllByRole("row")[1];
+    expect(row).toHaveTextContent("Hugo");
+    expect(row).toHaveTextContent("Martes 19:30 · 90 min");
+    expect(row).toHaveTextContent("Pista 3");
+    expect(row).toHaveTextContent("Desde el 6/10 hasta el 30/3");
+    expect(row).toHaveTextContent("22 próximas");
+    expect(row).toHaveTextContent("Siguiente: mar 3 nov");
+  });
+
+  it("«Terminadas» con su estado, y sin «Terminar» ni «Ampliar»: solo «Ver»", async () => {
+    series.list.mockImplementation((_c: string, status: string) =>
+      Promise.resolve(status === "ended" ? [{ ...HUGO, endedAt: "2026-10-20T10:00:00.000Z", upcomingCount: 0, nextStartsAt: null }] : [HUGO]),
+    );
+    const { user } = renderPage();
+    await screen.findByRole("table", { name: "Reservas fijas activas" });
+    await user.click(screen.getByRole("button", { name: "Terminadas" }));
+    await waitFor(() => expect(series.list).toHaveBeenLastCalledWith("c1", "ended"));
+    const row = (await screen.findByText("Sin próximas")).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Terminada");
+    expect(within(row).getByRole("button", { name: "Ver la reserva fija de Hugo" })).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /Más acciones/ })).not.toBeInTheDocument();
+  });
+
+  it("si no llega la lista, lo dice y se puede reintentar", async () => {
+    series.list.mockRejectedValueOnce(new Error("Sin conexión"));
+    const { user } = renderPage();
+    expect(await screen.findByText("Sin conexión")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Reintentar/ }));
+    expect(await screen.findByRole("table", { name: "Reservas fijas activas" })).toBeInTheDocument();
   });
 
   it("«Terminadas» pide las terminadas; sin ninguna, lo dice", async () => {

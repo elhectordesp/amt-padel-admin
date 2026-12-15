@@ -155,10 +155,6 @@ describe("useBookingPayment: la reserva entera", () => {
     expect(markPaid).toHaveBeenLastCalledWith("b1", {
       method: "CARD", amountCents: 1500, expected: { method: "PENDING", amountCents: 2000 },
     });
-
-    act(() => result.current.collect.mutate({ method: "CASH", priceCents: 1800 }));
-    await waitFor(() => expect(markPaid).toHaveBeenCalledTimes(2));
-    expect(markPaid).toHaveBeenLastCalledWith("b1", { method: "CASH", expected: { method: "PENDING", amountCents: 1800 } });
   });
 
   it("undo de la ficha, siempre con la reserva que se veía: con su cobro", async () => {
@@ -192,7 +188,7 @@ describe("useBookingPayment: la reserva entera", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("payWithVoucherInForm paga con el bono y recarga como `payWithVoucher`, sin su aviso ni «Deshacer»", async () => {
+  it("payWithVoucherInForm paga con el bono y recarga los bonos del club, sin aviso ni «Deshacer»", async () => {
     vouchers.booking.use.mockResolvedValueOnce({ id: "b1" });
     const { result, reloaded } = setup(usePayment);
     let outcome: unknown;

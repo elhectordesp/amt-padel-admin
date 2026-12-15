@@ -140,9 +140,11 @@ describe("middleware — role gate (CLUB)", () => {
     clubId: "club-1",
   });
 
-  it("CLUB en /dashboard → pasa", () => {
+  it("CLUB en /dashboard → pasa (a Hoy, reescrita a /ui-a/dashboard)", () => {
+    rewriteMock.mockClear();
     middleware(makeRequest("/dashboard", clubToken));
-    expect(nextMock).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
   });
 
   it("CLUB en /torneos → pasa", () => {
@@ -299,17 +301,22 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     expect(rewriteMock).not.toHaveBeenCalled();
   });
 
-  it("E3: con la tabla de verdad (R1 en ventana), un club con la copia «a» ve /ui-a/dashboard; sin ella, no", () => {
+  it("con la tabla de verdad (Hoy cerrado), un club ve /ui-a/dashboard con la copia «a» y sin ella; AMT, no", () => {
     middleware(makeRequest("/dashboard", clubToken, "a"));
     expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
 
     rewriteMock.mockClear();
     middleware(makeRequest("/dashboard", clubToken));
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+
+    rewriteMock.mockClear();
+    nextMock.mockClear();
+    middleware(makeRequest("/dashboard", adminToken, "a"));
     expect(rewriteMock).not.toHaveBeenCalled();
     expect(nextMock).toHaveBeenCalled();
   });
 
-  describe("con R1 en ventana", () => {
+  describe("con una ruta en ventana (el mecanismo de la copia)", () => {
     beforeEach(() => {
       uiRoutes.table = [{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }];
     });
@@ -328,7 +335,7 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
       expect(rewriteMock).not.toHaveBeenCalled();
     });
 
-    it("admin con la copia → la ruta tal cual (en R1 AMT no ve A)", () => {
+    it("admin con la copia → la ruta tal cual (AMT no ve A de un bloque de clubes)", () => {
       middleware(makeRequest("/dashboard", adminToken, "a"));
       expect(nextMock).toHaveBeenCalled();
       expect(rewriteMock).not.toHaveBeenCalled();

@@ -204,6 +204,14 @@ describe("Hoy en A", () => {
     expect(admin.stats).not.toHaveBeenCalled();
   });
 
+  it("torneos: «Jugadores en mis torneos» dice que son únicos y de la temporada", async () => {
+    state.roles = ["OWNER"];
+    renderPage();
+    const stat = (await screen.findByText("Jugadores en mis torneos")).parentElement!;
+    expect(await within(stat).findByText("Únicos · temporada 2026")).toBeInTheDocument();
+    expect(stat).toHaveTextContent("12");
+  });
+
   it("resultados: solo los torneos, sin el día del club ni acciones", async () => {
     state.roles = ["RESULTS"];
     renderPage();

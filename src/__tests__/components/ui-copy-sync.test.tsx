@@ -6,14 +6,28 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render } from "@testing-library/react";
 import Cookies from "js-cookie";
 import { enterUiScopeA } from "@/lib/ui-scope";
+import type { UiARoute } from "@/lib/ui-routes";
 
 const meMock = vi.hoisted(() => ({ data: undefined as unknown }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: meMock.data }) }));
 
+// `table` monta otra tabla de rutas A para cada caso; sin ella, la de verdad
+const uiRoutes = vi.hoisted(() => ({ table: undefined as readonly UiARoute[] | undefined }));
+vi.mock("@/lib/ui-routes", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/ui-routes")>();
+  return {
+    ...real,
+    servedInAByCopy: (pathname: string) => real.servedInAByCopy(pathname, uiRoutes.table ?? real.UI_A_ROUTES),
+  };
+});
+
 import { UiCopySync } from "@/components/ui-copy-sync";
+
+const R1_WINDOW: readonly UiARoute[] = [{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }];
 
 beforeEach(() => {
   meMock.data = undefined;
+  uiRoutes.table = undefined;
   Cookies.remove("amt_ui");
 });
 
@@ -71,7 +85,8 @@ describe("UiCopySync con la pantalla pintada en A", () => {
     vi.unstubAllGlobals();
   });
 
-  it("en /dashboard (A solo por la copia) y la cuenta ya no está en NEW → borra la copia y recarga", () => {
+  it("en una ruta en ventana (A solo por la copia) y la cuenta ya no está en NEW → borra la copia y recarga", () => {
+    uiRoutes.table = R1_WINDOW;
     Cookies.set("amt_ui", "a");
     meMock.data = { id: "u1", name: "Héctor", panelDesign: "CURRENT" };
     render(<UiCopySync />);
@@ -79,7 +94,16 @@ describe("UiCopySync con la pantalla pintada en A", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it("en /dashboard con la cuenta en NEW → no recarga", () => {
+  it("en /dashboard, que ya es A para todos, la cuenta sin NEW → borra la copia, pero no recarga", () => {
+    Cookies.set("amt_ui", "a");
+    meMock.data = { id: "u1", name: "Héctor", panelDesign: "CURRENT" };
+    render(<UiCopySync />);
+    expect(Cookies.get("amt_ui")).toBeUndefined();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("en una ruta en ventana con la cuenta en NEW → no recarga", () => {
+    uiRoutes.table = R1_WINDOW;
     meMock.data = { id: "u1", name: "Héctor", panelDesign: "NEW" };
     render(<UiCopySync />);
     expect(reload).not.toHaveBeenCalled();

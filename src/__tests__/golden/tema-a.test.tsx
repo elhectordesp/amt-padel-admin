@@ -26,7 +26,7 @@ vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info:
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  usePathname: () => "/ui-a/mi-club/reservas/bookings/b1",
+  usePathname: () => "/mi-club/reservas/bookings/b1",
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -91,7 +91,7 @@ vi.mock("@/lib/services/shop", async (orig) => ({
   shopService: shop,
 }));
 
-import BookingDetailAPage from "../../../app/(a)/ui-a/mi-club/reservas/bookings/[id]/page";
+import BookingDetailAPage from "@/app/(a)/mi-club/reservas/bookings/[id]/page";
 import { BookingCreateSheet } from "@/components/admin/reservas-a/booking-create-sheet";
 import { BookingSheet } from "@/components/admin/reservas-a/booking-sheet";
 import { ApiError } from "@/lib/api";

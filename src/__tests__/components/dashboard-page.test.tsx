@@ -1,7 +1,8 @@
 /**
- * Test del DashboardPage para verificar el role-gating:
- *  - CLUB ve etiquetas "Mis ..." (su club) y subtítulo de club
- *  - ADMIN ve etiquetas neutras (plataforma global)
+ * Test de la portada de AMT (`app/(admin)/dashboard`, rol `admin`): etiquetas
+ * neutras de la plataforma global y nada que pedir mientras no se sabe el rol.
+ * El equipo de un club ve «Hoy» (`app/(a)/ui-a/dashboard`), con su test en
+ * `today-a-page.test.tsx`.
  *
  * Mockea useRole, las queries de adminService y el Header para aislar
  * la lógica condicional bajo prueba.
@@ -52,26 +53,9 @@ function renderWithClient(ui: React.ReactElement) {
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-describe("DashboardPage — role gating", () => {
+describe("DashboardPage — etiquetas de AMT", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('CLUB: muestra subtítulo "tu club" y labels prefijadas con "Mis"', async () => {
-    useRoleMock.mockReturnValue({ role: "club", clubId: "club-1" });
-
-    renderWithClient(<DashboardPage />);
-
-    expect(
-      await screen.findByText("Aquí tienes el resumen de tu club."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Mis torneos activos")).toBeInTheDocument();
-    expect(screen.getByText("Jugadores en mis torneos")).toBeInTheDocument();
-    expect(
-      screen.getByText("Mis torneos activos y próximos"),
-    ).toBeInTheDocument();
-    // No debe colarse la etiqueta global del ADMIN
-    expect(screen.queryByText("Torneos activos")).not.toBeInTheDocument();
   });
 
   it("ADMIN: muestra subtítulo neutro y labels sin prefijo", async () => {
@@ -104,14 +88,6 @@ describe("DashboardPage — tarjetas y lista de torneos", () => {
     expect(
       await screen.findByText("Con inscripción en la temporada 2026"),
     ).toBeInTheDocument();
-  });
-
-  it("CLUB: únicos y de la temporada", async () => {
-    useRoleMock.mockReturnValue({ role: "club", clubId: "club-1" });
-
-    renderWithClient(<DashboardPage />);
-
-    expect(await screen.findByText("Únicos · temporada 2026")).toBeInTheDocument();
   });
 
   it("«Torneos activos y próximos»: primero el en curso, sin borradores ni «próximos» ya pasados", async () => {
@@ -151,22 +127,7 @@ describe("DashboardPage — tarjetas y lista de torneos", () => {
   });
 });
 
-describe("DashboardPage — el entrenador no pide lo que no puede leer (F15)", () => {
-  it("un club con solo escuela y reservas no lanza /admin/stats ni al principio", async () => {
-    vi.clearAllMocks();
-    useRoleMock.mockReturnValue({ role: "club", clubId: "club-1" });
-    document.cookie = "amt_admin_token=x; path=/"; // con sesión, /auth/me se pide
-    vi.mocked(adminService.me).mockResolvedValue({
-      id: "u", name: "Coach", email: "c@x", activeClubId: "club-1",
-      clubs: [{ clubId: "club-1", clubName: "C", roles: ["COACH"] }],
-    } as never);
-    renderWithClient(<DashboardPage />);
-    await screen.findByText(/Bienvenido/);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(adminService.stats).not.toHaveBeenCalled();
-    document.cookie = "amt_admin_token=; path=/; max-age=0";
-  });
-
+describe("DashboardPage — no pide nada sin conocer el rol (F15)", () => {
   it("el rol aún sin conocer (primer pintado) tampoco pide estadísticas", async () => {
     vi.clearAllMocks();
     useRoleMock.mockReturnValue({ role: null, clubId: null });

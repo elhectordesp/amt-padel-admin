@@ -22,7 +22,7 @@ import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permiss
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() } }));
 const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ui-a/mi-club/reservas/bookings/b1",
+  usePathname: () => "/mi-club/reservas/bookings/b1",
   useSearchParams: () => new URLSearchParams(nav.search),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
@@ -72,7 +72,7 @@ vi.mock("@/components/admin/cancel-booking-dialog", () => ({
   CancelBookingDialog: () => <div role="dialog" aria-label="Cancelar reserva" />,
 }));
 
-import BookingDetailAPage from "../../../../app/(a)/ui-a/mi-club/reservas/bookings/[id]/page";
+import BookingDetailAPage from "@/app/(a)/mi-club/reservas/bookings/[id]/page";
 import { toast } from "@/lib/toast";
 
 const BOOKING = {
@@ -161,6 +161,13 @@ describe("Ficha de la reserva (A)", () => {
     expect(within(crumbs).getByRole("link", { name: "Reservas" })).toHaveAttribute("href", "/mi-club/reservas/bookings");
   });
 
+  it("una reserva normal: ni marca «Fija» ni aviso de reserva fija", async () => {
+    await renderPage();
+    const header = document.querySelector('[data-slot="page-header"]') as HTMLElement;
+    expect(within(header).queryByText("Fija")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("series-notice")).not.toBeInTheDocument();
+  });
+
   it("«Cambiar hora o pista» es la principal y «Cancelar reserva» va en «⋯»", async () => {
     const { user } = await renderPage();
     await user.click(screen.getAllByRole("button", { name: "Cambiar hora o pista" })[0]);
@@ -240,5 +247,58 @@ describe("Ficha de la reserva (A)", () => {
     expect(screen.queryByRole("button", { name: "Más acciones" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText("Sin cobrar · 20,00 €", { selector: "p" })).toBeInTheDocument();
+  });
+});
+
+describe("Ficha de la reserva (A): precio, roles y zona del club", () => {
+  const CANARY = { id: "c1", timezone: "Atlantic/Canary", accountsEnabled: false, treasuryEnabled: false };
+
+  it("el precio con coma, y lo que incluye (la luz), como el resto del panel", async () => {
+    bookings.bookings.detail.mockResolvedValue({
+      ...BOOKING,
+      priceCents: 3000,
+      priceBreakdown: { slot: 2600, extras: [{ id: "luz", name: "Luz", cents: 400 }] },
+    });
+    await renderPage();
+    const price = screen.getByText("Precio", { selector: "dt" }).parentElement as HTMLElement;
+    expect(within(price).getByText("30,00 €")).toBeInTheDocument();
+    expect(screen.getByText("Incluye: Luz (4,00 €)")).toBeInTheDocument();
+  });
+
+  it("Recepción (escribe las reservas y la caja): cambiar hora, cancelar y cobrar", async () => {
+    state.roles = ["RECEPTION"];
+    bookings.bookings.detail.mockResolvedValue({
+      ...BOOKING, startsAt: "2099-01-01T17:00:00.000Z", endsAt: "2099-01-01T18:30:00.000Z",
+    });
+    const { user } = await renderPage();
+    expect(screen.getAllByRole("button", { name: "Cambiar hora o pista" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: "Efectivo" })).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Más acciones" })[0]);
+    expect(await screen.findByRole("menuitem", { name: "Cancelar reserva" })).toBeInTheDocument();
+  });
+
+  it("el día, las horas y las fechas de la reserva van en la hora del club (Canarias), no en la del navegador (Madrid)", async () => {
+    admin.clubs.findOne.mockResolvedValue(CANARY);
+    await renderPage();
+    const header = document.querySelector('[data-slot="page-header"]') as HTMLElement;
+    expect(within(header).getByText("Pista 1 · lun 2 nov, 17:00–18:30 · 90 min")).toBeInTheDocument();
+    // Creada y actualizada: las 08:00 UTC son las 08:00 en Canarias (las 09:00 en Madrid)
+    expect(screen.getAllByText("mié 28 oct, 08:00")).toHaveLength(2);
+  });
+
+  it("sin saber aún la zona del club no se pinta ninguna fecha ni hora", async () => {
+    admin.clubs.findOne.mockReturnValue(new Promise(() => {}));
+    await act(async () => {
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <Suspense fallback={null}>
+            <BookingDetailAPage params={Promise.resolve({ id: "b1" })} />
+          </Suspense>
+        </QueryClientProvider>,
+      );
+    });
+    await waitFor(() => expect(bookings.bookings.detail).toHaveBeenCalled());
+    expect(screen.queryByRole("heading", { level: 1, name: "Carlos Fernández" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/18:30|19:30/)).not.toBeInTheDocument();
   });
 });
