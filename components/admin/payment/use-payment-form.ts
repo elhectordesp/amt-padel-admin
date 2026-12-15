@@ -53,6 +53,14 @@ export interface PaymentFormOptions {
   /** De qué es el cobro, para el aviso: «Reserva de Carlos Fernández». */
   subject: string
   onSubmit: (values: PaymentValues) => Promise<PaymentResult>
+  /**
+   * Un cobro rechazado que quien abre la ventana atiende por su cuenta (un 409
+   * de la guarda del dinero que ya ha recargado y avisado, o el cobro en una
+   * inscripción anulada, que abre otro diálogo): con `true`, la ventana no
+   * pinta el error. Recibe lo que se intentó cobrar. Es el mismo contrato que
+   * `CollectModal`. Con `false` o sin él, la ventana enseña el mensaje del error.
+   */
+  onSubmitError?: (err: Error, values: PaymentValues) => boolean
   onPaid?: (outcome: PaymentOutcome) => void
   /** Al empezar y al terminar de cobrar: la ventana que lo contiene se pone `busy`. */
   onBusyChange?: (busy: boolean) => void
@@ -122,6 +130,8 @@ export function paymentDoneMessage({
  * **El principal siempre está activo:** si falta algo, al pulsarlo sale el
  * error y el foco va ahí. **Mientras cobra,** todo se apaga y un segundo toque
  * no llama otra vez (`submittingRef`, antes de que React vuelva a pintar).
+ * **Si el cobro falla,** la ventana enseña el mensaje del error, salvo que
+ * `onSubmitError` lo atienda.
  */
 export function usePaymentForm({
   payers,
@@ -131,6 +141,7 @@ export function usePaymentForm({
   vouchers,
   subject,
   onSubmit,
+  onSubmitError,
   onPaid,
   onBusyChange,
 }: PaymentFormOptions) {
@@ -197,7 +208,9 @@ export function usePaymentForm({
         undo: result.undo,
       })
     } catch (err) {
-      setSubmitError(err instanceof Error && err.message ? err.message : ERROR.submit)
+      const failure = err instanceof Error ? err : new Error(String(err))
+      // Si quien abrió la ventana lo atiende, no se pinta aquí: no se dice dos veces
+      if (!onSubmitError?.(failure, values)) setSubmitError(err instanceof Error && err.message ? err.message : ERROR.submit)
     } finally {
       submittingRef.current = false
       setBusy(false)

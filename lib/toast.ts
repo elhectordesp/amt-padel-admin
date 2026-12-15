@@ -8,7 +8,7 @@
  *   errores que piden una acción (WCAG 2.2.1); el resto, 10 s, para no tapar
  *   una franja del móvil con cada error.
  *
- * - `toast.undo({ message, onUndo, href })`: lo hecho, con «Deshacer» durante
+ * - `toast.undo({ message, onUndo, … })`: lo hecho, con «Deshacer» durante
  *   10 s (spec §4.13 y §5.4). Solo donde el back sabe deshacer.
  *
  * El botón de cerrar se agranda con `classNames` y con `!`: los estilos de sonner
@@ -50,10 +50,19 @@ function error(message: Message, options: ErrorToastOptions = {}) {
 
 /** Plazo para deshacer desde el aviso (spec §5.4). */
 export const UNDO_SECONDS = 10;
-export const UNDO_EXPIRED_TEXT = "Ya no se puede deshacer desde aquí: hazlo desde la reserva";
-export const UNDO_DONE_TEXT = "Cobro deshecho";
+/**
+ * Dónde se deshace a mano si el aviso llega tarde o falla (R2a: una reserva),
+ * qué dice «Deshacer» al terminar y qué dice el enlace: lo que `place`,
+ * `doneText` y `hrefLabel` cambian en las demás pantallas (R2b: «la ficha del
+ * cliente», «Venta anulada»).
+ */
+const UNDO_PLACE = "la reserva";
+const UNDO_DONE_TEXT = "Cobro deshecho";
+const UNDO_HREF_LABEL = "Abrir la reserva";
+/** Pasado el plazo: el botón ya no deshace y el aviso dice dónde hacerlo. */
+const undoExpiredText = (place: string) => `Ya no se puede deshacer desde aquí: hazlo desde ${place}`;
 /** Si el back no dice por qué no se ha podido. */
-export const UNDO_FAILED_TEXT = "No se ha podido deshacer el cobro. Hazlo desde la reserva.";
+const undoFailedText = (place: string) => `No se ha podido deshacer el cobro. Hazlo desde ${place}.`;
 /** Lo que se ven «Cobro deshecho» y el aviso de plazo pasado: como los avisos de A. */
 const UNDO_NOTICE_MS = 8_000;
 /**
@@ -62,7 +71,7 @@ const UNDO_NOTICE_MS = 8_000;
  * vuelve a abrir solo para decir que ya no se puede.
  */
 const EXPIRED_TEXT_DELAY_MS = 1_000;
-/** «Deshacer» y «Abrir la reserva»: 44 px de alto con el dedo; apagado, sin la mano. */
+/** «Deshacer» y su enlace a la ficha: 44 px de alto con el dedo; apagado, sin la mano. */
 const UNDO_ACTION_CLASS = "pointer-coarse:!h-11 pointer-coarse:!px-4 disabled:!cursor-default disabled:opacity-60";
 
 type DataAttributes = { [key: `data-${string}`]: string };
@@ -72,8 +81,14 @@ export interface UndoToastOptions {
   message: Message;
   /** Lo deshace en el back. Si falla, el aviso enseña su mensaje. */
   onUndo: () => Promise<unknown>;
-  /** La ficha donde se deshace a mano: el enlace «Abrir la reserva» si falla. */
-  href: string;
+  /** La ficha donde se deshace a mano: el enlace si falla. Sin ella, el aviso de error no lleva enlace. */
+  href?: string;
+  /** Lo que dice el enlace; sin él, «Abrir la reserva». Solo cuenta con `href`. */
+  hrefLabel?: string;
+  /** Dónde se deshace a mano («la ficha del cliente»); sin él, «la reserva». */
+  place?: string;
+  /** Lo que sale al deshacer («Venta anulada»); sin él, «Cobro deshecho». */
+  doneText?: string;
   seconds?: number;
 }
 
@@ -87,7 +102,9 @@ let undoCount = 0;
  * vuelve a llamar a `onUndo`. Sale «Cobro deshecho» o, si falla, el error hasta
  * que se cierre, con el enlace a la ficha.
  */
-function undo({ message, onUndo, href, seconds = UNDO_SECONDS }: UndoToastOptions) {
+function undo({
+  message, onUndo, href, hrefLabel = UNDO_HREF_LABEL, place = UNDO_PLACE, doneText = UNDO_DONE_TEXT, seconds = UNDO_SECONDS,
+}: UndoToastOptions) {
   const id = `undo-${++undoCount}`;
   const deadline = Date.now() + seconds * 1000;
   let state: "waiting" | "undoing" | "settled" = "waiting";
@@ -95,7 +112,7 @@ function undo({ message, onUndo, href, seconds = UNDO_SECONDS }: UndoToastOption
 
   const expire = () => {
     state = "settled";
-    sonnerToast(message, { id, description: UNDO_EXPIRED_TEXT, action: undefined, duration: UNDO_NOTICE_MS });
+    sonnerToast(message, { id, description: undoExpiredText(place), action: undefined, duration: UNDO_NOTICE_MS });
   };
 
   const press = () => {
@@ -109,21 +126,19 @@ function undo({ message, onUndo, href, seconds = UNDO_SECONDS }: UndoToastOption
     void onUndo().then(
       () => {
         state = "settled";
-        sonnerToast.success(UNDO_DONE_TEXT, { id, description: undefined, action: undefined, duration: UNDO_NOTICE_MS });
+        sonnerToast.success(doneText, { id, description: undefined, action: undefined, duration: UNDO_NOTICE_MS });
       },
       (err: unknown) => {
         state = "settled";
-        const linkProps: ComponentProps<typeof Link> & DataAttributes = {
-          href,
-          "data-button": "",
-          "data-action": "",
-          className: UNDO_ACTION_CLASS,
-        };
-        error(err instanceof Error && err.message ? err.message : UNDO_FAILED_TEXT, {
+        const linkProps: (ComponentProps<typeof Link> & DataAttributes) | null = href
+          ? { href, "data-button": "", "data-action": "", className: UNDO_ACTION_CLASS }
+          : null;
+        error(err instanceof Error && err.message ? err.message : undoFailedText(place), {
           id,
           persist: true,
           description: undefined,
-          action: createElement(Link, linkProps, "Abrir la reserva"),
+          // Sin ficha donde ir, el aviso se queda con el mensaje y sin enlace
+          action: linkProps ? createElement(Link, linkProps, hrefLabel) : undefined,
         });
       },
     );

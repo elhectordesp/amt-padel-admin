@@ -30,8 +30,12 @@ export interface CashMovement {
   amountCents: number;
   /** Solo BOOKING_PART y SALE: la reserva de la parte o de la venta, para abrirla. */
   bookingId?:  string;
-  /** Solo en un Bizum con el módulo Cuentas: el nombre del socio al que llegó, o «Club». */
+  /** Solo en un Bizum con el módulo Cuentas: el nombre del socio al que llegó, o «Móvil del club». */
   bizumReceiver?: string;
+  /** Solo en un Bizum a un socio: su id. Sin él, llegó al móvil del club. */
+  bizumPartnerId?: string;
+  /** Solo en un Bizum: el socio que lo recibió está de baja (la Caja lo dice al lado de su nombre). */
+  bizumReceiverInactive?: boolean;
 }
 
 export interface CashOfDay {
