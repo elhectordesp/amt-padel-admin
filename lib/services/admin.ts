@@ -576,6 +576,8 @@ export const adminService = {
       registrationId: string,
       data: {
         players: PaymentPlayer[]; paymentMethod: string; paidAmountCents?: number; titularId: string; partnerId?: string;
+        /** El importe del compañero si es distinto del del titular (el de `paidAmountCents`); sin él, el mismo para todos los indicados. */
+        partnerPaidAmountCents?: number;
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó el pago del titular y el del compañero (null, «Club»). */
         bizumPartnerId?: string | null;
         partnerBizumPartnerId?: string | null;
