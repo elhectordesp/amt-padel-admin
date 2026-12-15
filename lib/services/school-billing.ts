@@ -65,10 +65,18 @@ export const schoolBillingService = {
           ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
         })
         .then((r) => r.data),
-    /** Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador. */
-    payPending: (clubId: string, month: string, paymentMethod: string, groupId?: string) =>
+    /**
+     * Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador.
+     * Con Bizum y el módulo Cuentas, el socio que lo recibió (`null`: la cuenta del club).
+     */
+    payPending: (clubId: string, month: string, paymentMethod: string, groupId?: string, bizumPartnerId?: string | null) =>
       api
-        .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, { month, paymentMethod, ...(groupId ? { groupId } : {}) })
+        .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, {
+          month,
+          paymentMethod,
+          ...(groupId ? { groupId } : {}),
+          ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+        })
         .then((r) => r.data),
     /**
      * Cobra a un alumno un importe: el back lo reparte entre sus cuotas con algo
