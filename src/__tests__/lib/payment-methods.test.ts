@@ -96,6 +96,9 @@ describe("cierre de caja para imprimir", () => {
       totalCents: 2300,
     };
     expect(bizumReceiverTotals(withBizum)).toEqual([["Club", 1800], ["Marta", 500]]);
+    // El back de R2b llama «Móvil del club» al del club: también va el primero
+    expect(bizumReceiverTotals({ bizumByReceiver: { Ana: 300, "Móvil del club": 1800, Marta: 500 } }))
+      .toEqual([["Móvil del club", 1800], ["Ana", 300], ["Marta", 500]]);
     expect(movementMethodLabel(withBizum.movements[0])).toBe("Bizum · Marta");
     const html = buildCashHtml(withBizum, "Club Norte");
     expect(html).toContain("Bizum por receptor");
