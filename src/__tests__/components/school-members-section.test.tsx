@@ -2,7 +2,7 @@
  * Alumnos de un grupo (F8-C3): cómo paga cada uno (cuota o bono), su descuento
  * con motivo y su baja temporal con vuelta prevista, con sus etiquetas.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -47,6 +47,17 @@ const WAIT = { timeout: 5000 };
 const row = (name: string) => screen.getByText(name).closest("li") as HTMLElement;
 
 describe("SchoolMembersSection: pago y baja temporal", () => {
+  // Hoy es el viernes 20/11/2026: la baja de Ana (del 2/11 al 15/12) está en curso.
+  // Solo el reloj: los temporizadores siguen siendo los de verdad (waitFor, React Query)
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T10:00:00.000Z"));
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     school.members.update.mockResolvedValue({ warnings: [] });
