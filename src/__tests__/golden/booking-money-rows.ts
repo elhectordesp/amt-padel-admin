@@ -6,9 +6,12 @@
  * recarga después y lo que dice el aviso.
  *
  * Las filas no saben de botones: cada tema es una columna, un test que hace la
- * acción en sus pantallas y compara. En E1 solo está la del tema actual
- * (`tema-actual.test.tsx`); E3 añade la del tema A con estas mismas filas, y
- * E1b cambia las que tocan sus guardas, una a una y con su porqué.
+ * acción en sus pantallas y compara. La del tema actual es
+ * `tema-actual.test.tsx`; E1b cambia las filas que tocan sus guardas, una a una
+ * y con su porqué. La del tema A (E3) es `tema-a.test.tsx`: hace las mismas
+ * filas en la ficha A, en la hoja del calendario las que marca `hoja` y en su
+ * alta; lo que cambia en A va en la columna `a` de la fila, con su porqué, y lo
+ * que solo tiene A, en `A_ROWS` y `A_CONFLICT_ROWS`.
  *
  * Hoy es el miércoles 28/10/2026 a las 11:00 de Madrid. La reserva es la del
  * lunes 2/11 de 18:00 a 19:30 en la Pista 1, de 20,00 €, a nombre de Carlos.
@@ -191,7 +194,8 @@ export type GoldenAction =
       kind: "create";
       customer?: string;
       open?: { minLspa: string };
-      payNow?: { method: CounterPaymentMethod; euros?: string };
+      /** `receiver`, solo en A: el alta del tema actual no pregunta a qué móvil llegó el Bizum. */
+      payNow?: { method: CounterPaymentMethod; euros?: string; receiver?: Receiver };
     }
   /** Una fija: «Ver fechas» y, con `create`, también crearlas. */
   | { kind: "series"; customer: string; create: boolean };
@@ -200,7 +204,22 @@ export type GoldenAction =
 
 /** Una llamada a un servicio: su nombre («bookings.markPaid») y sus argumentos. */
 export type ServiceCall = [service: string, ...args: unknown[]];
-export type ToastCall = ["success" | "error" | "info", string];
+/** Un aviso; «undo» es el de un cobro con «Deshacer» de A (`toast.undo`). */
+export type ToastCall = ["success" | "error" | "info" | "undo", string];
+
+/**
+ * La columna del tema A: lo que cambia frente al tema actual, con su porqué en
+ * la fila. Lo que no dice es igual: la misma petición, la misma recarga y el
+ * mismo aviso.
+ */
+export interface ColumnA {
+  calls?:   ServiceCall[];
+  refresh?: (readonly unknown[])[];
+  stored?:  (readonly unknown[])[];
+  toasts?:  ToastCall[];
+  /** La fila se hace también en la hoja de la reserva del calendario (E3a), con lo mismo que en la ficha A. */
+  hoja?:    true;
+}
 
 export interface GoldenRow {
   name:    string;
@@ -216,6 +235,8 @@ export interface GoldenRow {
   stored?: (readonly unknown[])[];
   /** Lo que dice el aviso en el tema actual. */
   toasts:  ToastCall[];
+  /** Lo que cambia en A; sin ella, A hace lo mismo. `null`: A no tiene esa pantalla (la Caja). */
+  a?:      ColumnA | null;
 }
 
 const DETAIL = ["bookings", "detail", BOOKING_ID];
@@ -243,6 +264,8 @@ const UNPAID = { expected: { method: "PENDING" } };
  * deshecho, o vuelto a cobrar, deshacía ese otro cobro.
  */
 const asSeen = (paidAt: string | null) => ({ expected: { method: "CASH", amountCents: 2000, paidAt } });
+/** Lo mismo para una parte cobrada en efectivo (A): deshacer partes con guarda (`undo-payments`). */
+const partSeen = (partId: string, paidAt: string) => ({ partId, expected: { method: "CASH", amountCents: 500, paidAt } });
 /**
  * E1b: «Todos …» y «Cobrar todo» mandan las partes pendientes que se ven. Sin
  * ellas, el back cobraba las que le quedaran, también una que otro aparato
@@ -250,9 +273,16 @@ const asSeen = (paidAt: string | null) => ({ expected: { method: "CASH", amountC
  */
 const SEEN_PENDING = { partIds: ["p1", "p2", "p3", "p4"] };
 
+/**
+ * El aviso de un cobro en A (`notifyPaid`, spec §4.18): con «Deshacer», y dice
+ * cuánto, cómo y de quién en vez de «Cobrado». La petición y la recarga son las
+ * del tema actual.
+ */
+const paidA = (message: string): ColumnA => ({ toasts: [["undo", message]] });
+
 /** Una escritura de la hoja de partes: guarda la hoja que devuelve el back y recarga lo demás. */
-const partsWrite = (name: string, context: GoldenContext, action: GoldenAction, call: ServiceCall): GoldenRow => ({
-  name, screen: "ficha", context, action, calls: [call], stored: [PARTS], refresh: BOOKING_MONEY, toasts: [],
+const partsWrite = (name: string, context: GoldenContext, action: GoldenAction, call: ServiceCall, a?: ColumnA): GoldenRow => ({
+  name, screen: "ficha", context, action, calls: [call], stored: [PARTS], refresh: BOOKING_MONEY, toasts: [], ...(a ? { a } : {}),
 });
 
 const WITH_PARTS = ctx({ parts: "pending" });
@@ -270,54 +300,67 @@ export const ROWS: GoldenRow[] = [
   // ── Reserva entera ──
   // Con Cuentas, la hoja de cobro manda solo el método (el back pone el precio);
   // sin Cuentas, la ventana de cobro manda también el importe. Son las dos
-  // formas de hoy y no se unifican en R2a (contrato, «Fuera de R2a»).
+  // formas de hoy y no se unifican en R2a (contrato, «Fuera de R2a»). En A,
+  // las dos van por la ventana de cobro en línea (`PaymentForm`) y su aviso es
+  // el de `paidA`.
   {
     name: "entera con Cuentas, en efectivo: solo el método",
     screen: "ficha", context: ctx(), action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", ...UNPAID }]],
     refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € en efectivo · Reserva de Carlos"), hoja: true },
   },
   {
     name: "entera con Cuentas, por Bizum a un socio",
     screen: "ficha", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Marta" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", bizumPartnerId: "s1", ...UNPAID }]],
     refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € por Bizum a Marta · Reserva de Carlos"), hoja: true },
   },
   {
     name: "entera con Cuentas, por Bizum al club",
     screen: "ficha", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Club" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", bizumPartnerId: null, ...UNPAID }]],
     refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € por Bizum al móvil del club · Reserva de Carlos"), hoja: true },
   },
   {
     name: "entera con Cuentas, otro importe con tarjeta",
     screen: "ficha", context: ctx(), action: { kind: "collectAmount", method: "CARD", euros: "15" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CARD", amountCents: 1500, ...UNPAID }]],
     refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+    a: paidA("Cobrado: 15,00 € con tarjeta · Reserva de Carlos"),
   },
   {
     name: "entera con Cuentas, otro importe por Bizum a un socio",
     screen: "ficha", context: ctx(), action: { kind: "collectAmount", method: "BIZUM", euros: "15", receiver: "Marta" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 1500, bizumPartnerId: "s1", ...UNPAID }]],
     refresh: [PARTS, ...BOOKING_MONEY], toasts: COBRADO,
+    a: paidA("Cobrado: 15,00 € por Bizum a Marta · Reserva de Carlos"),
   },
+  // Sin Cuentas, A cobra con el mismo `collectWithUndo` que con ellas, que
+  // recarga también la hoja de partes: sin partes no hay ninguna en pantalla y
+  // no se pide nada al back
   {
     name: "entera sin Cuentas, en efectivo: método e importe",
     screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
     refresh: BOOKING_MONEY, toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € en efectivo · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY], hoja: true },
   },
   {
     name: "entera sin Cuentas, por Bizum: no pregunta a qué móvil",
     screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collect", method: "BIZUM" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, ...UNPAID }]],
     refresh: BOOKING_MONEY, toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € por Bizum · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY] },
   },
   {
     name: "entera sin Cuentas, otro importe",
     screen: "ficha", context: NO_ACCOUNTS, action: { kind: "collectAmount", method: "TRANSFER", euros: "15" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "TRANSFER", amountCents: 1500, ...UNPAID }]],
     refresh: BOOKING_MONEY, toasts: COBRADO,
+    a: { ...paidA("Cobrado: 15,00 € por transferencia · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY] },
   },
   // Deshacer recarga también la caja (arreglo de E1): antes solo la ficha y las
   // listas, y la Caja enseñaba el cobro deshecho hasta medio minuto
@@ -326,6 +369,7 @@ export const ROWS: GoldenRow[] = [
     screen: "ficha", context: ctx({ booking: "paidToday" }), action: { kind: "undo" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING", ...asSeen(PAID_TODAY_AT) }]],
     refresh: BOOKING_MONEY, toasts: [["success", "Cobro deshecho"]],
+    a: { hoja: true },
   },
   {
     name: "deshacer el cobro de hoy (recepción)",
@@ -345,6 +389,7 @@ export const ROWS: GoldenRow[] = [
     screen: "ficha", context: ctx({ booking: "paidNoDate" }), action: { kind: "undo" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING", ...asSeen(null) }]],
     refresh: BOOKING_MONEY, toasts: [["success", "Cobro deshecho"]],
+    a: { hoja: true },
   },
 
   // ── Bono ──
@@ -353,6 +398,9 @@ export const ROWS: GoldenRow[] = [
     screen: "ficha", context: NO_ACCOUNTS, action: { kind: "voucherUse", voucher: "Bono 10" },
     calls: [["vouchers.use", CLUB_ID, BOOKING_ID, "v1"]],
     refresh: [...BOOKING_MONEY, VOUCHERS], toasts: [["success", "Reserva cobrada con bono"]],
+    // En A, «Bono» es un método más de la ventana de cobro: su aviso dice de
+    // quién, como los demás, y sin «Deshacer» (se quita con «Quitar el bono»)
+    a: { toasts: [["success", "Cobrado con bono · Reserva de Carlos"]] },
   },
   {
     name: "quitar el bono",
@@ -360,38 +408,48 @@ export const ROWS: GoldenRow[] = [
     calls: [["vouchers.remove", CLUB_ID, BOOKING_ID]],
     refresh: [...BOOKING_MONEY, VOUCHERS],
     toasts: [["success", "Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar"]],
+    a: { hoja: true },
   },
 
   // ── Partes ──
   partsWrite("repartir en 4", ctx(), { kind: "split", count: 4 }, ["parts.split", CLUB_ID, BOOKING_ID, 4]),
   partsWrite("cambiar el reparto a 3", WITH_PARTS, { kind: "split", count: 3 }, ["parts.split", CLUB_ID, BOOKING_ID, 3]),
+  // Cobrar partes, en A: una parte a un toque en su fila, y «Todos …» y
+  // «Cobrar todo» son «Cobrar lo que queda» con su método; el aviso, el de `paidA`
   partsWrite(
     "una parte en efectivo", WITH_PARTS, { kind: "partPay", part: 1, method: "CASH" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "CASH" }],
+    paidA("Cobrado: 5,00 € en efectivo · Parte 1 · Reserva de Carlos"),
   ),
   partsWrite(
     "una parte con tarjeta", WITH_PARTS, { kind: "partPay", part: 3, method: "CARD" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p3"], method: "CARD" }],
+    paidA("Cobrado: 5,00 € con tarjeta · Parte 3 · Reserva de Carlos"),
   ),
   partsWrite(
     "una parte por Bizum a un socio", WITH_PARTS, { kind: "partPay", part: 1, method: "BIZUM", receiver: "Marta" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "BIZUM", bizumPartnerId: "s1" }],
+    paidA("Cobrado: 5,00 € por Bizum a Marta · Parte 1 · Reserva de Carlos"),
   ),
   partsWrite(
     "una parte por Bizum al club", WITH_PARTS, { kind: "partPay", part: 1, method: "BIZUM", receiver: "Club" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "BIZUM", bizumPartnerId: null }],
+    paidA("Cobrado: 5,00 € por Bizum al móvil del club · Parte 1 · Reserva de Carlos"),
   ),
   partsWrite(
     "«Todos efectivo»", WITH_PARTS, { kind: "partsPayAll", method: "CASH" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "CASH" }],
+    { ...paidA("Cobrado: 20,00 € en efectivo · Reserva de Carlos"), hoja: true },
   ),
   partsWrite(
     "«Todos tarjeta»", WITH_PARTS, { kind: "partsPayAll", method: "CARD" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "CARD" }],
+    paidA("Cobrado: 20,00 € con tarjeta · Reserva de Carlos"),
   ),
   partsWrite(
     "«Cobrar todo» con partes, por Bizum a un socio", WITH_PARTS, { kind: "collect", method: "BIZUM", receiver: "Marta" },
     ["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "BIZUM", bizumPartnerId: "s1" }],
+    { ...paidA("Cobrado: 20,00 € por Bizum a Marta · Reserva de Carlos"), hoja: true },
   ),
   partsWrite(
     "a deber, a quien ya tiene la parte", WITH_PARTS, { kind: "partDebt", part: 2 },
@@ -409,7 +467,13 @@ export const ROWS: GoldenRow[] = [
     "invitar una parte", WITH_PARTS, { kind: "partInvite", part: 1, reason: "Cumpleaños" },
     ["parts.invite", CLUB_ID, BOOKING_ID, "p1", "Cumpleaños"],
   ),
-  partsWrite("deshacer una parte cobrada", PART_PAID, { kind: "partUndo", part: 1 }, ["parts.undo", CLUB_ID, BOOKING_ID, "p1"]),
+  // En A, deshacer una parte cobrada va con el cobro que se ve, como la reserva
+  // entera: si otro aparato ya la ha deshecho o cambiado, 409 y no se toca nada.
+  // El tema actual sigue con el deshacer sin guarda
+  partsWrite(
+    "deshacer una parte cobrada", PART_PAID, { kind: "partUndo", part: 1 }, ["parts.undo", CLUB_ID, BOOKING_ID, "p1"],
+    { calls: [["parts.undoPayments", CLUB_ID, BOOKING_ID, [partSeen("p1", PAID_TODAY_AT)]]] },
+  ),
   partsWrite(
     "devolver parte de una parte", PART_PAID, { kind: "partRefund", part: 1, euros: "3", reason: "Lluvia" },
     ["parts.refund", CLUB_ID, BOOKING_ID, "p1", 300, "Lluvia"],
@@ -424,24 +488,24 @@ export const ROWS: GoldenRow[] = [
   ),
   partsWrite("volver a cobrar entera", WITH_PARTS, { kind: "partsWhole" }, ["parts.removeAll", CLUB_ID, BOOKING_ID]),
 
-  // ── Caja («Sin cobrar») ──
+  // ── Caja («Sin cobrar»), sin versión A en R2a ──
   {
     name: "Caja, en efectivo",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
   },
   {
     name: "Caja con Cuentas, por Bizum a un socio",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Marta" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, bizumPartnerId: "s1", ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
   },
   {
     name: "Caja sin Cuentas, por Bizum: no pregunta a qué móvil",
     screen: "caja", context: NO_ACCOUNTS, action: { kind: "collect", method: "BIZUM" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
   },
 
   // ── Alta ──
@@ -462,11 +526,14 @@ export const ROWS: GoldenRow[] = [
     refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
   },
   {
-    // Sin receptor: el Bizum del alta va a «Club» (en A, E3 pregunta el socio)
+    // Sin receptor: el Bizum del alta va a «Club». En A, con Cuentas, pregunta a
+    // qué móvil llegó (E3-4) y sin elegirlo no crea: lo pide junto al campo. Con
+    // el móvil elegido, en `A_ROWS`
     name: "alta cobrada ahora por Bizum: no pregunta a qué móvil",
     screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM" } },
     calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000 }, matchMode: "ADMIN_MANUAL" }]],
     refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    a: { calls: [], refresh: [], toasts: [] },
   },
   {
     name: "alta cobrada ahora con otro importe",
@@ -499,6 +566,14 @@ export const ROWS: GoldenRow[] = [
 /** Los dos 409 de la guarda, con el mensaje que manda el back. */
 const CHANGED = { code: "PAYMENT_CHANGED", message: "Este cobro ha cambiado desde que lo viste: revisa la reserva" } as const;
 const LOCKED = { code: "BOOKING_PARTS_LOCKED", message: "Alguna parte ya no está pendiente: no se ha cobrado ninguna" } as const;
+/** Deshacer partes con guarda (A) cuando alguna ya no está como se vio: no se deshace ninguna. */
+const PARTS_CHANGED = {
+  code: "PAYMENT_CHANGED", message: "Algún cobro ha cambiado desde que lo viste: no se ha deshecho ninguno. Revisa la reserva",
+} as const;
+/** Deshacer una parte sin guarda (tema actual) que otro aparato ya ha dejado pendiente. */
+const ALREADY_PENDING = { code: "BOOKING_PARTS_LOCKED", message: "La parte ya está pendiente" } as const;
+
+type Rejection = { service: string; code: "PAYMENT_CHANGED" | "BOOKING_PARTS_LOCKED"; message: string };
 
 /**
  * Otro aparato ha cobrado o deshecho entretanto: la escritura de la fila da
@@ -507,7 +582,9 @@ const LOCKED = { code: "BOOKING_PARTS_LOCKED", message: "Alguna parte ya no est�
  */
 export interface GoldenConflictRow extends GoldenRow {
   /** La escritura que responde 409. */
-  rejects: { service: string; code: "PAYMENT_CHANGED" | "BOOKING_PARTS_LOCKED"; message: string };
+  rejects: Rejection;
+  /** En A, también la escritura que responde 409, si es otra. */
+  a?:      (ColumnA & { rejects?: Rejection }) | null;
 }
 
 /** Lo que recarga un 409 en la ficha: la reserva, su hoja de partes, sus listas y la caja. */
@@ -520,6 +597,7 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", ...UNPAID }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
     refresh: RELOADED, toasts: [["error", CHANGED.message]],
+    a: { hoja: true },
   },
   {
     name: "entera con Cuentas, otro importe, ya cobrada en otro aparato",
@@ -534,6 +612,7 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
     refresh: RELOADED, toasts: [["error", CHANGED.message]],
+    a: { hoja: true },
   },
   {
     name: "deshacer un cobro que otro aparato ya ha deshecho o cambiado",
@@ -541,6 +620,7 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
     calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING", ...asSeen(PAID_TODAY_AT) }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
     refresh: RELOADED, toasts: [["error", CHANGED.message]],
+    a: { hoja: true },
   },
   {
     name: "una parte que otro aparato ya ha cobrado",
@@ -555,13 +635,126 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
     calls: [["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "CASH" }]],
     rejects: { service: "parts.pay", ...LOCKED },
     refresh: RELOADED, toasts: [["error", LOCKED.message]],
+    a: { hoja: true },
+  },
+  // El tema actual deshace sin guarda: el back solo lo para si la parte ya está
+  // pendiente. A manda el cobro que se ve y lo para también si es otro
+  {
+    name: "deshacer una parte cobrada que otro aparato ya ha deshecho",
+    screen: "ficha", context: PART_PAID, action: { kind: "partUndo", part: 1 },
+    calls: [["parts.undo", CLUB_ID, BOOKING_ID, "p1"]],
+    rejects: { service: "parts.undo", ...ALREADY_PENDING },
+    refresh: RELOADED, toasts: [["error", ALREADY_PENDING.message]],
+    a: {
+      calls: [["parts.undoPayments", CLUB_ID, BOOKING_ID, [partSeen("p1", PAID_TODAY_AT)]]],
+      rejects: { service: "parts.undoPayments", ...PARTS_CHANGED },
+      toasts: [["error", PARTS_CHANGED.message]],
+    },
   },
   {
     name: "Caja, ya cobrada en otro aparato",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]],
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]], a: null,
+  },
+];
+
+// ── Solo en A ───────────────────────────────────────────────────────────────
+
+/** Lo que A tiene y el tema actual no: el «Deshacer» del aviso tras el cobro de `after`. */
+export type GoldenAAction = GoldenAction | { kind: "toastUndo"; after: GoldenAction };
+
+export interface GoldenARow extends Omit<GoldenRow, "screen" | "action" | "a"> {
+  screen: "ficha" | "alta";
+  action: GoldenAAction;
+  /** También en la hoja de la reserva del calendario, con lo mismo. */
+  hoja?:  true;
+}
+
+/**
+ * El «Deshacer» del aviso deshace ese cobro y no otro: manda lo que devolvió el
+ * back al cobrar, ahora, en efectivo.
+ */
+const PAID_NOW = { method: "CASH", amountCents: 2000, paidAt: NOW };
+const UNDO_REST: ServiceCall = ["parts.undoPayments", CLUB_ID, BOOKING_ID, SEEN_PENDING.partIds.map((id) => partSeen(id, NOW))];
+
+export const A_ROWS: GoldenARow[] = [
+  // Con Cuentas, el Bizum del alta dice a qué móvil llegó, como en la ficha
+  {
+    name: "alta cobrada ahora por Bizum a un socio",
+    screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM", receiver: "Marta" } },
+    calls: [["bookings.create", {
+      ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000, bizumPartnerId: "s1" }, matchMode: "ADMIN_MANUAL",
+    }]],
+    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+  },
+  {
+    name: "alta cobrada ahora por Bizum al móvil del club",
+    screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM", receiver: "Club" } },
+    calls: [["bookings.create", {
+      ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000, bizumPartnerId: null }, matchMode: "ADMIN_MANUAL",
+    }]],
+    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+  },
+  // Deshacer recarga lo mismo que cobrar
+  {
+    name: "«Deshacer» del aviso tras cobrar entera",
+    screen: "ficha", hoja: true, context: ctx(), action: { kind: "toastUndo", after: { kind: "collect", method: "CASH" } },
+    calls: [
+      ["bookings.markPaid", BOOKING_ID, { method: "CASH", ...UNPAID }],
+      ["bookings.markPaid", BOOKING_ID, { method: "PENDING", expected: PAID_NOW }],
+    ],
+    refresh: [...RELOADED, ...RELOADED], toasts: [["undo", "Cobrado: 20,00 € en efectivo · Reserva de Carlos"]],
+  },
+  {
+    name: "«Deshacer» del aviso tras cobrar una parte",
+    screen: "ficha", context: WITH_PARTS, action: { kind: "toastUndo", after: { kind: "partPay", part: 1, method: "CASH" } },
+    calls: [
+      ["parts.pay", CLUB_ID, BOOKING_ID, { partIds: ["p1"], method: "CASH" }],
+      ["parts.undoPayments", CLUB_ID, BOOKING_ID, [partSeen("p1", NOW)]],
+    ],
+    stored: [PARTS, PARTS], refresh: [...BOOKING_MONEY, ...BOOKING_MONEY],
+    toasts: [["undo", "Cobrado: 5,00 € en efectivo · Parte 1 · Reserva de Carlos"]],
+  },
+  {
+    name: "«Deshacer» del aviso tras cobrar lo que queda: todas o ninguna",
+    screen: "ficha", hoja: true, context: WITH_PARTS, action: { kind: "toastUndo", after: { kind: "partsPayAll", method: "CASH" } },
+    calls: [["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "CASH" }], UNDO_REST],
+    stored: [PARTS, PARTS], refresh: [...BOOKING_MONEY, ...BOOKING_MONEY],
+    toasts: [["undo", "Cobrado: 20,00 € en efectivo · Reserva de Carlos"]],
+  },
+];
+
+/**
+ * Otro aparato cambia el cobro entre cobrar y tocar «Deshacer» en el aviso: el
+ * deshacer da 409 y no toca nada. Se recarga la reserva con su hoja de partes y
+ * el «Deshacer» rechaza con el mensaje del back, que es lo que enseña el aviso.
+ */
+export interface GoldenAConflictRow extends GoldenARow {
+  action:  Extract<GoldenAAction, { kind: "toastUndo" }>;
+  /** La escritura del «Deshacer» que responde 409. */
+  rejects: Rejection;
+}
+
+export const A_CONFLICT_ROWS: GoldenAConflictRow[] = [
+  {
+    name: "«Deshacer» del aviso tras cobrar entera, ya cambiada en otro aparato",
+    screen: "ficha", hoja: true, context: ctx(), action: { kind: "toastUndo", after: { kind: "collect", method: "CASH" } },
+    calls: [
+      ["bookings.markPaid", BOOKING_ID, { method: "CASH", ...UNPAID }],
+      ["bookings.markPaid", BOOKING_ID, { method: "PENDING", expected: PAID_NOW }],
+    ],
+    rejects: { service: "bookings.markPaid", ...CHANGED },
+    refresh: [...RELOADED, ...RELOADED], toasts: [["undo", "Cobrado: 20,00 € en efectivo · Reserva de Carlos"]],
+  },
+  {
+    name: "«Deshacer» del aviso tras cobrar lo que queda, con alguna ya cambiada en otro aparato",
+    screen: "ficha", hoja: true, context: WITH_PARTS, action: { kind: "toastUndo", after: { kind: "partsPayAll", method: "CASH" } },
+    calls: [["parts.pay", CLUB_ID, BOOKING_ID, { ...SEEN_PENDING, method: "CASH" }], UNDO_REST],
+    rejects: { service: "parts.undoPayments", ...PARTS_CHANGED },
+    stored: [PARTS], refresh: [...BOOKING_MONEY, ...RELOADED],
+    toasts: [["undo", "Cobrado: 20,00 € en efectivo · Reserva de Carlos"]],
   },
 ];
 
