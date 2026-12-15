@@ -1,0 +1,456 @@
+"use client";
+
+import { useState } from "react";
+import type { BizumReceiver } from "@/components/admin/bizum-receiver";
+import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
+import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { BizumReceiverPicker } from "@/components/admin/payment/bizum-receiver-picker";
+import { PaymentMethodPicker, type PaymentMethod } from "@/components/admin/payment/payment-method-picker";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, MoneyInput } from "@/components/ui/input";
+import type { MenuItem } from "@/components/ui/menu";
+import { Modal, ModalFooter } from "@/components/ui/modal";
+import { PersonName } from "@/components/ui/person-name";
+import { RowActions } from "@/components/ui/row-actions";
+import { Select } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
+import { formatAmountCents } from "@/lib/format";
+import type { ClubPartner } from "@/lib/services/accounts";
+import type { BookingPart, BookingPartsView, UpdatePartPayload } from "@/lib/services/booking-parts";
+import type { ClubCustomer } from "@/lib/services/club-customers";
+import type { StatusTone } from "@/lib/status";
+import {
+  PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, REFUND_REASON_MAX, REFUND_REASON_MIN, namedPriceChoice, partWho,
+  priceChoiceOf, refundableOfPart, studentSuggestion, updateForChoice,
+} from "@/lib/utils/booking-parts";
+import { centsToEurosInput, eurosToCents, methodLabel, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
+
+const STATUS: Record<BookingPart["status"], { tone: StatusTone; label: string }> = {
+  PENDING: { tone: "warning", label: "Sin cobrar" },
+  PAID:    { tone: "success", label: "Cobrada" },
+  DEBT:    { tone: "warning", label: "A deber" },
+  INVITED: { tone: "neutral", label: "Invitada" },
+};
+
+/** Deshacer una parte resuelta: qué se pregunta según cómo quedó (spec §5.4). */
+const UNDO: Record<Exclude<BookingPart["status"], "PENDING">, { title: string; description: string; confirm: string }> = {
+  PAID: {
+    title: "¿Deshacer el cobro de la parte?",
+    description: "Se borra el cobro y la parte vuelve a quedar sin cobrar.",
+    confirm: "Deshacer el cobro",
+  },
+  DEBT: {
+    title: "¿Quitar la deuda de la parte?",
+    description: "Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar.",
+    confirm: "Quitar la deuda",
+  },
+  INVITED: {
+    title: "¿Quitar la invitación de la parte?",
+    description: "La parte deja de ser invitada y vuelve a quedar sin cobrar.",
+    confirm: "Quitar la invitación",
+  },
+};
+
+/** Cómo quedó una parte resuelta, en una línea: «Bizum a Miguel · cobró Marta · devuelto 2,00 €». */
+function resolvedLine(part: BookingPart): string | null {
+  const notes: string[] = [];
+  if (part.kind === "CUSTOM" && part.reason && part.status !== "INVITED") notes.push(`Otro precio: ${part.reason}`);
+  if (part.kind === "SPECIAL" && part.partPriceName) notes.push(part.partPriceName);
+  if (part.status === "PAID") {
+    notes.push(part.paymentMethod === "BIZUM" ? `Bizum a ${part.bizumPartnerName ?? "Club"}` : methodLabel(part.paymentMethod));
+    if (part.paidByName) notes.push(`cobró ${part.paidByName}`);
+    if (part.refundAmountCents) notes.push(`devuelto ${formatAmountCents(part.refundAmountCents)}`);
+  }
+  if (part.status === "INVITED" && part.reason) notes.push(part.reason);
+  return notes.length > 0 ? notes.join(" · ") : null;
+}
+
+/** Lo que la fila puede pedir a la hoja de partes (`useBookingParts`) y el cobro a un toque. */
+export interface PartActions {
+  /** Cobra la parte; termina cuando el back responde (el aviso lo da quien la pinta). */
+  pay:    (part: BookingPart, method: CounterPaymentMethod, receiver?: string | null) => Promise<void>;
+  update: (partId: string, data: UpdatePartPayload) => void;
+  invite: (partId: string, reason: string) => void;
+  debt:   (partId: string, who: { clubCustomerId?: string; personName?: string }) => void;
+  undo:   (partId: string) => void;
+  refund: (partId: string, amountCents: number, reason: string) => void;
+}
+
+type Dialog = null | "who" | "price" | "invite" | "debt" | "undo" | "refund";
+
+/**
+ * Una parte en la sección «Cobro» de la ficha A (R2a E3-5): quién es
+ * (`PersonName`), su precio y su chip. Pendiente, Efectivo · Tarjeta · Bizum a
+ * un toque y «⋯» con «Queda a deber», «Invitar», «Otro precio» y el nombre;
+ * resuelta, «⋯» con «Deshacer» y «Devolver», cada uno con su confirmación.
+ * Con Cuentas, el Bizum pregunta en la misma fila a qué móvil llegó.
+ */
+export function BookingPartItem({
+  clubId,
+  part,
+  view,
+  partners,
+  methods,
+  busy,
+  canRefund,
+  canUndo,
+  actions,
+}: {
+  clubId:    string;
+  part:      BookingPart;
+  view:      BookingPartsView;
+  /** Con Cuentas, los socios activos (a quién llega un Bizum); sin Cuentas, `undefined`. */
+  partners:  readonly ClubPartner[] | undefined;
+  /** Lo que se cobra a un toque (variante compacta): Efectivo, Tarjeta y, si se puede preguntar a quién llegó, Bizum. */
+  methods:   readonly CounterPaymentMethod[];
+  /** Hay una operación en marcha: nada se pulsa hasta que acabe. */
+  busy:      boolean;
+  canRefund: boolean;
+  canUndo:   boolean;
+  actions:   PartActions;
+}) {
+  const label = `Parte ${part.position}`;
+  const who = partWho(part);
+  const pending = part.status === "PENDING";
+  const student = pending ? studentSuggestion(part, view) : null;
+  const refundable = refundableOfPart(part);
+
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const [receiver, setReceiver] = useState<BizumReceiver>(undefined);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const close = () => setDialog(null);
+
+  const asksReceiver = partners !== undefined;
+  const activate = (m: PaymentMethod) => {
+    setMethod(m);
+    setReceiver(undefined);
+    if (m === "BIZUM" && asksReceiver) return;
+    if (m !== "DEBT" && m !== "VOUCHER") void actions.pay(part, m);
+  };
+
+  const items: MenuItem[] = pending
+    ? [
+        { label: "Queda a deber", onSelect: () => (who !== null ? actions.debt(part.id, {}) : setDialog("debt")), disabled: busy },
+        { label: "Invitar", onSelect: () => setDialog("invite"), disabled: busy },
+        { label: "Otro precio", onSelect: () => setDialog("price"), disabled: busy },
+        ...(student
+          ? [{
+              label: `Precio de alumno · ${formatAmountCents(student.priceCents)}`,
+              onSelect: () => actions.update(part.id, { kind: "SPECIAL", partPriceId: student.partPriceId }),
+              disabled: busy,
+            }]
+          : []),
+        { label: who !== null ? "Cambiar el nombre" : "Poner nombre", onSelect: () => setDialog("who"), disabled: busy },
+      ]
+    : [
+        ...(part.status !== "PAID" || canUndo ? [{ label: "Deshacer", onSelect: () => setDialog("undo"), disabled: busy }] : []),
+        // Devolver mueve dinero hacia fuera y no se deshace: al final, en rojo
+        ...(refundable > 0 && canRefund ? [{ label: "Devolver", onSelect: () => setDialog("refund"), danger: true, disabled: busy }] : []),
+      ];
+
+  return (
+    <li aria-label={label} className="space-y-3 py-3">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <span className="block text-xs text-muted-foreground">{label}</span>
+          {who !== null ? (
+            <PersonName person={{ name: who }} />
+          ) : (
+            <span className="text-sm text-muted-foreground">Sin nombre</span>
+          )}
+          {part.isStudent && (
+            <StatusChip tone="info" className="ml-2">
+              Alumno
+            </StatusChip>
+          )}
+        </div>
+        <StatusChip tone={STATUS[part.status].tone}>{STATUS[part.status].label}</StatusChip>
+        <span className="text-base font-semibold tabular-nums">{formatAmountCents(part.priceCents)}</span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {pending ? (
+          <div className="min-w-0 flex-1">
+            <PaymentMethodPicker
+              methods={methods}
+              value={method}
+              onValueChange={setMethod}
+              onActivate={activate}
+              size="sm"
+              label={`Cómo paga la ${label.toLowerCase()}`}
+              labelHidden
+              disabled={busy}
+            />
+          </div>
+        ) : (
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{resolvedLine(part)}</p>
+        )}
+        <RowActions menuLabel={`Más acciones de la ${label.toLowerCase()}${who ? ` (${who})` : ""}`} items={items} />
+      </div>
+
+      {pending && method === "BIZUM" && partners !== undefined && (
+        <BizumReceiverPicker
+          partners={partners}
+          value={receiver}
+          onValueChange={setReceiver}
+          onActivate={(r) => {
+            setReceiver(r);
+            void actions.pay(part, "BIZUM", r);
+          }}
+          who={who ?? label.toLowerCase()}
+          hint="Al elegir el móvil se cobra."
+          disabled={busy}
+        />
+      )}
+
+      {dialog === "who" && <WhoDialog clubId={clubId} label={label} hasName={who !== null} onClose={close} onPick={(data) => { close(); actions.update(part.id, data); }} />}
+      {dialog === "price" && <PriceDialog part={part} view={view} label={label} onClose={close} onApply={(data) => { close(); actions.update(part.id, data); }} />}
+      {dialog === "invite" && <InviteDialog label={label} onClose={close} onInvite={(reason) => { close(); actions.invite(part.id, reason); }} />}
+      {dialog === "debt" && <DebtDialog clubId={clubId} label={label} onClose={close} onDebt={(debtor) => { close(); actions.debt(part.id, debtor); }} />}
+      {dialog === "undo" && part.status !== "PENDING" && (
+        <ConfirmModal
+          open
+          title={UNDO[part.status].title}
+          description={UNDO[part.status].description}
+          confirmLabel={UNDO[part.status].confirm}
+          cancelLabel="Volver"
+          focusCancel
+          onClose={close}
+          onConfirm={() => {
+            close();
+            actions.undo(part.id);
+          }}
+        />
+      )}
+      {dialog === "refund" && (
+        <RefundDialog part={part} refundable={refundable} onClose={close} onRefund={(cents, reason) => { close(); actions.refund(part.id, cents, reason); }} />
+      )}
+    </li>
+  );
+}
+
+/** Quién es la parte: un cliente del club o un nombre sin ficha. */
+function WhoDialog({
+  clubId, label, hasName, onClose, onPick,
+}: {
+  clubId: string;
+  label: string;
+  hasName: boolean;
+  onClose: () => void;
+  onPick: (data: UpdatePartPayload) => void;
+}) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const submit = () => {
+    if (name.trim() === "") {
+      setError("Escribe el nombre o elige un cliente");
+      return;
+    }
+    onPick({ label: name.trim(), clubCustomerId: null });
+  };
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={`Quién es la ${label.toLowerCase()}`}
+      size="md"
+      footer={
+        <ModalFooter
+          secondary={<Button variant="secondary" size="md" onClick={onClose}>Volver</Button>}
+          primary={<Button size="md" onClick={submit}>Poner nombre</Button>}
+        />
+      }
+    >
+      <BookingCustomerPicker clubId={clubId} value={null} onChange={(c) => c && onPick({ clubCustomerId: c.id, label: null })} />
+      <Field label="O un nombre sin ficha de cliente" error={error}>
+        <Input value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setError(null); }} />
+      </Field>
+      {hasName && (
+        <Button variant="link" size="sm" onClick={() => onPick({ clubCustomerId: null, label: null })}>
+          Quitar el nombre
+        </Button>
+      )}
+    </Modal>
+  );
+}
+
+/** El precio de la parte: normal, de socio, uno con nombre del club u otro precio con su motivo. */
+function PriceDialog({
+  part, view, label, onClose, onApply,
+}: {
+  part: BookingPart;
+  view: BookingPartsView;
+  label: string;
+  onClose: () => void;
+  onApply: (data: UpdatePartPayload) => void;
+}) {
+  const [choice, setChoice] = useState(priceChoiceOf(part));
+  const [amount, setAmount] = useState(centsToEurosInput(part.priceCents));
+  const [reason, setReason] = useState(part.reason ?? "");
+  const [errors, setErrors] = useState<{ amount?: string; reason?: string }>({});
+  const namedKnown = part.partPriceId !== null && view.priceOptions.some((o) => o.partPriceId === part.partPriceId);
+  const custom = choice === PRICE_CUSTOM;
+
+  const apply = () => {
+    if (!custom) {
+      const update = updateForChoice(choice);
+      if (update) onApply(update);
+      else onClose();
+      return;
+    }
+    const cents = eurosToCents(amount);
+    const next = {
+      amount: cents === null ? "Escribe un importe válido (por ejemplo 12,50)" : undefined,
+      reason: reason.trim() === "" ? "Escribe el motivo del otro precio" : undefined,
+    };
+    setErrors(next);
+    if (cents === null || next.reason) return;
+    onApply({ kind: "CUSTOM", priceCents: cents, reason: reason.trim() });
+  };
+
+  return (
+    <Modal
+      open
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={`Precio de la ${label.toLowerCase()}`}
+      size="md"
+      footer={
+        <ModalFooter
+          secondary={<Button variant="secondary" size="md" onClick={onClose}>Volver</Button>}
+          primary={<Button size="md" onClick={apply}>Aplicar precio</Button>}
+        />
+      }
+    >
+      <Field label="Precio">
+        <Select value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <option value={PRICE_NORMAL}>Normal</option>
+          {(view.member.offered || part.kind === "MEMBER") && (
+            <option value={PRICE_MEMBER}>Socio (−{view.member.discountPercent} %)</option>
+          )}
+          {view.priceOptions.map((o) => (
+            <option key={o.partPriceId} value={namedPriceChoice(o.partPriceId)}>
+              {o.name} · {formatAmountCents(o.priceCents)}{o.perCourt ? " (pista entera)" : ""}
+            </option>
+          ))}
+          {part.kind === "SPECIAL" && part.partPriceId !== null && !namedKnown && (
+            <option value={namedPriceChoice(part.partPriceId)}>{part.partPriceName ?? "Precio especial"} (ya no se ofrece)</option>
+          )}
+          <option value={PRICE_CUSTOM}>Otro precio…</option>
+        </Select>
+      </Field>
+      {custom && (
+        <>
+          <Field label="Importe" error={errors.amount}>
+            <MoneyInput value={amount} onValueChange={(text) => { setAmount(text); setErrors((e) => ({ ...e, amount: undefined })); }} />
+          </Field>
+          <Field label="Motivo" hint="Queda apuntado en la reserva: cuadre, amigo…" error={errors.reason}>
+            <Input value={reason} maxLength={200} onChange={(e) => { setReason(e.target.value); setErrors((er) => ({ ...er, reason: undefined })); }} />
+          </Field>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/** Invitar: la parte no paga, con su motivo (de 3 a 200 caracteres, como el back). */
+function InviteDialog({ label, onClose, onInvite }: { label: string; onClose: () => void; onInvite: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  const valid = reason.trim().length >= 3 && reason.trim().length <= 200;
+  return (
+    <ConfirmModal
+      open
+      title={`¿Invitar a la ${label.toLowerCase()}?`}
+      description={`${label} no paga. Cuéntanos por qué: queda apuntado en la reserva.`}
+      confirmLabel="Marcar como invitada"
+      cancelLabel="Volver"
+      confirmDisabled={!valid}
+      onClose={onClose}
+      onConfirm={() => onInvite(reason.trim())}
+    >
+      <Field label="Motivo" hint="De 3 a 200 caracteres">
+        <Input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </ConfirmModal>
+  );
+}
+
+/** «Queda a deber» sin nadie en la parte: a quién se apunta la deuda. */
+function DebtDialog({
+  clubId, label, onClose, onDebt,
+}: {
+  clubId: string;
+  label: string;
+  onClose: () => void;
+  onDebt: (who: { clubCustomerId?: string; personName?: string }) => void;
+}) {
+  const [customer, setCustomer] = useState<ClubCustomer | null>(null);
+  const [name, setName] = useState("");
+  return (
+    <ConfirmModal
+      open
+      title="¿Quién debe esta parte?"
+      description={`${label} no tiene a nadie. Elige al cliente o escribe un nombre para apuntar la deuda.`}
+      confirmLabel="Apuntar la deuda"
+      cancelLabel="Volver"
+      focusCancel
+      confirmDisabled={customer === null && name.trim() === ""}
+      onClose={onClose}
+      onConfirm={() => onDebt(customer ? { clubCustomerId: customer.id } : { personName: name.trim() })}
+    >
+      <BookingCustomerPicker
+        clubId={clubId}
+        value={customer}
+        onChange={(c) => {
+          setCustomer(c);
+          if (c) setName("");
+        }}
+      />
+      <Field label="O escribe un nombre" className="mt-3">
+        <Input
+          value={name}
+          maxLength={120}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (e.target.value) setCustomer(null);
+          }}
+        />
+      </Field>
+    </ConfirmModal>
+  );
+}
+
+/** Devolver dinero de una parte cobrada: importe (hasta lo que queda) y motivo, que va al historial. */
+function RefundDialog({
+  part, refundable, onClose, onRefund,
+}: {
+  part: BookingPart;
+  refundable: number;
+  onClose: () => void;
+  onRefund: (amountCents: number, reason: string) => void;
+}) {
+  const [amount, setAmount] = useState(centsToEurosInput(refundable));
+  const [reason, setReason] = useState("");
+  const cents = eurosToCents(amount);
+  const valid = cents !== null && cents > 0 && cents <= refundable && reason.trim().length >= REFUND_REASON_MIN;
+  return (
+    <ConfirmModal
+      open
+      danger
+      title="¿Devolver dinero de esta parte?"
+      description={`Se cobraron ${formatAmountCents(part.priceCents)}. Puedes devolver hasta ${formatAmountCents(refundable)}.`}
+      confirmLabel="Devolver"
+      cancelLabel="Volver"
+      confirmDisabled={!valid}
+      onClose={onClose}
+      onConfirm={() => onRefund(cents as number, reason.trim())}
+    >
+      <Field label="Importe a devolver">
+        <MoneyInput value={amount} onValueChange={(text) => setAmount(text)} />
+      </Field>
+      <Field label="Motivo de la devolución" hint="Queda en el historial" className="mt-3">
+        <Input value={reason} maxLength={REFUND_REASON_MAX} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </ConfirmModal>
+  );
+}
