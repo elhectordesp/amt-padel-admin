@@ -34,6 +34,9 @@ const eslintConfig = defineConfig([
       "app/(a)/**", "components/shell/**", "components/ui/**", "components/admin/payment/**", "components/admin/reservas-a/**",
       "components/admin/sale/**", "components/admin/caja-a/**", "components/admin/clientes-a/**", "components/admin/mensajes-a/**",
       "components/admin/person-picker.tsx",
+      // R3, R4 y R5: sus carpetas de A, puestas de una vez para que ninguna entrega toque este fichero
+      "components/admin/inscripciones-a/**", "components/admin/torneo-a/**", "components/admin/rueda-a/**",
+      "components/admin/escuela-a/**", "components/admin/mi-club-a/**", "components/admin/cuentas-a/**", "components/admin/amt-a/**",
     ],
     rules: {
       "no-restricted-imports": ["error", {
