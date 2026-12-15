@@ -73,7 +73,8 @@ export interface PartActions {
   update: (partId: string, data: UpdatePartPayload) => void;
   invite: (partId: string, reason: string) => void;
   debt:   (partId: string, who: { clubCustomerId?: string; personName?: string }) => void;
-  undo:   (partId: string) => void;
+  /** Deshace la parte tal como se ve: si es un cobro, solo si sigue siendo ése (guarda de cobro). */
+  undo:   (part: BookingPart) => void;
   refund: (partId: string, amountCents: number, reason: string) => void;
 }
 
@@ -219,7 +220,7 @@ export function BookingPartItem({
           onClose={close}
           onConfirm={() => {
             close();
-            actions.undo(part.id);
+            actions.undo(part);
           }}
         />
       )}

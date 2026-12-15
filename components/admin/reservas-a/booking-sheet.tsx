@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
@@ -17,18 +17,20 @@ import { formatAmountCents } from "@/lib/format";
 import { notifyPaid } from "@/lib/notify-paid";
 import type { ClubPartner } from "@/lib/services/accounts";
 import { bookingsQK, bookingsService } from "@/lib/services/bookings";
+import { toast } from "@/lib/toast";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useBookingParts } from "@/lib/use-booking-parts";
-import { bookingCollectRequest, refreshBookingMoney, useBookingPayment } from "@/lib/use-booking-payment";
+import { refreshBookingMoney, useBookingPayment } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
 import { bookingHolder } from "@/lib/utils/booking-labels";
-import { bookingPaymentActions, removeVoucherText, undoPaymentText } from "@/lib/utils/booking-payment";
-import { accountsErrorText } from "@/lib/utils/booking-parts";
+import { bookingPaymentActions, isPaymentConflict, removeVoucherText, undoPaymentText } from "@/lib/utils/booking-payment";
+import { accountsErrorText, pendingPartIds } from "@/lib/utils/booking-parts";
 import { isFixedBooking } from "@/lib/utils/booking-series";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import type { Booking } from "@/types/bookings";
-import { bookingConcept, bookingHref, bookingTitle, paidLine, paymentChip, statusChip } from "./calendar-model";
+import { bookingPaymentChip, bookingStatusChip } from "./booking-chips";
+import { bookingConcept, bookingHref, bookingTitle, paidLine } from "./calendar-model";
 
 /** Lo que reserva el calendario cada 60 s; con la hoja abierta, la reserva se refresca igual. */
 const REFRESH_MS = 60_000;
@@ -111,19 +113,20 @@ export function BookingSheet({
   };
 
   const hasParts = b.partsSummary != null;
-  const payChip = paymentChip(b);
-  const state = statusChip(b);
+  const payChip = bookingPaymentChip(b);
+  const state = bookingStatusChip(b);
   const canCollectWhole = !hasParts && (actions.sheet || actions.collect);
 
   /**
-   * Cobrar la reserva entera: la petición de siempre (`bookingCollectRequest`,
-   * con sus dos formas: con Cuentas sin importe, sin Cuentas con él) y lo que
-   * recarga. El «Deshacer» del aviso es el deshacer del hook común.
+   * Cobrar la reserva entera con el hook común (`collectWithUndo`): la petición
+   * de siempre, con sus dos formas (con Cuentas sin importe, sin Cuentas con
+   * él), solo si sigue sin cobrar, y el «Deshacer» de ese cobro y no otro. Un
+   * 409 (otro aparato la ha cobrado) recarga y avisa; el error, en la hoja.
    */
   const collectWhole = async ({ method, receiverId }: PaymentValues): Promise<PaymentResult> => {
     if (!isCounterMethod(method)) throw new Error("Ese método no cobra una reserva entera");
     try {
-      await bookingCollectRequest(bookingId, {
+      return await payment.collectWithUndo({
         method,
         ...(accounts.on ? {} : { amountCents: b.priceCents }),
         ...(receiverId !== undefined ? { bizumPartnerId: receiverId } : {}),
@@ -131,12 +134,6 @@ export function BookingSheet({
     } catch (err) {
       throw new Error(accountsErrorText(err));
     }
-    payment.collected();
-    return {
-      undo: async () => {
-        await payment.undo.mutateAsync();
-      },
-    };
   };
 
   // Con Cuentas, el Bizum pregunta a qué móvil llegó: hasta tener los socios, no se ofrece
@@ -202,10 +199,7 @@ export function BookingSheet({
           accountsOn={accounts.on}
           receivers={receivers}
           onBusyChange={setBusy}
-          onPaid={(message) => {
-            onClose();
-            notifyPaid({ message, href: fichaHref });
-          }}
+          onPaid={paid}
           fichaHref={fichaHref}
         />
       )}
@@ -239,7 +233,7 @@ export function BookingSheet({
         onClose={() => {
           if (!payment.undo.isPending) setConfirming(null);
         }}
-        onConfirm={() => payment.undo.mutate(undefined, { onSettled: () => setConfirming(null) })}
+        onConfirm={() => payment.undo.mutate(b, { onSettled: () => setConfirming(null) })}
       />
       <ConfirmModal
         open={confirming === "voucher"}
@@ -261,11 +255,11 @@ export function BookingSheet({
  * Una reserva con partes en la hoja: cuántas van cobradas y lo que falta
  * (de su hoja de partes, que es la que sabe los importes) y, con permiso,
  * «Cobrar lo que queda» de un toque: todas las partes sin cobrar que se ven
- * (`partIds`), con el método elegido. Con Cuentas, el Bizum pregunta antes a
- * qué móvil llegó. Va por `useBookingParts`, que avisa si falla; cuando el
- * hook dice que ha ido bien, se cierra la hoja y sale el aviso, sin
- * «Deshacer»: deshacer varias partes a la vez llega con E-back y E1b. Lo
- * demás de las partes (una sola, a deber, invitar), en la ficha.
+ * (`pendingPartIds`), con el método elegido. Con Cuentas, el Bizum pregunta
+ * antes a qué móvil llegó. Va por `useBookingParts` (`payWithUndo`): si ha ido
+ * bien, se cierra la hoja y sale el aviso con el «Deshacer» de esas partes; un
+ * 409 (otro aparato ha tocado alguna) lo recarga y avisa el hook, y otro error
+ * se avisa aquí. Lo demás de las partes (una sola, a deber, invitar), en la ficha.
  */
 function PartsSection({
   clubId,
@@ -284,18 +278,11 @@ function PartsSection({
   /** Con Cuentas, los socios activos (`undefined` mientras llegan). */
   receivers: ClubPartner[] | undefined;
   onBusyChange: (busy: boolean) => void;
-  onPaid: (message: string) => void;
+  onPaid: (outcome: PaymentOutcome) => void;
   fichaHref: string;
 }) {
   const qc = useQueryClient();
-  // Lo que se está cobrando: su aviso sale cuando el hook confirma que ha ido bien
-  const charging = useRef<string | null>(null);
-  const parts = useBookingParts(clubId, b.id, () => {
-    refreshBookingMoney(qc, b.id);
-    const message = charging.current;
-    charging.current = null;
-    if (message) onPaid(message);
-  });
+  const parts = useBookingParts(clubId, b.id, () => refreshBookingMoney(qc, b.id));
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [receiver, setReceiver] = useState<string | null | undefined>(undefined);
   const busy = parts.isPending;
@@ -321,12 +308,22 @@ function PartsSection({
   const asksReceiver = accountsOn && receivers !== undefined;
   const methods = SHEET_METHODS.filter((m) => m !== "BIZUM" || !accountsOn || receivers !== undefined);
 
-  const pay = (m: CounterPaymentMethod, bizumPartnerId?: string | null) => {
+  const pay = async (m: CounterPaymentMethod, bizumPartnerId?: string | null) => {
     if (busy || pending.length === 0) return;
     const receiverName =
       bizumPartnerId === undefined ? undefined : bizumPartnerId === null ? null : receivers?.find((p) => p.id === bizumPartnerId)?.name;
-    charging.current = paymentDoneMessage({ method: m, totalCents: pendingCents, receiverName, subject: subjectOf(b) });
-    parts.pay({ partIds: pending.map((p) => p.id), method: m, ...(bizumPartnerId !== undefined ? { bizumPartnerId } : {}) });
+    const message = paymentDoneMessage({ method: m, totalCents: pendingCents, receiverName, subject: subjectOf(b) });
+    try {
+      const { undo } = await parts.payWithUndo({
+        partIds: pendingPartIds(view),
+        method: m,
+        ...(bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+      });
+      onPaid({ message, undo });
+    } catch (err) {
+      // El 409 de la guarda ya lo ha avisado el hook, que recarga la hoja y la reserva
+      if (!isPaymentConflict(err)) toast.error(accountsErrorText(err));
+    }
   };
 
   return (
@@ -343,7 +340,7 @@ function PartsSection({
               if (!isCounterMethod(m)) return;
               setMethod(m);
               if (m === "BIZUM" && asksReceiver) return;
-              pay(m);
+              void pay(m);
             }}
             hint={`Al tocar el método se cobran las ${pending.length} partes sin cobrar.`}
             disabled={busy}
@@ -355,7 +352,7 @@ function PartsSection({
               onValueChange={setReceiver}
               onActivate={(r) => {
                 setReceiver(r);
-                pay("BIZUM", r);
+                void pay("BIZUM", r);
               }}
               hint="Al elegir el móvil se cobra."
               disabled={busy}

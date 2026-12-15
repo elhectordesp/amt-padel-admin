@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import {
   bookingPartsQK, bookingPartsService,
-  type BookingPartsView, type PayPartsPayload, type UndoPartPayment, type UpdatePartPayload,
+  type BookingPart, type BookingPartsView, type PayPartsPayload, type UndoPartPayment, type UpdatePartPayload,
 } from "@/lib/services/booking-parts";
 import { daysText } from "@/lib/utils/accounts-config";
 import { accountsErrorText, paidPartsExpected, pendingPartIds } from "@/lib/utils/booking-parts";
@@ -117,6 +117,20 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
     debt: (partId: string, who: { clubCustomerId?: string; personName?: string }) =>
       run(() => bookingPartsService.debt(clubId, bookingId, partId, who)),
     undo: (partId: string) => run(() => bookingPartsService.undo(clubId, bookingId, partId)),
+    /**
+     * Deshacer el cobro de una parte cobrada, tal como se ve (`part`), desde
+     * «⋯ Deshacer» de la ficha de A con su confirmación: solo si sigue siendo
+     * ese cobro (la misma guarda que el «Deshacer» del aviso). Un 409 recarga
+     * y avisa como cualquier escritura. Una parte a deber o invitada no es un
+     * cobro: se deshace con `undo`.
+     */
+    undoPayment: (part: BookingPart) =>
+      run(() => {
+        const seen = paidPartsExpected({ parts: [part] }, [part.id]);
+        // Sin método (datos borrados a los 6 años) no hay cobro que comparar, y sin guarda no se deshace
+        if (!seen) throw new Error("Esta parte ya no tiene los datos de su cobro: no se puede deshacer.");
+        return bookingPartsService.undoPayments(clubId, bookingId, seen);
+      }),
     refund: (partId: string, amountCents: number, reason: string) =>
       run(() => bookingPartsService.refund(clubId, bookingId, partId, amountCents, reason)),
   };

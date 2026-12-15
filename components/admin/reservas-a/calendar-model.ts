@@ -6,14 +6,13 @@
  */
 import type { BookingBlockKind, BookingBlockPayment, BookingBlockPlayers } from "@/components/ui/booking-block";
 import { formatAmountCents, formatCount, formatDateLong, formatDateShort, formatRelative, formatTimeRange } from "@/lib/format";
-import type { StatusTone } from "@/lib/status";
 import { bookingHolder, isUnpaid } from "@/lib/utils/booking-labels";
 import type { DayGrid, DayPeriod } from "@/lib/utils/booking-day-grid";
 import { paymentMethodLabel } from "@/lib/utils/booking-payment";
 import { activeParticipants, bookingCapacity } from "@/lib/utils/booking-participants";
 import { partsOpenDebtCents } from "@/lib/utils/booking-parts";
 import type { Court, CourtOccupation, CourtOccupationKind } from "@/types";
-import type { Booking, BookingStatus } from "@/types/bookings";
+import type { Booking } from "@/types/bookings";
 
 export const CALENDAR_PATH = "/mi-club/reservas/calendario";
 
@@ -109,45 +108,12 @@ export function occupationBlockKind(kind: CourtOccupationKind | null | undefined
 }
 
 // ── La hoja de la reserva ───────────────────────────────────────────────────
-
-export interface Chip {
-  tone: StatusTone;
-  label: string;
-}
+// Sus chips (cobro, «Fija» y estado) son los de la lista y la ficha: `booking-chips.ts`
 
 /** «Pista 2 · jue 3 dic, 10:00–11:30 · 90 min», en la zona del club. */
 export function bookingConcept(b: Booking, timeZone: string, now: Date = new Date()): string {
   const court = b.court?.name ?? "Pista";
   return `${court} · ${formatDateShort(b.startsAt, timeZone, now)}, ${formatTimeRange(b.startsAt, b.endsAt, timeZone)} · ${b.durationMinutes} min`;
-}
-
-/** El chip del cobro (spec §5.3): «Cobrada», «Sin cobrar · 20,00 €», «Cobrada en parte», «Con bono», «A deber · 5,00 €». */
-export function paymentChip(b: Booking): Chip | null {
-  if (b.status === "CANCELLED" || b.paymentMethod === null) return null;
-  if (b.paymentMethod === "VOUCHER") return { tone: "success", label: "Con bono" };
-  const parts = b.partsSummary;
-  if (parts) {
-    if (parts.pending > 0) {
-      return { tone: "warning", label: parts.pending === parts.count ? "Sin cobrar" : "Cobrada en parte" };
-    }
-    const owed = partsOpenDebtCents(parts);
-    return owed > 0 ? { tone: "warning", label: `A deber · ${formatAmountCents(owed)}` } : { tone: "success", label: "Cobrada" };
-  }
-  if (isUnpaid(b)) return { tone: "warning", label: `Sin cobrar · ${formatAmountCents(b.priceCents)}` };
-  return b.paymentMethod === "PENDING" ? null : { tone: "success", label: "Cobrada" };
-}
-
-const STATUS_CHIP: Partial<Record<BookingStatus, Chip>> = {
-  PENDING_INVITES: { tone: "warning", label: "Esperando invitaciones" },
-  IN_PROGRESS: { tone: "info", label: "En curso" },
-  COMPLETED: { tone: "neutral", label: "Completada" },
-  CANCELLED: { tone: "neutral", label: "Cancelada" },
-  WITHOUT_RESULT: { tone: "neutral", label: "Sin resultado" },
-};
-
-/** El estado de la reserva, solo si no está confirmada. */
-export function statusChip(b: Pick<Booking, "status">): Chip | null {
-  return STATUS_CHIP[b.status] ?? null;
 }
 
 /**

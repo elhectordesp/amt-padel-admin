@@ -41,7 +41,7 @@ vi.mock("@/lib/services/bookings", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/bookings")>()),
   bookingsService: svc,
 }));
-const parts = vi.hoisted(() => ({ view: vi.fn(), pay: vi.fn() }));
+const parts = vi.hoisted(() => ({ view: vi.fn(), pay: vi.fn(), undoPayments: vi.fn() }));
 vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
@@ -58,13 +58,31 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 
 import { BookingSheet } from "@/components/admin/reservas-a/booking-sheet";
+import { ApiError } from "@/lib/api";
+import type { BookingPartsView } from "@/lib/services/booking-parts";
 import { NOW, PARTNERS, bookingFor, partsViewFor, type BookingState, type PartsState } from "../../golden/booking-money-rows";
 
 const BACK = "/mi-club/reservas/calendario?fecha=2026-11-02";
 const FICHA = `/mi-club/reservas/bookings/b1?volver=${encodeURIComponent(BACK)}`;
 
+/** Guarda de cobro (E1b): cobrar solo si sigue sin cobrar. */
+const UNPAID = { expected: { method: "PENDING" } };
+/** El cobro de la reserva «cobrada hoy» de los dorados, tal como se ve: lo que manda deshacerlo. */
+const PAID_TODAY = { method: "CASH", amountCents: 2000, paidAt: "2026-10-28T09:30:00.000Z" };
+const CHANGED = new ApiError("Este cobro ha cambiado desde que lo viste: revisa la reserva", 409, "PAYMENT_CHANGED");
+const LOCKED = new ApiError("Alguna parte ya no está pendiente: no se ha cobrado ninguna", 409, "BOOKING_PARTS_LOCKED");
+
 function booking(state: BookingState = "pending", partsState: PartsState = "none"): Booking {
   return bookingFor({ role: "OWNER", accounts: true, booking: state, parts: partsState });
+}
+
+/** Su hoja de partes con las que faltaban ya cobradas en efectivo ahora: lo que devuelve el back tras «Cobrar lo que queda». */
+function allPaid(partsState: PartsState): BookingPartsView {
+  const v = partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: partsState });
+  return {
+    ...v,
+    parts: v.parts.map((p) => (p.status === "PAID" ? p : { ...p, status: "PAID", paymentMethod: "CASH", paidAt: NOW })),
+  };
 }
 
 function renderSheet({
@@ -150,7 +168,7 @@ describe("BookingSheet · sin cobrar", () => {
     await user.click(method("Efectivo"));
 
     expect(svc.bookings.markPaid).toHaveBeenCalledTimes(1);
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH" });
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", ...UNPAID });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(toast.undo).toHaveBeenCalledTimes(1);
     expect(toast.undo).toHaveBeenCalledWith({
@@ -162,7 +180,7 @@ describe("BookingSheet · sin cobrar", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("«Deshacer» del aviso deshace el cobro con el hook común", async () => {
+  it("«Deshacer» del aviso deshace ese cobro y no otro: el que devolvió el back al cobrar", async () => {
     const { user } = renderSheet();
     await screen.findByRole("dialog");
     await user.click(method("Efectivo"));
@@ -170,7 +188,20 @@ describe("BookingSheet · sin cobrar", () => {
 
     const { onUndo } = vi.mocked(toast.undo).mock.calls[0][0];
     await onUndo();
-    expect(svc.bookings.markPaid).toHaveBeenLastCalledWith("b1", { method: "PENDING" });
+    expect(svc.bookings.markPaid).toHaveBeenLastCalledWith("b1", { method: "PENDING", expected: PAID_TODAY });
+  });
+
+  it("ya cobrada en otro aparato (409): no avisa de cobro, sale el mensaje del back y la hoja pinta lo nuevo", async () => {
+    svc.bookings.markPaid.mockRejectedValue(CHANGED);
+    const { user, onClose } = renderSheet({ detail: booking("pending") });
+    await screen.findByRole("dialog");
+    svc.bookings.detail.mockResolvedValue(booking("paidToday"));
+    await user.click(method("Efectivo"));
+
+    expect(await within(sheet()).findByText("Cobrada · 20,00 € · Efectivo · hoy, 10:30")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith(CHANGED.message);
+    expect(toast.undo).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("un doble toque cobra una sola vez", async () => {
@@ -189,7 +220,7 @@ describe("BookingSheet · sin cobrar", () => {
     const { user } = renderSheet({ withAccounts: false });
     await screen.findByRole("dialog");
     await user.click(method("Tarjeta"));
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CARD", amountCents: 2000 });
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CARD", amountCents: 2000, ...UNPAID });
     await waitFor(() =>
       expect(toast.undo).toHaveBeenCalledWith(expect.objectContaining({ message: "Cobrado: 20,00 € con tarjeta · Reserva de Carlos" })),
     );
@@ -203,7 +234,7 @@ describe("BookingSheet · sin cobrar", () => {
     expect(within(sheet()).queryByRole("radio", { name: "Antiguo" })).not.toBeInTheDocument();
 
     await user.click(method("Marta"));
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1" });
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1", ...UNPAID });
     await waitFor(() =>
       expect(toast.undo).toHaveBeenCalledWith(expect.objectContaining({ message: "Cobrado: 20,00 € por Bizum a Marta · Reserva de Carlos" })),
     );
@@ -213,7 +244,7 @@ describe("BookingSheet · sin cobrar", () => {
     const { user } = renderSheet({ withAccounts: false });
     await screen.findByRole("dialog");
     await user.click(method("Bizum"));
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", amountCents: 2000 });
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", amountCents: 2000, ...UNPAID });
   });
 
   it("si el back dice que no, lo enseña en la hoja y no avisa de nada cobrado", async () => {
@@ -228,9 +259,9 @@ describe("BookingSheet · sin cobrar", () => {
 });
 
 describe("BookingSheet · con partes", () => {
-  it("el resumen y «Cobrar lo que queda» de un toque, con las partes que se ven", async () => {
+  it("el resumen y «Cobrar lo que queda» de un toque, con las partes que se ven, y el «Deshacer» de todas ellas", async () => {
     parts.view.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "paidToday" }));
-    parts.pay.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "pending" }));
+    parts.pay.mockResolvedValue(allPaid("paidToday"));
     const { user, onClose } = renderSheet({ b: booking("pending", "paidToday") });
 
     expect(await screen.findByText("1 de 4 cobradas · 15,00 € por cobrar")).toBeInTheDocument();
@@ -240,10 +271,33 @@ describe("BookingSheet · con partes", () => {
     expect(parts.pay).toHaveBeenCalledTimes(1);
     expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p2", "p3", "p4"], method: "CASH" });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    // Sin «Deshacer»: deshacer varias partes a la vez llega con E-back y E1b
-    expect(toast.success).toHaveBeenCalledWith("Cobrado: 15,00 € en efectivo · Reserva de Carlos");
-    expect(toast.undo).not.toHaveBeenCalled();
+    expect(toast.undo).toHaveBeenCalledWith({
+      message: "Cobrado: 15,00 € en efectivo · Reserva de Carlos",
+      onUndo: expect.any(Function),
+      href: FICHA,
+    });
+    expect(toast.success).not.toHaveBeenCalled();
     expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+
+    // «Deshacer»: esas tres partes, todas o ninguna, solo si siguen como quedaron
+    parts.undoPayments.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "paidToday" }));
+    await vi.mocked(toast.undo).mock.calls[0][0].onUndo();
+    expect(parts.undoPayments).toHaveBeenCalledWith("c1", "b1", ["p2", "p3", "p4"].map((partId) => ({
+      partId, expected: { method: "CASH", amountCents: 500, paidAt: NOW },
+    })));
+  });
+
+  it("si otro aparato ha tocado alguna parte (409): sale el mensaje del back, sin aviso de cobro y sin cerrar", async () => {
+    parts.view.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "pending" }));
+    parts.pay.mockRejectedValue(LOCKED);
+    const { user, onClose } = renderSheet({ b: booking("pending", "pending") });
+    await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(LOCKED.message));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.undo).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("Bizum por partes, con Cuentas: el receptor va en la petición", async () => {
@@ -268,7 +322,8 @@ describe("BookingSheet · cobrada", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
     expect(svc.bookings.markPaid).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole("button", { name: "Deshacer el cobro" }));
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" });
+    // Con el cobro que se ve: si otro aparato ya lo ha cambiado, el back da 409 y no toca nada
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: PAID_TODAY });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobro deshecho"));
   });
 

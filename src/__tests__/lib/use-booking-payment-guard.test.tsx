@@ -1,7 +1,9 @@
 /**
  * Guarda de cobro (R2a, E1b) en los hooks comunes: cobrar con el «Deshacer»
  * del aviso (`collectWithUndo` y `payWithUndo`, para la ventana de cobro de A),
- * deshacer desde la ficha con y sin la reserva que se ve, y el 409 de cada uno.
+ * deshacer desde la ficha con y sin la reserva que se ve, deshacer una parte
+ * cobrada con su guarda (`undoPayment`) y el 409 de cada uno; y el bono desde
+ * la ventana de cobro de A (`payWithVoucherInForm`).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -17,6 +19,11 @@ const parts = vi.hoisted(() => ({ view: vi.fn(), pay: vi.fn(), undoPayments: vi.
 vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
+}));
+const vouchers = vi.hoisted(() => ({ booking: { use: vi.fn() } }));
+vi.mock("@/lib/services/club-vouchers", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
+  clubVouchersService: vouchers,
 }));
 
 import { ApiError } from "@/lib/api";
@@ -160,6 +167,32 @@ describe("useBookingPayment: la reserva entera", () => {
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
   });
+
+  it("payWithVoucherInForm paga con el bono y recarga como `payWithVoucher`, sin su aviso ni «Deshacer»", async () => {
+    vouchers.booking.use.mockResolvedValueOnce({ id: "b1" });
+    const { result, reloaded } = setup(usePayment);
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.payWithVoucherInForm("v1");
+    });
+    expect(vouchers.booking.use).toHaveBeenCalledWith("c1", "b1", "v1");
+    expect(outcome).toEqual({});
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(reloaded()).toEqual([["club-vouchers", "c1"]]);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("payWithVoucherInForm con un error: rechaza sin recargar ni avisar (lo enseña la ventana de cobro)", async () => {
+    const error = new ApiError("La reserva ya está pagada: quítale el pago antes", 409, "CLUB_VOUCHER_NOT_PAYABLE");
+    vouchers.booking.use.mockRejectedValueOnce(error);
+    const { result, reloaded } = setup(usePayment);
+    await act(async () => {
+      await expect(result.current.payWithVoucherInForm("v1")).rejects.toBe(error);
+    });
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(reloaded()).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });
 
 describe("useBookingParts: las partes", () => {
@@ -250,6 +283,37 @@ describe("useBookingParts: las partes", () => {
     });
     expect(toast.error).not.toHaveBeenCalled();
     expect(reloaded()).toEqual([]);
+  });
+
+  it("undoPayment deshace el cobro de la parte tal como se ve (método, precio y fecha) y guarda la hoja", async () => {
+    const after = view([part(1)]);
+    const { result, qc } = await loaded([paid(1)]);
+    parts.undoPayments.mockResolvedValueOnce(after);
+    act(() => result.current.undoPayment(paid(1)));
+    await waitFor(() => expect(qc.getQueryData(PARTS_KEY)).toEqual(after));
+    expect(parts.undoPayments).toHaveBeenCalledWith("c1", "b1", [
+      { partId: "p1", expected: { method: "CASH", amountCents: 500, paidAt: PAID_AT } },
+    ]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("undoPayment con un 409 (otro aparato ya la ha tocado): recarga la hoja y la reserva y enseña el mensaje del back", async () => {
+    const { result, reloaded } = await loaded([paid(1)]);
+    parts.undoPayments.mockRejectedValueOnce(CHANGED);
+    act(() => result.current.undoPayment(paid(1)));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    expect(reloaded()).toEqual([PARTS_KEY]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("undoPayment de una parte sin los datos de su cobro (borrados a los 6 años): no se manda nada y lo dice", async () => {
+    const old = part(1, { status: "PAID", paymentMethod: null, paidAt: null });
+    const { result } = await loaded([old]);
+    act(() => result.current.undoPayment(old));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Esta parte ya no tiene los datos de su cobro: no se puede deshacer."),
+    );
+    expect(parts.undoPayments).not.toHaveBeenCalled();
   });
 
   it("el «Deshacer» de partes que otro aparato ya ha tocado: 409, recarga y rechaza con el mensaje del back", async () => {

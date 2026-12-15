@@ -284,7 +284,8 @@ describe("Calendario A · cobrar y crear sin salir", () => {
     await user.click(within(sheet).getByRole("radio", { name: "Efectivo" }));
 
     expect(svc.bookings.markPaid).toHaveBeenCalledTimes(1);
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH" });
+    // Guarda de cobro (E1b): solo si sigue sin cobrar
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", expected: { method: "PENDING" } });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(toast.undo).toHaveBeenCalledWith({
       message: "Cobrado: 20,00 € en efectivo · Reserva de Carlos",

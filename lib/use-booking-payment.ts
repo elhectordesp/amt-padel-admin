@@ -187,6 +187,19 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     onError: (err: unknown) => toast.error(backMessage(err, "Error")),
   });
 
+  /**
+   * Pagarla con un bono desde la ventana de cobro de A (`PaymentForm`): la
+   * misma petición y la misma recarga que `payWithVoucher`, sin su aviso (en A
+   * lo da `notifyPaid`) y sin «Deshacer»: el bono no es dinero y se quita con
+   * «Quitar el bono» (tabla de deshacer de R2a). Si falla, rechaza y la ventana
+   * enseña el error (el back ya dice si la reserva está pagada).
+   */
+  const payWithVoucherInForm = (voucherId: string): Promise<Record<string, never>> =>
+    clubVouchersService.booking.use(clubId!, bookingId, voucherId).then(() => {
+      voucherChanged();
+      return {};
+    });
+
   const removeVoucher = useMutation({
     mutationFn: () => clubVouchersService.booking.remove(clubId!, bookingId),
     onSuccess: () => {
@@ -196,5 +209,5 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     onError: (err: unknown) => toast.error(backMessage(err, "Error al quitar el bono")),
   });
 
-  return { collect, collected, undo, payWithVoucher, removeVoucher, collectWithUndo, onConflict };
+  return { collect, collected, undo, payWithVoucher, removeVoucher, collectWithUndo, payWithVoucherInForm, onConflict };
 }
