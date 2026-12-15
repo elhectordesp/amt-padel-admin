@@ -9,8 +9,8 @@ import { describe, it, expect } from "vitest";
 import { canAccess, type AccessLevel, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 import { ApiError } from "@/lib/api";
 import {
-  canUndoPaymentOf, collectionOf, feeHasPayment, isPreviousMonthFee, isSchoolMoneyConflict, schoolFeeActions,
-  schoolMoneyErrorText,
+  canUndoPaymentOf, collectionOf, feeHasPayment, isPreviousMonthFee, isSchoolMoneyConflict, isStaleCollect,
+  schoolFeeActions, schoolMoneyErrorText,
 } from "@/lib/utils/school-fee-actions";
 import type { SchoolFee } from "@/types/school-billing";
 import {
@@ -223,9 +223,26 @@ describe("los 409 de la escuela", () => {
     expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_PAID", "La cuota ya está cobrada: quítale el cobro antes"))).toBe(
       "Esta cuota ya estaba cobrada: otro aparato la ha cobrado. Hemos recargado la lista.",
     );
-    expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_CANCELLED"))).toBe("Esta cuota se ha anulado mientras cobrabas. Hemos recargado la lista.");
+    expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_CANCELLED"))).toBe("Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.");
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_PAID"))).toContain("ya había pagado la clase");
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_CANCELLED"))).toContain("cancelado");
+  });
+
+  it("cobrar un importe a un alumno que otro aparato ya había cobrado (400 sin nada pendiente o con menos) pide recargar, sin ser un conflicto de guarda", () => {
+    const invalid = new ApiError("No hay nada pendiente", 400, "SCHOOL_FEE_INVALID");
+    const overpaid = new ApiError("El importe supera lo pendiente", 400, "SCHOOL_FEE_OVERPAID");
+    expect(isStaleCollect(invalid)).toBe(true);
+    expect(isStaleCollect(overpaid)).toBe(true);
+    expect(isSchoolMoneyConflict(invalid)).toBe(false);
+    expect(isSchoolMoneyConflict(overpaid)).toBe(false);
+  });
+
+  it("un importe que no es válido por otra causa, un 409 o una caída de red no piden recargar el cobro", () => {
+    expect(isStaleCollect(new ApiError("Importe inválido", 400, "VALIDATION_ERROR"))).toBe(false);
+    expect(isStaleCollect(new ApiError("Ya cobrada", 409, "SCHOOL_FEE_PAID"))).toBe(false);
+    expect(isStaleCollect(new ApiError("Pendiente", 500, "SCHOOL_FEE_INVALID"))).toBe(false);
+    expect(isStaleCollect(new Error("Network Error"))).toBe(false);
+    expect(isStaleCollect(null)).toBe(false);
   });
 
   it("«archivada» sale con el texto del módulo Cuentas, y un error sin código conocido, con el mensaje del back", () => {

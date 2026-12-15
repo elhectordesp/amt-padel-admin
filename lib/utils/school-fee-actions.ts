@@ -161,6 +161,20 @@ export function isSchoolMoneyConflict(err: unknown): boolean {
 }
 
 /**
+ * El cobro de un importe a un alumno (`fees/collect`) que ya no cuadra con lo que
+ * se veía: el back no da 409 sino 400, con `SCHOOL_FEE_INVALID` si ya no hay nada
+ * pendiente en esas cuotas (otro aparato las cobró) y `SCHOOL_FEE_OVERPAID` si lo
+ * pendiente es menos que el importe (cobró una parte). No son un conflicto de
+ * guarda: el mensaje del back explica qué falta y no cambia; pero la lista que se
+ * veía está vieja y se recarga.
+ */
+export function isStaleCollect(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const { status, code } = err as { status?: unknown; code?: unknown };
+  return status === 400 && (code === "SCHOOL_FEE_INVALID" || code === "SCHOOL_FEE_OVERPAID");
+}
+
+/**
  * Lo que se dice al gestor cuando el cobro choca con lo que ve: en llano y con
  * lo que ha pasado en la pantalla (se ha recargado), no con la consigna del
  * back («quítale el cobro antes»), que aquí despistaría. El resto, como el
@@ -168,9 +182,9 @@ export function isSchoolMoneyConflict(err: unknown): boolean {
  */
 const SCHOOL_CHANGED_MESSAGES: Record<string, string> = {
   SCHOOL_FEE_PAID: "Esta cuota ya estaba cobrada: otro aparato la ha cobrado. Hemos recargado la lista.",
-  SCHOOL_FEE_CANCELLED: "Esta cuota se ha anulado mientras cobrabas. Hemos recargado la lista.",
+  SCHOOL_FEE_CANCELLED: "Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.",
   SCHOOL_PRIVATE_CLASS_PAID: "Este alumno ya había pagado la clase: otro aparato la ha cobrado. Hemos recargado la lista.",
-  SCHOOL_PRIVATE_CLASS_CANCELLED: "La clase se ha cancelado mientras cobrabas. Hemos recargado la lista.",
+  SCHOOL_PRIVATE_CLASS_CANCELLED: "La clase se ha cancelado desde otro aparato. Hemos recargado la lista.",
 };
 
 export function schoolMoneyErrorText(err: unknown): string {
