@@ -21,6 +21,7 @@ describe("BookingBlock · nombre accesible", () => {
       { state: "partial", pendingCents: 1000 } as const,
       "Pista 1, 08:00 a 09:30, Carlos Fernández Ruiz, cobrada en parte, 10,00 € por cobrar",
     ],
+    [{ state: "partial" } as const, "Pista 1, 08:00 a 09:30, Carlos Fernández Ruiz, con partes por cobrar"],
   ])("%o", (payment, name) => {
     render(<BookingBlock {...BASE} payment={payment} />);
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
@@ -56,6 +57,10 @@ describe("BookingBlock · colores y textos (tabla de §4.22)", () => {
     const { rerender } = render(<BookingBlock {...BASE} payment={{ state: "partial", pendingCents: 1000 }} />);
     expect(screen.getByRole("button")).toHaveClass("border-l-warning");
     expect(screen.getByText("10,00 €")).toBeInTheDocument();
+    // Sin saber cuánto falta (el listado no lo trae), «Por cobrar» y no un importe que no consta
+    rerender(<BookingBlock {...BASE} payment={{ state: "partial" }} />);
+    expect(screen.getByRole("button")).toHaveClass("border-l-warning");
+    expect(screen.getByText("Por cobrar").closest("[data-slot=status-chip]")).toHaveAttribute("data-tone", "warning");
     rerender(<BookingBlock {...BASE} payment={{ state: "voucher" }} />);
     expect(screen.getByRole("button")).toHaveClass("border-l-success");
     expect(screen.getByText("Bono").closest("[data-slot=status-chip]")).toHaveAttribute("data-tone", "success");

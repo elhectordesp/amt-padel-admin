@@ -14,7 +14,12 @@ export type BookingBlockPayment =
   | { state: "paid" }
   | { state: "voucher" }
   | { state: "unpaid"; amountCents: number }
-  | { state: "partial"; pendingCents: number }
+  /**
+   * Con partes y algo sin resolver. Sin `pendingCents`, lo que falta no se sabe
+   * sin la hoja de partes (el listado solo trae cuántas hay en cada estado), y
+   * el chip dice «Por cobrar» en vez de un importe que no consta.
+   */
+  | { state: "partial"; pendingCents?: number }
 
 /** Los jugadores de la reserva: «4 jugadores» o, si es abierta, «Abierta · 2/4». */
 export interface BookingBlockPlayers {
@@ -55,7 +60,11 @@ function paymentChip(payment: BookingBlockPayment) {
     case "unpaid":
       return <StatusChip tone="warning">{formatAmountCents(payment.amountCents)}</StatusChip>
     case "partial":
-      return <StatusChip tone="warning">{formatAmountCents(payment.pendingCents)}</StatusChip>
+      return (
+        <StatusChip tone="warning">
+          {payment.pendingCents === undefined ? "Por cobrar" : formatAmountCents(payment.pendingCents)}
+        </StatusChip>
+      )
   }
 }
 
@@ -68,7 +77,9 @@ function paymentName(payment: BookingBlockPayment): string {
     case "unpaid":
       return `sin cobrar, ${formatAmountCents(payment.amountCents)}`
     case "partial":
-      return `cobrada en parte, ${formatAmountCents(payment.pendingCents)} por cobrar`
+      return payment.pendingCents === undefined
+        ? "con partes por cobrar"
+        : `cobrada en parte, ${formatAmountCents(payment.pendingCents)} por cobrar`
   }
 }
 
