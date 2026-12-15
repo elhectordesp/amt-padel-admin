@@ -367,6 +367,22 @@ describe("PaymentForm · mientras cobra y al terminar", () => {
   });
 });
 
+/**
+ * El sujeto del aviso es libre: lo mismo vale para la reserva (R2a) que para una
+ * venta, un bono o una deuda (R2b), sin tocar el texto de cada método.
+ */
+describe("paymentDoneMessage con el sujeto de R2b", () => {
+  it.each([
+    [{ method: "CASH" as const, totalCents: 600, subject: "Bolas Head ×1" }, "Cobrado: 6,00 € en efectivo · Bolas Head ×1"],
+    [{ method: "CARD" as const, totalCents: 1200, subject: "Bolas Head ×2" }, "Cobrado: 12,00 € con tarjeta · Bolas Head ×2"],
+    [{ method: "BIZUM" as const, totalCents: 12000, receiverName: "Marta", subject: "Bono 10 pistas" }, "Cobrado: 120,00 € por Bizum a Marta · Bono 10 pistas"],
+    [{ method: "TRANSFER" as const, totalCents: 1800, subject: "Deuda de Ana López" }, "Cobrado: 18,00 € por transferencia · Deuda de Ana López"],
+    [{ method: "DEBT" as const, totalCents: 600, subject: "Bolas Head ×1 · Ana López" }, "Apuntado a deber: 6,00 € · Bolas Head ×1 · Ana López"],
+  ])("%o → %s", (args, text) => {
+    expect(paymentDoneMessage(args)).toBe(text);
+  });
+});
+
 describe("paymentDoneMessage", () => {
   it.each([
     [{ method: "CASH" as const, totalCents: 2000 }, "Cobrado: 20,00 € en efectivo · Reserva de Carlos"],
