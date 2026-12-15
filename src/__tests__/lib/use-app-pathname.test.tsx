@@ -22,7 +22,7 @@ describe("useAppPathname", () => {
   it.each([
     ["/ui-a/dashboard", "/dashboard"],
     ["/dashboard", "/dashboard"],
-    ["/ui-a/mi-club/reservas", "/mi-club/reservas"],
+    ["/ui-a/torneos/abc", "/torneos/abc"],
     ["/caja", "/caja"],
   ])("%s → %s", (pathname, expected) => {
     nav.pathname = pathname;

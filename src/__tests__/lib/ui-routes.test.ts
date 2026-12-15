@@ -64,18 +64,19 @@ describe("uiARewrite", () => {
     expect(uiARewrite("/dashboard", "admin", undefined, R1_ALL)).toBeNull();
   });
 
-  it("E3: la tabla de verdad abre la ventana de R1 solo con Hoy y solo para los clubes", () => {
-    expect(UI_A_ROUTES).toEqual([{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }]);
+  it("la tabla de verdad sirve Hoy en A a todo el equipo de un club, con o sin la copia, y a nadie más", () => {
+    expect(UI_A_ROUTES).toEqual([{ path: "/dashboard", block: "R1", state: "all", roles: ["club"] }]);
     expect(uiARewrite("/dashboard", "club", "a")).toBe("/ui-a/dashboard");
-    expect(uiARewrite("/dashboard", "club", undefined)).toBeNull();
+    expect(uiARewrite("/dashboard", "club", undefined)).toBe("/ui-a/dashboard");
     expect(uiARewrite("/dashboard", "admin", "a")).toBeNull();
+    expect(uiARewrite("/dashboard", "user", "a")).toBeNull();
     expect(uiARewrite("/caja", "club", "a")).toBeNull();
   });
 });
 
 describe("una sola ventana a la vez", () => {
-  it("la tabla de verdad no tiene rutas de dos bloques en «window»", () => {
-    expect(blocksInWindow(UI_A_ROUTES).length).toBeLessThanOrEqual(1);
+  it("la tabla de verdad ya no tiene ninguna ruta en «window»", () => {
+    expect(blocksInWindow(UI_A_ROUTES)).toEqual([]);
   });
 
   it("la comprobación sí ve dos bloques en ventana (y no cuenta los cerrados ni repite)", () => {
@@ -97,8 +98,8 @@ describe("uiAWindowOpenFor", () => {
     expect(uiAWindowOpenFor("club", R1_ALL)).toBe(false);
   });
 
-  it("E3: con la tabla de verdad, la ventana de R1 está abierta para los clubes y no para AMT", () => {
-    expect(uiAWindowOpenFor("club")).toBe(true);
+  it("con la tabla de verdad no hay ventana abierta para nadie: «Probar el diseño nuevo» no sale", () => {
+    expect(uiAWindowOpenFor("club")).toBe(false);
     expect(uiAWindowOpenFor("admin")).toBe(false);
   });
 
@@ -108,25 +109,25 @@ describe("uiAWindowOpenFor", () => {
   });
 });
 
-// R2a E3-8: la ficha de una reserva es una ruta dinámica
-const BOOKING_DETAIL = "/mi-club/reservas/bookings/[id]";
-const R2_WINDOW: readonly UiARoute[] = [
-  { path: "/mi-club/reservas/bookings", block: "R2", state: "window", roles: ["club"] },
-  { path: BOOKING_DETAIL, block: "R2", state: "window", roles: ["club"] },
+// Las fichas son rutas dinámicas (`[id]`): el mecanismo, con una tabla de ejemplo
+const DETAIL = "/torneos/[id]";
+const R3_WINDOW: readonly UiARoute[] = [
+  { path: "/torneos", block: "R3", state: "window", roles: ["club"] },
+  { path: DETAIL, block: "R3", state: "window", roles: ["club"] },
 ];
-const R2_ALL: readonly UiARoute[] = R2_WINDOW.map((r) => ({ ...r, state: "all" }));
+const R3_ALL: readonly UiARoute[] = R3_WINDOW.map((r) => ({ ...r, state: "all" }));
 
 describe("matchUiARoute", () => {
   it("un segmento dinámico casa con cualquier segmento", () => {
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/bookings/abc")).toBe(true);
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/bookings/cmq2x9-1")).toBe(true);
+    expect(matchUiARoute(DETAIL, "/torneos/abc")).toBe(true);
+    expect(matchUiARoute(DETAIL, "/torneos/cmq2x9-1")).toBe(true);
   });
 
   it("no casa sin el segmento, con uno de más, vacío o con otra base", () => {
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/bookings")).toBe(false);
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/bookings/abc/x")).toBe(false);
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/bookings/")).toBe(false);
-    expect(matchUiARoute(BOOKING_DETAIL, "/mi-club/reservas/fijas/abc")).toBe(false);
+    expect(matchUiARoute(DETAIL, "/torneos")).toBe(false);
+    expect(matchUiARoute(DETAIL, "/torneos/abc/x")).toBe(false);
+    expect(matchUiARoute(DETAIL, "/torneos/")).toBe(false);
+    expect(matchUiARoute(DETAIL, "/rankings/abc")).toBe(false);
   });
 
   it("sin segmentos dinámicos, la ruta es exacta (como antes)", () => {
@@ -137,34 +138,34 @@ describe("matchUiARoute", () => {
   });
 
   it("los corchetes de la ruta pedida no son un comodín", () => {
-    expect(matchUiARoute("/mi-club/reservas/bookings/abc", "/mi-club/reservas/bookings/[id]")).toBe(false);
+    expect(matchUiARoute("/torneos/abc", "/torneos/[id]")).toBe(false);
   });
 });
 
 describe("rutas con [id] en la tabla", () => {
   it("uiARewrite reescribe la ficha a su versión A con el id de la URL", () => {
-    expect(uiARewrite("/mi-club/reservas/bookings/abc", "club", "a", R2_WINDOW)).toBe("/ui-a/mi-club/reservas/bookings/abc");
-    expect(uiARewrite("/mi-club/reservas/bookings/abc", "club", undefined, R2_ALL)).toBe("/ui-a/mi-club/reservas/bookings/abc");
-    expect(uiARewrite("/mi-club/reservas/bookings", "club", "a", R2_WINDOW)).toBe("/ui-a/mi-club/reservas/bookings");
+    expect(uiARewrite("/torneos/abc", "club", "a", R3_WINDOW)).toBe("/ui-a/torneos/abc");
+    expect(uiARewrite("/torneos/abc", "club", undefined, R3_ALL)).toBe("/ui-a/torneos/abc");
+    expect(uiARewrite("/torneos", "club", "a", R3_WINDOW)).toBe("/ui-a/torneos");
   });
 
   it("uiARewrite no reescribe sin la copia, con otro rol ni lo que cuelga de la ficha", () => {
-    expect(uiARewrite("/mi-club/reservas/bookings/abc", "club", undefined, R2_WINDOW)).toBeNull();
-    expect(uiARewrite("/mi-club/reservas/bookings/abc", "admin", "a", R2_WINDOW)).toBeNull();
-    expect(uiARewrite("/mi-club/reservas/bookings/abc/x", "club", "a", R2_WINDOW)).toBeNull();
+    expect(uiARewrite("/torneos/abc", "club", undefined, R3_WINDOW)).toBeNull();
+    expect(uiARewrite("/torneos/abc", "admin", "a", R3_WINDOW)).toBeNull();
+    expect(uiARewrite("/torneos/abc/x", "club", "a", R3_WINDOW)).toBeNull();
   });
 
   it("servedInAByCopy: la ficha en ventana se sirve en A por la copia; cerrada, o lo que cuelga de ella, no", () => {
-    expect(servedInAByCopy("/mi-club/reservas/bookings/abc", R2_WINDOW)).toBe(true);
-    expect(servedInAByCopy("/mi-club/reservas/bookings/abc", R2_ALL)).toBe(false);
-    expect(servedInAByCopy("/mi-club/reservas/bookings/abc/x", R2_WINDOW)).toBe(false);
+    expect(servedInAByCopy("/torneos/abc", R3_WINDOW)).toBe(true);
+    expect(servedInAByCopy("/torneos/abc", R3_ALL)).toBe(false);
+    expect(servedInAByCopy("/torneos/abc/x", R3_WINDOW)).toBe(false);
   });
 });
 
 describe("stripUiAPrefix", () => {
   it("quita el prefijo de las rutas A y deja las demás", () => {
     expect(stripUiAPrefix("/ui-a/dashboard")).toBe("/dashboard");
-    expect(stripUiAPrefix("/ui-a/mi-club/reservas")).toBe("/mi-club/reservas");
+    expect(stripUiAPrefix("/ui-a/torneos")).toBe("/torneos");
     expect(stripUiAPrefix("/ui-a")).toBe("/");
     expect(stripUiAPrefix("/dashboard")).toBe("/dashboard");
     expect(stripUiAPrefix("/ui-ab/x")).toBe("/ui-ab/x");

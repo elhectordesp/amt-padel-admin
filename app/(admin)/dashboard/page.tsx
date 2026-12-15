@@ -7,10 +7,8 @@ import { Header } from "@/components/admin/header";
 import { adminService } from "@/lib/services/admin";
 import { formatDateRange } from "@/lib/utils/formatDateRange";
 import { activeAndUpcomingTournaments } from "@/lib/utils/dashboard-tournaments";
-import { useRole, isClub } from "@/lib/use-role";
+import { useRole } from "@/lib/use-role";
 import { useMe } from "@/lib/use-me";
-import { useClubAccess } from "@/lib/use-club-access";
-import { ClubToday, LaunchChecklist, useLaunchSteps } from "@/components/admin/club-today";
 import { plainActivity } from "@/lib/utils/club-today";
 
 function StatCard({
@@ -78,37 +76,26 @@ function AlertItem({ text, href, icon: Icon }: { text: string; href?: string; ic
   return href ? <a href={href}>{inner}</a> : inner;
 }
 
+/** La portada de AMT (rol `admin`). «Hoy», la del equipo de un club, es `app/(a)/ui-a/dashboard`: el middleware reescribe `/dashboard` a ella. */
 export default function DashboardPage() {
   const { role } = useRole();
-  const isClubUser = isClub(role);
-
-  const { data: adminUser, isLoading: meLoading } = useMe();
-  const { clubId } = useRole();
-  // Un club a medio configurar no está «en orden» aunque el back no tenga alertas
-  // Al equipo del club solo se le enseña lo que su rol puede leer
-  const access = useClubAccess();
-  // Hasta saber quién es (el rol sale del token tras el primer pintado y los roles
-  // del equipo, de /auth/me) no se pide nada: un entrenador lanzaba /admin/stats
-  // por un instante y recibía un 403
-  const ready = role !== null && (!isClubUser || !meLoading);
-  const canSeeSettings = ready && (!isClubUser || access.can("settings"));
-  const canSeeBookings = ready && (!isClubUser || access.can("bookings"));
-  const showTournaments = ready && (!isClubUser || access.can("tournaments"));
-  const launch = useLaunchSteps(isClubUser && canSeeSettings ? clubId : null);
+  const { data: adminUser } = useMe();
+  // Hasta saber quién es (el rol sale del token tras el primer pintado) no se pide nada
+  const ready = role !== null;
 
   const { data: stats, isLoading, isError: statsError } = useQuery({
     queryKey:        ["admin-stats"],
     queryFn:         adminService.stats,
     staleTime:       30_000,
     refetchInterval: 60_000,
-    enabled:         showTournaments,
+    enabled:         ready,
   });
 
   const { data: tournaments = [], isLoading: loadingTournaments, isError: tournamentsError } = useQuery({
     queryKey:  ["tournaments"],
     queryFn:   adminService.tournaments.list,
     staleTime: 60_000,
-    enabled:   showTournaments,
+    enabled:   ready,
   });
 
   const { data: alerts = [], isError: alertsError } = useQuery({
@@ -116,7 +103,7 @@ export default function DashboardPage() {
     queryFn:         adminService.alerts,
     staleTime:       30_000,
     refetchInterval: 60_000,
-    enabled:         showTournaments,
+    enabled:         ready,
   });
 
   const { data: activity = [], isError: activityError } = useQuery({
@@ -124,7 +111,7 @@ export default function DashboardPage() {
     queryFn:         adminService.activity,
     staleTime:       30_000,
     refetchInterval: 60_000,
-    enabled:         showTournaments,
+    enabled:         ready,
   });
 
   const activeTournaments = activeAndUpcomingTournaments(tournaments);
@@ -132,7 +119,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col min-h-full">
-      <Header title={isClubUser ? "Hoy" : "Dashboard"} />
+      <Header title="Dashboard" />
 
       <div className="flex-1 p-4 sm:p-6 space-y-4 sm:space-y-6">
         <div>
@@ -140,42 +127,26 @@ export default function DashboardPage() {
             ¡Bienvenido{adminUser?.name ? `, ${adminUser.name.split(" ")[0]}` : ""}! 👋
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {isClubUser
-              ? "Aquí tienes el resumen de tu club."
-              : "Aquí tienes el resumen de la plataforma."}
+            Aquí tienes el resumen de la plataforma.
           </p>
         </div>
 
-        {isClubUser && clubId && (
-          <>
-            {canSeeSettings && <LaunchChecklist clubId={clubId} />}
-            {canSeeBookings && <ClubToday clubId={clubId} />}
-            {showTournaments && <h3 className="font-heading text-lg text-foreground pt-2">Torneos</h3>}
-          </>
-        )}
-
-        {showTournaments && (<>
+        {ready && (<>
         {/* Stats */}
         {statsError ? (
           <ErrorCard message="No se pudieron cargar las estadísticas" />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <StatCard
-              label={isClubUser ? "Mis torneos activos" : "Torneos activos"}
+              label="Torneos activos"
               value={stats?.activeTournaments ?? "—"}
               icon={Trophy}
               loading={isLoading}
             />
             <StatCard
-              label={
-                isClubUser ? "Jugadores en mis torneos" : "Jugadores inscritos"
-              }
+              label="Jugadores inscritos"
               value={stats?.registeredPlayers ?? "—"}
-              sub={
-                isClubUser
-                  ? ["Únicos", season].filter(Boolean).join(" · ")
-                  : season ? `Con inscripción en la ${season}` : undefined
-              }
+              sub={season ? `Con inscripción en la ${season}` : undefined}
               icon={Users}
               loading={isLoading}
             />
@@ -208,11 +179,6 @@ export default function DashboardPage() {
               </div>
               {alertsError ? (
                 <ErrorCard message="No se pudieron cargar las alertas" />
-              ) : alerts.length === 0 && launch.pending ? (
-                <div className="py-6 text-center">
-                  <AlertTriangle size={24} className="text-amber-500 mx-auto mb-2" />
-                  <p className="text-xs text-muted-foreground">Falta configurar tu club: mira «Para arrancar las reservas»</p>
-                </div>
               ) : alerts.length === 0 ? (
                 <div className="py-6 text-center">
                   <TrendingUp size={24} className="text-green-400 mx-auto mb-2" />
@@ -265,11 +231,7 @@ export default function DashboardPage() {
           {/* Col 2-3: Torneos próximos */}
           <div className="xl:col-span-2 bg-card border border-border rounded-lg p-5">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-foreground text-sm">
-                {isClubUser
-                  ? "Mis torneos activos y próximos"
-                  : "Torneos activos y próximos"}
-              </h3>
+              <h3 className="font-semibold text-foreground text-sm">Torneos activos y próximos</h3>
               <Link href="/torneos" className="text-xs text-[#D4AF37] hover:underline">Ver todos</Link>
             </div>
             {tournamentsError ? (

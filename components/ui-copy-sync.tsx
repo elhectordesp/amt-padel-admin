@@ -13,9 +13,10 @@ import { useMe } from "@/lib/use-me";
  * pinta nada. La montan los dos armazones del panel.
  *
  * Una excepción: si la pantalla abierta está pintada en A solo por la copia
- * (una ruta en ventana, como /dashboard en R1) y la cuenta ya no está en NEW,
- * se recarga. Sin la copia, el servidor sirve la versión de siempre en esa
- * URL, y el router mezclaría los dos árboles (un 404 al precargar «Hoy»).
+ * (una ruta en `window` de la tabla de `lib/ui-routes.ts`; hoy no queda ninguna)
+ * y la cuenta ya no está en NEW, se recarga. Sin la copia, el servidor sirve la
+ * versión de siempre en esa URL, y el router mezclaría los dos árboles (un 404
+ * al precargar la pantalla A).
  */
 export function UiCopySync() {
   const { data: me } = useMe();
