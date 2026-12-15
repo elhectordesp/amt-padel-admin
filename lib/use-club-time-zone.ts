@@ -18,6 +18,8 @@ export function useClubTimeZone(clubId: string | null, enabled = true) {
     queryKey: ["my-club", clubId],
     queryFn:  () => adminService.clubs.findOne(clubId!),
     enabled:  enabled && !!clubId,
+    // Como `useClubAccounts`: montarse no vuelve a pedirla tras un fallo
+    retryOnMount: false,
   });
   return {
     timeZone: query.data ? tournamentTimeZone(query.data) : null,

@@ -442,6 +442,22 @@ describe("Lista de reservas (A): un club en Canarias (B1)", () => {
     expect(screen.queryByRole("group", { name: "Qué reservas" })).not.toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Reservas" })).not.toBeInTheDocument();
   });
+
+  it("si no llegan los datos del club, lo dice y no vuelve a pedirlos hasta «Reintentar»", async () => {
+    // La cabecera de la pantalla de error observa la misma consulta: montarla no
+    // puede volver a pedirla, o error → cargando → error no para (hallazgo de R2b E0)
+    admin.clubs.findOne.mockRejectedValue(new Error("caído"));
+    const { user } = renderPage();
+    expect(await screen.findByText("No se pudieron cargar los datos del club.")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(admin.clubs.findOne).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(admin.clubs.findOne).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("No se pudieron cargar los datos del club.")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(admin.clubs.findOne).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Lista de reservas (A): roles y devolución al cancelar varias", () => {
