@@ -9,6 +9,7 @@
  */
 import type { PickerPerson, QuickCreate, QuickCreateDraft } from "@/components/admin/person-picker";
 import { findPossibleDuplicates } from "@/lib/customer-duplicates";
+import { customerPerson } from "@/lib/person";
 import { clubCustomersService, type ClubCustomer } from "@/lib/services/club-customers";
 
 /** Los resultados que se enseñan: como el selector de reservas de hoy. */
@@ -22,18 +23,7 @@ export interface CustomerOption extends PickerPerson {
 
 /** Un cliente del club como opción del selector. */
 export function customerOption(customer: ClubCustomer): CustomerOption {
-  return {
-    kind: "customer",
-    id: customer.id,
-    name: customer.name ?? "Sin nombre",
-    phone: customer.phone,
-    email: customer.email,
-    inactive: customer.archivedAt !== null,
-    hasApp: customer.hasAccount,
-    minor: customer.isMinor,
-    member: customer.isMember,
-    customer,
-  };
+  return { ...customerPerson(customer), customer };
 }
 
 /** Busca a los clientes del club por nombre, email o teléfono. */

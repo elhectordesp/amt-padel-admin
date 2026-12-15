@@ -12,6 +12,8 @@ import type { ClubCustomer } from "@/lib/services/club-customers";
 export interface PersonOption extends PersonNameData {
   id: string;
   kind: "customer" | "player";
+  /** Para el aviso de «sin contacto»: quien tiene email no lo lleva aunque no tenga teléfono. */
+  email?: string | null;
   disabledReason?: string | null;
 }
 
@@ -20,12 +22,13 @@ export interface PersonOption extends PersonNameData {
  * cuenta, menor o socio según su ficha. Sin nombre (no lo tiene un anonimizado),
  * «Sin nombre», como en el resto del panel.
  */
-export function customerPerson(c: ClubCustomer): PersonOption {
+export function customerPerson(c: ClubCustomer): PersonOption & { kind: "customer" } {
   return {
     id: c.id,
     kind: "customer",
     name: c.name ?? "Sin nombre",
     phone: c.phone,
+    email: c.email,
     inactive: c.archivedAt !== null,
     hasApp: c.hasAccount,
     minor: c.isMinor ?? false,

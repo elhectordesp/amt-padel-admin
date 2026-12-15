@@ -106,6 +106,19 @@ describe("PersonPicker · búsqueda", () => {
     expect(within(option).getByText("Sin app")).toBeInTheDocument();
   });
 
+  it("la fila lleva «De baja», «Menor» y «Socio» según la persona", async () => {
+    const marta: PickerPerson = {
+      id: "c3", kind: "customer", name: "Marta Ruiz", phone: null, hasApp: true, inactive: true, minor: true, member: true,
+    };
+    render(<Harness search={vi.fn().mockResolvedValue([marta])} />);
+    await typeInto("ma");
+    const option = await screen.findByRole("option", { name: /Marta Ruiz/ });
+    expect(within(option).getByText("De baja")).toBeInTheDocument();
+    expect(within(option).getByText("Menor")).toBeInTheDocument();
+    expect(within(option).getByText("Socio")).toBeInTheDocument();
+    expect(within(option).queryByText("Sin app")).not.toBeInTheDocument();
+  });
+
   it("agrupa en «Clientes del club» y «Jugadores con app» solo si llegan los dos tipos", async () => {
     const { unmount } = render(<Harness search={vi.fn().mockResolvedValue([ANDRES, ANA])} />);
     await typeInto("an");

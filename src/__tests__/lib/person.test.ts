@@ -35,6 +35,7 @@ describe("customerPerson", () => {
       kind: "customer",
       name: "Sergio Mora",
       phone: "612345678",
+      email: null,
       inactive: false,
       hasApp: false,
       minor: false,

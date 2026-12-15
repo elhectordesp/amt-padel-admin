@@ -17,27 +17,15 @@ import { PersonName } from "@/components/ui/person-name"
 import { Select } from "@/components/ui/select"
 import { StatusChip } from "@/components/ui/status-chip"
 import { uiAContainerOf, type PortalContainer } from "@/components/ui/ui-portal"
+import type { PersonOption } from "@/lib/person"
 
 /**
- * Lo que el selector necesita saber de una persona. `PersonOption` (lib/person.ts)
- * lo cumple tal cual; el selector es genérico sobre esta forma para devolver, al
- * elegir, el mismo objeto que dio el adaptador, con lo que lleve de más (el
- * cliente o el jugador de la búsqueda).
+ * Lo que el selector necesita saber de una persona: `PersonOption` (lib/person.ts).
+ * El selector es genérico sobre esta forma para devolver, al elegir, el mismo
+ * objeto que dio el adaptador, con lo que lleve de más (el cliente o el jugador
+ * de la búsqueda).
  */
-export interface PickerPerson {
-  id: string
-  kind: "customer" | "player"
-  name: string
-  phone?: string | null
-  email?: string | null
-  /** De baja (cliente archivado). */
-  inactive?: boolean
-  hasApp?: boolean
-  minor?: boolean
-  member?: boolean
-  /** Por qué no se puede elegir; sin él, se puede (`getDisabledReason` manda sobre él). */
-  disabledReason?: string | null
-}
+export type PickerPerson = PersonOption
 
 /** Quien se usa sin ficha (`allowFreeText`): solo un nombre. */
 export interface FreePerson {
