@@ -525,8 +525,13 @@ export const adminService = {
      * categoría esté llena o haya cola (sin él, el back responde
      * CATEGORY_FULL o CATEGORY_WAITLIST_AHEAD; ver needsForce).
      */
-    bulkStatus:   (ids: string[], status: string, force?: boolean) =>
-      api.patch("/admin/registrations/bulk-status", { ids, status, ...(force ? { force: true } : {}) }).then((r) => r.data),
+    bulkStatus:   (ids: string[], status: string, force?: boolean, notify?: boolean) =>
+      api.patch("/admin/registrations/bulk-status", {
+        ids, status,
+        ...(force ? { force: true } : {}),
+        // Al cancelar, `false` no avisa a los jugadores; sin él (o con true), se avisa como siempre
+        ...(notify === false ? { notify: false } : {}),
+      }).then((r) => r.data),
     moveCategory: (registrationId: string, newCategoryId: string) => api.patch(`/admin/registrations/${registrationId}/category`, { newCategoryId }).then((r) => r.data),
     enroll:       (tournamentId: string, data: AdminEnrollTeamPayload) =>
       api.post<AdminEnrollResult>(`/admin/tournaments/${tournamentId}/enrollments`, data).then((r) => r.data),
