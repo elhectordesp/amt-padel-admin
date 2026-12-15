@@ -1,10 +1,11 @@
 "use client"
 
-import { useId, useRef } from "react"
+import { useEffect, useId, useImperativeHandle, useRef, useState } from "react"
 import { Search, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { eurosToCents } from "@/lib/utils/booking-price"
+import { charCount } from "@/lib/utils/char-count"
 import { IconButton } from "@/components/ui/button"
 import { joinDescribedBy, useFieldControl } from "@/components/ui/field"
 
@@ -38,6 +39,89 @@ export function useFieldControlProps(props: {
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   const fieldProps = useFieldControlProps(props)
   return <input data-slot="input" className={cn(INPUT_CLASS, className)} {...props} {...fieldProps} />
+}
+
+/**
+ * Teléfono (spec §4.2): `type="tel"`, `inputMode="tel"` y `autoComplete="tel"`
+ * (teclado numérico y el teléfono propio sugerido; con `autoComplete="off"` se
+ * evita al apuntar el de otra persona). **No formatea**: el back compara por
+ * cifras (`common/utils/phone-key.ts`), así que se guarda lo que se escribe.
+ */
+export function PhoneInput({
+  className,
+  ...props
+}: Omit<React.ComponentProps<"input">, "type" | "inputMode">) {
+  const fieldProps = useFieldControlProps(props)
+  return (
+    <input
+      data-slot="phone-input"
+      type="tel"
+      inputMode="tel"
+      autoComplete="tel"
+      className={cn(INPUT_CLASS, className)}
+      {...props}
+      {...fieldProps}
+    />
+  )
+}
+
+/**
+ * Texto de varias líneas (spec §4.2): el aspecto del campo con alto libre (3
+ * líneas, se estira desde la esquina). Con `maxLength`, debajo a la derecha el
+ * contador «120/500», contado como el back (`charCount`: un emoji es un
+ * carácter) y enlazado como descripción del campo.
+ *
+ * Controlado (`value`) o no (`defaultValue`, y `ref` + `{...register()}` de
+ * react-hook-form): sin `value`, el contador parte de lo que hay en el campo al
+ * montarse (el valor por defecto de react-hook-form incluido) y sigue lo que
+ * se escribe. Un cambio por código sin `value` (`reset`, `setValue`) no lo
+ * actualiza: ahí, el campo controlado.
+ */
+export function Textarea({
+  className,
+  maxLength,
+  value,
+  defaultValue,
+  rows = 3,
+  ref,
+  ...props
+}: React.ComponentProps<"textarea">) {
+  const fieldProps = useFieldControlProps(props)
+  const counterId = useId()
+  const inner = useRef<HTMLTextAreaElement>(null)
+  useImperativeHandle(ref, () => inner.current as HTMLTextAreaElement)
+  // Sin `value`, lo que hay escrito en el campo
+  const [typed, setTyped] = useState(() => charCount(String(defaultValue ?? "")))
+  useEffect(() => {
+    if (maxLength !== undefined && value === undefined) setTyped(charCount(inner.current?.value ?? ""))
+  }, [maxLength, value])
+  const length = value === undefined ? typed : charCount(String(value))
+  const counter = maxLength === undefined ? null : `${length}/${maxLength}`
+
+  return (
+    <div data-slot="textarea" className="w-full">
+      <textarea
+        ref={inner}
+        rows={rows}
+        maxLength={maxLength}
+        value={value}
+        defaultValue={defaultValue}
+        className={cn(INPUT_CLASS, "h-auto min-h-20 resize-y py-2", className)}
+        {...props}
+        {...fieldProps}
+        aria-describedby={joinDescribedBy(counter ? counterId : undefined, fieldProps["aria-describedby"])}
+        onChange={(e) => {
+          if (value === undefined) setTyped(charCount(e.target.value))
+          props.onChange?.(e)
+        }}
+      />
+      {counter && (
+        <p id={counterId} className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
+          {counter}
+        </p>
+      )}
+    </div>
+  )
 }
 
 /**

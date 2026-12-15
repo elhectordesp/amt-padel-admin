@@ -1,11 +1,12 @@
 /**
  * Etiqueta de persona (spec §4.10, R2a E2 pieza 7), con lo que traen una
  * reserva y una parte: el nombre, «Sin app» si es un cliente del club sin
- * cuenta, y el teléfono debajo si se pide y lo hay.
+ * cuenta, y el teléfono debajo si se pide y lo hay. Desde R2b E1, también «De
+ * baja», «Menor» y «Socio», que `show` elige, y `personLabel` en texto plano.
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { PersonName } from "@/components/ui/person-name";
+import { PersonName, personLabel } from "@/components/ui/person-name";
 
 const slot = (container: HTMLElement) => container.querySelector('[data-slot="person-name"]')!;
 
@@ -44,5 +45,90 @@ describe("PersonName", () => {
     expect(screen.queryByText("612 345 678")).not.toBeInTheDocument();
     rerender(<PersonName person={{ name: "Sergio Mora", phone: null }} secondary="phone" />);
     expect(slot(container).children).toHaveLength(1);
+  });
+});
+
+const chips = (container: HTMLElement) =>
+  [...container.querySelectorAll('[data-slot="status-chip"]')].map((c) => ({
+    text: c.textContent,
+    tone: c.getAttribute("data-tone"),
+    icon: c.querySelector("svg") !== null,
+  }));
+
+describe("PersonName · De baja, Menor y Socio (R2b E1)", () => {
+  it("«De baja»: chip neutro con el icono de persona tachada", () => {
+    const { container } = render(<PersonName person={{ name: "Rodri", inactive: true }} />);
+    expect(chips(container)).toEqual([{ text: "De baja", tone: "neutral", icon: true }]);
+  });
+
+  it("«Menor»: chip info y sin icono", () => {
+    const { container } = render(<PersonName person={{ name: "Lucía Pérez", minor: true }} />);
+    expect(chips(container)).toEqual([{ text: "Menor", tone: "info", icon: false }]);
+  });
+
+  it("«Socio»: chip primary y sin icono", () => {
+    const { container } = render(<PersonName person={{ name: "Pedro García", member: true }} />);
+    expect(chips(container)).toEqual([{ text: "Socio", tone: "primary", icon: false }]);
+  });
+
+  it("con todas, en el orden de la spec: De baja, Sin app, Menor, Socio", () => {
+    const { container } = render(
+      <PersonName person={{ name: "Ana", inactive: true, hasApp: false, minor: true, member: true }} />,
+    );
+    expect(chips(container).map((c) => c.text)).toEqual(["De baja", "Sin app", "Menor", "Socio"]);
+  });
+
+  it("false o sin el dato no pinta nada", () => {
+    const { container } = render(
+      <PersonName person={{ name: "Ana", inactive: false, hasApp: true, minor: false, member: false }} />,
+    );
+    expect(chips(container)).toEqual([]);
+  });
+
+  it("show elige qué etiquetas se pintan", () => {
+    const { container } = render(
+      <PersonName person={{ name: "Ana", inactive: true, hasApp: false, minor: true, member: true }} show={["inactive", "minor"]} />,
+    );
+    expect(chips(container).map((c) => c.text)).toEqual(["De baja", "Menor"]);
+  });
+
+  it("show vacío: solo el nombre", () => {
+    const { container } = render(<PersonName person={{ name: "Ana", inactive: true, member: true }} show={[]} />);
+    expect(chips(container)).toEqual([]);
+    expect(screen.getByText("Ana")).toBeInTheDocument();
+  });
+
+  it("el teléfono sigue debajo, con las etiquetas", () => {
+    const { container } = render(
+      <PersonName person={{ name: "Rodri", phone: "612345678", inactive: true }} secondary="phone" />,
+    );
+    expect(slot(container)).toHaveTextContent("RodriDe baja612 345 678");
+  });
+});
+
+describe("personLabel", () => {
+  it("el nombre solo, si no hay nada que decir", () => {
+    expect(personLabel({ name: "Rodri" })).toBe("Rodri");
+  });
+
+  it("«Rodri (de baja)»", () => {
+    expect(personLabel({ name: "Rodri", inactive: true })).toBe("Rodri (de baja)");
+  });
+
+  it("«menor», y las dos juntas en un solo paréntesis", () => {
+    expect(personLabel({ name: "Lucía", minor: true })).toBe("Lucía (menor)");
+    expect(personLabel({ name: "Lucía", inactive: true, minor: true })).toBe("Lucía (de baja, menor)");
+  });
+
+  it("«sin app» solo si se pide (los selectores), y «socio» nunca", () => {
+    const sergio = { name: "Sergio Mora", hasApp: false, member: true };
+    expect(personLabel(sergio)).toBe("Sergio Mora");
+    expect(personLabel(sergio, ["hasApp"])).toBe("Sergio Mora (sin app)");
+    expect(personLabel(sergio, ["inactive", "hasApp", "minor", "member"])).toBe("Sergio Mora (sin app)");
+  });
+
+  it("con cuenta o sin el dato, no es «sin app»", () => {
+    expect(personLabel({ name: "Pedro", hasApp: true }, ["hasApp"])).toBe("Pedro");
+    expect(personLabel({ name: "Pedro" }, ["hasApp"])).toBe("Pedro");
   });
 });
