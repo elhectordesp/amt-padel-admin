@@ -14,7 +14,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Toaster } from "sonner";
-import { toast, UNDO_DONE_TEXT, UNDO_EXPIRED_TEXT } from "@/lib/toast";
+import { toast } from "@/lib/toast";
 import { ApiError } from "@/lib/api";
 
 vi.mock("next/link", () => ({
@@ -28,6 +28,12 @@ vi.mock("next/link", () => ({
 const T0 = new Date("2026-12-11T10:00:00Z").getTime();
 const MESSAGE = "Cobrada en efectivo: 20,00 €";
 const HREF = "/mi-club/reservas/bookings/b1";
+/**
+ * Los textos de R2a, literales: lo que ve quien deshace un cobro de una reserva
+ * no cambia con las opciones nuevas de R2b (`place`, `doneText`, `hrefLabel`).
+ */
+const UNDO_DONE_TEXT = "Cobro deshecho";
+const UNDO_EXPIRED_TEXT = "Ya no se puede deshacer desde aquí: hazlo desde la reserva";
 
 /** Avanza el reloj (sonner publica cada aviso con un setTimeout de 0). */
 function advance(ms: number) {
