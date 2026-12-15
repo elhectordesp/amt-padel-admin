@@ -129,7 +129,10 @@ describe("CajaPage", () => {
     fireEvent.change(screen.getByLabelText("Importe cobrado"), { target: { value: "17,50" } });
     const buttons = screen.getByRole("dialog").querySelectorAll("button");
     fireEvent.click(buttons[buttons.length - 1]);
-    await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b9", { method: "BIZUM", amountCents: 1750 }));
+    // E1b: solo si sigue sin cobrar (guarda de cobro)
+    await waitFor(() =>
+      expect(markPaid).toHaveBeenCalledWith("b9", { method: "BIZUM", amountCents: 1750, expected: { method: "PENDING" } }),
+    );
   });
 
   it("cobrar a un jugador de una inscripción: updatePayment con su lado, su id, método e importe", async () => {

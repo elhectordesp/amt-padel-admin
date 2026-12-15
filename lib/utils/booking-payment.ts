@@ -5,7 +5,7 @@
  */
 import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
 import type { BookingPart } from "@/lib/services/booking-parts";
-import type { Booking, BookingPaymentMethod } from "@/types/bookings";
+import type { Booking, BookingPaymentMethod, ExpectedBookingPayment } from "@/types/bookings";
 import { formatCents } from "@/lib/utils/booking-price";
 import { methodLabel } from "@/lib/utils/payment-methods";
 import { isBeforeToday } from "@/lib/utils/time-zone";
@@ -32,6 +32,42 @@ export function paymentAction(
   if (method === null || method === "MIXED") return null;
   if (method === "VOUCHER") return "removeVoucher";
   return method === "PENDING" ? "markPaid" : "markUnpaid";
+}
+
+// ── Guarda de cobro (R2a) ──────────────────────────────────────────────────
+
+/** Cobrar una reserva entera solo si sigue sin cobrar: un segundo cobro, de otro aparato o de un doble toque, da 409. */
+export const UNPAID_EXPECTED: ExpectedBookingPayment = { method: "PENDING" };
+
+/** Lo que se sabe del cobro de una reserva: lo que da su ficha o lo que devuelve el cobro. */
+export type BookingPaymentSeen = Pick<Booking, "paymentMethod" | "paidAt" | "paidAmountCents" | "priceCents" | "bizumPartnerId">;
+
+/**
+ * El cobro de una reserva tal como se ve, para deshacerlo solo si sigue siendo
+ * ése: el método, lo cobrado (como el back: lo apuntado o, sin ello, el precio),
+ * cuándo (`null` si no consta: el back la pide siempre) y, si es Bizum y se
+ * sabe, a qué móvil llegó. Sin cobrar, «sin cobrar». Sin datos de cobro
+ * (borrados por antigüedad), nada que comparar: el back ya no deja tocarlo.
+ */
+export function bookingPaymentExpected(b: BookingPaymentSeen): ExpectedBookingPayment | undefined {
+  if (b.paymentMethod === null) return undefined;
+  if (b.paymentMethod === "PENDING") return UNPAID_EXPECTED;
+  return {
+    method: b.paymentMethod,
+    amountCents: b.paidAmountCents ?? b.priceCents,
+    paidAt: b.paidAt,
+    ...(b.paymentMethod === "BIZUM" && b.bizumPartnerId !== undefined ? { bizumPartnerId: b.bizumPartnerId } : {}),
+  };
+}
+
+/**
+ * Los 409 de la guarda de cobro: el cobro de la reserva (PAYMENT_CHANGED) o
+ * alguna de sus partes (BOOKING_PARTS_LOCKED) ya no está como se veía, porque
+ * otro aparato lo ha tocado. Se recarga y se enseña el mensaje del back.
+ */
+export function isPaymentConflict(err: unknown): boolean {
+  const code = (err as { code?: unknown }).code;
+  return code === "PAYMENT_CHANGED" || code === "BOOKING_PARTS_LOCKED";
 }
 
 /** Lo que puede quien mira, en el club con el que trabaja (`useClubAccess().can`). */

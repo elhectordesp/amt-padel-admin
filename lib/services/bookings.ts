@@ -18,6 +18,7 @@ import type {
   BookingPaymentMethod,
   BookingPriceChange,
   CancelManyResult,
+  ExpectedBookingPayment,
   RescheduleOptions,
   UpdateBookingPayload,
   BookingResult,
@@ -406,6 +407,8 @@ export const bookingsService = {
         notes?: string;
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó, o null para «Club». */
         bizumPartnerId?: string | null;
+        /** Guarda de cobro (R2a): el cobro tal como se vio; si ya no es éste, 409 PAYMENT_CHANGED. */
+        expected?: ExpectedBookingPayment;
       },
     ) =>
       api

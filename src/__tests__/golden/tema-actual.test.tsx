@@ -89,8 +89,9 @@ vi.mock("@/lib/services/shop", async (orig) => ({
 import BookingDetailPage from "../../../app/(admin)/mi-club/reservas/bookings/[id]/page";
 import { BookingCreateDialog } from "@/components/admin/booking-create-dialog";
 import { CajaDebts } from "@/components/admin/caja-debts";
+import { ApiError } from "@/lib/api";
 import {
-  BOOKING_ID, CAJA_DEBTS, CLUB_ID, CUSTOMERS, NOW, PARTNERS, PART_PERMISSION_ROWS, PERMISSION_ROWS, ROWS,
+  BOOKING_ID, CAJA_DEBTS, CLUB_ID, CONFLICT_ROWS, CUSTOMERS, NOW, PARTNERS, PART_PERMISSION_ROWS, PERMISSION_ROWS, ROWS,
   SERIES_PREVIEW, SLOT, USABLE_VOUCHERS, bookingFor, partsViewFor,
   type GoldenAction, type GoldenContext, type GoldenRow, type PartOffer, type PaymentOffer, type Receiver,
 } from "./booking-money-rows";
@@ -404,6 +405,32 @@ describe("Dorados del dinero de las reservas: tema actual", () => {
     expect(keys(tracked.refreshed())).toEqual(keys(row.refresh));
     expect(keys(tracked.stored())).toEqual(keys(row.stored ?? []));
     expect(toastCalls()).toEqual(row.toasts);
+  });
+});
+
+describe("Dorados de la guarda de cobro, el 409: tema actual", () => {
+  it.each(CONFLICT_ROWS.map((row) => [row.name, row] as const))("%s", async (_name, row) => {
+    serve(row.context);
+    WRITES[row.rejects.service as keyof typeof WRITES].mockRejectedValue(
+      new ApiError(row.rejects.message, 409, row.rejects.code),
+    );
+    const tracked = await open(row.screen);
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.info).mockClear();
+
+    await perform(row);
+
+    await waitFor(() => expect(sentCalls()).toEqual(row.calls));
+    await waitFor(() => expect(keys(tracked.refreshed())).toEqual(keys(row.refresh)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    expect(sentCalls()).toEqual(row.calls);
+    expect(keys(tracked.refreshed())).toEqual(keys(row.refresh));
+    expect(tracked.stored()).toEqual([]);
+    expect(toastCalls()).toEqual(row.toasts);
+    // Ni la ventana de cobro ni la confirmación se quedan abiertas con lo de antes
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
 

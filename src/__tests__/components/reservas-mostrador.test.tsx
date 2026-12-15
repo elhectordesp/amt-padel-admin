@@ -195,7 +195,12 @@ describe("Ficha — volver a donde venías", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tarjeta" }));
     fireEvent.change(amount, { target: { value: "18" } });
     fireEvent.click(pay);
-    await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith(BOOKING.id, { method: "CARD", amountCents: 1800 }));
+    // E1b: solo si sigue sin cobrar (guarda de cobro)
+    await waitFor(() =>
+      expect(svc.bookings.markPaid).toHaveBeenCalledWith(BOOKING.id, {
+        method: "CARD", amountCents: 1800, expected: { method: "PENDING" },
+      }),
+    );
   });
 });
 

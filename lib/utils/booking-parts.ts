@@ -3,7 +3,9 @@
  * de error del back con su mensaje, los puntos de color del calendario, qué
  * precio tiene elegido una parte y cuándo se avisa de que es un alumno.
  */
-import type { BookingPart, BookingPartsView, PartPriceOption, UpdatePartPayload } from "@/lib/services/booking-parts";
+import type {
+  BookingPart, BookingPartsView, PartPriceOption, UndoPartPayment, UpdatePartPayload,
+} from "@/lib/services/booking-parts";
 import { formatCents } from "@/lib/utils/booking-price";
 import { LEDGER_BACK_MESSAGE_WINS, LEDGER_ERROR_MESSAGES } from "@/lib/utils/ledger";
 import type { BookingPartsSummary } from "@/types/bookings";
@@ -181,6 +183,34 @@ export function partWho(part: Pick<BookingPart, "customerName" | "label">): stri
 /** Todas las partes están sin cobrar: se puede volver a cobrar la reserva entera. */
 export function canCollectWhole(parts: Pick<BookingPart, "status">[]): boolean {
   return parts.every((p) => p.status === "PENDING");
+}
+
+// ── Guarda de cobro (R2a) ────────────────────────────────────────────────────
+
+/**
+ * Las partes sin cobrar de la hoja que se ve. «Todos efectivo», «Todos
+ * tarjeta» y «Cobrar todo» las mandan por su id: si otro aparato ha cobrado
+ * alguna entretanto, el back responde 409 y no cobra ninguna, en vez de cobrar
+ * las que le queden.
+ */
+export function pendingPartIds(view: Pick<BookingPartsView, "parts">): string[] {
+  return view.parts.filter((p) => p.status === "PENDING").map((p) => p.id);
+}
+
+/**
+ * El cobro de esas partes tal como ha quedado (la hoja que devuelve el cobro),
+ * para el «Deshacer» del aviso: cada una cobrada, con su método, su precio y
+ * su fecha (`null` si no consta: el back la pide siempre). Si alguna no está
+ * cobrada, null: no hay «Deshacer», porque no es el cobro que se ha hecho.
+ */
+export function paidPartsExpected(view: Pick<BookingPartsView, "parts">, partIds: readonly string[]): UndoPartPayment[] | null {
+  const undo: UndoPartPayment[] = [];
+  for (const partId of partIds) {
+    const part = view.parts.find((p) => p.id === partId);
+    if (!part || part.status !== "PAID" || part.paymentMethod === null) return null;
+    undo.push({ partId, expected: { method: part.paymentMethod, amountCents: part.priceCents, paidAt: part.paidAt } });
+  }
+  return undo.length > 0 ? undo : null;
 }
 
 /** El motivo de una devolución: de 3 a 200 caracteres (como en el back). */

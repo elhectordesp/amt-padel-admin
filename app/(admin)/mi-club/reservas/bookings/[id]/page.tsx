@@ -429,6 +429,12 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
           subtitle={`${b.shortCode} · ${b.court?.name ?? "—"}`}
           defaultCents={b.priceCents}
           onSubmit={(method, amountCents) => bookingCollectRequest(id, { method, amountCents })}
+          // Ya cobrada desde otro aparato: la ficha se recarga y la ventana se cierra
+          onSubmitError={(err) => {
+            if (!payment.onConflict(err)) return false;
+            setShowCollect(false);
+            return true;
+          }}
           onDone={refresh}
           onClose={() => setShowCollect(false)}
         />
@@ -441,7 +447,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
         focusCancel
         loading={payment.undo.isPending}
         onClose={() => { if (!payment.undo.isPending) setUndoing(null); }}
-        onConfirm={() => payment.undo.mutate(undefined, { onSettled: () => setUndoing(null) })}
+        // Con el cobro que se ve: si otro aparato lo ha deshecho o cambiado, no se toca
+        onConfirm={() => payment.undo.mutate(b, { onSettled: () => setUndoing(null) })}
       />
       <ConfirmModal
         open={undoing === "voucher" && showRemoveVoucherBtn}

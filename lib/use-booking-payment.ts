@@ -6,6 +6,9 @@ import { bookingPartsQK } from "@/lib/services/booking-parts";
 import { bookingsQK, bookingsService } from "@/lib/services/bookings";
 import { clubVouchersQK, clubVouchersService } from "@/lib/services/club-vouchers";
 import { accountsErrorText } from "@/lib/utils/booking-parts";
+import {
+  UNPAID_EXPECTED, bookingPaymentExpected, isPaymentConflict, type BookingPaymentSeen,
+} from "@/lib/utils/booking-payment";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 
 /** Lo que se cobra de una reserva entera. */
@@ -23,13 +26,30 @@ export interface BookingCollect {
  * quedan así en R2a: la hoja de cobro (con Cuentas) no manda el importe y el
  * back pone el precio; la ventana de cobro (sin Cuentas, «otro importe» y la
  * Caja), sí.
+ *
+ * Con la guarda de cobro (R2a): solo si sigue sin cobrar. Si otro aparato la
+ * ha cobrado entretanto, o es un segundo toque, el back da 409 PAYMENT_CHANGED
+ * y no cambia nada.
  */
 export function bookingCollectRequest(bookingId: string, { method, amountCents, bizumPartnerId }: BookingCollect) {
   return bookingsService.bookings.markPaid(bookingId, {
     method,
     ...(amountCents !== undefined ? { amountCents } : {}),
     ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+    expected: UNPAID_EXPECTED,
   });
+}
+
+/**
+ * La petición de deshacer el cobro de una reserva entera. Con el cobro que se
+ * vio (`seen`: la ficha, o lo que devolvió el cobro), solo si sigue siendo ése:
+ * si otro aparato lo ha deshecho o cambiado, 409 PAYMENT_CHANGED. Un cobro sin
+ * fecha (reservas antiguas) va con `paidAt: null`. Sin `seen` (la API de E1),
+ * como antes de la guarda.
+ */
+export function bookingUndoRequest(bookingId: string, seen?: BookingPaymentSeen) {
+  const expected = seen ? bookingPaymentExpected(seen) : undefined;
+  return bookingsService.bookings.markPaid(bookingId, { method: "PENDING", ...(expected ? { expected } : {}) });
 }
 
 /**
@@ -83,6 +103,20 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     if (clubId) qc.invalidateQueries({ queryKey: clubVouchersQK.all(clubId) });
   };
 
+  /**
+   * Un 409 de la guarda de cobro (R2a): otro aparato ha cobrado o deshecho
+   * esta reserva, o alguna de sus partes, entretanto. Se recarga la reserva y
+   * su hoja de partes, y sale el mensaje del back, que dice qué ha pasado.
+   * `true` si era eso y ya está avisado: lo usan también las ventanas de cobro
+   * (`CollectModal`, con `onSubmitError`).
+   */
+  const onConflict = (err: unknown): boolean => {
+    if (!isPaymentConflict(err)) return false;
+    collected();
+    toast.error((err as Error).message);
+    return true;
+  };
+
   /** Cobrarla entera desde su hoja de cobro, con un toque al método. */
   const collect = useMutation({
     mutationFn: (v: BookingCollect) => bookingCollectRequest(bookingId, v),
@@ -90,17 +124,59 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
       toast.success("Cobrado");
       collected();
     },
-    onError: (err: unknown) => toast.error(accountsErrorText(err)),
+    onError: (err: unknown) => {
+      if (!onConflict(err)) toast.error(accountsErrorText(err));
+    },
   });
 
+  /**
+   * Deshacer el cobro desde la ficha. Con la reserva tal como se ve
+   * (`mutate(booking)`), solo si su cobro sigue siendo ése; sin ella
+   * (`mutate()`), como antes de la guarda.
+   */
   const undo = useMutation({
-    mutationFn: () => bookingsService.bookings.markPaid(bookingId, { method: "PENDING" }),
+    mutationFn: (seen: BookingPaymentSeen | void) => bookingUndoRequest(bookingId, seen || undefined),
     onSuccess: () => {
       toast.success("Cobro deshecho");
       onChanged();
     },
-    onError: (err: unknown) => toast.error(backMessage(err, "No se pudo deshacer el cobro")),
+    onError: (err: unknown) => {
+      if (!onConflict(err)) toast.error(backMessage(err, "No se pudo deshacer el cobro"));
+    },
   });
+
+  /**
+   * El «Deshacer» del aviso tras cobrarla entera: deshace ese cobro (`paid`, lo
+   * que devolvió el back al cobrar) y no otro. Recarga lo mismo que al cobrar,
+   * también si ya había cambiado (409). No avisa: el aviso es `toast.undo`, que
+   * dice «Cobro deshecho» o, si rechaza, el mensaje del back.
+   */
+  const undoCollected = (paid: BookingPaymentSeen) => (): Promise<void> =>
+    bookingUndoRequest(bookingId, paid).then(
+      () => collected(),
+      (err: unknown) => {
+        if (isPaymentConflict(err)) collected();
+        throw err;
+      },
+    );
+
+  /**
+   * Cobrarla entera desde la ventana de cobro de A (`PaymentForm`): la misma
+   * petición que `collect` y la misma recarga, sin su aviso «Cobrado» (en A lo
+   * da `notifyPaid`), y con el «Deshacer» de ese cobro. Si falla, rechaza y la
+   * ventana enseña el error; un 409 de la guarda, además, recarga y avisa.
+   */
+  const collectWithUndo = (v: BookingCollect): Promise<{ undo: () => Promise<void> }> =>
+    bookingCollectRequest(bookingId, v).then(
+      (paid) => {
+        collected();
+        return { undo: undoCollected(paid) };
+      },
+      (err: unknown) => {
+        onConflict(err);
+        throw err;
+      },
+    );
 
   const payWithVoucher = useMutation({
     mutationFn: (voucherId: string) => clubVouchersService.booking.use(clubId!, bookingId, voucherId),
@@ -120,5 +196,5 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
     onError: (err: unknown) => toast.error(backMessage(err, "Error al quitar el bono")),
   });
 
-  return { collect, collected, undo, payWithVoucher, removeVoucher };
+  return { collect, collected, undo, payWithVoucher, removeVoucher, collectWithUndo, onConflict };
 }

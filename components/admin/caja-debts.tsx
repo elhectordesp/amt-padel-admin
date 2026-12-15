@@ -21,6 +21,7 @@ import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
 import { bookingCollectRequest } from "@/lib/use-booking-payment";
 import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import { useClubAccess } from "@/lib/use-club-access";
+import { isPaymentConflict } from "@/lib/utils/booking-payment";
 import { formatCents } from "@/lib/utils/booking-price";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import { formatInTimeZone } from "@/lib/utils/time-zone";
@@ -180,6 +181,13 @@ export function CajaDebts({ clubId, timeZone }: Props) {
             collectDebt(collecting.item as CounterDebt, method, amountCents, bizumPartnerId)}
           onSubmitError={(err, { method, amountCents, bizumPartnerId }) => {
             const item = collecting.item as CounterDebt;
+            // Una reserva ya cobrada desde otro aparato (guarda de cobro): se recarga, se dice y se cierra
+            if (item.source === "BOOKING" && isPaymentConflict(err)) {
+              refreshAfterCollect();
+              toast.error(err.message);
+              setCollecting(null);
+              return true;
+            }
             // El cobro traspasado ya deja pagado a ese jugador: no hay nada que repetir
             const transferredDone = () => {
               refreshAfterCollect();

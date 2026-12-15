@@ -117,14 +117,30 @@ describe("BookingCollectPanel", () => {
     );
   });
 
+  // Guarda de cobro (R2a, E1b): con las pendientes que se ven, por su id; antes
+  // sin ids, y el back cobraba las que le quedaran aunque otro aparato las tocara
   it("«Todos efectivo» y «Todos tarjeta» cobran todas las pendientes de golpe", async () => {
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(screen.getByRole("button", { name: "Todos efectivo" }));
-    await waitFor(() => expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { method: "CASH" }));
+    await waitFor(() =>
+      expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p1", "p2", "p3", "p4"], method: "CASH" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Todos tarjeta" }));
-    await waitFor(() => expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { method: "CARD" }));
+    await waitFor(() =>
+      expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p1", "p2", "p3", "p4"], method: "CARD" }),
+    );
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("«Todos efectivo» manda solo las que se ven sin cobrar, no las cobradas ni las de a deber", async () => {
+    parts.view.mockResolvedValue(view({
+      parts: [part(1, { status: "PAID", paymentMethod: "CASH" }), part(2), part(3, { status: "DEBT" }), part(4)],
+    }));
+    renderPanel();
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    fireEvent.click(screen.getByRole("button", { name: "Todos efectivo" }));
+    await waitFor(() => expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p2", "p4"], method: "CASH" }));
   });
 
   it("sin nada pendiente, los atajos no se pueden pulsar", async () => {
@@ -420,12 +436,27 @@ describe("BookingCollectPanel", () => {
     expect(screen.queryByRole("button", { name: "Volver a cobrar entera" })).not.toBeInTheDocument();
   });
 
+  // Antes con BOOKING_PARTS_LOCKED, que desde E1b es un 409 de la guarda (el caso de abajo)
   it("un error del back se enseña con su mensaje en castellano", async () => {
-    parts.pay.mockRejectedValue(Object.assign(new Error("x"), { code: "BOOKING_PARTS_LOCKED" }));
+    parts.pay.mockRejectedValue(Object.assign(new Error("x"), { code: "ACCOUNTS_DISABLED" }));
     renderPanel();
     await screen.findByRole("listitem", { name: "Parte 1" });
     fireEvent.click(within(row(1)).getByRole("button", { name: "Tarjeta" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Deshazla primero/)));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/no está activado en este club/)));
+  });
+
+  // Guarda de cobro (R2a, E1b): otro aparato ha tocado alguna parte. Antes salía
+  // un texto fijo sobre el reparto y la hoja se quedaba con lo de antes
+  it("con un 409 de la guarda, recarga la hoja y la reserva y enseña el mensaje del back", async () => {
+    const message = "Alguna parte ya no está pendiente: no se ha cobrado ninguna";
+    parts.pay.mockRejectedValue(Object.assign(new Error(message), { code: "BOOKING_PARTS_LOCKED" }));
+    renderPanel();
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    expect(parts.view).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(row(1)).getByRole("button", { name: "Tarjeta" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(parts.view).toHaveBeenCalledTimes(2));
+    expect(onChanged).toHaveBeenCalled();
   });
 
   describe("con el módulo apagado y partes ya creadas", () => {
@@ -437,7 +468,10 @@ describe("BookingCollectPanel", () => {
       expect(screen.queryByRole("button", { name: "Cambiar el reparto" })).not.toBeInTheDocument();
       expect(accounts.partners.list).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Todos efectivo" }));
-      await waitFor(() => expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { method: "CASH" }));
+      // E1b: con las pendientes que se ven
+      await waitFor(() =>
+        expect(parts.pay).toHaveBeenCalledWith("c1", "b1", { partIds: ["p1", "p2", "p3", "p4"], method: "CASH" }),
+      );
     });
 
     it("quitar el reparto sigue permitido y, sin partes, ya no se ofrece «Por jugadores»", async () => {
@@ -464,14 +498,29 @@ describe("BookingCollectPanel", () => {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
       fireEvent.click(screen.getByRole("button", { name: "Tarjeta" }));
-      await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "CARD" }));
+      // E1b: solo si sigue sin cobrar (guarda de cobro)
+      await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "CARD", expected: { method: "PENDING" } }));
     });
 
     it("Bizum pregunta a qué móvil llegó y lo manda con el cobro", async () => {
       renderPanel(BOOKING);
       fireEvent.click(await screen.findByRole("button", { name: "Bizum" }));
       fireEvent.click(within(await screen.findByRole("dialog", { name: "Bizum" })).getByRole("button", { name: "Marta" }));
-      await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1" }));
+      // E1b: solo si sigue sin cobrar (guarda de cobro)
+      await waitFor(() =>
+        expect(markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING" } }),
+      );
+    });
+
+    it("si otro aparato ya la ha cobrado (409), recarga la hoja y la reserva y enseña el mensaje del back", async () => {
+      const message = "Este cobro ha cambiado desde que lo viste: revisa la reserva";
+      markPaid.mockRejectedValue(Object.assign(new Error(message), { code: "PAYMENT_CHANGED" }));
+      renderPanel(BOOKING);
+      fireEvent.click(await screen.findByRole("button", { name: "Efectivo" }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+      await waitFor(() => expect(parts.view).toHaveBeenCalledTimes(2));
+      expect(onChanged).toHaveBeenCalled();
+      expect(toast.success).not.toHaveBeenCalled();
     });
 
     it("«Por jugadores» reparte en 4 partes por defecto y se puede cambiar el número", async () => {

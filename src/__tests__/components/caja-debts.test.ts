@@ -35,9 +35,12 @@ describe('collectDebt', () => {
     }
   });
 
+  // E1b: también desde la Caja, solo si sigue sin cobrar (guarda de cobro)
   it('una reserva cobrada por Bizum sigue mandando el movil', async () => {
     await collectDebt(bookingDebt, 'BIZUM', 1500, null);
-    expect(bookingsService.bookings.markPaid).toHaveBeenCalledWith('b-1', { method: 'BIZUM', amountCents: 1500, bizumPartnerId: null });
+    expect(bookingsService.bookings.markPaid).toHaveBeenCalledWith('b-1', {
+      method: 'BIZUM', amountCents: 1500, bizumPartnerId: null, expected: { method: 'PENDING' },
+    });
   });
   it('«Cobrar igualmente» (confirmNewPayment) lo manda solo cuando se pide', async () => {
     await collectDebt(registrationDebt, 'CASH', 1500, undefined, true);

@@ -291,6 +291,12 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
           onSubmit={(method, amountCents, bizumPartnerId) =>
             bookingCollectRequest(bookingId, { method, amountCents, bizumPartnerId })
           }
+          // Ya cobrada desde otro aparato: la hoja se recarga y la ventana se cierra
+          onSubmitError={(err) => {
+            if (!payment.onConflict(err)) return false;
+            setOtherAmount(false);
+            return true;
+          }}
           onDone={payment.collected}
           onClose={() => setOtherAmount(false)}
         />

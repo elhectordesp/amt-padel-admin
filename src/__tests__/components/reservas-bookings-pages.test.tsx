@@ -476,12 +476,41 @@ describe("Detalle de reserva", () => {
       expect(svc.bookings.markPaid).not.toHaveBeenCalled();
     });
 
+    // E1b: con el cobro que se ve (guarda de cobro): si otro aparato ya lo ha
+    // deshecho o vuelto a cobrar, el back no lo toca
     it("«Deshacer el cobro» la deja pendiente en el back, avisa y cierra el diálogo", async () => {
       const dialog = await openDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
-      await waitFor(() => expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "PENDING" }));
+      await waitFor(() =>
+        expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", {
+          method: "PENDING",
+          expected: { method: "CASH", amountCents: 1800, paidAt: "2026-10-27T10:00:00.000Z" },
+        }),
+      );
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
+    });
+
+    it("un Bizum lleva también a qué móvil llegó, para no deshacer uno que otro corrigió", async () => {
+      const dialog = await openDialog({ ...BIZUM_PARTNER, bizumPartnerId: "s9" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+      await waitFor(() =>
+        expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", {
+          method: "PENDING",
+          expected: { method: "BIZUM", amountCents: 1800, paidAt: "2026-10-27T10:00:00.000Z", bizumPartnerId: "s9" },
+        }),
+      );
+    });
+
+    it("sin fecha de cobro (reserva antigua), con la guarda y `paidAt: null`", async () => {
+      const dialog = await openDialog({ ...PAID, paidAt: null });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+      await waitFor(() =>
+        expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", {
+          method: "PENDING",
+          expected: { method: "CASH", amountCents: 1800, paidAt: null },
+        }),
+      );
     });
 
     it("si el back falla, avisa con el motivo del back y el diálogo se cierra (la ficha sigue cobrada, a la vista)", async () => {

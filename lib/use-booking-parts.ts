@@ -4,10 +4,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/lib/toast";
 import {
   bookingPartsQK, bookingPartsService,
-  type BookingPartsView, type PayPartsPayload, type UpdatePartPayload,
+  type BookingPartsView, type PayPartsPayload, type UndoPartPayment, type UpdatePartPayload,
 } from "@/lib/services/booking-parts";
 import { daysText } from "@/lib/utils/accounts-config";
-import { accountsErrorText } from "@/lib/utils/booking-parts";
+import { accountsErrorText, paidPartsExpected, pendingPartIds } from "@/lib/utils/booking-parts";
+import { isPaymentConflict } from "@/lib/utils/booking-payment";
+
+/** Una escritura de la hoja. `quiet`: su error lo enseña quien llama (la ventana de cobro de A). */
+interface Write {
+  request: () => Promise<BookingPartsView>;
+  quiet?:  boolean;
+}
 
 /**
  * La hoja de partes de una reserva (módulo Cuentas), en los dos temas: la
@@ -18,6 +25,10 @@ import { accountsErrorText } from "@/lib/utils/booking-parts";
  * Toda escritura devuelve la vista completa: se queda como la de la pantalla,
  * sin pedirla otra vez. Después, `onChanged` recarga lo demás (en la ficha,
  * `refreshBookingMoney`). Una sola escritura a la vez: `isPending`.
+ *
+ * Guarda de cobro (R2a): cobrar manda siempre los `partIds` de la hoja que se
+ * ve. Un 409 (PAYMENT_CHANGED o BOOKING_PARTS_LOCKED: otro aparato ha tocado
+ * alguna parte) recarga la hoja y la reserva y enseña el mensaje del back.
  */
 export function useBookingParts(clubId: string, bookingId: string, onChanged: () => void) {
   const qc = useQueryClient();
@@ -27,8 +38,14 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
     queryFn: () => bookingPartsService.view(clubId, bookingId),
   });
 
+  /** Tras un 409 de la guarda: la hoja y la reserva, como están ahora en el back. */
+  const reload = () => {
+    qc.invalidateQueries({ queryKey: bookingPartsQK.view(clubId, bookingId) });
+    onChanged();
+  };
+
   const write = useMutation({
-    mutationFn: (run: () => Promise<BookingPartsView>) => run(),
+    mutationFn: ({ request }: Write) => request(),
     onSuccess: (next) => {
       qc.setQueryData(bookingPartsQK.view(clubId, bookingId), next);
       // Una deuda que nace vencida se apunta de largo plazo: se dice por qué
@@ -36,9 +53,39 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
         toast.info(`Se apunta como de largo plazo porque ya ha pasado el plazo de ${daysText(next.debtNotice.expiryDays)}`);
       onChanged();
     },
-    onError: (err: unknown) => toast.error(accountsErrorText(err)),
+    onError: (err: unknown, { quiet }) => {
+      if (isPaymentConflict(err)) {
+        reload();
+        toast.error((err as Error).message);
+      } else if (!quiet) toast.error(accountsErrorText(err));
+    },
   });
-  const run = (request: () => Promise<BookingPartsView>) => write.mutate(request);
+  const run = (request: () => Promise<BookingPartsView>) => write.mutate({ request });
+
+  /** Lo que se cobra: las partes indicadas o, sin ellas, las pendientes de la hoja que se ve (nunca «las que queden en el back»). */
+  const withSeenParts = (payload: PayPartsPayload): PayPartsPayload & { partIds: string[] } => {
+    if (payload.partIds) return { ...payload, partIds: payload.partIds };
+    if (!view.data) throw new Error("La hoja de cobro aún no se ha cargado. Vuelve a intentarlo.");
+    return { ...payload, partIds: pendingPartIds(view.data) };
+  };
+
+  /**
+   * El «Deshacer» del aviso tras cobrar partes: deshace esos cobros, todos o
+   * ninguno, solo si siguen como quedaron. Recarga como una escritura, y la
+   * hoja y la reserva también si ya habían cambiado (409). No avisa: el aviso
+   * es `toast.undo`, que dice «Cobro deshecho» o, si rechaza, el mensaje del back.
+   */
+  const undoPaid = (parts: UndoPartPayment[]) => (): Promise<void> =>
+    bookingPartsService.undoPayments(clubId, bookingId, parts).then(
+      (next) => {
+        qc.setQueryData(bookingPartsQK.view(clubId, bookingId), next);
+        onChanged();
+      },
+      (err: unknown) => {
+        if (isPaymentConflict(err)) reload();
+        throw err;
+      },
+    );
 
   return {
     view,
@@ -48,8 +95,23 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
     removeAll: () => run(() => bookingPartsService.removeAll(clubId, bookingId)),
     update: (partId: string, data: UpdatePartPayload) =>
       run(() => bookingPartsService.update(clubId, bookingId, partId, data)),
-    /** Sin `partIds`, cobra todas las partes pendientes. */
-    pay: (payload: PayPartsPayload) => run(() => bookingPartsService.pay(clubId, bookingId, payload)),
+    /** Sin `partIds`, las partes pendientes de la hoja que se ve. */
+    pay: (payload: PayPartsPayload) => run(() => bookingPartsService.pay(clubId, bookingId, withSeenParts(payload))),
+    /**
+     * Cobrar partes desde la ventana de cobro de A (`PaymentForm`): lo mismo
+     * que `pay` (la misma escritura, con su `isPending`), sin aviso de error
+     * (lo enseña la ventana, salvo el 409 de la guarda, que recarga y avisa), y
+     * con el «Deshacer» de esos cobros si el back sabe deshacerlos.
+     */
+    payWithUndo: async (payload: PayPartsPayload): Promise<{ undo?: () => Promise<void> }> => {
+      const sent = withSeenParts(payload);
+      const next = await write.mutateAsync({
+        request: () => bookingPartsService.pay(clubId, bookingId, sent),
+        quiet: true,
+      });
+      const paid = paidPartsExpected(next, sent.partIds);
+      return paid ? { undo: undoPaid(paid) } : {};
+    },
     invite: (partId: string, reason: string) =>
       run(() => bookingPartsService.invite(clubId, bookingId, partId, reason)),
     debt: (partId: string, who: { clubCustomerId?: string; personName?: string }) =>
