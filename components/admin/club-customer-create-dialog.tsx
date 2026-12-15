@@ -8,6 +8,7 @@ import { CustomerNoContactNotice } from "@/components/admin/customer-no-contact-
 import { Field, Input } from "@/components/admin/form";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
+import { findCustomersWithSameName, findDuplicateCustomers } from "@/lib/customer-duplicates";
 import { adminService } from "@/lib/services/admin";
 import {
   clubCustomersQK,
@@ -17,7 +18,6 @@ import {
 } from "@/lib/services/club-customers";
 import { ADULT_AGE, GUARDIAN_CONSENT_AGE, ageOn } from "@/lib/utils/customer-age";
 import { localDayKey } from "@/lib/utils/date-keys";
-import { foldText } from "@/lib/utils/search";
 import type { Player } from "@/types";
 
 interface Props {
@@ -28,39 +28,6 @@ interface Props {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
-
-/** Quien del club ya tiene ese teléfono o email (el servidor busca por texto; aquí se afina). */
-export async function findDuplicateCustomers(
-  clubId: string,
-  phone: string,
-  email: string,
-): Promise<ClubCustomer[]> {
-  const terms = [phone.trim(), email.trim()].filter((t) => t.length > 0);
-  const found = new Map<string, ClubCustomer>();
-  for (const q of terms) {
-    const page = await clubCustomersService.list(clubId, { q, pageSize: 20 });
-    for (const c of page?.items ?? []) {
-      const samePhone = digits(phone).length > 0 && digits(c.phone) === digits(phone);
-      const sameEmail = email.trim() !== "" && (c.email ?? "").toLowerCase() === email.trim().toLowerCase();
-      if (samePhone || sameEmail) found.set(c.id, c);
-    }
-  }
-  return [...found.values()];
-}
-
-/**
- * Quien del club se llama igual, sin mirar tildes, mayúsculas ni espacios de
- * sobra: el aviso del alta sin teléfono ni email, donde el nombre es lo único
- * que identifica a la persona.
- */
-export async function findCustomersWithSameName(clubId: string, name: string): Promise<ClubCustomer[]> {
-  const wanted = foldText(name);
-  if (!wanted) return [];
-  const page = await clubCustomersService.list(clubId, { q: wanted, pageSize: 20 });
-  return (page?.items ?? []).filter((c) => foldText(c.name) === wanted);
-}
 
 /**
  * «Nuevo cliente»: quien no tiene la app (solo el nombre es obligatorio; el
