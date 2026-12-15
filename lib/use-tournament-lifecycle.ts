@@ -21,7 +21,17 @@ import { isDeleteBlockedByPayments } from "@/lib/utils/delete-blocked";
  * cobros: lo comparte con el borrado de una categoría, que pasa por el mismo
  * aviso.
  */
-export function useTournamentLifecycle(tournamentId: string, league: boolean, base: string) {
+export function useTournamentLifecycle(
+  tournamentId: string,
+  league: boolean,
+  base: string,
+  /**
+   * El diálogo propio para el «Confirma para…» del back (torneo en curso o con
+   * inscripciones): recibe el mensaje y cómo repetir el borrado forzado. Sin
+   * él, la pregunta es la del navegador, como siempre (las pantallas de hoy).
+   */
+  { onNeedsForce }: { onNeedsForce?: (message: string, retryForced: () => void) => void } = {},
+) {
   const router = useRouter();
   const qc = useQueryClient();
   const { role } = useRole();
@@ -61,6 +71,11 @@ export function useTournamentLifecycle(tournamentId: string, league: boolean, ba
         return;
       }
       // "Confirma para…" → torneo en curso/finalizado o con inscripciones (soft-delete, recuperable).
+      if (!force && /Confirma para/i.test(msg) && onNeedsForce) {
+        setShowDeleteModal(false);
+        onNeedsForce(msg, () => deleteTournament.mutate(true));
+        return;
+      }
       if (!force && /Confirma para/i.test(msg) &&
           typeof window !== "undefined" &&
           window.confirm(`${msg}\n\n¿Eliminarlo de todas formas?`)) {
