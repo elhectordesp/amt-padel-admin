@@ -7,8 +7,8 @@ import { invalidateSchoolBilling, schoolBillingService } from "@/lib/services/sc
 import { toast } from "@/lib/toast";
 import { useSingleFlight } from "@/lib/use-single-flight";
 import { assertChargedTotal, counterPaymentOf } from "@/lib/utils/club-money-actions";
-import { collectionOf, isSchoolMoneyConflict, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
-import type { PayPendingFeesResult } from "@/types/school-billing";
+import { collectionOf, isSchoolMoneyConflict, isStaleCollect, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
+import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
 
 /**
  * El dinero de la escuela en las pantallas A (R4, E2): cobrar cuotas y clases
@@ -18,15 +18,17 @@ import type { PayPendingFeesResult } from "@/types/school-billing";
  * vez por operación (un doble toque no cobra dos veces).
  *
  * No hay guarda `expected` como en las reservas: el back bloquea las cuotas, mira
- * lo que falta por cobrar en ese momento y responde 409 si la cuota ya está
- * cobrada, anulada o archivada, o 400 SCHOOL_FEE_OVERPAID si el importe pasa de
- * lo que falta. Por eso no se cobra nunca de más: el segundo cobro desde otro
- * aparato falla y se recarga.
+ * lo que falta por cobrar en ese momento y no cobra de más. Si otro aparato ha
+ * movido lo que se veía, responde 409 (la cuota o la clase ya cobrada, anulada o
+ * archivada) o, al cobrar un importe a un alumno, 400 `SCHOOL_FEE_INVALID` (ya no
+ * queda nada pendiente) o `SCHOOL_FEE_OVERPAID` (queda menos que el importe). En
+ * los dos casos se recarga la lista: el cobro falla y no se cobra nunca de más.
  *
  * Los cobros van como el `onSubmit` de la ventana de cobro (`PaymentDialog`); ante
- * un error rechazan **sin** recargar ni avisar, y quien abre la ventana lo
- * atiende con `onSubmitError` (`onConflict` recarga, avisa con el mensaje en
- * llano y devuelve `true`; la ventana ya no lo pinta).
+ * un error rechazan **sin** avisar, y quien abre la ventana lo atiende con
+ * `onSubmitError` (`onConflict` recarga, avisa con el mensaje en llano y
+ * devuelve `true`; la ventana ya no lo pinta). Cualquier otro error lo pinta la
+ * ventana con su texto.
  */
 export function useSchoolPayment(clubId: string) {
   const qc = useQueryClient();
@@ -97,13 +99,20 @@ export function useSchoolPayment(clubId: string) {
     const payment = counterPaymentOf(values);
     const amountCents = values.totalCents;
     return once(`collect:${JSON.stringify([clubCustomerId, feeIds, amountCents, payment])}`, async () => {
-      const touched = await schoolBillingService.fees.collect(clubId, {
-        clubCustomerId,
-        amountCents,
-        paymentMethod: payment.method,
-        ...(payment.bizumPartnerId !== undefined ? { bizumPartnerId: payment.bizumPartnerId } : {}),
-        feeIds: [...feeIds],
-      });
+      let touched: SchoolFee[];
+      try {
+        touched = await schoolBillingService.fees.collect(clubId, {
+          clubCustomerId,
+          amountCents,
+          paymentMethod: payment.method,
+          ...(payment.bizumPartnerId !== undefined ? { bizumPartnerId: payment.bizumPartnerId } : {}),
+          feeIds: [...feeIds],
+        });
+      } catch (err) {
+        // Otro aparato ha cobrado entretanto: lo pendiente ya no es lo que se veía. Se recarga y la ventana dice el motivo del back
+        if (isStaleCollect(err)) refresh();
+        throw err;
+      }
       refresh();
       const collectionId = collectionOf(touched, { amountCents, method: payment.method });
       // Sin saber cuál es el cobro que se acaba de hacer, no se ofrece deshacerlo: antes eso que deshacer el de otro
