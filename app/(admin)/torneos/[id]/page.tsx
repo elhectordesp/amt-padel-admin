@@ -45,23 +45,22 @@ import { LeagueFinalPanel } from "@/components/admin/league-final-panel";
 import { CategoryLevelBands } from "@/components/admin/category-level-bands";
 import { GroupsLockBanner, GroupsLockedPrompt } from "@/components/admin/groups-lock-banner";
 import { useForcedGroupsLock } from "@/lib/use-forced-groups-lock";
-import { useRole } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
 import { REGISTRATION_PAYMENT_AREAS } from "@/lib/club-permissions";
-import { useRestoreTournament } from "@/lib/use-restore-tournament";
 import { useGroupsLockedPrompt } from "@/lib/use-groups-locked-prompt";
+import { useTournamentRegistrations, type RegFilter } from "@/lib/use-tournament-registrations";
+import { useTournamentLifecycle, useTournamentStatus, useSchedulePublishing } from "@/lib/use-tournament-lifecycle";
+import { useTournamentStandings } from "@/lib/use-tournament-standings";
 import { isDeleteBlockedByPayments } from "@/lib/utils/delete-blocked";
 import { TournamentPushPanel, DRAFT_MESSAGES_HINT } from "@/components/admin/tournament-push-panel";
 import { ErrorState } from "@/components/admin/error-state";
 import { CustomSelect } from "@/components/admin/form";
-import { adminService, invalidateRegistrations, registrationsQK, type ScheduleConflict, type ConflictType } from "@/lib/services/admin";
+import { adminService, invalidateRegistrations, type ScheduleConflict, type ConflictType } from "@/lib/services/admin";
 import { downloadCsv } from "@/lib/utils/csv";
 import { printRegistrations, printSchedule, printTournamentReport } from "@/lib/utils/print";
 import { hasBothPairs, hasDate, isMatchFinished } from "@/lib/utils/match-status";
 import { groupByPair, pairsSummary, paymentCsvColumns, pendingInviteLabel, type PairRegistration as PairReg, type PaymentPlayer } from "@/lib/utils/registration-pairs";
-import { isFreeRegistration, isUnpaidPair } from "@/lib/utils/registration-amounts";
-import { needsForce } from "@/lib/utils/registration-force";
-import { leftMatchesNotice } from "@/lib/utils/registration-left-matches";
+import { isFreeRegistration } from "@/lib/utils/registration-amounts";
 import { categoryNumbersIssue } from "@/lib/utils/category-numbers";
 import { CATEGORY_GENDER_OPTIONS, categoryLabel } from "@/lib/category-gender";
 import { DEFAULT_SCORING_FORMAT, SCORING_FORMAT_OPTIONS, scoringFormatLabel } from "@/lib/scoring-format";
@@ -85,8 +84,6 @@ import {
 } from "@/lib/utils/time-zone";
 
 // ── Constants ─────────────────────────────────────────────────────────────
-const PAGE_SIZE = 25;
-
 const STATUS_ICON: Record<RegistrationStatus, React.ElementType> = {
   CONFIRMED: Check, PENDING: Clock, WAITLIST: Clock, CANCELLED: X,
 };
@@ -260,10 +257,11 @@ function CalendarTab({
   const [viewMode, setViewMode] = useState<"lista" | "grid">("lista");
 
   // Publish state
-  const [publishCatId,    setPublishCatId]    = useState<string | null>(null);
-  const [pendingConflicts, setPendingConflicts] = useState<ScheduleConflict[]>([]);
-  const [showConflicts,   setShowConflicts]   = useState(false);
-  const [unpublishCatId,  setUnpublishCatId]  = useState<string | null>(null);
+  const {
+    publishMut, publishAllMut, unpublishMut,
+    publishCatId, setPublishCatId, pendingConflicts, showConflicts, setShowConflicts,
+    unpublishCatId, setUnpublishCatId,
+  } = useSchedulePublishing(tournamentId);
   const [confirmReschedule, setConfirmReschedule] = useState(false);
 
   // Inline match edit state
@@ -288,56 +286,6 @@ function CalendarTab({
     }
     return map;
   }, [matches]);
-
-  // ── Publish mutation ────────────────────────────────────────────────────────
-  const publishMut = useMutation({
-    mutationFn: ({ catId, force }: { catId: string; force?: boolean }) =>
-      adminService.schedule.publish(tournamentId, catId, force),
-    onSuccess: (res, { catId }) => {
-      if (!res.published) {
-        setPendingConflicts(res.conflicts);
-        setPublishCatId(catId);
-        setShowConflicts(true);
-      } else {
-        const w = res.conflicts.length;
-        toast.success(w > 0
-          ? `Horario publicado con ${w} advertencia(s)`
-          : "Horario publicado. Jugadores notificados.");
-        setShowConflicts(false);
-        setPublishCatId(null);
-        qc.invalidateQueries({ queryKey: ["tournament", tournamentId] });
-      }
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  // ── Publish-all mutation (todas las categorías de golpe) ──────────────────────
-  const publishAllMut = useMutation({
-    mutationFn: (force?: boolean) => adminService.schedule.publishAll(tournamentId, force),
-    onSuccess: (res) => {
-      const blocked = res.total - res.publishedCount;
-      if (res.publishedCount === 0) {
-        toast.warning("Ninguna categoría se pudo publicar (revisa partidos sin asignar o conflictos).");
-      } else if (blocked > 0) {
-        toast.success(`${res.publishedCount}/${res.total} categorías publicadas. ${blocked} con partidos sin asignar o conflictos.`);
-      } else {
-        toast.success(`Horario de las ${res.total} categorías publicado. Jugadores notificados.`);
-      }
-      qc.invalidateQueries({ queryKey: ["tournament", tournamentId] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  // ── Unpublish mutation ──────────────────────────────────────────────────────
-  const unpublishMut = useMutation({
-    mutationFn: (catId: string) => adminService.schedule.unpublish(tournamentId, catId),
-    onSuccess: () => {
-      toast.success("Cuadro oculto: se ha avisado a los inscritos y sus grupos ya se pueden cambiar.");
-      setUnpublishCatId(null);
-      qc.invalidateQueries({ queryKey: ["tournament", tournamentId] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
 
   // ── Patch match mutation ────────────────────────────────────────────────────
   const patchMut = useMutation({
@@ -1501,33 +1449,19 @@ function PistasTab({
 
 // «jornadas», «calendario» y «clasificacion» son de las ligas
 type Tab = "resumen" | "inscripciones" | "cuadro" | "jornadas" | "calendario" | "clasificacion" | "horarios" | "mas";
-// El filtro de Inscripciones: por estado o «Sin cobrar» (UNPAID: las no
-// canceladas a las que les falta pagar a alguno de sus jugadores)
-type RegFilter = "all" | RegistrationStatus | "UNPAID";
-
 export default function TorneoDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router  = useRouter();
   const qc      = useQueryClient();
-  const { role } = useRole();
   const access = useClubAccess();
 
   const [tab,             setTab]           = useState<Tab>("resumen");
   const [horariosView,    setHorariosView]  = useState<"lista" | "tablero" | "disponibilidad">("lista");
   const [masView,         setMasView]       = useState<"estado" | "mensajes" | "historial">("estado");
   const [showShare,       setShowShare]     = useState(false);
-  const [regFilter,       setRegFilter]     = useState<RegFilter>("all");
-  const [regCatFilter,    setRegCatFilter]  = useState<string>("all");
-  const [regSearch,       setRegSearch]     = useState("");
-  const [regPage,         setRegPage]       = useState(0);
-  const [selectedKeys,    setSelectedKeys]  = useState<Set<string>>(new Set());
-  const [updatingIds,     setUpdatingIds]   = useState<Set<string>>(new Set());
   const [bracketCatId,       setBracketCatId]       = useState("");
   const [bracketFormat,      setBracketFormat]      = useState("");
   const [cuadroCatId,        setCuadroCatId]        = useState("");
-  const [showDeleteModal,    setShowDeleteModal]    = useState(false);
-  // Borrar un torneo o una categoría con cobros: el mensaje del back, en un aviso que no se va solo
-  const [deleteBlocked,       setDeleteBlocked]      = useState<string | null>(null);
   const [bracketPreview,     setBracketPreview]     = useState<{ groups: PreviewGroup[]; totalMatches: number; isGroups: boolean } | null>(null);
   const [loadingPreview,     setLoadingPreview]     = useState(false);
   const [showGenerateDialog, setShowGenerateDialog] = useState(false); // Bloque 1
@@ -1549,10 +1483,6 @@ export default function TorneoDetailPage() {
   const [replaceReg,         setReplaceReg]         = useState<AdminRegistration | null>(null);
   const [paymentOf,          setPaymentOf]          = useState<{ reg: AdminRegistration; player: PaymentPlayer } | null>(null);
   const [payPairOf,          setPayPairOf]          = useState<AdminRegistration | null>(null);
-  const [confirmCancel,      setConfirmCancel]      = useState<{ ids: string[]; name: string } | null>(null);
-  const [confirmBulk,        setConfirmBulk]        = useState<{ ids: string[]; status: string; count: number } | null>(null);
-  // Categoría llena o con cola: el aviso del back y el cambio a repetir con force
-  const [forcePrompt,        setForcePrompt]        = useState<{ ids: string[]; status: string; message: string } | null>(null);
   const [resultMatch,        setResultMatch]        = useState<any | null>(null);
   const [resultCorrection,   setResultCorrection]   = useState(false);
   const [savingResultId,     setSavingResultId]     = useState<string | null>(null);
@@ -1634,15 +1564,19 @@ export default function TorneoDetailPage() {
   }, [tournament, bracketCatId]);
 
   const {
-    data: registrations = [], isLoading: loadingRegs, isError: isErrorRegs, refetch: refetchRegs,
-  } = useQuery({
-    queryKey:  registrationsQK.list(id),
-    queryFn:   () => adminService.registrations.list(id),
+    registrations, loadingRegs, isErrorRegs, refetchRegs,
+    regFilter, regCatFilter, regSearch, regPage, setRegCatFilter, setRegPage,
+    selectedKeys, setSelectedKeys, updatingIds, setUpdatingIds,
+    confirmCancel, setConfirmCancel, confirmBulk, setConfirmBulk, forcePrompt, setForcePrompt,
+    pairs, filteredPairs, pagedPairs, totalPages, regCounts, allPageSelected,
+    toggleSelectAll, toggleSelect, handleBulkAction, handlePairStatus,
+    handleFilterChange, handleSearchChange, bulkStatus,
+  } = useTournamentRegistrations(
+    id,
     // También con «Crear partido» abierto: desde un hueco de Horarios no
     // había parejas que elegir si no se había pasado antes por Inscripciones
-    enabled:   tab === "inscripciones" || (tab === "cuadro" && manualMode) || !!createMatchCatId,
-    staleTime: 60_000,
-  });
+    tab === "inscripciones" || (tab === "cuadro" && manualMode) || !!createMatchCatId,
+  );
 
   const {
     data: matches = [], isLoading: loadingMatches, isError: isErrorMatches, refetch: refetchMatches,
@@ -1674,14 +1608,8 @@ export default function TorneoDetailPage() {
   const lockFor = (catId: string, forceLocked?: boolean) =>
     forceLocked ? { forceLocked: true } : lockOpts(catId);
 
-  const {
-    data: tournamentStatus, isLoading: loadingStatus, refetch: refetchStatus,
-  } = useQuery({
-    queryKey: ["tournament-status", id],
-    queryFn:  () => adminService.tournaments.status(id),
-    enabled:  tab === "mas" && masView === "estado",
-    staleTime: 30_000,
-  });
+  const { tournamentStatus, loadingStatus, refetchStatus } =
+    useTournamentStatus(id, tab === "mas" && masView === "estado");
 
   const { data: auditLog = [], isLoading: loadingAudit } = useQuery({
     queryKey: ["tournament-audit", id],
@@ -1691,90 +1619,13 @@ export default function TorneoDetailPage() {
   });
 
   // Standings — carga todas las categorías que hayan pasado por grupos
-  const { data: allStandings = {} } = useQuery({
-    queryKey: ["standings", id],
-    queryFn:  async () => {
-      if (!tournament) return {};
-      // Todas las categorías (en cualquier fase) pueden tener grupos
-      const results = await Promise.all(
-        tournament.categories.map((c) =>
-          adminService.tournaments.groups(id, c.id)
-            .then((data) => ({ catId: c.id, data }))
-            .catch(() => ({ catId: c.id, data: [] }))
-        )
-      );
-      return Object.fromEntries(results.map(({ catId, data }) => [catId, data]));
-    },
-    enabled: !!tournament,
-  });
+  const { allStandings } = useTournamentStandings(id, tournament);
 
   // ── Mutations ─────────────────────────────────────────────────────────────
-  const bulkStatus = useMutation({
-    mutationFn: ({ ids, status, force }: { ids: string[]; status: string; force?: boolean }) =>
-      adminService.registrations.bulkStatus(ids, status, force),
-    onSuccess: (res: any, { ids }) => {
-      invalidateRegistrations(qc, id);
-      setSelectedKeys(new Set());
-      setUpdatingIds(new Set());
-      const updated = res?.count ?? res?.updated ?? ids.length;
-      toast.success(`${updated} inscripción(es) actualizadas`);
-      // Cancelar con el sorteo hecho deja partidos sin jugar
-      const left = leftMatchesNotice(res?.leftMatches);
-      if (left) toast.warning(left, { duration: 20_000 });
-    },
-    onError: (err: Error, vars) => {
-      setUpdatingIds(new Set());
-      // Llena o con cola: se pregunta antes de pasarla por encima (como el alta manual)
-      if (needsForce(err) && !vars.force) {
-        setForcePrompt({ ids: vars.ids, status: vars.status, message: err.message });
-        return;
-      }
-      toast.error(err.message);
-    },
-  });
-
-  const duplicate = useMutation({
-    mutationFn: () => adminService.tournaments.duplicate(id),
-    onSuccess:  (t) => {
-      qc.invalidateQueries({ queryKey: ["tournaments"] });
-      toast.success(league ? "Liga duplicada" : "Torneo duplicado");
-      router.push(`${base}/${t.id}`);
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  // Borrar es lógico: AMT lo puede deshacer (aquí mismo o desde Torneos →
-  // Eliminados); un club no, se lo pide a AMT (D12)
-  const canRestore = role === "admin";
-  const restoreTournament = useRestoreTournament();
-
-  const deleteTournament = useMutation({
-    mutationFn: (force?: boolean) => adminService.tournaments.delete(id, force),
-    onSuccess:  () => {
-      qc.invalidateQueries({ queryKey: ["tournaments"] });
-      toast.success(league ? "Liga eliminada" : "Torneo eliminado", canRestore
-        ? { action: { label: "Deshacer", onClick: () => restoreTournament.mutate(id) }, duration: 10_000 }
-        : undefined);
-      router.push(base);
-    },
-    onError: (err: Error, force) => {
-      const msg: string = err?.message ?? "";
-      // Con cobros no se borra, ni forzándolo: se dice qué hacer, sin «¿Eliminarlo de todas formas?»
-      if (isDeleteBlockedByPayments(err)) {
-        setShowDeleteModal(false);
-        setDeleteBlocked(msg);
-        return;
-      }
-      // "Confirma para…" → torneo en curso/finalizado o con inscripciones (soft-delete, recuperable).
-      if (!force && /Confirma para/i.test(msg) &&
-          typeof window !== "undefined" &&
-          window.confirm(`${msg}\n\n¿Eliminarlo de todas formas?`)) {
-        deleteTournament.mutate(true);
-        return;
-      }
-      toast.error(msg || "No se pudo eliminar el torneo");
-    },
-  });
+  const {
+    duplicate, deleteTournament, canRestore,
+    showDeleteModal, setShowDeleteModal, deleteBlocked, setDeleteBlocked,
+  } = useTournamentLifecycle(id, league, base);
 
   /** Vuelve a cargar el torneo y sus partidos, sin cambiar de pestaña. */
   const refreshBracket = () => {
@@ -1923,15 +1774,6 @@ export default function TorneoDetailPage() {
     },
     onError: (err: Error) => toast.error(err.message),
   });
-
-  const handlePairStatus = (pair: PairReg, status: string) => {
-    if (status === "CANCELLED") {
-      setConfirmCancel({ ids: pair.ids, name: pair.primary.user.name });
-      return;
-    }
-    setUpdatingIds(new Set(pair.ids));
-    bulkStatus.mutate({ ids: pair.ids, status });
-  };
 
   const moveCategory = useMutation({
     mutationFn: ({ registrationId, newCategoryId }: { registrationId: string; newCategoryId: string }) =>
@@ -2205,76 +2047,6 @@ export default function TorneoDetailPage() {
       toast.error(msg || "No se pudo eliminar la categoría");
     },
   });
-
-  // ── Derived state ─────────────────────────────────────────────────────────
-  const pairs = useMemo(() => groupByPair(registrations), [registrations]);
-
-  const filteredPairs = useMemo(() =>
-    pairs
-      .filter((p) => regFilter === "all" || (regFilter === "UNPAID" ? isUnpaidPair(p) : p.status === regFilter))
-      .filter((p) => regCatFilter === "all" || p.primary.categoryId === regCatFilter)
-      .filter((p) => {
-        if (!regSearch.trim()) return true;
-        const q = regSearch.toLowerCase();
-        return p.primary.user.name.toLowerCase().includes(q) ||
-               (p.primary.partner?.name ?? "").toLowerCase().includes(q);
-      }),
-  [pairs, regFilter, regCatFilter, regSearch]);
-
-  const totalPages = Math.ceil(filteredPairs.length / PAGE_SIZE);
-  const pagedPairs = filteredPairs.slice(regPage * PAGE_SIZE, (regPage + 1) * PAGE_SIZE);
-
-  const regCounts = useMemo(() => ({
-    all:       pairs.length,
-    confirmed: pairs.filter((p) => p.status === "CONFIRMED").length,
-    pending:   pairs.filter((p) => p.status === "PENDING").length,
-    waitlist:  pairs.filter((p) => p.status === "WAITLIST").length,
-    unpaid:    pairs.filter(isUnpaidPair).length,
-  }), [pairs]);
-
-  const allPageSelected = pagedPairs.length > 0 && pagedPairs.every((p) => selectedKeys.has(p.pairKey));
-
-  const toggleSelectAll = () => {
-    if (allPageSelected) {
-      setSelectedKeys((prev) => {
-        const next = new Set(prev);
-        pagedPairs.forEach((p) => next.delete(p.pairKey));
-        return next;
-      });
-    } else {
-      setSelectedKeys((prev) => {
-        const next = new Set(prev);
-        pagedPairs.forEach((p) => next.add(p.pairKey));
-        return next;
-      });
-    }
-  };
-
-  const toggleSelect = (key: string) => {
-    setSelectedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) { next.delete(key); } else { next.add(key); }
-      return next;
-    });
-  };
-
-  const handleBulkAction = (status: string) => {
-    const allIds = pairs.filter((p) => selectedKeys.has(p.pairKey)).flatMap((p) => p.ids);
-    if (allIds.length === 0) return;
-    setConfirmBulk({ ids: allIds, status, count: selectedKeys.size });
-  };
-
-  // Reset page when filter/search changes
-  const handleFilterChange = (f: RegFilter) => {
-    setRegFilter(f);
-    setRegPage(0);
-    setSelectedKeys(new Set());
-  };
-  const handleSearchChange = (v: string) => {
-    setRegSearch(v);
-    setRegPage(0);
-    setSelectedKeys(new Set());
-  };
 
   // ── Loading / error states ────────────────────────────────────────────────
   if (isLoading) {
