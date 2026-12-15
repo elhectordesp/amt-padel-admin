@@ -1,9 +1,10 @@
 /**
  * Guarda de cobro (R2a, E1b) en los hooks comunes: cobrar con el «Deshacer»
- * del aviso (`collectWithUndo` y `payWithUndo`, para la ventana de cobro de A),
- * deshacer desde la ficha con y sin la reserva que se ve, deshacer una parte
- * cobrada con su guarda (`undoPayment`) y el 409 de cada uno; y el bono desde
- * la ventana de cobro de A (`payWithVoucherInForm`).
+ * del aviso (`collectWithUndo` y `payWithUndo`, para la ventana de cobro de A)
+ * y con el precio que se ve, deshacer desde la ficha siempre con la reserva
+ * que se veía, deshacer una parte cobrada con su guarda (`undoPayment`) y una
+ * a deber o invitada con su estado (`undo`), y el 409 de cada uno; y el bono
+ * desde la ventana de cobro de A (`payWithVoucherInForm`).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -15,7 +16,7 @@ vi.mock("@/lib/services/bookings", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/bookings")>()),
   bookingsService: { bookings: { markPaid } },
 }));
-const parts = vi.hoisted(() => ({ view: vi.fn(), pay: vi.fn(), undoPayments: vi.fn() }));
+const parts = vi.hoisted(() => ({ view: vi.fn(), pay: vi.fn(), undo: vi.fn(), undoPayments: vi.fn() }));
 vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
@@ -83,9 +84,12 @@ describe("useBookingPayment: la reserva entera", () => {
 
     let outcome: { undo: () => Promise<void> } | undefined;
     await act(async () => {
-      outcome = await result.current.collectWithUndo({ method: "BIZUM", bizumPartnerId: "s1" });
+      outcome = await result.current.collectWithUndo({ method: "BIZUM", priceCents: 2000, bizumPartnerId: "s1" });
     });
-    expect(markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING" } });
+    // Solo si sigue sin cobrar y al precio que se ve
+    expect(markPaid).toHaveBeenCalledWith("b1", {
+      method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING", amountCents: 2000 },
+    });
     expect(reloaded()).toEqual([PARTS_KEY]);
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
@@ -107,7 +111,7 @@ describe("useBookingPayment: la reserva entera", () => {
     const { result, reloaded } = setup(usePayment);
     let outcome: { undo: () => Promise<void> } | undefined;
     await act(async () => {
-      outcome = await result.current.collectWithUndo({ method: "BIZUM", bizumPartnerId: "s1" });
+      outcome = await result.current.collectWithUndo({ method: "BIZUM", priceCents: 2000, bizumPartnerId: "s1" });
     });
 
     await act(async () => {
@@ -123,7 +127,7 @@ describe("useBookingPayment: la reserva entera", () => {
     markPaid.mockRejectedValueOnce(CHANGED);
     const { result, reloaded } = setup(usePayment);
     await act(async () => {
-      await expect(result.current.collectWithUndo({ method: "CASH" })).rejects.toBe(CHANGED);
+      await expect(result.current.collectWithUndo({ method: "CASH", priceCents: 2000 })).rejects.toBe(CHANGED);
     });
     expect(reloaded()).toEqual([PARTS_KEY]);
     expect(onChanged).toHaveBeenCalledTimes(1);
@@ -135,14 +139,29 @@ describe("useBookingPayment: la reserva entera", () => {
     markPaid.mockRejectedValueOnce(error);
     const { result, reloaded } = setup(usePayment);
     await act(async () => {
-      await expect(result.current.collectWithUndo({ method: "CASH" })).rejects.toBe(error);
+      await expect(result.current.collectWithUndo({ method: "CASH", priceCents: 2000 })).rejects.toBe(error);
     });
     expect(reloaded()).toEqual([]);
     expect(onChanged).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("undo de la ficha con la reserva que se ve: con su cobro; sin ella (la API de E1), como antes", async () => {
+  it("cobrar manda el precio que se ve, también con otro importe: otro precio entretanto da 409, no otra cifra", async () => {
+    markPaid.mockResolvedValue(PAID_BOOKING);
+    const { result } = setup(usePayment);
+    await act(async () => {
+      await result.current.collectWithUndo({ method: "CARD", priceCents: 2000, amountCents: 1500 });
+    });
+    expect(markPaid).toHaveBeenLastCalledWith("b1", {
+      method: "CARD", amountCents: 1500, expected: { method: "PENDING", amountCents: 2000 },
+    });
+
+    act(() => result.current.collect.mutate({ method: "CASH", priceCents: 1800 }));
+    await waitFor(() => expect(markPaid).toHaveBeenCalledTimes(2));
+    expect(markPaid).toHaveBeenLastCalledWith("b1", { method: "CASH", expected: { method: "PENDING", amountCents: 1800 } });
+  });
+
+  it("undo de la ficha, siempre con la reserva que se veía: con su cobro", async () => {
     markPaid.mockResolvedValue({ ...PAID_BOOKING, paymentMethod: "PENDING" });
     const { result } = setup(usePayment);
 
@@ -152,10 +171,15 @@ describe("useBookingPayment: la reserva entera", () => {
         method: "PENDING", expected: { method: "CASH", amountCents: 1800, paidAt: PAID_AT },
       }),
     );
+  });
 
-    act(() => result.current.undo.mutate());
-    await waitFor(() => expect(markPaid).toHaveBeenCalledTimes(2));
-    expect(markPaid).toHaveBeenLastCalledWith("b1", { method: "PENDING" });
+  it("undo de una reserva sin los datos de su cobro (borrados a los 6 años): no se manda nada y lo dice", async () => {
+    const { result } = setup(usePayment);
+    act(() => result.current.undo.mutate({ paymentMethod: null, paidAt: null, paidAmountCents: null, priceCents: 2000 }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Esta reserva ya no tiene los datos de su cobro: no se puede deshacer."),
+    );
+    expect(markPaid).not.toHaveBeenCalled();
   });
 
   it("undo de la ficha con un 409: recarga la reserva y su hoja y enseña el mensaje del back", async () => {
@@ -304,6 +328,36 @@ describe("useBookingParts: las partes", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
     expect(reloaded()).toEqual([PARTS_KEY]);
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("undo de una parte a deber o invitada manda el estado que se ve, y guarda la hoja que devuelve", async () => {
+    const after = view([part(1), part(2)]);
+    const { result, qc } = await loaded([part(1, { status: "DEBT" }), part(2, { status: "INVITED" })]);
+    parts.undo.mockResolvedValue(after);
+
+    act(() => result.current.undo(part(1, { status: "DEBT" })));
+    await waitFor(() => expect(qc.getQueryData(PARTS_KEY)).toEqual(after));
+    expect(parts.undo).toHaveBeenLastCalledWith("c1", "b1", "p1", { status: "DEBT" });
+
+    act(() => result.current.undo(part(2, { status: "INVITED" })));
+    await waitFor(() => expect(parts.undo).toHaveBeenCalledTimes(2));
+    expect(parts.undo).toHaveBeenLastCalledWith("c1", "b1", "p2", { status: "INVITED" });
+  });
+
+  it("undo de una parte con un 409 (otro aparato ya la ha deshecho): recarga la hoja y la reserva y enseña el mensaje del back", async () => {
+    const { result, reloaded } = await loaded([part(1, { status: "DEBT" })]);
+    parts.undo.mockRejectedValueOnce(CHANGED);
+    act(() => result.current.undo(part(1, { status: "DEBT" })));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    expect(reloaded()).toEqual([PARTS_KEY]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("undo de una parte ya sin cobrar: no se manda nada y lo dice", async () => {
+    const { result } = await loaded([part(1)]);
+    act(() => result.current.undo(part(1)));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La parte ya está sin cobrar: no hay nada que deshacer."));
+    expect(parts.undo).not.toHaveBeenCalled();
   });
 
   it("undoPayment de una parte sin los datos de su cobro (borrados a los 6 años): no se manda nada y lo dice", async () => {

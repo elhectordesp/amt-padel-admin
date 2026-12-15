@@ -171,6 +171,9 @@ function serve(c: GoldenContext) {
   }]);
 }
 
+/** La pantalla pintada ahora: su cliente de consultas y cómo olvidar lo recargado hasta aquí. */
+let opened: { qc: QueryClient; clear: () => void } | null = null;
+
 /** Pinta la pantalla de la fila y espera a que esté lista; devuelve lo que se recarga desde ese momento. */
 async function open(screenName: GoldenRow["screen"]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -193,6 +196,7 @@ async function open(screenName: GoldenRow["screen"]) {
   else await screen.findByDisplayValue("18:00");
   invalidate.mockClear();
   setData.mockClear();
+  opened = { qc, clear: () => (invalidate.mockClear(), setData.mockClear()) };
   return {
     refreshed: () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey),
     stored: () => setData.mock.calls.map(([key]) => key as readonly unknown[]),
@@ -224,6 +228,21 @@ async function fillCollectModal(title: string, method: keyof typeof METHOD_LABEL
 async function confirm(title: string, button: string) {
   const dialog = await screen.findByRole("alertdialog", { name: title });
   click(within(dialog).getByRole("button", { name: button }));
+}
+
+/**
+ * Otro aparato cambia la reserva y sus partes mientras la confirmación sigue
+ * abierta: la pantalla se refresca con lo nuevo y lo que se recarga hasta aquí
+ * no cuenta (es de la prueba, no del club).
+ */
+async function changeOutside(c: GoldenContext) {
+  svc.bookings.detail.mockResolvedValue(bookingFor(c));
+  parts.view.mockResolvedValue(partsViewFor(c));
+  await act(async () => {
+    await opened!.qc.invalidateQueries({ queryKey: ["bookings", "detail", BOOKING_ID] });
+    await opened!.qc.invalidateQueries({ queryKey: ["booking-parts", CLUB_ID, BOOKING_ID] });
+  });
+  opened!.clear();
 }
 
 async function pickCustomer(name: string, where: HTMLElement = document.body) {
@@ -259,6 +278,8 @@ async function perform(row: GoldenRow) {
       return fillCollectModal("Cobrar reserva", a.method, a.euros, a.receiver);
     case "undo":
       click(screen.getByRole("button", { name: "Deshacer el cobro" }));
+      await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
+      if (a.changedTo) await changeOutside(a.changedTo);
       return confirm("¿Deshacer el cobro de la reserva?", "Deshacer el cobro");
     case "voucherUse": {
       click(screen.getByRole("button", { name: "Pagar con bono" }));
@@ -311,6 +332,8 @@ async function perform(row: GoldenRow) {
     }
     case "partUndo":
       click(within(await partRow(a.part)).getByRole("button", { name: "Deshacer" }));
+      await screen.findByRole("alertdialog", { name: "¿Deshacer esta parte?" });
+      if (a.changedTo) await changeOutside(a.changedTo);
       return confirm("¿Deshacer esta parte?", "Sí, deshacer");
     case "partRefund": {
       click(within(await partRow(a.part)).getByRole("button", { name: "Devolver" }));

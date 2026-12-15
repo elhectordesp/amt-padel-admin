@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange } from "lucide-react";
 import { SeriesDetailDialog } from "@/components/admin/booking-series-detail-dialog";
@@ -70,7 +70,6 @@ export default function SeriesAPage() {
 function SeriesList() {
   const { role, clubId } = useRole();
   const club = isClub(role);
-  const router = useRouter();
   const searchParams = useSearchParams();
   // Ampliar y terminar escriben reservas: son de quien escribe; quien solo lee ve la lista y «Ver»
   const canWrite = useClubAccess().can("bookings", "write");
@@ -113,8 +112,8 @@ function SeriesList() {
 
   const closeView = () => {
     setViewId(null);
-    // Si se llegó con ?serie=, se quita para que recargar no lo vuelva a abrir
-    if (searchParams.get("serie")) router.replace(HOME);
+    // Si se llegó con ?serie=, se quita para que recargar no lo vuelva a abrir (sin ir al servidor, como el calendario)
+    if (searchParams.get("serie")) window.history.replaceState(null, "", HOME);
   };
 
   return (
@@ -168,8 +167,8 @@ function SeriesList() {
               const menu: MenuItem[] = canWrite
                 ? [
                     ...(canExtendSeries(s, today) ? [{ label: "Ampliar", onSelect: () => setExtending(s) }] : []),
-                    // Terminar no se deshace: al final y en rojo, solo dentro de «⋯» (E0 de R1 le quitó el rojo de la fila)
-                    ...(canEndSeries(s, today) ? [{ label: "Terminar", danger: true, onSelect: () => setEnding(s) }] : []),
+                    // Terminar no se deshace: al final de «⋯» y fuera del rojo (E0 de R1, contrato E3-7)
+                    ...(canEndSeries(s, today) ? [{ label: "Terminar", onSelect: () => setEnding(s) }] : []),
                   ]
                 : [];
               return (

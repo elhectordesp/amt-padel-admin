@@ -7,14 +7,16 @@ import { bookingsQK, bookingsService } from "@/lib/services/bookings";
 import { clubVouchersQK, clubVouchersService } from "@/lib/services/club-vouchers";
 import { accountsErrorText } from "@/lib/utils/booking-parts";
 import {
-  UNPAID_EXPECTED, bookingPaymentExpected, isPaymentConflict, type BookingPaymentSeen,
+  bookingPaymentExpected, isPaymentConflict, unpaidExpected, type BookingPaymentSeen,
 } from "@/lib/utils/booking-payment";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 
 /** Lo que se cobra de una reserva entera. */
 export interface BookingCollect {
   method:          CounterPaymentMethod;
-  /** Sin él, el back cobra el precio de la reserva. */
+  /** El precio de la reserva tal como lo ve quien cobra: si otro aparato lo ha cambiado, 409 en vez de cobrar otra cifra. */
+  priceCents:      number;
+  /** Lo que se cobra. Sin él, el back cobra el precio de la reserva. */
   amountCents?:    number;
   /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó, o null para «Club». Sin él, no se manda. */
   bizumPartnerId?: string | null;
@@ -27,29 +29,31 @@ export interface BookingCollect {
  * back pone el precio; la ventana de cobro (sin Cuentas, «otro importe» y la
  * Caja), sí.
  *
- * Con la guarda de cobro (R2a): solo si sigue sin cobrar. Si otro aparato la
- * ha cobrado entretanto, o es un segundo toque, el back da 409 PAYMENT_CHANGED
- * y no cambia nada.
+ * Con la guarda de cobro (R2a): solo si sigue sin cobrar y con el precio que se
+ * ve. Si otro aparato la ha cobrado o le ha cambiado el precio entretanto, o es
+ * un segundo toque, el back da 409 PAYMENT_CHANGED y no cambia nada.
  */
-export function bookingCollectRequest(bookingId: string, { method, amountCents, bizumPartnerId }: BookingCollect) {
+export function bookingCollectRequest(bookingId: string, { method, priceCents, amountCents, bizumPartnerId }: BookingCollect) {
   return bookingsService.bookings.markPaid(bookingId, {
     method,
     ...(amountCents !== undefined ? { amountCents } : {}),
     ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
-    expected: UNPAID_EXPECTED,
+    expected: unpaidExpected(priceCents),
   });
 }
 
 /**
- * La petición de deshacer el cobro de una reserva entera. Con el cobro que se
- * vio (`seen`: la ficha, o lo que devolvió el cobro), solo si sigue siendo ése:
- * si otro aparato lo ha deshecho o cambiado, 409 PAYMENT_CHANGED. Un cobro sin
- * fecha (reservas antiguas) va con `paidAt: null`. Sin `seen` (la API de E1),
- * como antes de la guarda.
+ * La petición de deshacer el cobro de una reserva entera. Siempre con el cobro
+ * que se vio (`seen`: la ficha al abrir la confirmación, o lo que devolvió el
+ * cobro), solo si sigue siendo ése: si otro aparato lo ha deshecho o cambiado,
+ * 409 PAYMENT_CHANGED. Un cobro sin fecha (reservas antiguas) va con
+ * `paidAt: null`. Sin los datos del cobro (borrados a los 6 años) no hay nada
+ * que comparar y, sin guarda, no se deshace.
  */
-export function bookingUndoRequest(bookingId: string, seen?: BookingPaymentSeen) {
-  const expected = seen ? bookingPaymentExpected(seen) : undefined;
-  return bookingsService.bookings.markPaid(bookingId, { method: "PENDING", ...(expected ? { expected } : {}) });
+export async function bookingUndoRequest(bookingId: string, seen: BookingPaymentSeen) {
+  const expected = bookingPaymentExpected(seen);
+  if (!expected) throw new Error("Esta reserva ya no tiene los datos de su cobro: no se puede deshacer.");
+  return bookingsService.bookings.markPaid(bookingId, { method: "PENDING", expected });
 }
 
 /**
@@ -130,12 +134,11 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
   });
 
   /**
-   * Deshacer el cobro desde la ficha. Con la reserva tal como se ve
-   * (`mutate(booking)`), solo si su cobro sigue siendo ése; sin ella
-   * (`mutate()`), como antes de la guarda.
+   * Deshacer el cobro desde la ficha, con la reserva tal como se veía al abrir
+   * la confirmación (`mutate(seen)`): solo si su cobro sigue siendo ése.
    */
   const undo = useMutation({
-    mutationFn: (seen: BookingPaymentSeen | void) => bookingUndoRequest(bookingId, seen || undefined),
+    mutationFn: (seen: BookingPaymentSeen) => bookingUndoRequest(bookingId, seen),
     onSuccess: () => {
       toast.success("Cobro deshecho");
       onChanged();

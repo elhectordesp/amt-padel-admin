@@ -13,7 +13,7 @@
  * Hoy es el 28/10/2026 a las 11:00 de Madrid.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
@@ -60,7 +60,7 @@ import type { BookingPart, BookingPartsView } from "@/lib/services/booking-parts
 import type { Booking } from "@/types/bookings";
 
 /** Guarda de cobro (E1b): cobrar solo si sigue sin cobrar. */
-const UNPAID = { expected: { method: "PENDING" } };
+const UNPAID = { expected: { method: "PENDING", amountCents: 2000 } };
 const NOW = "2026-10-28T10:00:00.000Z";
 const CHANGED = new ApiError("Este cobro ha cambiado desde que lo viste: revisa la reserva", 409, "PAYMENT_CHANGED");
 
@@ -107,19 +107,20 @@ function renderSection(booking: Booking = BOOKING) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const onChanged = vi.fn();
   const user = userEvent.setup();
-  render(
+  const tree = (b: Booking) => (
     <QueryClientProvider client={qc}>
       <BookingPaymentSection
         clubId="c1"
-        booking={booking}
+        booking={b}
         timeZone="Europe/Madrid"
         accountsOn={state.accounts}
         treasuryOn={false}
         onChanged={onChanged}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { user, onChanged };
+  const { rerender } = render(tree(booking));
+  return { user, onChanged, qc, update: (b: Booking) => rerender(tree(b)) };
 }
 
 /** Lo último que se pasó a `toast.undo`: el texto y su «Deshacer». */
@@ -253,6 +254,35 @@ describe("Cobro de una reserva sin partes", () => {
 describe("Cobro de una reserva ya cobrada", () => {
   const PAID = { ...BOOKING, paymentMethod: "CASH", paidAt: "2026-10-28T09:30:00.000Z", paidAmountCents: 2000 } as Booking;
 
+  it("«Deshacer el cobro» manda el cobro que se veía al abrir la confirmación, aunque la ficha se refresque con otro", async () => {
+    const { user, update } = renderSection(PAID);
+    await user.click(screen.getByRole("button", { name: "Deshacer el cobro" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
+
+    // Otro aparato la cobra de nuevo con tarjeta y 18 € y la ficha se refresca
+    update({ ...PAID, paymentMethod: "CARD", paidAmountCents: 1800, paidAt: "2026-10-28T09:45:00.000Z" } as Booking);
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+
+    await waitFor(() =>
+      expect(markPaid).toHaveBeenCalledWith("b1", {
+        method: "PENDING", expected: { method: "CASH", amountCents: 2000, paidAt: "2026-10-28T09:30:00.000Z" },
+      }),
+    );
+  });
+
+  it("si al confirmar el cobro ya había cambiado (409): cierra la confirmación, avisa con el mensaje del back y recarga", async () => {
+    markPaid.mockRejectedValueOnce(CHANGED);
+    const { user, onChanged } = renderSection(PAID);
+    await user.click(screen.getByRole("button", { name: "Deshacer el cobro" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(onChanged).toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalledWith("Cobro deshecho");
+  });
+
   it("dice cómo y cuándo, y «Deshacer el cobro» pide confirmación antes de dejarla sin cobrar", async () => {
     const { user } = renderSection(PAID);
     expect(screen.getByText("Cobrada · 20,00 € · Efectivo · hoy, 10:30")).toBeInTheDocument();
@@ -369,7 +399,72 @@ describe("Cobro de una reserva con partes", () => {
     expect(parts.undo).not.toHaveBeenCalled();
   });
 
-  it("«⋯ Deshacer» de una parte a deber no es un cobro: quita la deuda sin guarda", async () => {
+  it("un doble toque en el método de una parte cobra una sola vez, aunque el segundo llegue antes de que React vuelva a pintar", async () => {
+    let finish!: (v: BookingPartsView) => void;
+    parts.pay.mockImplementation(() => new Promise<BookingPartsView>((resolve) => (finish = resolve)));
+    renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 2" });
+    const cash = within(partRow(2)).getByRole("radio", { name: "Efectivo" });
+    // Los dos toques en el mismo pintado: solo la guarda de la fila los distingue
+    act(() => {
+      cash.click();
+      cash.click();
+    });
+    await waitFor(() => expect(parts.pay).toHaveBeenCalled());
+    finish(paidNow(["p2"]));
+    await waitFor(() => expect(toast.undo).toHaveBeenCalledTimes(1));
+    expect(parts.pay).toHaveBeenCalledTimes(1);
+  });
+
+  it("el texto de «⋯ Deshacer» de una parte cobrada dice método e importe, y manda lo que se veía al abrirlo aunque la hoja cambie", async () => {
+    const { user, qc } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await user.click(within(partRow(1)).getByRole("button", { name: "Más acciones de la parte 1 (Ana)" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Deshacer" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la parte?" });
+    expect(within(dialog).getByText("Se borra el cobro de 5,00 € (Efectivo) y la parte vuelve a quedar sin cobrar.")).toBeInTheDocument();
+
+    // Otro aparato corrige la parte: ahora es un Bizum de 7 €
+    parts.view.mockResolvedValue(view({
+      parts: [{ ...PARTS[0], paymentMethod: "BIZUM", priceCents: 700, paidAt: "2026-10-28T09:00:00.000Z" }, ...PARTS.slice(1)],
+    }));
+    await qc.invalidateQueries({ queryKey: ["booking-parts", "c1", "b1"] });
+    await waitFor(() => expect(parts.view).toHaveBeenCalledTimes(2));
+    expect(within(dialog).getByText("Se borra el cobro de 5,00 € (Efectivo) y la parte vuelve a quedar sin cobrar.")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+    await waitFor(() =>
+      expect(parts.undoPayments).toHaveBeenCalledWith("c1", "b1", [
+        { partId: "p1", expected: { method: "CASH", amountCents: 500, paidAt: "2026-10-28T08:00:00.000Z" } },
+      ]),
+    );
+  });
+
+  it.each([
+    ["DEBT", "¿Quitar la deuda de la parte?", "Quitar la deuda"],
+    ["INVITED", "¿Quitar la invitación de la parte?", "Quitar la invitación"],
+  ] as const)(
+    "quitar una parte %s que otro aparato ya había cambiado (409): avisa con el mensaje del back, recarga y cierra la confirmación",
+    async (status, title, confirmLabel) => {
+      parts.undo.mockRejectedValue(CHANGED);
+      parts.view.mockResolvedValue(view({
+        parts: [part(1, { status, customerName: "Ana", ...(status === "DEBT" ? { debtId: "d1", debtStatus: "OPEN" } : { reason: "Cortesía" }) }), ...PARTS.slice(1)],
+      }));
+      const { user, onChanged } = renderSection(WITH_PARTS);
+      await screen.findByRole("listitem", { name: "Parte 1" });
+      await user.click(within(partRow(1)).getByRole("button", { name: "Más acciones de la parte 1 (Ana)" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Deshacer" }));
+      const dialog = await screen.findByRole("alertdialog", { name: title });
+      await user.click(within(dialog).getByRole("button", { name: confirmLabel }));
+
+      await waitFor(() => expect(parts.undo).toHaveBeenCalledWith("c1", "b1", "p1", { status }));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+      expect(onChanged).toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    },
+  );
+
+  it("«⋯ Deshacer» de una parte a deber no es un cobro: quita la deuda con la guarda del estado visto", async () => {
     parts.view.mockResolvedValue(view({ parts: [part(1, { status: "DEBT", customerName: "Ana", debtId: "d1", debtStatus: "OPEN" }), ...PARTS.slice(1)] }));
     const { user } = renderSection(WITH_PARTS);
     await screen.findByRole("listitem", { name: "Parte 1" });
@@ -377,7 +472,7 @@ describe("Cobro de una reserva con partes", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Deshacer" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Quitar la deuda de la parte?" });
     await user.click(within(dialog).getByRole("button", { name: "Quitar la deuda" }));
-    await waitFor(() => expect(parts.undo).toHaveBeenCalledWith("c1", "b1", "p1"));
+    await waitFor(() => expect(parts.undo).toHaveBeenCalledWith("c1", "b1", "p1", { status: "DEBT" }));
     expect(parts.undoPayments).not.toHaveBeenCalled();
   });
 

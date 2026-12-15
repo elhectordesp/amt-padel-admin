@@ -116,7 +116,17 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
       run(() => bookingPartsService.invite(clubId, bookingId, partId, reason)),
     debt: (partId: string, who: { clubCustomerId?: string; personName?: string }) =>
       run(() => bookingPartsService.debt(clubId, bookingId, partId, who)),
-    undo: (partId: string) => run(() => bookingPartsService.undo(clubId, bookingId, partId)),
+    /**
+     * Quitar la deuda o la invitación de una parte (o deshacer su cobro sin la
+     * guarda de importe y fecha), tal como se ve (`part`): solo si sigue en ese
+     * estado. Si otro aparato ya la ha deshecho o cambiado, 409: recarga y avisa
+     * como cualquier escritura. El cobro de una parte, en A, va por `undoPayment`.
+     */
+    undo: (part: BookingPart) =>
+      run(() => {
+        if (part.status === "PENDING") throw new Error("La parte ya está sin cobrar: no hay nada que deshacer.");
+        return bookingPartsService.undo(clubId, bookingId, part.id, { status: part.status });
+      }),
     /**
      * Deshacer el cobro de una parte cobrada, tal como se ve (`part`), desde
      * «⋯ Deshacer» de la ficha de A con su confirmación: solo si sigue siendo

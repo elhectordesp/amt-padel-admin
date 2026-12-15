@@ -131,7 +131,7 @@ describe("CajaPage", () => {
     fireEvent.click(buttons[buttons.length - 1]);
     // E1b: solo si sigue sin cobrar (guarda de cobro)
     await waitFor(() =>
-      expect(markPaid).toHaveBeenCalledWith("b9", { method: "BIZUM", amountCents: 1750, expected: { method: "PENDING" } }),
+      expect(markPaid).toHaveBeenCalledWith("b9", { method: "BIZUM", amountCents: 1750, expected: { method: "PENDING", amountCents: 1800 } }),
     );
   });
 

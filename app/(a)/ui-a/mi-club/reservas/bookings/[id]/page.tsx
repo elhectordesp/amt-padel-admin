@@ -12,6 +12,7 @@ import { RescheduleBookingDialog } from "@/components/admin/reschedule-booking-d
 import { FIXED_CHIP, bookingPaymentChip, bookingStatusChip } from "@/components/admin/reservas-a/booking-chips";
 import { BookingDetailInfo } from "@/components/admin/reservas-a/booking-detail-info";
 import { BookingPaymentSection } from "@/components/admin/reservas-a/booking-payment-section";
+import { CALENDAR_PATH } from "@/components/admin/reservas-a/calendar-model";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
@@ -24,12 +25,11 @@ import { refreshBookingMoney } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { isClub, useRole } from "@/lib/use-role";
-import { bookingHolder } from "@/lib/utils/booking-labels";
+import { CANCELABLE_STATUSES, bookingHolder } from "@/lib/utils/booking-labels";
 import { dayRangeIso } from "@/lib/utils/booking-day-grid";
 import { isFixedBooking } from "@/lib/utils/booking-series";
 
 const LIST: NavLink = { label: "Reservas", href: "/mi-club/reservas/bookings" };
-const CALENDAR = "/mi-club/reservas/calendario";
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -39,14 +39,13 @@ const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
  * calendario: la URL llega del navegador.
  */
 function backCrumb(volver: string | null, timeZone: string): NavLink {
-  if (!volver || !(volver === CALENDAR || volver.startsWith(`${CALENDAR}?`))) return LIST;
-  const day = new URLSearchParams(volver.slice(CALENDAR.length)).get("fecha");
+  if (!volver || !(volver === CALENDAR_PATH || volver.startsWith(`${CALENDAR_PATH}?`))) return LIST;
+  const day = new URLSearchParams(volver.slice(CALENDAR_PATH.length)).get("fecha");
   const date = day && DAY_KEY.test(day) ? dayRangeIso(day, day, timeZone).fromDate : new Date();
   return { label: `Calendario · ${formatDateShort(date, timeZone)}`, href: volver };
 }
 
-/** Mover y cancelar solo una que sigue en pie; mover, además, solo antes de empezar. */
-const CANCELABLE = ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"];
+/** Mover solo antes de empezar (cancelar, `CANCELABLE_STATUSES`: mientras sigue en pie). */
 const MOVABLE = ["PENDING_INVITES", "CONFIRMED"];
 
 function Loading() {
@@ -116,7 +115,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const tz = clubTimeZone.timeZone;
   if (!tz || query.isLoading) return <Loading />;
   const crumb = backCrumb(volver, tz);
-  if (query.isError || !query.data) {
+  // Una recarga fallida (con la reserva ya pintada) no tapa la ficha: solo si no ha llegado nunca
+  if (query.isLoadingError || !query.data) {
     return (
       <PageContainer width="narrow">
         <PageHeader title="Reserva" breadcrumbs={[crumb]} />
@@ -128,7 +128,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   }
 
   const b = query.data;
-  const canCancel = canWrite && CANCELABLE.includes(b.status);
+  const canCancel = canWrite && CANCELABLE_STATUSES.includes(b.status);
   const canReschedule = canWrite && MOVABLE.includes(b.status) && new Date(b.startsAt) > new Date();
   const chips = [bookingPaymentChip(b), isFixedBooking(b) ? FIXED_CHIP : null, bookingStatusChip(b)].filter(
     (c): c is NonNullable<typeof c> => c !== null,

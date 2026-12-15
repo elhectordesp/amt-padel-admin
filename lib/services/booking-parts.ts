@@ -113,6 +113,15 @@ export interface UndoPartPayment {
   expected: { method: CounterPaymentMethod; amountCents: number; paidAt: string | null };
 }
 
+/**
+ * Una parte resuelta tal como se vio, para deshacerla: «A deber», «Invitada» o
+ * «Cobrada». Si ya no está en ese estado (otro aparato la ha deshecho o
+ * cambiado), el back responde 409 PAYMENT_CHANGED y no toca nada.
+ */
+export interface UndoPartExpected {
+  status: Exclude<PartStatus, "PENDING">;
+}
+
 export const bookingPartsQK = {
   view: (clubId: string, bookingId: string) => ["booking-parts", clubId, bookingId] as const,
 };
@@ -135,8 +144,9 @@ export const bookingPartsService = {
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/invite`, { reason }).then((r) => r.data),
   debt: (clubId: string, bookingId: string, partId: string, who: { clubCustomerId?: string; personName?: string }) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/debt`, who).then((r) => r.data),
-  undo: (clubId: string, bookingId: string, partId: string) =>
-    api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/undo`).then((r) => r.data),
+  /** Siempre con el estado que se ve: si ya es otro, 409. Para un cobro, `undoPayments` compara además método, importe y fecha. */
+  undo: (clubId: string, bookingId: string, partId: string, expected: UndoPartExpected) =>
+    api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/undo`, { expected }).then((r) => r.data),
   /** Deshace el cobro de varias partes de una vez: todas o ninguna. */
   undoPayments: (clubId: string, bookingId: string, parts: UndoPartPayment[]) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/undo-payments`, { parts }).then((r) => r.data),

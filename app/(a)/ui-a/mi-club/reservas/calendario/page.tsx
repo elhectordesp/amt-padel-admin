@@ -15,7 +15,10 @@ import { BookingCreateSheet, type BookingCreateInitial } from "@/components/admi
 import { BookingSheet } from "@/components/admin/reservas-a/booking-sheet";
 import { useCalendarDay, useCalendarWeek, useNow } from "@/components/admin/reservas-a/calendar-data";
 import { CALENDAR_GRID_ID, CalendarDayGrid, CalendarLegend } from "@/components/admin/reservas-a/calendar-day-grid";
-import { calendarBackHref, calendarHref, dayFromParam, daySubtitle } from "@/components/admin/reservas-a/calendar-model";
+import {
+  calendarBackHref, calendarHref, dayFromParam, daySubtitle, viewFromParam, type CalendarView,
+} from "@/components/admin/reservas-a/calendar-model";
+import { canCharge } from "@/components/admin/reservas-a/booking-money";
 import { CalendarWeekGrid } from "@/components/admin/reservas-a/calendar-week-grid";
 import { ShopSellButton } from "@/components/admin/shop-day-sales";
 import { PageContainer } from "@/components/shell/page-container";
@@ -30,9 +33,7 @@ import { isFixedBooking } from "@/lib/utils/booking-series";
 import { addDaysToKey, formatDayKey, zonedDayKey, zonedMinutes } from "@/lib/utils/time-zone";
 import type { Booking } from "@/types/bookings";
 
-type View = "day" | "week";
-
-const VIEWS: { value: View; label: string }[] = [
+const VIEWS: { value: CalendarView; label: string }[] = [
   { value: "day", label: "Día" },
   { value: "week", label: "Semana" },
 ];
@@ -92,8 +93,9 @@ function Calendar() {
   const access = useClubAccess();
   const club = isClub(role);
   const clubTimeZone = useClubTimeZone(clubId, club);
-  // Con Cuentas, los socios a cuyo móvil llega un Bizum: ya a mano al abrir la hoja de una reserva
-  useBizumReceivers(club ? clubId : null);
+  // Con Cuentas, los socios a cuyo móvil llega un Bizum: ya a mano al abrir la hoja de una reserva, solo para quien cobra
+  // (a los demás el back les respondería 403)
+  useBizumReceivers(club && access.known && canCharge(access.can) ? clubId : null);
 
   // Hasta saber qué puede quien mira, nada que pueda no tocarle («Nueva reserva» a un entrenador)
   if (role === null || (club && !access.known)) {
@@ -155,7 +157,8 @@ function CalendarBody({ clubId, timeZone, canCreate }: { clubId: string; timeZon
     return fromUrl === todayKey ? null : fromUrl;
   });
   const day = pickedDay ?? todayKey;
-  const [view, setView] = useState<View>("day");
+  // Día o semana, como la franja: de la URL, para que «‹ Calendario» desde la ficha vuelva a la vista de la que vino
+  const view = viewFromParam(searchParams.get("vista"));
   const [sheetBooking, setSheetBooking] = useState<Booking | null>(null);
   // «Nueva reserva» de Hoy llega con ?nueva=1: el alta se abre sola
   const [openedCreate, setCreate] = useState<BookingCreateInitial | null>(() =>
@@ -166,13 +169,14 @@ function CalendarBody({ clubId, timeZone, canCreate }: { clubId: string; timeZon
   // Sin ir al servidor: Next sincroniza useSearchParams con replaceState
   const showDay = (next: string | null) => {
     setPickedDay(next);
-    window.history.replaceState(null, "", calendarHref(period, next));
+    window.history.replaceState(null, "", calendarHref(period, next, view));
   };
   const goToDay = (next: string) => showDay(next === todayKey ? null : next);
-  const choosePeriod = (next: DayPeriod) => window.history.replaceState(null, "", calendarHref(next, pickedDay));
+  const choosePeriod = (next: DayPeriod) => window.history.replaceState(null, "", calendarHref(next, pickedDay, view));
+  const chooseView = (next: CalendarView) => window.history.replaceState(null, "", calendarHref(period, pickedDay, next));
 
   const toolbarStart = (
-    <Segmented<View> label="Vista del calendario" value={view} onValueChange={setView} items={VIEWS} />
+    <Segmented<CalendarView> label="Vista del calendario" value={view} onValueChange={chooseView} items={VIEWS} />
   );
   const toolbarEnd = (
     <>
@@ -215,7 +219,7 @@ function CalendarBody({ clubId, timeZone, canCreate }: { clubId: string; timeZon
           clubId={clubId}
           booking={sheetBooking}
           timeZone={timeZone}
-          backHref={calendarBackHref(zonedDayKey(sheetBooking.startsAt, timeZone), period)}
+          backHref={calendarBackHref(zonedDayKey(sheetBooking.startsAt, timeZone), period, view)}
           onClose={() => setSheetBooking(null)}
         />
       )}
@@ -228,7 +232,7 @@ function CalendarBody({ clubId, timeZone, canCreate }: { clubId: string; timeZon
           onClose={() => {
             setCreate(null);
             // Sin ?nueva=1: recargar no vuelve a abrir el alta
-            if (searchParams.get("nueva") === "1") window.history.replaceState(null, "", calendarHref(period, pickedDay));
+            if (searchParams.get("nueva") === "1") window.history.replaceState(null, "", calendarHref(period, pickedDay, view));
           }}
         />
       )}
@@ -332,6 +336,7 @@ function WeekPanel({ clubId, timeZone, now, todayKey, day, selectedId, goToDay, 
 
   return (
     <CalendarFrame subtitle={data.bookings ? `${range} · ${formatCount(live.length, "reserva", "reservas")}` : range}>
+      <SkipToGrid />
       <Toolbar
         navigator={
           <div role="group" aria-label="Semana del calendario" className="flex items-center gap-2">

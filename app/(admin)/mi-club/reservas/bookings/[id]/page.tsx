@@ -49,7 +49,7 @@ import {
   zonedTime,
 } from "@/lib/utils/time-zone";
 import type {
-  BookingParticipant, BookingParticipantStatus, BookingStatus,
+  Booking, BookingParticipant, BookingParticipantStatus, BookingStatus,
 } from "@/types/bookings";
 
 const STATUS_LABELS: Record<BookingStatus, string> = {
@@ -127,8 +127,8 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
   const [showReschedule, setShowReschedule] = useState(false);
   const [showCollect, setShowCollect] = useState(false);
   const [showVoucher, setShowVoucher] = useState(false);
-  // Deshacer un cobro mueve dinero: antes de hacerlo se pide confirmación
-  const [undoing, setUndoing] = useState<"payment" | "voucher" | null>(null);
+  // Deshacer un cobro mueve dinero: antes de hacerlo se pide confirmación, y se deshace el cobro que se veía al abrirla
+  const [undoing, setUndoing] = useState<{ kind: "payment"; seen: Booking } | { kind: "voucher" } | null>(null);
   const clubTimeZone = useClubTimeZone(clubId, isClub(role));
   // Mover y cancelar la reserva son del área «bookings»; lo que se puede hacer
   // con su cobro lo dice bookingPaymentActions
@@ -210,7 +210,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
     removeVoucher: showRemoveVoucherBtn, undo: showUnpaidBtn, undoLocked,
   } = bookingPaymentActions(b, can, { accountsOn, timeZone: tz, now: new Date() });
   // Si la reserva cambia por fuera con el diálogo abierto, se olvida: no vuelve a abrirse solo si luego vuelve a su estado
-  if ((undoing === "payment" && !showUnpaidBtn) || (undoing === "voucher" && !showRemoveVoucherBtn)) setUndoing(null);
+  if ((undoing?.kind === "payment" && !showUnpaidBtn) || (undoing?.kind === "voucher" && !showRemoveVoucherBtn)) setUndoing(null);
 
   return (
     <ReservasPage title={`Reserva ${b.shortCode}`} back={back} className="max-w-4xl">
@@ -309,12 +309,12 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
               </Button>
             )}
             {showRemoveVoucherBtn && (
-              <Button variant="outline" size="sm" onClick={() => setUndoing("voucher")} disabled={payment.removeVoucher.isPending}>
+              <Button variant="outline" size="sm" onClick={() => setUndoing({ kind: "voucher" })} disabled={payment.removeVoucher.isPending}>
                 {payment.removeVoucher.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Quitar el bono
               </Button>
             )}
             {showUnpaidBtn && (
-              <Button variant="outline" size="sm" onClick={() => setUndoing("payment")} disabled={payment.undo.isPending}>
+              <Button variant="outline" size="sm" onClick={() => setUndoing({ kind: "payment", seen: b })} disabled={payment.undo.isPending}>
                 {payment.undo.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Deshacer el cobro
               </Button>
             )}
@@ -428,7 +428,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
           title="Cobrar reserva"
           subtitle={`${b.shortCode} · ${b.court?.name ?? "—"}`}
           defaultCents={b.priceCents}
-          onSubmit={(method, amountCents) => bookingCollectRequest(id, { method, amountCents })}
+          onSubmit={(method, amountCents) => bookingCollectRequest(id, { method, amountCents, priceCents: b.priceCents })}
           // Ya cobrada desde otro aparato: la ficha se recarga y la ventana se cierra
           onSubmitError={(err) => {
             if (!payment.onConflict(err)) return false;
@@ -440,18 +440,20 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
         />
       )}
       <ConfirmModal
-        open={undoing === "payment" && showUnpaidBtn}
+        open={undoing?.kind === "payment" && showUnpaidBtn}
         title="¿Deshacer el cobro de la reserva?"
-        description={undoPaymentText(b, { accountsOn, treasuryOn })}
+        description={undoing?.kind === "payment" ? undoPaymentText(undoing.seen, { accountsOn, treasuryOn }) : ""}
         confirmLabel="Deshacer el cobro"
         focusCancel
         loading={payment.undo.isPending}
         onClose={() => { if (!payment.undo.isPending) setUndoing(null); }}
-        // Con el cobro que se ve: si otro aparato lo ha deshecho o cambiado, no se toca
-        onConfirm={() => payment.undo.mutate(b, { onSettled: () => setUndoing(null) })}
+        // Con el cobro que se veía al abrirla: si otro aparato lo ha deshecho o cambiado, no se toca
+        onConfirm={() => {
+          if (undoing?.kind === "payment") payment.undo.mutate(undoing.seen, { onSettled: () => setUndoing(null) });
+        }}
       />
       <ConfirmModal
-        open={undoing === "voucher" && showRemoveVoucherBtn}
+        open={undoing?.kind === "voucher" && showRemoveVoucherBtn}
         title="¿Quitar el bono de la reserva?"
         description={removeVoucherText(b)}
         confirmLabel="Quitar el bono"

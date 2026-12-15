@@ -108,7 +108,7 @@ async function renderPage() {
     );
   });
   await screen.findByRole("heading", { level: 1, name: "Carlos Fernández" });
-  return { user, invalidate };
+  return { user, invalidate, qc };
 }
 
 beforeAll(() => {
@@ -191,7 +191,7 @@ describe("Ficha de la reserva (A)", () => {
     await user.click(screen.getByRole("radio", { name: "Efectivo" }));
     // Sin Cuentas, con el importe (la forma de hoy de la ficha), y solo si sigue sin cobrar (guarda de E1b)
     await waitFor(() =>
-      expect(bookings.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", amountCents: 2000, expected: { method: "PENDING" } }),
+      expect(bookings.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", amountCents: 2000, expected: { method: "PENDING", amountCents: 2000 } }),
     );
     await waitFor(() => expect(toast.undo).toHaveBeenCalledTimes(1));
     expect(vi.mocked(toast.undo).mock.calls[0][0].message).toBe("Cobrado: 20,00 € en efectivo · Reserva de Carlos Fernández");
@@ -207,6 +207,30 @@ describe("Ficha de la reserva (A)", () => {
     expect(within(people).getByText("Hizo la reserva")).toBeInTheDocument();
     expect(within(people).getByText("Sin app")).toBeInTheDocument();
     expect(screen.getByText("AMT-XP9W")).toBeInTheDocument();
+  });
+
+  it("una recarga que falla con la reserva ya pintada no tapa la ficha con «no encontrada»", async () => {
+    const { qc } = await renderPage();
+    bookings.bookings.detail.mockRejectedValue(new Error("Sin conexión"));
+    await qc.refetchQueries({ queryKey: ["bookings", "detail", "b1"] });
+    await waitFor(() => expect(bookings.bookings.detail).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("heading", { level: 1, name: "Carlos Fernández" })).toBeInTheDocument();
+    expect(screen.queryByText("Reserva no encontrada o sin permisos.")).not.toBeInTheDocument();
+  });
+
+  it("si la reserva no llega nunca, sí: «Reserva no encontrada o sin permisos»", async () => {
+    bookings.bookings.detail.mockRejectedValue(new Error("No encontrada"));
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    await act(async () => {
+      render(
+        <QueryClientProvider client={qc}>
+          <Suspense fallback={null}>
+            <BookingDetailAPage params={Promise.resolve({ id: "b1" })} />
+          </Suspense>
+        </QueryClientProvider>,
+      );
+    });
+    expect(await screen.findByText("Reserva no encontrada o sin permisos.")).toBeInTheDocument();
   });
 
   it("el entrenador la ve en solo lectura: ni mover, ni cancelar, ni cobrar", async () => {

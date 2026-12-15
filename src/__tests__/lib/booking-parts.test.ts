@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, accountsErrorText, canCollectWhole, namedPriceChoice,
   partDots, partWho, partsDebtLabel, partsDescription, partsOpenDebtCents, priceChoiceOf, refundableOfPart, studentOption,
-  studentSuggestion, updateForChoice,
+  studentSuggestion, undoPartText, updateForChoice,
 } from "@/lib/utils/booking-parts";
 import { paymentAction } from "@/lib/utils/booking-payment";
 import { daysText } from "@/lib/utils/accounts-config";
@@ -128,5 +128,34 @@ describe("«Varios»", () => {
   it("se lee «Varios» y no ofrece ninguna acción entera: se deshace parte a parte", () => {
     expect(methodLabel("MIXED")).toBe("Varios");
     expect(paymentAction("MIXED")).toBeNull();
+  });
+});
+
+describe("undoPartText: lo que se pregunta al deshacer una parte, con lo que se va a borrar", () => {
+  const paid = { status: "PAID", priceCents: 500, paymentMethod: "CASH", bizumPartnerName: null } as const;
+
+  it("un cobro dice el importe y el método", () => {
+    expect(undoPartText(paid)).toBe("Se borra el cobro de 5,00 € (Efectivo) y la parte vuelve a quedar sin cobrar.");
+    expect(undoPartText({ ...paid, paymentMethod: "CARD", priceCents: 725 })).toBe(
+      "Se borra el cobro de 7,25 € (Tarjeta) y la parte vuelve a quedar sin cobrar.",
+    );
+  });
+
+  it("un Bizum dice a qué móvil llegó; sin nombre, el del club", () => {
+    expect(undoPartText({ ...paid, paymentMethod: "BIZUM", bizumPartnerName: "Marta" })).toBe(
+      "Se borra el cobro de 5,00 € (Bizum · Marta) y la parte vuelve a quedar sin cobrar.",
+    );
+    expect(undoPartText({ ...paid, paymentMethod: "BIZUM" })).toBe(
+      "Se borra el cobro de 5,00 € (Bizum · Club) y la parte vuelve a quedar sin cobrar.",
+    );
+  });
+
+  it("una deuda y una invitación no son un cobro: dicen lo suyo", () => {
+    expect(undoPartText({ ...paid, status: "DEBT" })).toBe("Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar.");
+    expect(undoPartText({ ...paid, status: "INVITED" })).toBe("La parte deja de ser invitada y vuelve a quedar sin cobrar.");
+  });
+
+  it("una parte sin cobrar no tiene nada que deshacer", () => {
+    expect(undoPartText({ ...paid, status: "PENDING" })).toBe("La parte ya está sin cobrar: no hay nada que deshacer.");
   });
 });

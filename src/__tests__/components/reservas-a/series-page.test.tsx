@@ -3,8 +3,8 @@
  * - cabecera «Reservas» con la pestaña «Fijas» activa;
  * - Activas · Terminadas, con la misma petición que hoy;
  * - la tabla: titular, día y hora, pista, fechas y cuántas quedan;
- * - la fila abre «Ver» y «⋯» tiene «Ampliar» y «Terminar» (este, al final y en
- *   rojo, solo dentro del menú), con las ventanas de hoy;
+ * - la fila abre «Ver» y «⋯» tiene «Ampliar» y «Terminar» (este, al final y sin
+ *   color de peligro: acaba la serie, no borra nada), con las ventanas de hoy;
  * - sigue leyendo `?serie=`, y al cerrar lo quita;
  * - quien solo lee ve la lista y «Ver», sin «⋯».
  *
@@ -147,14 +147,14 @@ describe("Reservas fijas (A)", () => {
     expect(screen.getByRole("dialog", { name: "Ver s1" })).toBeInTheDocument();
   });
 
-  it("«⋯» tiene «Ampliar» y, al final y en rojo, «Terminar», cada uno con su ventana", async () => {
+  it("«⋯» tiene «Ampliar» y, al final, «Terminar», cada uno con su ventana", async () => {
     const { user } = renderPage();
     await screen.findByRole("table", { name: "Reservas fijas activas" });
     await user.click(screen.getByRole("button", { name: "Más acciones de la reserva fija de Hugo" }));
     const menu = await screen.findByRole("menu");
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Ampliar", "Terminar"]);
-    // Lo destructivo va tras un separador (RowActions con `danger`)
-    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+    // Terminar no borra nada: va sin separador ni color de peligro
+    expect(within(menu).queryByRole("separator")).not.toBeInTheDocument();
     await user.click(within(menu).getByRole("menuitem", { name: "Terminar" }));
     expect(await screen.findByRole("dialog", { name: "Terminar s1" })).toBeInTheDocument();
 
@@ -165,11 +165,15 @@ describe("Reservas fijas (A)", () => {
 
   it("sigue leyendo «?serie=» (el aviso de la ficha) y, al cerrar, lo quita de la URL", async () => {
     nav.search = "serie=s9";
+    const replaceState = vi.spyOn(window.history, "replaceState");
     const { user } = renderPage();
     const dialog = await screen.findByRole("dialog", { name: "Ver s9" });
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog", { name: "Ver s9" })).not.toBeInTheDocument();
-    expect(nav.replace).toHaveBeenCalledWith("/mi-club/reservas/fijas");
+    // Limpia la URL sin recargar la pantalla (como el resto de la pila)
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/mi-club/reservas/fijas");
+    expect(nav.replace).not.toHaveBeenCalled();
+    replaceState.mockRestore();
   });
 
   it("quien solo lee (entrenador) ve la lista y «Ver», sin «⋯»", async () => {

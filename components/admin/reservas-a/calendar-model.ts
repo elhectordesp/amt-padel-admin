@@ -16,19 +16,29 @@ import type { Booking } from "@/types/bookings";
 
 export const CALENDAR_PATH = "/mi-club/reservas/calendario";
 
+/** La vista del calendario: el día o la semana. */
+export type CalendarView = "day" | "week";
+
+/** La vista de `?vista=`: «semana»; sin ella o con cualquier otro valor, el día. */
+export function viewFromParam(value: string | null): CalendarView {
+  return value === "semana" ? "week" : "day";
+}
+
 /**
- * La URL del calendario: la franja y, si no es hoy, el día. Al volver de la
- * ficha o al recargar, el calendario está donde estaba.
+ * La URL del calendario: la franja, si no es la de todo el día, el día, si no es
+ * hoy, y la vista, si es la semana. Al volver de la ficha o al recargar, el
+ * calendario está donde estaba.
  */
-export function calendarHref(period: DayPeriod, day: string | null): string {
-  const params = [day && `fecha=${day}`, period !== "todo" && `franja=${period}`].filter(Boolean);
+export function calendarHref(period: DayPeriod, day: string | null, view: CalendarView = "day"): string {
+  const params = [day && `fecha=${day}`, period !== "todo" && `franja=${period}`, view === "week" && "vista=semana"].filter(Boolean);
   return params.length === 0 ? CALENDAR_PATH : `${CALENDAR_PATH}?${params.join("&")}`;
 }
 
-/** A dónde vuelve la ficha de una reserva (`?volver`): este día y esta franja, como en el tema actual. */
-export function calendarBackHref(day: string, period: DayPeriod): string {
+/** A dónde vuelve la ficha de una reserva (`?volver`): este día, esta franja y esta vista, como en el tema actual. */
+export function calendarBackHref(day: string, period: DayPeriod, view: CalendarView = "day"): string {
   const franja = period === "todo" ? "" : `&franja=${period}`;
-  return `${CALENDAR_PATH}?fecha=${day}${franja}`;
+  const vista = view === "week" ? "&vista=semana" : "";
+  return `${CALENDAR_PATH}?fecha=${day}${franja}${vista}`;
 }
 
 /** La ficha de la reserva, con la vuelta al calendario si se da. */

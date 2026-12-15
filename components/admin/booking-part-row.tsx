@@ -12,7 +12,7 @@ import type {
 } from "@/lib/services/booking-parts";
 import {
   PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, REFUND_REASON_MAX, REFUND_REASON_MIN, namedPriceChoice, partWho, priceChoiceOf,
-  refundableOfPart, studentSuggestion, updateForChoice,
+  refundableOfPart, studentSuggestion, undoPartText, updateForChoice,
 } from "@/lib/utils/booking-parts";
 import { formatCents } from "@/lib/utils/booking-price";
 import { centsToEurosInput, eurosToCents, methodLabel, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
@@ -29,7 +29,8 @@ interface Props {
   onPay:    (partId: string, method: CounterPaymentMethod, bizumPartnerId?: string | null) => void;
   onInvite: (partId: string, reason: string) => void;
   onDebt:   (partId: string, who: { clubCustomerId?: string; personName?: string }) => void;
-  onUndo:   (partId: string) => void;
+  /** La parte tal como se veía al abrir «Deshacer»: si ya no es así, 409 y no se toca. */
+  onUndo:   (part: BookingPart) => void;
   onRefund: (partId: string, amountCents: number, reason: string) => void;
   /** Devolver un cobro de otro día es del área «accounts»; el de hoy, de la caja. */
   canRefund: boolean;
@@ -83,7 +84,9 @@ export function BookingPartRow({
   const [customOpen, setCustomOpen] = useState(false);
   const [customAmount, setCustomAmount] = useState(centsToEurosInput(part.priceCents));
   const [customReason, setCustomReason] = useState(part.reason ?? "");
-  const [dialog, setDialog] = useState<null | "bizum" | "invite" | "debt" | "undo" | "refund">(null);
+  const [dialog, setDialog] = useState<null | "bizum" | "invite" | "debt" | "refund">(null);
+  // La parte tal como se veía al abrir «Deshacer»: es la que se deshace, y la que dice el texto
+  const [undoing, setUndoing] = useState<BookingPart | null>(null);
   const [inviteReason, setInviteReason] = useState("");
   const [debtName, setDebtName] = useState("");
   const [debtCustomer, setDebtCustomer] = useState<ClubCustomer | null>(null);
@@ -291,7 +294,7 @@ export function BookingPartRow({
             <button
               type="button"
               disabled={busy}
-              onClick={() => setDialog("undo")}
+              onClick={() => setUndoing(part)}
               className="min-h-11 rounded-md border border-border px-4 text-sm hover:bg-secondary disabled:opacity-50"
             >
               Deshacer
@@ -371,20 +374,18 @@ export function BookingPartRow({
       </ConfirmModal>
 
       <ConfirmModal
-        open={dialog === "undo"}
+        open={undoing !== null}
         danger
         title="¿Deshacer esta parte?"
-        description={
-          part.status === "PAID"
-            ? "Se borra el cobro y la parte vuelve a quedar sin cobrar."
-            : part.status === "DEBT"
-              ? "Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar."
-              : "La parte deja de ser invitada y vuelve a quedar sin cobrar."
-        }
+        description={undoing ? undoPartText(undoing) : ""}
         confirmLabel="Sí, deshacer"
         cancelLabel="No, volver"
-        onClose={closeDialog}
-        onConfirm={() => { closeDialog(); onUndo(part.id); }}
+        onClose={() => setUndoing(null)}
+        onConfirm={() => {
+          if (!undoing) return;
+          setUndoing(null);
+          onUndo(undoing);
+        }}
       />
 
       <ConfirmModal

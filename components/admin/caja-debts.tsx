@@ -53,7 +53,9 @@ const AREA_OF: Record<DebtItem["source"], "bookings" | "cash" | "school"> = {
 
 /**
  * Cobra una reserva o un jugador de una inscripción, con el método y el importe
- * elegidos. Un Bizum de reserva lleva a qué móvil llegó (módulo Cuentas).
+ * elegidos. Un Bizum de reserva lleva a qué móvil llegó (módulo Cuentas), y una
+ * reserva se cobra solo si sigue sin cobrar y con el precio que se ve en la
+ * lista (`item.amountCents`).
  * `confirmNewPayment`: cobrar una inscripción aunque ese jugador ya tenga un
  * cobro en una anulada del torneo (sin él, el back rechaza con
  * PAYMENT_IN_CANCELLED_REGISTRATION).
@@ -66,7 +68,7 @@ export function collectDebt(
   confirmNewPayment?: boolean,
 ) {
   return item.source === "BOOKING"
-    ? bookingCollectRequest(item.refId, { method, amountCents, bizumPartnerId })
+    ? bookingCollectRequest(item.refId, { method, amountCents, bizumPartnerId, priceCents: item.amountCents })
     : adminService.registrations.updatePayment(item.refId, {
         paid: true,
         paymentMethod: method,

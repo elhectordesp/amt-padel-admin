@@ -39,7 +39,7 @@ describe('collectDebt', () => {
   it('una reserva cobrada por Bizum sigue mandando el movil', async () => {
     await collectDebt(bookingDebt, 'BIZUM', 1500, null);
     expect(bookingsService.bookings.markPaid).toHaveBeenCalledWith('b-1', {
-      method: 'BIZUM', amountCents: 1500, bizumPartnerId: null, expected: { method: 'PENDING' },
+      method: 'BIZUM', amountCents: 1500, bizumPartnerId: null, expected: { method: 'PENDING', amountCents: 1500 },
     });
   });
   it('«Cobrar igualmente» (confirmNewPayment) lo manda solo cuando se pide', async () => {

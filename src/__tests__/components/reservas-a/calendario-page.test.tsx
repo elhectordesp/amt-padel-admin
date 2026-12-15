@@ -285,7 +285,7 @@ describe("Calendario A · cobrar y crear sin salir", () => {
 
     expect(svc.bookings.markPaid).toHaveBeenCalledTimes(1);
     // Guarda de cobro (E1b): solo si sigue sin cobrar
-    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", expected: { method: "PENDING" } });
+    expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", { method: "CASH", expected: { method: "PENDING", amountCents: 2000 } });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(toast.undo).toHaveBeenCalledWith({
       message: "Cobrado: 20,00 € en efectivo · Reserva de Carlos",
@@ -324,6 +324,23 @@ describe("Calendario A · el entrenador solo lee", () => {
     const sheet = await screen.findByRole("dialog", { name: "Carlos" });
     expect(within(sheet).queryByRole("radio")).not.toBeInTheDocument();
     expect(svc.bookings.markPaid).not.toHaveBeenCalled();
+  });
+
+  it.each(["COACH", "TOURNAMENTS"] as const)(
+    "%s: no se piden los socios del Bizum (sin permiso de cobro el back respondería 403)",
+    async (role) => {
+      const { user } = renderPage({ role });
+      const table = await grid();
+      await user.click(within(table).getByRole("button", { name: carlos }));
+      await screen.findByRole("dialog", { name: "Carlos" });
+      expect(accounts.partners.list).not.toHaveBeenCalled();
+    },
+  );
+
+  it("quien cobra sí los tiene al abrir el calendario, para que el Bizum pregunte a qué móvil llegó", async () => {
+    renderPage({ role: "OWNER" });
+    await grid();
+    await waitFor(() => expect(accounts.partners.list).toHaveBeenCalledWith("c1"));
   });
 
   it("?nueva=1 no abre el alta a quien no crea", async () => {
@@ -365,6 +382,39 @@ describe("Calendario A · URL, franja y semana", () => {
     });
     await user.click(within(week).getByRole("button", { name: carlos }));
     expect(await screen.findByRole("dialog", { name: "Carlos" })).toBeInTheDocument();
+  });
+
+  it("Semana: «Saltar al calendario» lleva a la tabla de la semana, que recibe el foco", async () => {
+    const { user } = renderPage();
+    await grid();
+    await user.click(screen.getByRole("button", { name: "Semana" }));
+    const week = await screen.findByRole("table", { name: "Reservas de la semana por pista y día" });
+    expect(screen.getByRole("link", { name: "Saltar al calendario" })).toHaveAttribute("href", "#rejilla-calendario");
+    const box = week.closest<HTMLElement>("#rejilla-calendario");
+    expect(box).not.toBeNull();
+    expect(box).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("Día y Semana van en la URL: Semana la pone, Día la quita, y recargar con ella abre la semana", async () => {
+    const { user } = renderPage();
+    await grid();
+    await user.click(screen.getByRole("button", { name: "Semana" }));
+    await screen.findByRole("table", { name: "Reservas de la semana por pista y día" });
+    expect(url.get().get("vista")).toBe("semana");
+    expect(screen.getByRole("button", { name: "Semana" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Día" }));
+    expect(await grid()).toBeInTheDocument();
+    expect(url.get().get("vista")).toBeNull();
+  });
+
+  it("con ?vista=semana se abre la semana y «Ver ficha» vuelve a la semana, no al día", async () => {
+    const { user } = renderPage({ search: "?vista=semana&fecha=2026-10-28" });
+    const week = await screen.findByRole("table", { name: "Reservas de la semana por pista y día" });
+    await user.click(within(week).getByRole("button", { name: carlos }));
+    const sheet = await screen.findByRole("dialog", { name: "Carlos" });
+    const back = encodeURIComponent("/mi-club/reservas/calendario?fecha=2026-10-28&vista=semana");
+    expect(within(sheet).getByRole("link", { name: "Ver ficha" })).toHaveAttribute("href", `/mi-club/reservas/bookings/b1?volver=${back}`);
   });
 
   it("si falla un refresco, se sigue viendo el día con un aviso", async () => {

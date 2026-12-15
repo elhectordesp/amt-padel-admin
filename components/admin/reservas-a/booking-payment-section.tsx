@@ -1,77 +1,38 @@
 "use client";
 
-import { useId, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { ErrorState } from "@/components/admin/error-state";
-import { PaymentForm } from "@/components/admin/payment/payment-form";
-import type { Payer } from "@/components/admin/payment/payer-lines";
-import type { PaymentMethod } from "@/components/admin/payment/payment-method-picker";
-import {
-  paymentDoneMessage, type PaymentResult, type PaymentValues, type VoucherOption,
-} from "@/components/admin/payment/use-payment-form";
+import { paymentDoneMessage } from "@/components/admin/payment/use-payment-form";
 import { BookingPartItem, type PartActions } from "@/components/admin/reservas-a/booking-part-item";
+import {
+  PayRestSection, RemoveVoucherConfirm, UndoPaymentConfirm, WholeCollect, bookingSubject, counterMethods, paymentStateText,
+} from "@/components/admin/reservas-a/booking-money";
+import { bookingHref } from "@/components/admin/reservas-a/calendar-model";
 import { PartsTotals } from "@/components/admin/reservas-a/parts-totals";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { PersonName } from "@/components/ui/person-name";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatAmountCents, formatRelative } from "@/lib/format";
+import { formatAmountCents } from "@/lib/format";
 import { notifyPaid } from "@/lib/notify-paid";
 import type { ClubPartner } from "@/lib/services/accounts";
-import { clubVouchersQK, clubVouchersService } from "@/lib/services/club-vouchers";
 import { toast } from "@/lib/toast";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useBookingParts } from "@/lib/use-booking-parts";
 import { useBookingPayment } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
-import { bookingHolder } from "@/lib/utils/booking-labels";
 import {
-  PARTS_MAX_COUNT, PARTS_MIN_COUNT, accountsErrorText, canCollectWhole, partWho, partsDebtLabel, partsDescription,
-  partsOpenDebtCents,
+  PARTS_MAX_COUNT, PARTS_MIN_COUNT, accountsErrorText, canCollectWhole, partWho,
 } from "@/lib/utils/booking-parts";
-import {
-  bookingPaymentActions, isPaymentConflict, partPaymentActions, paymentMethodLabel, removeVoucherText, undoPaymentText,
-} from "@/lib/utils/booking-payment";
-import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
-import { expiryLabel, sessionsLabel } from "@/lib/utils/voucher";
+import { bookingPaymentActions, isPaymentConflict, partPaymentActions } from "@/lib/utils/booking-payment";
 import type { Booking } from "@/types/bookings";
-
-/** Los métodos con los que el club cobra en mano (los de la hoja de cobro de hoy). */
-const COUNTER: readonly CounterPaymentMethod[] = ["CASH", "CARD", "BIZUM", "TRANSFER", "OTHER"];
-
-const isCounter = (m: PaymentMethod): m is CounterPaymentMethod => m !== "DEBT" && m !== "VOUCHER";
 
 /** De qué es el cobro, para los avisos, y dónde se deshace a mano si el aviso falla. */
 interface CobroContext {
   subject: string;
   href:    string;
-}
-
-type Payment = ReturnType<typeof useBookingPayment>;
-
-/**
- * Un cobro desde la ventana de cobro (`PaymentForm`): si el back dice que no,
- * la ventana lo enseña con el texto en llano de Cuentas o, sin él, el del back.
- * El 409 de la guarda, además, lo ha avisado y recargado el hook común.
- */
-async function withFormError<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (err) {
-    throw new Error(accountsErrorText(err));
-  }
-}
-
-/**
- * Con Cuentas, el Bizum pregunta a qué móvil llegó: hasta tener los socios no se
- * ofrece, para no cobrarlo al móvil del club sin preguntar. Sin Cuentas no se
- * pregunta y se ofrece siempre.
- */
-function counterMethods(accountsOn: boolean, receivers: readonly ClubPartner[] | undefined): CounterPaymentMethod[] {
-  return COUNTER.filter((m) => m !== "BIZUM" || !accountsOn || receivers !== undefined);
 }
 
 /** El nombre del receptor del Bizum para el aviso: `undefined` si no se preguntó y `null` si llegó al club. */
@@ -80,21 +41,8 @@ function receiverName(receiver: string | null | undefined, partners: readonly Cl
   return partners?.find((p) => p.id === receiver)?.name;
 }
 
-/** Cómo está el cobro, en una línea, cuando no hay nada que cobrar aquí. */
-function paymentStateText(b: Booking, timeZone: string): string {
-  if (b.partsSummary) {
-    const owed = partsOpenDebtCents(b.partsSummary);
-    return owed > 0 ? partsDebtLabel(b.partsSummary) : partsDescription(b.partsSummary);
-  }
-  if (b.paymentMethod === null) return "Sin datos de cobro";
-  if (b.paymentMethod === "PENDING") {
-    return b.priceCents > 0 ? `Sin cobrar · ${formatAmountCents(b.priceCents)}` : "Sin importe que cobrar";
-  }
-  const when = b.paidAt ? formatRelative(b.paidAt, timeZone) : null;
-  if (b.paymentMethod === "VOUCHER") return ["Con bono", when].filter(Boolean).join(" · ");
-  const how = b.paymentMethod === "BIZUM" ? `Bizum · ${b.bizumPartnerName ?? "Club"}` : paymentMethodLabel(b.paymentMethod);
-  return ["Cobrada", formatAmountCents(b.paidAmountCents ?? b.priceCents), how, when].filter(Boolean).join(" · ");
-}
+/** Lo que se está confirmando: deshacer el cobro tal como se veía al abrirla, o quitar el bono. */
+type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;
 
 /**
  * La sección «Cobro» de la ficha A (R2a E3-5, spec §4.18). Lo que se puede
@@ -130,16 +78,12 @@ export function BookingPaymentSection({
   const { can } = useClubAccess();
   const actions = bookingPaymentActions(b, can, { accountsOn, timeZone, now: new Date() });
   const payment = useBookingPayment({ clubId, bookingId: b.id, onChanged });
-  const [confirm, setConfirm] = useState<"undo" | "voucher" | null>(null);
+  const [confirm, setConfirm] = useState<Confirming>(null);
   // Si la reserva cambia por fuera con la confirmación abierta, se olvida: no vuelve a abrirse sola
-  if ((confirm === "undo" && !actions.undo) || (confirm === "voucher" && !actions.removeVoucher)) setConfirm(null);
+  if ((confirm?.kind === "undo" && !actions.undo) || (confirm?.kind === "voucher" && !actions.removeVoucher)) setConfirm(null);
 
   const hasParts = b.partsSummary != null;
-  const holder = bookingHolder(b);
-  const ctx: CobroContext = {
-    subject: holder ? `Reserva de ${holder}` : `Reserva ${b.shortCode}`,
-    href: `/mi-club/reservas/bookings/${b.id}`,
-  };
+  const ctx: CobroContext = { subject: bookingSubject(b), href: bookingHref(b.id) };
   // Cobrarla entera: con la hoja de cobro (Cuentas), con «Cobrar» (sin Cuentas) o con un bono
   const collectWhole = !hasParts && (actions.sheet || actions.collect || actions.voucher);
   const showParts = hasParts && actions.sheet;
@@ -156,8 +100,9 @@ export function BookingPaymentSection({
             counter={actions.sheet || actions.collect}
             voucher={actions.voucher}
             timeZone={timeZone}
-            ctx={ctx}
+            subject={ctx.subject}
             payment={payment}
+            onPaid={(outcome) => notifyPaid({ ...outcome, href: ctx.href })}
           />
         )}
         {collectWhole && actions.sheet && <SplitWhole clubId={clubId} bookingId={b.id} onChanged={onChanged} />}
@@ -167,12 +112,12 @@ export function BookingPaymentSection({
         {(actions.undo || actions.removeVoucher) && (
           <div className="flex flex-wrap gap-2">
             {actions.undo && (
-              <Button variant="secondary" size="sm" onClick={() => setConfirm("undo")} disabled={payment.undo.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "undo", seen: b })} disabled={payment.undo.isPending}>
                 Deshacer el cobro
               </Button>
             )}
             {actions.removeVoucher && (
-              <Button variant="secondary" size="sm" onClick={() => setConfirm("voucher")} disabled={payment.removeVoucher.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "voucher" })} disabled={payment.removeVoucher.isPending}>
                 Quitar el bono
               </Button>
             )}
@@ -183,103 +128,19 @@ export function BookingPaymentSection({
         )}
       </div>
 
-      <ConfirmModal
-        open={confirm === "undo" && actions.undo}
-        title="¿Deshacer el cobro de la reserva?"
-        description={undoPaymentText(b, { accountsOn, treasuryOn })}
-        confirmLabel="Deshacer el cobro"
-        cancelLabel="Volver"
-        focusCancel
-        loading={payment.undo.isPending}
-        onClose={() => { if (!payment.undo.isPending) setConfirm(null); }}
-        onConfirm={() => payment.undo.mutate(b, { onSettled: () => setConfirm(null) })}
+      <UndoPaymentConfirm
+        seen={confirm?.kind === "undo" ? confirm.seen : null}
+        club={{ accountsOn, treasuryOn }}
+        payment={payment}
+        onClose={() => setConfirm(null)}
       />
-      <ConfirmModal
-        open={confirm === "voucher" && actions.removeVoucher}
-        title="¿Quitar el bono de la reserva?"
-        description={removeVoucherText(b)}
-        confirmLabel="Quitar el bono"
-        cancelLabel="Volver"
-        focusCancel
-        loading={payment.removeVoucher.isPending}
-        onClose={() => { if (!payment.removeVoucher.isPending) setConfirm(null); }}
-        onConfirm={() => payment.removeVoucher.mutate(undefined, { onSettled: () => setConfirm(null) })}
+      <RemoveVoucherConfirm
+        open={confirm?.kind === "voucher"}
+        booking={b}
+        payment={payment}
+        onClose={() => setConfirm(null)}
       />
     </Card>
-  );
-}
-
-/**
- * Cobrar la reserva entera en línea, con el hook común: solo si sigue sin
- * cobrar y con el «Deshacer» de ese cobro (`collectWithUndo`), o con un bono
- * (`payWithVoucherInForm`, sin «Deshacer»). Las dos formas de hoy se quedan
- * (R2a no las unifica): con Cuentas y el precio entero no se manda el importe
- * (lo pone el back), y sin Cuentas o con otro importe, sí.
- */
-function WholeCollect({
-  clubId, booking: b, accountsOn, counter, voucher, timeZone, ctx, payment,
-}: {
-  clubId:     string;
-  booking:    Booking;
-  accountsOn: boolean;
-  /** Con un método en mano (y «otro importe»). */
-  counter:    boolean;
-  /** Con «Bono», si su cliente tiene uno que sirva. */
-  voucher:    boolean;
-  timeZone:   string;
-  ctx:        CobroContext;
-  payment:    Payment;
-}) {
-  const receivers = useBizumReceivers(clubId);
-  const usable = useQuery({
-    queryKey: clubVouchersQK.usable(clubId, b.id),
-    queryFn: () => clubVouchersService.booking.usable(clubId, b.id),
-    enabled: voucher,
-  });
-  const vouchers: VoucherOption[] | undefined = voucher
-    ? usable.data?.map((v) => ({
-        id: v.id,
-        label: v.name,
-        hint: `${sessionsLabel(v)} · ${expiryLabel(v.expiresAt, timeZone)}${v.paid ? "" : " · sin cobrar"}`,
-      }))
-    : undefined;
-  const methods: PaymentMethod[] = [...(counter ? counterMethods(accountsOn, receivers) : []), ...(voucher ? ["VOUCHER" as const] : [])];
-  const holder = bookingHolder(b);
-  const payers: Payer[] = [{
-    id: b.id,
-    name: holder ?? `Reserva ${b.shortCode}`,
-    display: holder ? <PersonName person={{ name: holder, phone: b.clubCustomer?.phone }} secondary="phone" /> : undefined,
-    amountCents: b.priceCents,
-    selectable: false,
-  }];
-
-  const submit = async (v: PaymentValues): Promise<PaymentResult> => {
-    if (v.method === "VOUCHER") {
-      if (!v.voucherId) throw new Error("Elige el bono");
-      return withFormError(payment.payWithVoucherInForm(v.voucherId));
-    }
-    if (!isCounter(v.method)) throw new Error("Este cobro no admite ese método");
-    const [line] = v.lines;
-    return withFormError(
-      payment.collectWithUndo({
-        method: v.method,
-        ...(!accountsOn || line.edited ? { amountCents: line.amountCents } : {}),
-        ...(v.method === "BIZUM" && v.receiverId !== undefined ? { bizumPartnerId: v.receiverId } : {}),
-      }),
-    );
-  };
-
-  return (
-    <PaymentForm
-      payers={payers}
-      methods={methods}
-      amountsEditable={counter}
-      bizumPartners={accountsOn ? receivers : undefined}
-      vouchers={vouchers}
-      subject={ctx.subject}
-      onSubmit={submit}
-      onPaid={(outcome) => notifyPaid({ ...outcome, href: ctx.href })}
-    />
   );
 }
 
@@ -357,8 +218,9 @@ function SplitWhole({ clubId, bookingId, onChanged }: { clubId: string; bookingI
  * Las partes: «Cobrar lo que queda» arriba, una fila por parte y los totales
  * abajo. Con todas sin cobrar, se puede cambiar el reparto o volver a cobrarla
  * entera. Cobrar va por `payWithUndo` (con los `partIds` que se ven y el
- * «Deshacer» de esos cobros) y deshacer el cobro de una parte, por
- * `undoPayment` (solo si sigue como se ve): nunca sin la guarda.
+ * «Deshacer» de esos cobros) y deshacer una parte, por `undoPayment` (un
+ * cobro) o `undo` (una deuda o una invitación), siempre con lo que se veía al
+ * abrir la confirmación: nunca sin la guarda.
  */
 function PartsCollect({
   clubId, booking: b, accountsOn, timeZone, ctx, onChanged,
@@ -370,7 +232,6 @@ function PartsCollect({
   ctx:        CobroContext;
   onChanged:  () => void;
 }) {
-  const headingId = useId();
   const { can } = useClubAccess();
   const parts = useBookingParts(clubId, b.id, onChanged);
   const receivers = useBizumReceivers(clubId);
@@ -415,48 +276,22 @@ function PartsCollect({
     update: parts.update,
     invite: parts.invite,
     debt: parts.debt,
-    // Deshacer un cobro, con la guarda; quitar una deuda o una invitación no mueve dinero
-    undo: (part) => (part.status === "PAID" ? parts.undoPayment(part) : parts.undo(part.id)),
+    // Deshacer un cobro, con la guarda de cobro; quitar una deuda o una invitación, con su estado: ninguno sin lo que se veía
+    undo: (seen) => (seen.status === "PAID" ? parts.undoPayment(seen) : parts.undo(seen)),
     refund: parts.refund,
-  };
-
-  const payRest = async (v: PaymentValues): Promise<PaymentResult> => {
-    if (!isCounter(v.method)) throw new Error("Este cobro no admite ese método");
-    return withFormError(
-      parts.payWithUndo({
-        partIds: v.lines.map((l) => l.payerId),
-        method: v.method,
-        ...(v.method === "BIZUM" && v.receiverId !== undefined ? { bizumPartnerId: v.receiverId } : {}),
-      }),
-    );
   };
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby={headingId} className="space-y-3">
-        <h4 id={headingId} className="text-sm font-semibold">Cobrar lo que queda</h4>
-        {pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No queda nada por cobrar: todas las partes están resueltas.</p>
-        ) : (
-          <PaymentForm
-            payers={pending.map((p) => {
-              const who = partWho(p);
-              return {
-                id: p.id,
-                name: who ?? `Parte ${p.position}`,
-                display: who ? <PersonName person={{ name: who }} /> : `Parte ${p.position}`,
-                amountCents: p.priceCents,
-              };
-            })}
-            methods={methods}
-            bizumPartners={partners}
-            subject={ctx.subject}
-            onSubmit={payRest}
-            onPaid={(outcome) => notifyPaid({ ...outcome, href: ctx.href })}
-            onBusyChange={setFormBusy}
-          />
-        )}
-      </section>
+      <PayRestSection
+        parts={parts}
+        pending={pending}
+        methods={methods}
+        partners={partners}
+        subject={ctx.subject}
+        onPaid={(outcome) => notifyPaid({ ...outcome, href: ctx.href })}
+        onBusyChange={setFormBusy}
+      />
 
       <ul aria-label="Partes de la reserva" className="divide-y divide-border border-y border-border">
         {view.parts.map((part) => {

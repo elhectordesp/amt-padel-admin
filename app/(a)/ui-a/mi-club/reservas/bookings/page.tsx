@@ -9,6 +9,7 @@ import { CancelManyBookingsDialog } from "@/components/admin/cancel-many-booking
 import { ErrorState } from "@/components/admin/error-state";
 import { Pagination, useKeepPageInRange, usePagination } from "@/components/admin/pagination";
 import { FIXED_CHIP, bookingPaymentChip, bookingStatusChip } from "@/components/admin/reservas-a/booking-chips";
+import { bookingHref } from "@/components/admin/reservas-a/calendar-model";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader, type PageAction } from "@/components/shell/page-header";
 import { Banner } from "@/components/ui/banner";
@@ -31,7 +32,7 @@ import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { isClub, useRole } from "@/lib/use-role";
 import { cancelFailureReason, cancelledSummary } from "@/lib/utils/booking-cancel-many";
 import { dayRangeIso } from "@/lib/utils/booking-day-grid";
-import { bookingHolder, MODE_LABELS } from "@/lib/utils/booking-labels";
+import { CANCELABLE_STATUSES, bookingHolder, MODE_LABELS } from "@/lib/utils/booking-labels";
 import { activeParticipants, playersLabel } from "@/lib/utils/booking-participants";
 import { refundableOf, refundLockedCount } from "@/lib/utils/booking-refund";
 import { isFixedBooking } from "@/lib/utils/booking-series";
@@ -48,8 +49,6 @@ const TABS: readonly SegmentedItem<Tab>[] = [
 ];
 
 const UPCOMING_STATUSES: BookingStatus[] = ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"];
-// Las que aún se pueden cancelar (las mismas para las que la fila ofrece «Cancelar»)
-const CANCELABLE_STATUSES: BookingStatus[] = ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"];
 const isCancelable = (b: Booking) => CANCELABLE_STATUSES.includes(b.status);
 
 const NEW_BOOKING: PageAction = { label: "Nueva reserva", icon: Plus, href: "/mi-club/reservas/calendario?nueva=1" };
@@ -200,7 +199,7 @@ function BookingsList() {
     setSelectingAll(true);
     try {
       // listAll pide página a página: su límite y desplazamiento mandan sobre los del filtro
-      const all = await bookingsService.bookings.listAll({ ...filters, statuses: CANCELABLE_STATUSES });
+      const all = await bookingsService.bookings.listAll({ ...filters, statuses: [...CANCELABLE_STATUSES] });
       setSelected(new Map(all.map((b) => [b.id, b])));
     } catch {
       toast.error("No se han podido seleccionar las reservas");
@@ -460,7 +459,7 @@ function BookingRow({
         <span className="block text-xs text-muted-foreground">{formatDateShort(b.startsAt, timeZone)}</span>
       </Table.Cell>
       <Table.Cell>
-        <Table.Link href={`/mi-club/reservas/bookings/${b.id}`}>{holder ?? "Sin titular"}</Table.Link>
+        <Table.Link href={bookingHref(b.id)}>{holder ?? "Sin titular"}</Table.Link>
         <span className="block text-xs text-muted-foreground">
           {[b.shortCode, phone && formatPhone(phone), MODE_LABELS[b.matchMode]].filter(Boolean).join(" · ")}
           {/* Los jugadores, aquí cuando su columna no cabe */}

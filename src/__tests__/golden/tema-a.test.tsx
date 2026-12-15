@@ -5,10 +5,12 @@
  * `hoja`, y su alta) y se compara lo mismo que en el tema actual, con lo que
  * cambia en A según la columna `a` de cada fila. La Caja no tiene versión A en
  * R2a. Después, lo que solo tiene A: el Bizum del alta con su móvil y el
- * «Deshacer» del aviso, también cuando otro aparato ha cambiado el cobro.
+ * «Deshacer» del aviso, también cuando otro aparato ha cambiado el cobro; y los
+ * permisos de cobro de la ficha, de la hoja y de sus partes, por rol.
  *
  * Los servicios están simulados: se mira la llamada, no la red. Al cobrar, el
- * back devuelve la reserva o las partes cobradas ahora, como haría: es lo que
+ * back devuelve la reserva o las partes cobradas ahora, con SU hora
+ * (`BACK_PAID_AT`, que no es la del reloj de la pantalla), como haría: es lo que
  * el «Deshacer» del aviso manda como visto. Hoy es el 28/10/2026 a las 11:00 de
  * Madrid (solo el reloj; los temporizadores son los de verdad, para React Query
  * y los `findBy`).
@@ -95,9 +97,9 @@ import { BookingSheet } from "@/components/admin/reservas-a/booking-sheet";
 import { ApiError } from "@/lib/api";
 import type { PayPartsPayload } from "@/lib/services/booking-parts";
 import {
-  A_CONFLICT_ROWS, A_ROWS, BOOKING_ID, CLUB_ID, CONFLICT_ROWS, CUSTOMERS, NOW, PARTNERS, ROWS, SERIES_PREVIEW, SLOT,
-  USABLE_VOUCHERS, bookingFor, partsViewFor,
-  type GoldenAction, type GoldenContext, type GoldenRow, type Receiver,
+  A_CONFLICT_ROWS, A_ROWS, BACK_PAID_AT, BOOKING_ID, CLUB_ID, CONFLICT_ROWS, CUSTOMERS, NOW, PARTNERS, PART_PERMISSION_ROWS,
+  PERMISSION_ROWS, ROWS, SERIES_PREVIEW, SLOT, USABLE_VOUCHERS, bookingFor, partsViewFor,
+  type GoldenAction, type GoldenContext, type GoldenRow, type PartOffer, type PaymentOffer, type Receiver,
 } from "./booking-money-rows";
 
 /** Las escrituras que se vigilan, con el nombre que llevan en las filas. */
@@ -167,7 +169,7 @@ function serve(c: GoldenContext) {
     body.method === "PENDING"
       ? bookingFor(c)
       : {
-          ...bookingFor(c), paymentMethod: body.method, paidAt: NOW, paidAmountCents: body.amountCents ?? 2000,
+          ...bookingFor(c), paymentMethod: body.method, paidAt: BACK_PAID_AT, paidAmountCents: body.amountCents ?? 2000,
           bizumPartnerId: body.bizumPartnerId ?? null,
         },
   );
@@ -182,7 +184,7 @@ function serve(c: GoldenContext) {
       ...view,
       parts: view.parts.map((p) =>
         body.partIds?.includes(p.id)
-          ? { ...p, status: "PAID", paymentMethod: body.method, bizumPartnerId: body.bizumPartnerId ?? null, paidAt: NOW, paidByName: "Equipo" }
+          ? { ...p, status: "PAID", paymentMethod: body.method, bizumPartnerId: body.bizumPartnerId ?? null, paidAt: BACK_PAID_AT, paidByName: "Equipo" }
           : p,
       ),
     };
@@ -203,6 +205,9 @@ function serve(c: GoldenContext) {
     priceBreakdown: { slot: 2000, extras: [] },
   }]);
 }
+
+/** La pantalla pintada ahora: su cliente de consultas y cómo olvidar lo recargado hasta aquí. */
+let opened: { qc: QueryClient; clear: () => void } | null = null;
 
 /** Pinta la pantalla de A y espera a que esté lista; devuelve lo que se recarga desde ese momento. */
 async function open(where: Where, c: GoldenContext) {
@@ -227,6 +232,7 @@ async function open(where: Where, c: GoldenContext) {
   else await waitFor(() => expect(screen.getByRole("combobox", { name: "Hora de inicio" })).toHaveValue(SLOT));
   invalidate.mockClear();
   setData.mockClear();
+  opened = { qc, clear: () => (invalidate.mockClear(), setData.mockClear()) };
   return {
     refreshed: () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey),
     stored: () => setData.mock.calls.map(([key]) => key as readonly unknown[]),
@@ -247,7 +253,7 @@ async function pickMethod(user: User, where: HTMLElement, method: keyof typeof M
 async function collectArea(where: Where, c: GoldenContext): Promise<HTMLElement> {
   if (where === "hoja") {
     const hoja = await screen.findByRole("dialog", { name: "Carlos" });
-    return c.parts === "none" ? hoja : within(hoja).findByRole("region", { name: "Partes de la reserva" });
+    return c.parts === "none" ? hoja : within(hoja).findByRole("region", { name: "Cobrar lo que queda" });
   }
   return c.parts === "none" ? document.body : screen.findByRole("region", { name: "Cobrar lo que queda" });
 }
@@ -255,6 +261,28 @@ async function collectArea(where: Where, c: GoldenContext): Promise<HTMLElement>
 async function confirm(user: User, title: string, button: string) {
   const dialog = await screen.findByRole("alertdialog", { name: title });
   await user.click(within(dialog).getByRole("button", { name: button }));
+}
+
+/**
+ * Otro aparato cambia la reserva y sus partes mientras la confirmación sigue
+ * abierta: la pantalla se refresca con lo nuevo y lo que se recarga hasta aquí
+ * no cuenta (es de la prueba, no del club).
+ */
+async function changeOutside(c: GoldenContext) {
+  svc.bookings.detail.mockResolvedValue(bookingFor(c));
+  parts.view.mockResolvedValue(partsViewFor(c));
+  await act(async () => {
+    await opened!.qc.invalidateQueries({ queryKey: ["bookings", "detail", BOOKING_ID] });
+    await opened!.qc.invalidateQueries({ queryKey: ["booking-parts", CLUB_ID, BOOKING_ID] });
+  });
+  opened!.clear();
+}
+
+/** La confirmación de deshacer una parte según cómo estaba: cobrada, a deber o invitada. */
+function undoPartDialog(c: GoldenContext): [title: string, button: string] {
+  if (c.parts === "debt") return ["¿Quitar la deuda de la parte?", "Quitar la deuda"];
+  if (c.parts === "invited") return ["¿Quitar la invitación de la parte?", "Quitar la invitación"];
+  return ["¿Deshacer el cobro de la parte?", "Deshacer el cobro"];
 }
 
 /** «⋯» de una parte y una de sus acciones. */
@@ -287,6 +315,8 @@ async function perform(user: User, where: Where, a: GoldenAction, c: GoldenConte
       return;
     case "undo":
       await user.click(await screen.findByRole("button", { name: "Deshacer el cobro" }));
+      await screen.findByRole("alertdialog", { name: "¿Deshacer el cobro de la reserva?" });
+      if (a.changedTo) await changeOutside(a.changedTo);
       return confirm(user, "¿Deshacer el cobro de la reserva?", "Deshacer el cobro");
     case "voucherUse":
       // Con un solo bono, «Bono» ya lo elige
@@ -321,9 +351,13 @@ async function perform(user: User, where: Where, a: GoldenAction, c: GoldenConte
       await user.click(within(dialog).getByRole("button", { name: "Marcar como invitada" }));
       return;
     }
-    case "partUndo":
+    case "partUndo": {
       await partMenu(user, a.part, "Deshacer");
-      return confirm(user, "¿Deshacer el cobro de la parte?", "Deshacer el cobro");
+      const [title, button] = undoPartDialog(c);
+      await screen.findByRole("alertdialog", { name: title });
+      if (a.changedTo) await changeOutside(a.changedTo);
+      return confirm(user, title, button);
+    }
     case "partRefund": {
       await partMenu(user, a.part, "Devolver");
       const dialog = await screen.findByRole("alertdialog", { name: "¿Devolver dinero de esta parte?" });
@@ -484,5 +518,59 @@ describe("Dorados de lo que solo tiene A", () => {
     await act(() => expect(undo()).rejects.toThrow(row.rejects.message));
 
     await expectOutcome(tracked, { ...row, stored: row.stored ?? [] });
+  });
+});
+
+// ── Permisos ────────────────────────────────────────────────────────────────
+
+const label = (c: GoldenContext) =>
+  `${c.role} · ${c.accounts ? "con" : "sin"} Cuentas · ${c.booking}${c.parts === "none" ? "" : ` · partes ${c.parts}`}`;
+
+/**
+ * Lo que A ofrece para cobrar una reserva entera, tal y como se ve. A no
+ * distingue la hoja de cobro de «Cobrar»: las dos son los métodos en línea
+ * («sheet»); lo demás se llama como en el tema actual.
+ */
+function visibleOffers(root: HTMLElement): PaymentOffer[] {
+  const offers: PaymentOffer[] = [];
+  if (within(root).queryByRole("radio", { name: "Efectivo" })) offers.push("sheet");
+  if (within(root).queryByRole("radio", { name: "Bono" })) offers.push("voucher");
+  if (within(root).queryByRole("button", { name: "Quitar el bono" })) offers.push("removeVoucher");
+  if (within(root).queryByRole("button", { name: "Deshacer el cobro" })) offers.push("undo");
+  if (within(root).queryByText("Se cobró otro día: deshacer el cobro es del propietario o el gestor.")) offers.push("undoLocked");
+  return offers;
+}
+
+/** Lo mismo que dice la tabla de permisos, con «Cobrar» (sin Cuentas) como los métodos en línea. */
+const asInA = (offers: PaymentOffer[]): PaymentOffer[] => [...new Set(offers.map((o) => (o === "collect" ? "sheet" : o)))];
+
+describe("Dorados de permisos de cobro: tema A", () => {
+  describe.each(["ficha", "hoja"] as const)("la reserva entera, en la %s", (where) => {
+    it.each(PERMISSION_ROWS.map((row) => [label(row.context), row] as const))("%s", async (_name, row) => {
+      serve(row.context);
+      await open(where, row.context);
+      // Los métodos y el «Bono» salen cuando llegan los datos del club y sus bonos
+      if (row.offers.includes("sheet") || row.offers.includes("collect")) await screen.findByRole("radio", { name: "Efectivo" });
+      if (row.offers.includes("voucher")) await screen.findByRole("radio", { name: "Bono" });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      const root = where === "hoja" ? screen.getByRole("dialog", { name: "Carlos" }) : document.body;
+      expect(visibleOffers(root)).toEqual(asInA(row.offers));
+      expect(sentCalls()).toEqual([]);
+    });
+  });
+
+  it.each(PART_PERMISSION_ROWS.map((row) => [label(row.context), row] as const))("parte cobrada: %s", async (_name, row) => {
+    serve(row.context);
+    await open("ficha", row.context);
+    const user = userEvent.setup();
+    const offers: PartOffer[] = [];
+    const trigger = within(await partRow(1)).queryByRole("button", { name: /^Más acciones de la parte 1\b/ });
+    if (trigger) {
+      await user.click(trigger);
+      const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+      if (items.includes("Devolver")) offers.push("refund");
+      if (items.includes("Deshacer")) offers.push("undo");
+    }
+    expect(offers).toEqual(row.offers);
   });
 });

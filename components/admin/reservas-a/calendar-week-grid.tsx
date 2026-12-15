@@ -10,6 +10,7 @@ import { occupationHref, occupationText } from "@/lib/utils/court-occupation";
 import { formatDayKey, zonedDayKey, zonedTime } from "@/lib/utils/time-zone";
 import type { Court, CourtOccupation } from "@/types";
 import type { Booking } from "@/types/bookings";
+import { CALENDAR_GRID_ID } from "./calendar-day-grid";
 import { blockOrigin, blockPayment, blockPlayers, bookingTitle, occupationBlockKind } from "./calendar-model";
 
 const DAY_NAMES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -58,9 +59,11 @@ export function CalendarWeekGrid({
 
   return (
     <div
+      id={CALENDAR_GRID_ID}
+      tabIndex={-1}
       data-slot="booking-week"
       className={cn(
-        "overflow-auto overscroll-contain rounded-lg border border-border bg-surface [--courts-col-w:6.5rem] [--day-w:max(140px,calc((100cqi-var(--courts-col-w))/7))] [container-type:inline-size] [scroll-padding-left:var(--courts-col-w)] [scroll-snap-type:x_mandatory] max-sm:[--day-w:calc((100cqi-var(--courts-col-w))/2)]",
+        "outline-none overflow-auto overscroll-contain rounded-lg border border-border bg-surface [--courts-col-w:6.5rem] [--day-w:max(140px,calc((100cqi-var(--courts-col-w))/7))] [container-type:inline-size] [scroll-padding-left:var(--courts-col-w)] [scroll-snap-type:x_mandatory] max-sm:[--day-w:calc((100cqi-var(--courts-col-w))/2)]",
         className,
       )}
     >

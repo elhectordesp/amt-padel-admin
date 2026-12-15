@@ -36,8 +36,16 @@ export function paymentAction(
 
 // ── Guarda de cobro (R2a) ──────────────────────────────────────────────────
 
-/** Cobrar una reserva entera solo si sigue sin cobrar: un segundo cobro, de otro aparato o de un doble toque, da 409. */
-export const UNPAID_EXPECTED: ExpectedBookingPayment = { method: "PENDING" };
+/**
+ * Cobrar una reserva entera solo si sigue sin cobrar y con el precio que ve
+ * quien cobra: un segundo cobro (otro aparato, un doble toque) o un precio que
+ * otro aparato ha cambiado entretanto dan 409 en vez de cobrar otra cifra. El
+ * back compara lo cobrado (`paidAmountCents ?? priceCents`) y una reserva sin
+ * cobrar no tiene `paidAmountCents`: es su precio.
+ */
+export function unpaidExpected(priceCents: number): ExpectedBookingPayment {
+  return { method: "PENDING", amountCents: priceCents };
+}
 
 /** Lo que se sabe del cobro de una reserva: lo que da su ficha o lo que devuelve el cobro. */
 export type BookingPaymentSeen = Pick<Booking, "paymentMethod" | "paidAt" | "paidAmountCents" | "priceCents" | "bizumPartnerId">;
@@ -46,12 +54,12 @@ export type BookingPaymentSeen = Pick<Booking, "paymentMethod" | "paidAt" | "pai
  * El cobro de una reserva tal como se ve, para deshacerlo solo si sigue siendo
  * ése: el método, lo cobrado (como el back: lo apuntado o, sin ello, el precio),
  * cuándo (`null` si no consta: el back la pide siempre) y, si es Bizum y se
- * sabe, a qué móvil llegó. Sin cobrar, «sin cobrar». Sin datos de cobro
+ * sabe, a qué móvil llegó. Sin cobrar, «sin cobrar» con su precio. Sin datos de cobro
  * (borrados por antigüedad), nada que comparar: el back ya no deja tocarlo.
  */
 export function bookingPaymentExpected(b: BookingPaymentSeen): ExpectedBookingPayment | undefined {
   if (b.paymentMethod === null) return undefined;
-  if (b.paymentMethod === "PENDING") return UNPAID_EXPECTED;
+  if (b.paymentMethod === "PENDING") return unpaidExpected(b.priceCents);
   return {
     method: b.paymentMethod,
     amountCents: b.paidAmountCents ?? b.priceCents,

@@ -198,7 +198,7 @@ describe("Ficha — volver a donde venías", () => {
     // E1b: solo si sigue sin cobrar (guarda de cobro)
     await waitFor(() =>
       expect(svc.bookings.markPaid).toHaveBeenCalledWith(BOOKING.id, {
-        method: "CARD", amountCents: 1800, expected: { method: "PENDING" },
+        method: "CARD", amountCents: 1800, expected: { method: "PENDING", amountCents: 2000 },
       }),
     );
   });

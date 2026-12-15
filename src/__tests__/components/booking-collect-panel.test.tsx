@@ -408,8 +408,10 @@ describe("BookingCollectPanel", () => {
     expect(within(row(1)).getByText(/Bizum a Marta/)).toBeInTheDocument();
     fireEvent.click(within(row(1)).getByRole("button", { name: "Deshacer" }));
     expect(parts.undo).not.toHaveBeenCalled();
+    // El texto lleva lo que se va a borrar (método e importe) y el back recibe el estado que se vio al abrirlo
+    expect(await screen.findByText(/Se borra el cobro de 5,00 € \(Bizum · Marta\)/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Sí, deshacer" }));
-    await waitFor(() => expect(parts.undo).toHaveBeenCalledWith("c1", "b1", "p1"));
+    await waitFor(() => expect(parts.undo).toHaveBeenCalledWith("c1", "b1", "p1", { status: "PAID" }));
   });
 
   it("si todas están sin cobrar, se puede volver a cobrar la reserva entera (con confirmación)", async () => {
@@ -499,7 +501,7 @@ describe("BookingCollectPanel", () => {
       }
       fireEvent.click(screen.getByRole("button", { name: "Tarjeta" }));
       // E1b: solo si sigue sin cobrar (guarda de cobro)
-      await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "CARD", expected: { method: "PENDING" } }));
+      await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "CARD", expected: { method: "PENDING", amountCents: 2000 } }));
     });
 
     it("Bizum pregunta a qué móvil llegó y lo manda con el cobro", async () => {
@@ -508,7 +510,7 @@ describe("BookingCollectPanel", () => {
       fireEvent.click(within(await screen.findByRole("dialog", { name: "Bizum" })).getByRole("button", { name: "Marta" }));
       // E1b: solo si sigue sin cobrar (guarda de cobro)
       await waitFor(() =>
-        expect(markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING" } }),
+        expect(markPaid).toHaveBeenCalledWith("b1", { method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING", amountCents: 2000 } }),
       );
     });
 

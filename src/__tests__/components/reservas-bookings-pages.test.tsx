@@ -81,8 +81,12 @@ const BOOKING = {
   ],
 };
 
+/** El cliente de la última pantalla pintada, para hacer que la reserva se refresque «por fuera». */
+let lastClient: QueryClient;
+
 function wrap(ui: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  lastClient = qc;
   return render(
     <QueryClientProvider client={qc}>
       <Suspense fallback={null}>{ui}</Suspense>
@@ -489,6 +493,23 @@ describe("Detalle de reserva", () => {
       );
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(toast.success).toHaveBeenCalledWith("Cobro deshecho");
+    });
+
+    it("deshace el cobro que se veía al abrir la confirmación, no el que haya al confirmar", async () => {
+      const dialog = await openDialog();
+      // Mientras tanto, otro aparato la cobra de nuevo con tarjeta y 15 € y la ficha se refresca
+      svc.bookings.detail.mockResolvedValue({ ...PAID, paymentMethod: "CARD", paidAmountCents: 1500 });
+      await lastClient.invalidateQueries({ queryKey: ["bookings", "detail", "b1"] });
+      await waitFor(() => expect(svc.bookings.detail).toHaveBeenCalledTimes(2));
+      expect(dialog).toHaveAccessibleDescription(`${HEAD} ${BOX} ${TAIL}`);
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Deshacer el cobro" }));
+      await waitFor(() =>
+        expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", {
+          method: "PENDING",
+          expected: { method: "CASH", amountCents: 1800, paidAt: "2026-10-27T10:00:00.000Z" },
+        }),
+      );
     });
 
     it("un Bizum lleva también a qué móvil llegó, para no deshacer uno que otro corrigió", async () => {

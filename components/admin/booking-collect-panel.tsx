@@ -89,7 +89,8 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
   const collectAll = (method: CounterPaymentMethod, receiver?: string | null) => {
     const bizum = method === "BIZUM" ? { bizumPartnerId: receiver } : {};
     if (hasParts) parts.pay({ method, ...bizum });
-    else payment.collect.mutate({ method, ...bizum });
+    // Con el precio que se ve: si otro aparato lo ha cambiado, 409 en vez de cobrar otra cifra
+    else payment.collect.mutate({ method, priceCents: view.priceCents, ...bizum });
   };
 
   const onMethod = (method: CounterPaymentMethod) => {
@@ -289,7 +290,7 @@ export function BookingCollectPanel({ clubId, booking, accountsOn, onChanged }: 
           defaultCents={booking.priceCents}
           bizumReceivers={partners}
           onSubmit={(method, amountCents, bizumPartnerId) =>
-            bookingCollectRequest(bookingId, { method, amountCents, bizumPartnerId })
+            bookingCollectRequest(bookingId, { method, amountCents, bizumPartnerId, priceCents: booking.priceCents })
           }
           // Ya cobrada desde otro aparato: la hoja se recarga y la ventana se cierra
           onSubmitError={(err) => {

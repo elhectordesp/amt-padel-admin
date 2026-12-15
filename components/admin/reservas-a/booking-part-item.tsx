@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BizumReceiver } from "@/components/admin/bizum-receiver";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
@@ -22,7 +22,7 @@ import type { ClubCustomer } from "@/lib/services/club-customers";
 import type { StatusTone } from "@/lib/status";
 import {
   PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, REFUND_REASON_MAX, REFUND_REASON_MIN, namedPriceChoice, partWho,
-  priceChoiceOf, refundableOfPart, studentSuggestion, updateForChoice,
+  priceChoiceOf, refundableOfPart, studentSuggestion, undoPartText, updateForChoice,
 } from "@/lib/utils/booking-parts";
 import { centsToEurosInput, eurosToCents, methodLabel, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
 
@@ -33,23 +33,11 @@ const STATUS: Record<BookingPart["status"], { tone: StatusTone; label: string }>
   INVITED: { tone: "neutral", label: "Invitada" },
 };
 
-/** Deshacer una parte resuelta: qué se pregunta según cómo quedó (spec §5.4). */
-const UNDO: Record<Exclude<BookingPart["status"], "PENDING">, { title: string; description: string; confirm: string }> = {
-  PAID: {
-    title: "¿Deshacer el cobro de la parte?",
-    description: "Se borra el cobro y la parte vuelve a quedar sin cobrar.",
-    confirm: "Deshacer el cobro",
-  },
-  DEBT: {
-    title: "¿Quitar la deuda de la parte?",
-    description: "Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar.",
-    confirm: "Quitar la deuda",
-  },
-  INVITED: {
-    title: "¿Quitar la invitación de la parte?",
-    description: "La parte deja de ser invitada y vuelve a quedar sin cobrar.",
-    confirm: "Quitar la invitación",
-  },
+/** Deshacer una parte resuelta: qué se pregunta según cómo quedó (spec §5.4); el texto, `undoPartText`. */
+const UNDO: Record<Exclude<BookingPart["status"], "PENDING">, { title: string; confirm: string }> = {
+  PAID: { title: "¿Deshacer el cobro de la parte?", confirm: "Deshacer el cobro" },
+  DEBT: { title: "¿Quitar la deuda de la parte?", confirm: "Quitar la deuda" },
+  INVITED: { title: "¿Quitar la invitación de la parte?", confirm: "Quitar la invitación" },
 };
 
 /** Cómo quedó una parte resuelta, en una línea: «Bizum a Miguel · cobró Marta · devuelto 2,00 €». */
@@ -73,12 +61,12 @@ export interface PartActions {
   update: (partId: string, data: UpdatePartPayload) => void;
   invite: (partId: string, reason: string) => void;
   debt:   (partId: string, who: { clubCustomerId?: string; personName?: string }) => void;
-  /** Deshace la parte tal como se ve: si es un cobro, solo si sigue siendo ése (guarda de cobro). */
+  /** Deshace la parte tal como se veía al abrir la confirmación: si ya no es así, 409 y no se toca (guarda de cobro). */
   undo:   (part: BookingPart) => void;
   refund: (partId: string, amountCents: number, reason: string) => void;
 }
 
-type Dialog = null | "who" | "price" | "invite" | "debt" | "undo" | "refund";
+type Dialog = null | "who" | "price" | "invite" | "debt" | "refund";
 
 /**
  * Una parte en la sección «Cobro» de la ficha A (R2a E3-5): quién es
@@ -120,14 +108,28 @@ export function BookingPartItem({
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [receiver, setReceiver] = useState<BizumReceiver>(undefined);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // La parte tal como se veía al abrir «Deshacer»: es la que se deshace, y la que dice el texto
+  const [undoing, setUndoing] = useState<BookingPart | null>(null);
+  // Un segundo toque antes de que React vuelva a pintar no cobra otra vez (`busy` llega tarde)
+  const payingRef = useRef(false);
   const close = () => setDialog(null);
+
+  const pay = async (m: CounterPaymentMethod, to?: string | null) => {
+    if (payingRef.current) return;
+    payingRef.current = true;
+    try {
+      await actions.pay(part, m, to);
+    } finally {
+      payingRef.current = false;
+    }
+  };
 
   const asksReceiver = partners !== undefined;
   const activate = (m: PaymentMethod) => {
     setMethod(m);
     setReceiver(undefined);
     if (m === "BIZUM" && asksReceiver) return;
-    if (m !== "DEBT" && m !== "VOUCHER") void actions.pay(part, m);
+    if (m !== "DEBT" && m !== "VOUCHER") void pay(m);
   };
 
   const items: MenuItem[] = pending
@@ -145,7 +147,7 @@ export function BookingPartItem({
         { label: who !== null ? "Cambiar el nombre" : "Poner nombre", onSelect: () => setDialog("who"), disabled: busy },
       ]
     : [
-        ...(part.status !== "PAID" || canUndo ? [{ label: "Deshacer", onSelect: () => setDialog("undo"), disabled: busy }] : []),
+        ...(part.status !== "PAID" || canUndo ? [{ label: "Deshacer", onSelect: () => setUndoing(part), disabled: busy }] : []),
         // Devolver mueve dinero hacia fuera y no se deshace: al final, en rojo
         ...(refundable > 0 && canRefund ? [{ label: "Devolver", onSelect: () => setDialog("refund"), danger: true, disabled: busy }] : []),
       ];
@@ -197,7 +199,7 @@ export function BookingPartItem({
           onValueChange={setReceiver}
           onActivate={(r) => {
             setReceiver(r);
-            void actions.pay(part, "BIZUM", r);
+            void pay("BIZUM", r);
           }}
           who={who ?? label.toLowerCase()}
           hint="Al elegir el móvil se cobra."
@@ -209,18 +211,19 @@ export function BookingPartItem({
       {dialog === "price" && <PriceDialog part={part} view={view} label={label} onClose={close} onApply={(data) => { close(); actions.update(part.id, data); }} />}
       {dialog === "invite" && <InviteDialog label={label} onClose={close} onInvite={(reason) => { close(); actions.invite(part.id, reason); }} />}
       {dialog === "debt" && <DebtDialog clubId={clubId} label={label} onClose={close} onDebt={(debtor) => { close(); actions.debt(part.id, debtor); }} />}
-      {dialog === "undo" && part.status !== "PENDING" && (
+      {/* Si la parte cambia por fuera y ya está sin cobrar, no hay nada que deshacer: se olvida */}
+      {undoing && undoing.status !== "PENDING" && part.status !== "PENDING" && (
         <ConfirmModal
           open
-          title={UNDO[part.status].title}
-          description={UNDO[part.status].description}
-          confirmLabel={UNDO[part.status].confirm}
+          title={UNDO[undoing.status].title}
+          description={undoPartText(undoing)}
+          confirmLabel={UNDO[undoing.status].confirm}
           cancelLabel="Volver"
           focusCancel
-          onClose={close}
+          onClose={() => setUndoing(null)}
           onConfirm={() => {
-            close();
-            actions.undo(part);
+            setUndoing(null);
+            actions.undo(undoing);
           }}
         />
       )}

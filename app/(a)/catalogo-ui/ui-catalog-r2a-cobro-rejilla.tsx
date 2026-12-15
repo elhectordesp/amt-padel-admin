@@ -9,12 +9,14 @@ import { Field } from "@/components/ui/field";
 import { Input, MoneyInput } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
+import { GRID_BOX_CLASS } from "@/components/admin/reservas-a/calendar-day-grid";
 import { PaymentDialog } from "@/components/admin/payment/payment-dialog";
 import { PaymentForm } from "@/components/admin/payment/payment-form";
 import type { PaymentOutcome, PaymentResult, PaymentValues } from "@/components/admin/payment/use-payment-form";
 import { useGridNavigation, type GridSpan } from "@/lib/use-grid-navigation";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
 /*
  * Las piezas de R2a, E2 (formulario, ventana de cobro y rejilla del calendario).
@@ -253,7 +255,7 @@ function GridPieces() {
       </div>
       <div
         data-slot="booking-grid"
-        className="h-[520px] overflow-auto overscroll-contain rounded-lg border border-border bg-surface [--court-w:max(130px,calc((100cqi-var(--hours-col-w))/var(--courts)))] [--grid-head-h:40px] [--hours-col-w:56px] [container-type:inline-size] [scroll-padding-left:var(--hours-col-w)] [scroll-padding-top:var(--grid-head-h)] [scroll-snap-type:x_mandatory] max-sm:[--court-w:calc((100cqi-var(--hours-col-w))/2.5)]"
+        className={cn(GRID_BOX_CLASS, "h-[520px]")}
         style={{ "--courts": COURTS.length } as React.CSSProperties}
       >
         <table

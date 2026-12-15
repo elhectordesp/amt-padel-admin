@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { BookingPart } from "@/lib/services/booking-parts";
 import { paidPartsExpected, pendingPartIds } from "@/lib/utils/booking-parts";
-import { isPaymentConflict, bookingPaymentExpected, type BookingPaymentSeen } from "@/lib/utils/booking-payment";
+import { isPaymentConflict, bookingPaymentExpected, unpaidExpected, type BookingPaymentSeen } from "@/lib/utils/booking-payment";
 
 const PAID_AT = "2026-10-28T09:30:00.000Z";
 const PAID: BookingPaymentSeen = { paymentMethod: "CASH", paidAt: PAID_AT, paidAmountCents: 1800, priceCents: 2000 };
@@ -46,9 +46,16 @@ describe("bookingPaymentExpected", () => {
     expect(bookingPaymentExpected({ ...PAID, paidAt: null })).toEqual({ method: "CASH", amountCents: 1800, paidAt: null });
   });
 
-  it("sin cobrar, «sin cobrar» y nada más; sin datos de cobro (borrados), nada", () => {
-    expect(bookingPaymentExpected({ ...PAID, paymentMethod: "PENDING", paidAt: null })).toEqual({ method: "PENDING" });
+  it("sin cobrar, «sin cobrar» con su precio y nada más; sin datos de cobro (borrados), nada", () => {
+    expect(bookingPaymentExpected({ ...PAID, paymentMethod: "PENDING", paidAt: null })).toEqual({ method: "PENDING", amountCents: 2000 });
     expect(bookingPaymentExpected({ ...PAID, paymentMethod: null })).toBeUndefined();
+  });
+});
+
+describe("unpaidExpected", () => {
+  it("cobrar solo si sigue sin cobrar y con el precio que se ve", () => {
+    expect(unpaidExpected(2000)).toEqual({ method: "PENDING", amountCents: 2000 });
+    expect(unpaidExpected(0)).toEqual({ method: "PENDING", amountCents: 0 });
   });
 });
 

@@ -8,6 +8,7 @@ import type {
 } from "@/lib/services/booking-parts";
 import { formatCents } from "@/lib/utils/booking-price";
 import { LEDGER_BACK_MESSAGE_WINS, LEDGER_ERROR_MESSAGES } from "@/lib/utils/ledger";
+import { methodLabel } from "@/lib/utils/payment-methods";
 import type { BookingPartsSummary } from "@/types/bookings";
 
 /** Lo más que admite el back al repartir una reserva. */
@@ -211,6 +212,29 @@ export function paidPartsExpected(view: Pick<BookingPartsView, "parts">, partIds
     undo.push({ partId, expected: { method: part.paymentMethod, amountCents: part.priceCents, paidAt: part.paidAt } });
   }
   return undo.length > 0 ? undo : null;
+}
+
+/**
+ * Lo que dice la confirmación de deshacer una parte resuelta, con la parte tal
+ * como se veía al abrirla: del cobro, importe y cómo se cobró (si no, no se sabe
+ * qué se va a deshacer); de la deuda y la invitación, que se quitan. En todos,
+ * la parte vuelve a quedar sin cobrar.
+ */
+export function undoPartText(
+  part: Pick<BookingPart, "status" | "priceCents" | "paymentMethod" | "bizumPartnerName">,
+): string {
+  switch (part.status) {
+    case "PAID": {
+      const how = part.paymentMethod === "BIZUM" ? `Bizum · ${part.bizumPartnerName ?? "Club"}` : methodLabel(part.paymentMethod);
+      return `Se borra el cobro de ${formatCents(part.priceCents)} (${how}) y la parte vuelve a quedar sin cobrar.`;
+    }
+    case "DEBT":
+      return "Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar.";
+    case "INVITED":
+      return "La parte deja de ser invitada y vuelve a quedar sin cobrar.";
+    case "PENDING":
+      return "La parte ya está sin cobrar: no hay nada que deshacer.";
+  }
 }
 
 /** El motivo de una devolución: de 3 a 200 caracteres (como en el back). */
