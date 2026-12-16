@@ -66,6 +66,21 @@ describe("PersonName · De baja, Menor y Socio (R2b E1)", () => {
     expect(chips(container)).toEqual([{ text: "Menor", tone: "info", icon: false }]);
   });
 
+  it("«Menor de 14»: el menor de 14 sin el consentimiento del tutor lo dice en el chip, con el mismo tono y sin icono", () => {
+    const { container } = render(<PersonName person={{ name: "Lucía Pérez", minor: true, guardianConsentMissing: true }} />);
+    expect(chips(container)).toEqual([{ text: "Menor de 14", tone: "info", icon: false }]);
+  });
+
+  it("de 14 a 17, o de menos de 14 con el consentimiento apuntado, sigue diciendo «Menor»", () => {
+    const { container } = render(<PersonName person={{ name: "Lucía Pérez", minor: true, guardianConsentMissing: false }} />);
+    expect(chips(container)).toEqual([{ text: "Menor", tone: "info", icon: false }]);
+  });
+
+  it("sin ser menor, el consentimiento no pinta nada", () => {
+    const { container } = render(<PersonName person={{ name: "Lucía Pérez", guardianConsentMissing: true }} />);
+    expect(chips(container)).toEqual([]);
+  });
+
   it("«Socio»: chip primary y sin icono", () => {
     const { container } = render(<PersonName person={{ name: "Pedro García", member: true }} />);
     expect(chips(container)).toEqual([{ text: "Socio", tone: "primary", icon: false }]);
@@ -118,6 +133,11 @@ describe("personLabel", () => {
   it("«menor», y las dos juntas en un solo paréntesis", () => {
     expect(personLabel({ name: "Lucía", minor: true })).toBe("Lucía (menor)");
     expect(personLabel({ name: "Lucía", inactive: true, minor: true })).toBe("Lucía (de baja, menor)");
+  });
+
+  it("«menor de 14» si falta el consentimiento del tutor, igual que el chip", () => {
+    expect(personLabel({ name: "Lucía", minor: true, guardianConsentMissing: true })).toBe("Lucía (menor de 14)");
+    expect(personLabel({ name: "Lucía", minor: true, guardianConsentMissing: false })).toBe("Lucía (menor)");
   });
 
   it("«sin app» solo si se pide (los selectores), y «socio» nunca", () => {

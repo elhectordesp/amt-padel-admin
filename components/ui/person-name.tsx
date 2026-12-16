@@ -10,6 +10,8 @@ import { StatusChip } from "@/components/ui/status-chip"
  * - `hasApp: false`: cliente del club sin cuenta en la app («Sin app»).
  * - `inactive`: de baja (socio o receptor de Bizum desactivado, cliente archivado).
  * - `minor`: menor de edad.
+ * - `guardianConsentMissing`: menor de 14 sin el consentimiento del tutor apuntado
+ *   (no se le puede dar de alta como jugador): el chip dice «Menor de 14» en vez de «Menor».
  * - `member`: socio del club.
  */
 export interface PersonNameData {
@@ -18,6 +20,7 @@ export interface PersonNameData {
   hasApp?: boolean
   inactive?: boolean
   minor?: boolean
+  guardianConsentMissing?: boolean
   member?: boolean
 }
 
@@ -28,7 +31,7 @@ const ALL_TAGS: readonly PersonTag[] = ["inactive", "hasApp", "minor", "member"]
 
 /**
  * Etiqueta de persona (spec §4.10): el nombre en 14/600, sus etiquetas («De
- * baja», «Sin app», «Menor», «Socio», en chips `sm`; solo «De baja» lleva
+ * baja», «Sin app», «Menor» o «Menor de 14», «Socio», en chips `sm`; solo «De baja» lleva
  * icono) y, con `secondary="phone"`, el teléfono debajo en 12 («612 345 678»).
  *
  * `show` elige qué etiquetas se pintan (por defecto, todas las que apliquen):
@@ -60,7 +63,7 @@ export function PersonName({
         {show.includes("hasApp") && person.hasApp === false && <StatusChip tone="neutral">Sin app</StatusChip>}
         {show.includes("minor") && person.minor && (
           <StatusChip tone="info" icon={null}>
-            Menor
+            {person.guardianConsentMissing ? "Menor de 14" : "Menor"}
           </StatusChip>
         )}
         {show.includes("member") && person.member && <StatusChip tone="primary">Socio</StatusChip>}
@@ -84,6 +87,6 @@ export function personLabel(
   const tags: string[] = []
   if (show.includes("inactive") && person.inactive) tags.push("de baja")
   if (show.includes("hasApp") && person.hasApp === false) tags.push("sin app")
-  if (show.includes("minor") && person.minor) tags.push("menor")
+  if (show.includes("minor") && person.minor) tags.push(person.guardianConsentMissing ? "menor de 14" : "menor")
   return tags.length ? `${person.name} (${tags.join(", ")})` : person.name
 }
