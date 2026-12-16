@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock } from "lucide-react";
 import { BookingSeriesNotice } from "@/components/admin/booking-series-notice";
-import { BookingShopSales } from "@/components/admin/booking-shop-sales";
+import { BookingSales } from "@/components/admin/sale/booking-sales";
 import { CancelBookingDialog } from "@/components/admin/cancel-booking-dialog";
 import { ErrorState } from "@/components/admin/error-state";
 import { RescheduleBookingDialog } from "@/components/admin/reschedule-booking-dialog";
@@ -164,7 +164,7 @@ function BookingDetail({ params }: { params: Promise<{ id: string }> }) {
           treasuryOn={treasuryOn}
           onChanged={refresh}
         />
-        <BookingShopSales clubId={clubId} bookingId={b.id} status={b.status} hasCustomer={!!b.clubCustomerId} onChanged={refresh} />
+        <BookingSales clubId={clubId} bookingId={b.id} status={b.status} hasCustomer={!!b.clubCustomerId} onChanged={refresh} />
         <BookingDetailInfo booking={b} timeZone={tz} />
       </div>
 
