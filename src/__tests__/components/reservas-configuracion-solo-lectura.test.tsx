@@ -4,7 +4,7 @@
  * botones de guardar, crear, editar ni borrar. Un test por página: ajustes,
  * normas, extras, pistas y activación.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -48,7 +48,7 @@ vi.mock("@/lib/services/bookings", async () => {
   return { ...actual, bookingsService: svc };
 });
 
-import ConfiguracionPage from "../../../app/(admin)/mi-club/reservas/configuracion/page";
+import ConfiguracionPage from "../../../app/(a)/mi-club/reservas/configuracion/page";
 import NormasPage from "../../../app/(admin)/mi-club/reservas/normas/page";
 import ExtrasPage from "../../../app/(a)/mi-club/reservas/extras/page";
 import PistasPage from "../../../app/(a)/mi-club/reservas/pistas/page";
@@ -80,6 +80,13 @@ const READ_ONLY = (_area: string, level = "read") => level === "read";
 describe("Configuración de reservas con un rol de solo lectura", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Segmented (el modo de las reglas de reserva) mide la pantalla: en el PC, los segmentos
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     accessMock.can.mockReturnValue(true);
     svc.config.get.mockResolvedValue(CONFIG);
     svc.rules.get.mockResolvedValue({ rulesMarkdown: "# Normas\n\n- Calzado de pista", version: "v1" });
@@ -95,11 +102,18 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
     ]);
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   describe("ajustes", () => {
-    it("con escritura: «Guardar» y los campos se pueden cambiar", async () => {
+    it("con escritura: los campos se pueden cambiar y el primer cambio saca el «Guardar» del pie", async () => {
       renderPage(<ConfiguracionPage />);
+      const first = (await screen.findAllByRole("spinbutton"))[0];
+      expect(first).toBeEnabled();
+      expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
+      fireEvent.change(first, { target: { value: "24" } });
       expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
-      expect(screen.getAllByRole("spinbutton")[0]).toBeEnabled();
     });
 
     it("solo lectura: se ven los valores, sin «Guardar» y con los campos fijos", async () => {
