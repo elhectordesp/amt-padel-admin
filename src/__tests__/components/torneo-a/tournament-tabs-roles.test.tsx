@@ -58,6 +58,21 @@ vi.mock("@/lib/services/admin", async (orig) => {
   };
 });
 
+vi.mock("@/lib/services/tournament-messages", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/tournament-messages")>()),
+  tournamentMessagesService: {
+    list: async () => ({
+      dailyLimit: 5, sentToday: 1, remainingToday: 4,
+      messages: [{
+        id: "m1", title: "Lluvia", body: "Se retrasan los partidos una hora.", categories: [{ id: "c-1", gender: "F", level: "3a" }],
+        includeWaitlist: false, recipientCount: 8, sentBy: { id: "a1", name: "Marta" }, createdAt: "2026-12-14T09:05:00.000Z",
+      }],
+    }),
+    recipients: async () => ({ recipients: 8 }),
+    send: async () => ({}),
+  },
+}));
+
 import { TournamentFicha } from "@/components/admin/torneo-a/tournament-ficha";
 import { DEFAULT_SCORING_FORMAT } from "@/lib/scoring-format";
 import { renderA } from "../inscripciones-a/render-a";
@@ -176,6 +191,21 @@ describe("Más: estado, mensajes e historial", () => {
     expect(screen.getByRole("progressbar", { name: "Partidos jugados" })).toHaveAttribute("aria-valuenow", "40");
     await user.click(screen.getByRole("button", { name: /Ver 1 conflicto/ }));
     expect(screen.getByRole("list", { name: /Conflictos de horario de/ })).toHaveTextContent("Ana López");
+  });
+
+  it.each([
+    { role: "OWNER", canSend: true },
+    { role: "MANAGER", canSend: true },
+    { role: "TOURNAMENTS", canSend: true },
+    { role: "RESULTS", canSend: false },
+    { role: "RECEPTION", canSend: false },
+  ])("Mensajes: $role manda mensajes $canSend, y todos ven lo ya enviado", async ({ role, canSend }) => {
+    state.role = role;
+    const { user } = await open("mas", "TOURNAMENT");
+    await user.click(screen.getByRole("button", { name: "Mensajes" }));
+    expect(await screen.findByText("Lluvia", {}, WAIT)).toBeInTheDocument();
+    expect(!!screen.queryByLabelText("Título")).toBe(canSend);
+    expect(!!screen.queryByRole("button", { name: /^Enviar$/ })).toBe(canSend);
   });
 
   it("Historial enseña quién cambió qué, con la acción en español", async () => {

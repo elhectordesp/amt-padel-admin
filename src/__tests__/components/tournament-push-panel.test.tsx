@@ -64,13 +64,13 @@ function history(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderPanel({ isDraft = false } = {}) {
+function renderPanel({ isDraft = false, canWrite }: { isDraft?: boolean; canWrite?: boolean } = {}) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
-      <TournamentPushPanel tournamentId="t1" categories={CATEGORIES} isDraft={isDraft} />
+      <TournamentPushPanel tournamentId="t1" categories={CATEGORIES} isDraft={isDraft} canWrite={canWrite} />
     </QueryClientProvider>,
   );
 }
@@ -135,6 +135,24 @@ describe("TournamentPushPanel", () => {
     expect(screen.queryByRole("button", { name: /^Enviar$/ })).toBeNull();
     expect(listMock).not.toHaveBeenCalled();
     expect(recipientsMock).not.toHaveBeenCalled();
+  });
+
+  it("sin permiso de escritura enseña lo enviado, pero ni el formulario ni el botón «Enviar», y no cuenta destinatarios", async () => {
+    renderPanel({ canWrite: false });
+    expect(await screen.findByText("Lluvia")).toBeInTheDocument();
+    expect(screen.getByText("Mensajes enviados")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Título")).toBeNull();
+    expect(screen.queryByLabelText("Texto")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Enviar$/ })).toBeNull();
+    expect(recipientsMock).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("con permiso (o sin decirlo) el formulario sale como siempre", async () => {
+    renderPanel({ canWrite: true });
+    await screen.findByText("Lluvia");
+    expect(screen.getByLabelText("Título")).toBeInTheDocument();
+    expect(sendButton()).toBeInTheDocument();
   });
 
   it("sin categorías marcadas no cuenta ni deja enviar; al marcar, dice a cuántos llegará", async () => {
