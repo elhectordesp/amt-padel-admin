@@ -49,7 +49,7 @@ vi.mock("@/lib/services/bookings", async () => {
 });
 
 import ConfiguracionPage from "../../../app/(a)/mi-club/reservas/configuracion/page";
-import NormasPage from "../../../app/(admin)/mi-club/reservas/normas/page";
+import NormasPage from "../../../app/(a)/mi-club/reservas/normas/page";
 import ExtrasPage from "../../../app/(a)/mi-club/reservas/extras/page";
 import PistasPage from "../../../app/(a)/mi-club/reservas/pistas/page";
 import ActivacionPage from "../../../app/(admin)/mi-club/reservas/activacion/page";
@@ -127,11 +127,14 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
   });
 
   describe("normas", () => {
-    it("con escritura: editor, pestañas y «Guardar»", async () => {
+    it("con escritura: editor, modos y el «Guardar» del pie al cambiar el texto", async () => {
       renderPage(<NormasPage />);
-      expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
+      const editor = await screen.findByRole("textbox");
       expect(screen.getByRole("button", { name: /Editar/ })).toBeInTheDocument();
-      expect(screen.getByRole("textbox")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Vista previa/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
+      fireEvent.change(editor, { target: { value: "# Normas\n\n- Otra" } });
+      expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
     });
 
     it("solo lectura: se lee el reglamento, sin editor, sin pestañas y sin «Guardar»", async () => {
