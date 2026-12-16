@@ -116,7 +116,7 @@ export function useSale(clubId: string) {
     });
 
   /** Cobra una venta pendiente, entera. El importe de la ventana tiene que ser el de la venta: el back cobra el de la venta. */
-  const collect = async (sale: ShopSale, values: PaymentValues): Promise<PaymentResult> => {
+  const collect = async (sale: Pick<ShopSale, "id" | "amountCents">, values: PaymentValues): Promise<PaymentResult> => {
     assertChargedTotal(values, sale.amountCents);
     const payment = counterPaymentOf(values);
     return once(`collect:${JSON.stringify([sale.id, payment])}`, async () => {
