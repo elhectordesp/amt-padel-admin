@@ -8,14 +8,16 @@ interface ForceAsk {
   retry: () => void;
   title: string;
   confirmLabel: string;
+  consequences?: string[];
 }
 
 /**
  * El «Confirma para…» del back (torneo que no está en curso, siguiente ronda
  * ya jugada, categoría con datos…) preguntado en un diálogo del panel y no con
  * el `confirm()` del navegador (R3 E3, contrato §E3). `ask` abre la pregunta con
- * el mensaje del back y cómo repetir la petición forzada; `dialog` es lo que se
- * pinta una vez en la pantalla.
+ * el mensaje del back y cómo repetir la petición forzada (con `consequences`,
+ * cada punto del aviso en su línea); `dialog` es lo que se pinta una vez en la
+ * pantalla.
  *
  * ```tsx
  * const force = useForceConfirm();
@@ -27,12 +29,17 @@ export function useForceConfirm() {
   const [pending, setPending] = useState<ForceAsk | null>(null);
 
   return {
-    ask: (message: string, retry: () => void, options: { title?: string; confirmLabel?: string } = {}) =>
+    ask: (
+      message: string,
+      retry: () => void,
+      options: { title?: string; confirmLabel?: string; consequences?: string[] } = {},
+    ) =>
       setPending({
         message,
         retry,
         title: options.title ?? "¿Continuar de todas formas?",
         confirmLabel: options.confirmLabel ?? "Continuar",
+        consequences: options.consequences,
       }),
     dialog: (
       <ConfirmModal
@@ -40,6 +47,7 @@ export function useForceConfirm() {
         title={pending?.title ?? ""}
         description={pending?.message ?? ""}
         confirmLabel={pending?.confirmLabel}
+        consequences={pending?.consequences}
         onClose={() => setPending(null)}
         onConfirm={() => {
           const retry = pending?.retry;

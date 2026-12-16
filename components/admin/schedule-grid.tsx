@@ -199,7 +199,12 @@ function DraggableMatch({
 const OUTSIDE_BG = "repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 6px, transparent 6px 12px)";
 const OUTSIDE_TITLE = "Fuera de los tramos de la jornada";
 
-/** Celda de fondo: destino de drop y (si `canCreate`) click para crear partido. */
+/**
+ * Celda de fondo: destino de drop y, si `canCreate`, un botón para crear un
+ * partido ahí. El botón llena la celda y tiene nombre («Crear partido a las
+ * 18:30 en Pista 1»): con el ratón aparece el «+» al pasar por encima, con el
+ * teclado al enfocarlo y en una pantalla táctil se ve siempre.
+ */
 function DroppableCell({
   slotMin, court, colIdx, rowIdx, borderClass, canCreate, outside, onCreate,
 }: {
@@ -217,21 +222,30 @@ function DroppableCell({
     id: `cell-${slotMin}-${colIdx}`,
     data: { slotMin, court },
   });
+  const title = canCreate
+    ? (outside ? `Crear partido aquí (${OUTSIDE_TITLE.toLowerCase()})` : "Crear partido aquí")
+    : outside ? OUTSIDE_TITLE : undefined;
   return (
     <div
       ref={setNodeRef}
-      onClick={canCreate ? () => onCreate(slotMin, court) : undefined}
       className={`group border-r border-border ${borderClass} ${
-        isOver ? "bg-[rgba(212,175,55,0.15)]" : canCreate ? "cursor-pointer hover:bg-secondary/40" : ""
+        isOver ? "bg-[rgba(212,175,55,0.15)]" : canCreate ? "hover:bg-secondary/40" : ""
       }`}
       style={{ gridColumn: colIdx + 2, gridRow: rowIdx + 2, backgroundImage: outside ? OUTSIDE_BG : undefined }}
-      title={canCreate ? (outside ? `Crear partido aquí (${OUTSIDE_TITLE.toLowerCase()})` : "Crear partido aquí") : outside ? OUTSIDE_TITLE : undefined}
+      // Con el botón, el título es suyo (si no, se leería dos veces)
+      title={canCreate ? undefined : title}
       data-outside={outside || undefined}
     >
       {canCreate && (
-        <div className="h-full w-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <Plus size={14} className="text-[#D4AF37]/60" />
-        </div>
+        <button
+          type="button"
+          onClick={() => onCreate(slotMin, court)}
+          title={title}
+          aria-label={`Crear partido a las ${fmtHHMM(slotMin)} en ${court}${outside ? ` (${OUTSIDE_TITLE.toLowerCase()})` : ""}`}
+          className="flex h-full w-full cursor-pointer items-center justify-center text-[#D4AF37]/60 opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#D4AF37] group-hover:opacity-100 pointer-coarse:opacity-100"
+        >
+          <Plus size={14} aria-hidden />
+        </button>
       )}
     </div>
   );
