@@ -23,6 +23,16 @@ export function refundLines(reg: AdminRegistration): string[] {
     });
 }
 
+/**
+ * Lo que dice el aviso de cancelar una o varias inscripciones: una línea por
+ * jugador cobrado de todas ellas y la advertencia de que el dinero no se
+ * devuelve solo. `undefined` si nadie había pagado (no hay nada que decir).
+ */
+export function cancelConsequences(regs: readonly AdminRegistration[]): string[] | undefined {
+  const refunds = regs.flatMap(refundLines);
+  return refunds.length > 0 ? [...refunds, "El cobro no se devuelve solo: queda anotado en la inscripción cancelada."] : undefined;
+}
+
 /** «Ana López y Bea Ruiz», o solo la titular si no tiene pareja. */
 export function pairNames(reg: Pick<AdminRegistration, "user" | "partner">): string {
   return reg.partner?.name ? `${reg.user.name} y ${reg.partner.name}` : reg.user.name;

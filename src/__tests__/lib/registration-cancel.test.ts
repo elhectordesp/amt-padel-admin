@@ -4,7 +4,7 @@
  * del cobro que ya consta en una inscripción cancelada.
  */
 import { describe, it, expect } from "vitest";
-import { cancelledPaymentLine, cancelledStayingLine, pairNames, refundLines } from "@/lib/utils/registration-cancel";
+import { cancelConsequences, cancelledPaymentLine, cancelledStayingLine, pairNames, refundLines } from "@/lib/utils/registration-cancel";
 import type { CancelledPayment } from "@/lib/utils/cancelled-payment";
 import { registrationFor } from "../golden/registration-money-rows";
 
@@ -26,6 +26,30 @@ describe("refundLines", () => {
   it("sin importe apuntado (cobros antiguos), no inventa uno: lo dice sin cifra", () => {
     const reg = registrationFor({ status: "CONFIRMED", paid: "titular" });
     expect(refundLines({ ...reg, paidAmountCents: null })).toEqual(["Había cobrado a Ana López: devuélveselo."]);
+  });
+});
+
+describe("cancelConsequences", () => {
+  it("nadie había pagado: nada que decir", () => {
+    expect(cancelConsequences([registrationFor({ status: "CONFIRMED", paid: "none" })])).toBeUndefined();
+    expect(cancelConsequences([])).toBeUndefined();
+  });
+  it("una inscripción: sus líneas de devolver y la advertencia de que el cobro no se devuelve solo", () => {
+    expect(cancelConsequences([registrationFor({ status: "CONFIRMED", paid: "titular" })])).toEqual([
+      "Había cobrado 15,00 € a Ana López: devuélveselo.",
+      "El cobro no se devuelve solo: queda anotado en la inscripción cancelada.",
+    ]);
+  });
+  it("varias (cancelar en bloque): una línea por jugador cobrado de todas, y la advertencia una sola vez al final", () => {
+    const first = registrationFor({ status: "CONFIRMED", paid: "both" });
+    const second = { ...registrationFor({ status: "PENDING", paid: "titular" }), id: "reg-2", user: { name: "Carla Pons", email: "c@x.es" }, partner: { name: "Dani Vera", email: "d@x.es" } };
+    const none = { ...registrationFor({ status: "PENDING", paid: "none" }), id: "reg-3" };
+    expect(cancelConsequences([first, second, none])).toEqual([
+      "Había cobrado 15,00 € a Ana López: devuélveselo.",
+      "Había cobrado 15,00 € a Bea Ruiz: devuélveselo.",
+      "Había cobrado 15,00 € a Carla Pons: devuélveselo.",
+      "El cobro no se devuelve solo: queda anotado en la inscripción cancelada.",
+    ]);
   });
 });
 

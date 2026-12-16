@@ -332,6 +332,57 @@ describe("Pestaña Inscripciones: textos de A", () => {
   });
 });
 
+describe("Pestaña Inscripciones: cancelar en bloque", () => {
+  /** Una pareja distinta de la de los dorados (otros jugadores y otro id), para elegir varias a la vez. */
+  const pairOf = (n: string, names: [string, string], status: "CONFIRMED" | "CANCELLED", paid: "none" | "titular" | "both") => ({
+    ...registrationFor({ status, paid }),
+    id: `reg-${n}`, userId: `u-${n}1`, partnerId: `u-${n}2`,
+    user: { name: names[0], email: `${n}1@x.es` }, partner: { name: names[1], email: `${n}2@x.es` },
+  });
+
+  it("enseña el dinero a devolver de cada jugador cobrado de las parejas elegidas, como la cancelación de una sola", async () => {
+    state.search = "tab=inscripciones";
+    state.registrations = [
+      pairOf("a", ["Ana López", "Bea Ruiz"], "CONFIRMED", "both"),
+      pairOf("b", ["Carla Pons", "Dani Vera"], "CONFIRMED", "titular"),
+      pairOf("c", ["Elena Gil", "Fran Mora"], "CONFIRMED", "none"),
+      // Ya cancelada: su cobro no es de esta cancelación
+      pairOf("d", ["Gema Sanz", "Hugo Rey"], "CANCELLED", "both"),
+    ];
+    const { user } = await show();
+
+    for (const names of ["Ana López y Bea Ruiz", "Carla Pons y Dani Vera", "Elena Gil y Fran Mora", "Gema Sanz y Hugo Rey"]) {
+      await user.click(await screen.findByRole("checkbox", { name: `Elegir a ${names}` }, WAIT));
+    }
+    await user.click(screen.getByRole("button", { name: "Cancelar inscripciones" }));
+
+    const ask = await screen.findByRole("alertdialog", { name: "Cancelar 4 inscripciones" }, WAIT);
+    expect(within(ask).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Había cobrado 15,00 € a Ana López: devuélveselo.",
+      "Había cobrado 15,00 € a Bea Ruiz: devuélveselo.",
+      "Había cobrado 15,00 € a Carla Pons: devuélveselo.",
+      "El cobro no se devuelve solo: queda anotado en la inscripción cancelada.",
+    ]);
+    expect(within(ask).getByRole("checkbox", { name: "Avisar a los jugadores" })).toBeChecked();
+
+    await user.click(within(ask).getByRole("button", { name: "Cancelar inscripciones" }));
+    await waitFor(() => expect(state.bulkStatus).toHaveBeenCalledWith(["reg-a", "reg-b", "reg-c", "reg-d"], "CANCELLED", undefined, true), WAIT);
+  });
+
+  it("sin ninguna pareja cobrada no habla de devolver nada", async () => {
+    state.search = "tab=inscripciones";
+    state.registrations = [pairOf("c", ["Elena Gil", "Fran Mora"], "CONFIRMED", "none")];
+    const { user } = await show();
+
+    await user.click(await screen.findByRole("checkbox", { name: "Elegir a Elena Gil y Fran Mora" }, WAIT));
+    await user.click(screen.getByRole("button", { name: "Cancelar inscripciones" }));
+
+    const ask = await screen.findByRole("alertdialog", { name: "Cancelar 1 inscripción" }, WAIT);
+    expect(within(ask).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(ask).not.toHaveTextContent(/devuélveselo/);
+  });
+});
+
 describe("Sin window.confirm en el código de A", () => {
   /** Los ficheros `.ts` y `.tsx` de las carpetas de la ficha en A. */
   function sourcesIn(dir: string): string[] {

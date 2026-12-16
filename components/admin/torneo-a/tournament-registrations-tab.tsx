@@ -18,6 +18,7 @@ import type { useTournamentRegistrations } from "@/lib/use-tournament-registrati
 import { downloadCsv } from "@/lib/utils/csv";
 import { printRegistrations } from "@/lib/utils/print";
 import { formatEuros, paymentTotals } from "@/lib/utils/registration-amounts";
+import { cancelConsequences } from "@/lib/utils/registration-cancel";
 import { registrationStatusChip } from "@/lib/utils/registration-chips";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { pairsSummary, paymentCsvColumns } from "@/lib/utils/registration-pairs";
@@ -36,7 +37,8 @@ const BULK_LABEL = { CONFIRMED: "Confirmada", WAITLIST: "En espera" } as const;
  *   del hook, con su aviso de «forzar» cuando la categoría está llena.
  * - **Acciones en bloque** de la selección (solo quien gestiona inscripciones):
  *   confirmar y mover a espera con `ConfirmModal`; cancelar, además, con la casilla
- *   «Avisar a los jugadores» como la cancelación de una sola pareja.
+ *   «Avisar a los jugadores» y el dinero a devolver de cada jugador cobrado, como la
+ *   cancelación de una sola pareja.
  * - **Exportar** a CSV e **imprimir** la lista.
  *
  * «Inscribir pareja» está en la cabecera de la ficha, no aquí.
@@ -227,6 +229,8 @@ export function TournamentRegistrationsTab({
         danger
         title={`Cancelar ${selectedPairs.length} ${selectedPairs.length === 1 ? "inscripción" : "inscripciones"}`}
         description="Las parejas elegidas salen de la lista de inscritas y dejan libres sus plazas. Podrás reactivarlas desde su fila."
+        // Las que ya estaban canceladas no cambian: su cobro no es de esta cancelación
+        consequences={cancelConsequences(selectedPairs.filter((p) => p.status !== "CANCELLED").map((p) => p.primary))}
         confirmLabel="Cancelar inscripciones"
         cancelLabel="Volver"
         loading={cancel.pending}

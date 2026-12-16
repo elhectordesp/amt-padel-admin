@@ -112,7 +112,7 @@ export function ConfirmModal({
                 </div>
                 {consequences && consequences.length > 0 && (
                   <ul className="list-disc space-y-1 pl-5 text-sm text-foreground">
-                    {consequences.map((c) => <li key={c}>{c}</li>)}
+                    {consequences.map((c, i) => <li key={`${i}-${c}`}>{c}</li>)}
                   </ul>
                 )}
                 {children}
