@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -47,6 +47,7 @@ export function FeeEditDialog({
   onClose: () => void;
 }) {
   const payment = useSchoolPayment(clubId);
+  const formId = useId();
   const [amount, setAmount] = useState(centsToFieldText(fee.amountCents));
   const [note, setNote] = useState(fee.note ?? "");
   const [showError, setShowError] = useState(false);
@@ -102,7 +103,7 @@ export function FeeEditDialog({
             </Button>
           }
           primary={
-            <Button type="submit" form="fee-edit-form" size="md" loading={save.isPending} loadingLabel="Guardando…">
+            <Button type="submit" form={formId} size="md" loading={save.isPending} loadingLabel="Guardando…">
               Guardar cuota
             </Button>
           }
@@ -110,7 +111,7 @@ export function FeeEditDialog({
       }
     >
       <form
-        id="fee-edit-form"
+        id={formId}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();

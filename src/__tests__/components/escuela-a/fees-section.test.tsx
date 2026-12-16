@@ -716,6 +716,17 @@ describe("Editar la cuota", () => {
     expect(refreshed(invalidate)).toBe(true);
   });
 
+  it("el botón «Guardar cuota» está enlazado a su formulario por un id propio de la ventana, no por uno fijo que dos ventanas compartirían", async () => {
+    billing.fees.list.mockResolvedValue([fee("f1", "Marta")]);
+    const { user } = renderSection();
+    const dialog = await openEdit(user, "Marta");
+    const save = screen.getByRole("button", { name: "Guardar cuota" });
+    const formId = save.getAttribute("form");
+    expect(formId).toBeTruthy();
+    expect(formId).not.toBe("fee-edit-form");
+    expect(dialog.querySelector(`form[id="${formId}"]`)).not.toBeNull();
+  });
+
   it("el importe no baja de lo ya cobrado ni pasa del tope: lo dice y no guarda", async () => {
     billing.fees.list.mockResolvedValue([
       fee("f1", "Luis", { status: "PARTIAL", paidCents: 2000, pendingCents: 2500, payments: [payment()] }),
