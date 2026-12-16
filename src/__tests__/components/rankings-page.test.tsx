@@ -4,12 +4,13 @@
  * con type=spa, así que al pasar al SPA desde el Mixto se vuelve al Masculino.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { renderA } from "./inscripciones-a/render-a";
 
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/components/admin/header", () => ({
-  Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("@/lib/toast", () => ({ toast: toastMock }));
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
 }));
 
 const rankingsMock = vi.hoisted(() => ({
@@ -21,17 +22,12 @@ vi.mock("@/lib/services/admin", () => ({ adminService: { rankings: rankingsMock 
 const downloadCsvMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/csv", () => ({ downloadCsv: downloadCsvMock }));
 
-import RankingsPage from "../../../app/(admin)/rankings/page";
+import RankingsPage from "../../../app/(a)/rankings/page";
 
 const SEASON = new Date().getFullYear();
 
 function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <RankingsPage />
-    </QueryClientProvider>,
-  );
+  return renderA(<RankingsPage />);
 }
 
 // Cada uno es el único (y el primero) de su categoría: Ana en 3ª y Luis en 4ª
@@ -75,14 +71,14 @@ describe("RankingsPage — el ranking Mixto", () => {
 
   it("las pestañas de categoría salen con su recuento y cada una enseña solo a su jugador, con su pareja", async () => {
     await openMixed();
-    expect(screen.getByRole("button", { name: "3ª(1)" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "4ª(1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3ª 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "4ª 1" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "4ª(1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "4ª 1" }));
     expect(screen.getByRole("row", { name: /^#1 #2 .*Luis Mora c\/ Ana López/ })).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /Ana López c\/ Luis Mora/ })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "3ª(1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "3ª 1" }));
     expect(screen.getByRole("row", { name: /^#1 #1 .*Ana López c\/ Luis Mora/ })).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /Luis Mora c\/ Ana López/ })).not.toBeInTheDocument();
   });
@@ -130,8 +126,83 @@ describe("RankingsPage — recalcular", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Recalcular ranking" }));
     const dialog = screen.getByRole("alertdialog", { name: "Recalcular ranking" });
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    // En A, la salida de una confirmación se llama «Volver» (spec §5.2)
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
     expect(rankingsMock.recalculate).not.toHaveBeenCalled();
+  });
+});
+
+describe("RankingsPage — la vista de A (R5 E2)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    rankingsMock.list.mockResolvedValue([]);
+  });
+
+  it("filtrada por categoría, el título lleva su nombre sin repetir la «ª»", async () => {
+    rankingsMock.list.mockImplementation(() =>
+      Promise.resolve([row("u-ana", "Ana López", "F", "3a", 300, 1, "Luis Mora"), row("u-luis", "Luis Mora", "M", "4a", 250, 2, "Ana López")]),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "3ª 1" }));
+
+    expect(screen.getByText("Ranking 3ª — Masculino")).toBeInTheDocument();
+    expect(screen.getByText("1 jugadores · puesto en su categoría")).toBeInTheDocument();
+  });
+
+  it("con más de cinco categorías, el filtro es un desplegable con su recuento", async () => {
+    const levels = ["1a", "2a", "3a", "4a", "5a", "6a"] as const;
+    rankingsMock.list.mockResolvedValue(
+      levels.map((level, i) => ({ ...row(`u-${i}`, `Jugador ${i}`, "M", "3a", 100 - i, i + 1, ""), level, partner: undefined })),
+    );
+    renderPage();
+
+    const select = await screen.findByRole("combobox", { name: "Filtrar por categoría" });
+    expect(within(select).getByRole("option", { name: "3ª (1)" })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "5a" } });
+    expect(screen.getByText("Ranking 5ª — Masculino")).toBeInTheDocument();
+  });
+
+  it("el de nivel SPA enseña el nivel, los puntos y la progresión de cada jugador", async () => {
+    rankingsMock.list.mockImplementation((_gender: string, type: string) =>
+      Promise.resolve(type === "spa"
+        ? [{ ...row("u-ana", "Ana López", "F", "3a", 300, 1, "Luis Mora"), spa: { spaLevel: "2a", spaPoints: 812.4, spaProgression: 4.5 } }]
+        : []),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Nivel SPA" }));
+
+    const spaRow = await screen.findByRole("row", { name: /Ana López/ });
+    expect(spaRow).toHaveTextContent("2ª");
+    expect(spaRow).toHaveTextContent("812");
+    expect(spaRow).toHaveTextContent("4.5");
+    expect(screen.getByRole("columnheader", { name: "Puntos SPA" })).toBeInTheDocument();
+  });
+
+  it("sin jugadores lo dice, y si no carga ofrece «Reintentar»", async () => {
+    const empty = renderPage();
+    expect(await screen.findByText("Todavía no hay jugadores en este ranking")).toBeInTheDocument();
+    empty.unmount();
+
+    rankingsMock.list.mockRejectedValueOnce(new Error("sin conexión"));
+    renderPage();
+    expect(await screen.findByText("Error al cargar el ranking")).toBeInTheDocument();
+    rankingsMock.list.mockResolvedValueOnce([row("u-ana", "Ana López", "F", "3a", 300, 1, "Luis Mora")]);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("row", { name: /Ana López/ })).toBeInTheDocument();
+  });
+
+  it("confirmar «Recalcular» recalcula y avisa; «Volver» no recalcula", async () => {
+    rankingsMock.recalculate.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Recalcular ranking" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Recalcular ranking" })).getByRole("button", { name: "Volver" }));
+    expect(rankingsMock.recalculate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Recalcular ranking" }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Recalcular ranking" })).getByRole("button", { name: "Recalcular" }));
+
+    await waitFor(() => expect(rankingsMock.recalculate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Ranking recalculado correctamente"));
   });
 });

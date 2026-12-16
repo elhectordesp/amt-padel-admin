@@ -1,5 +1,5 @@
 /**
- * Cuentas borradas con «Anonimizar» (decisión 30-10): se cargan al abrir la
+ * Cuentas borradas con «Anonimizar» en A (R5 E2; decisión 30-10): se cargan al abrir la
  * sección, se buscan por nombre y, tras confirmar, anonimizar llama al back y
  * la cuenta sale de la lista.
  */
@@ -13,7 +13,7 @@ vi.mock("@/lib/toast", () => ({ toast: toastMock }));
 const playersMock = vi.hoisted(() => ({ deleted: vi.fn(), anonymize: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { players: playersMock } }));
 
-import { DeletedAccounts } from "../../../components/admin/deleted-accounts";
+import { DeletedAccounts } from "../../../components/admin/amt-a/deleted-accounts";
 
 const ANA = {
   id: "p-1",
