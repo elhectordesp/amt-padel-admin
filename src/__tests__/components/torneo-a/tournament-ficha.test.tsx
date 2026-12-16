@@ -5,7 +5,7 @@
  * («Confirma para…») en un diálogo del panel, no en el `confirm()` del navegador.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 
@@ -393,13 +393,42 @@ describe("Sin window.confirm en el código de A", () => {
     });
   }
 
+  /** El fichero al que apunta un import local (`@/…` o relativo); los paquetes, no. */
+  function resolveImport(from: string, spec: string): string | null {
+    const base = spec.startsWith("@/") ? path.join(process.cwd(), spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
+    if (!base) return null;
+    return [`${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")].find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
+  }
+
+  /** Sin los comentarios: dicen «el `confirm()` del navegador» para explicar qué sustituyen. */
+  const code = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const usesBrowserConfirm = (f: string) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f));
+
   it("ni la ficha ni sus piezas ni sus rutas llaman a confirm()", () => {
     const roots = ["components/admin/torneo-a", "app/(a)/ui-a/torneos", "app/(a)/ui-a/ligas"].map((p) => path.join(process.cwd(), p));
     const files = roots.flatMap(sourcesIn);
     expect(files.length).toBeGreaterThan(10);
-    // Sin los comentarios: dicen «el `confirm()` del navegador» para explicar qué sustituyen
-    const code = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    const offenders = files.filter((f) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f)));
-    expect(offenders).toEqual([]);
+    expect(files.filter(usesBrowserConfirm)).toEqual([]);
+  });
+
+  it("tampoco lo que esas piezas importan: los diálogos y hooks compartidos con las pantallas de hoy que la ficha monta", () => {
+    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)/ui-a"].map((p) => path.join(process.cwd(), p));
+    const reached = new Set(roots.flatMap(sourcesIn));
+    const queue = [...reached];
+    for (let file = queue.pop(); file; file = queue.pop()) {
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+        const next = resolveImport(file, spec);
+        if (next && !reached.has(next)) {
+          reached.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    // Se llega a bastante más que las carpetas de A: los diálogos compartidos están dentro
+    expect(reached.has(path.join(process.cwd(), "components/admin/match-edit-pairs-dialog.tsx"))).toBe(true);
+    // `use-tournament-lifecycle` conserva el `confirm()` solo para quien no pasa `onNeedsForce` (la pantalla de hoy);
+    // la ficha de A lo pasa siempre («eliminar: si el back pide confirmar…», arriba)
+    const allowed = [path.join(process.cwd(), "lib/use-tournament-lifecycle.ts")];
+    expect([...reached].filter((f) => !allowed.includes(f) && usesBrowserConfirm(f)).map((f) => path.relative(process.cwd(), f))).toEqual([]);
   });
 });
