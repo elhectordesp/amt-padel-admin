@@ -1,18 +1,16 @@
 /**
- * /mi-club/cuentas en A (R4 E3a): solo con el módulo encendido; las pestañas según el rol y la
- * tesorería, con `?tab=` (una que no existe o que el rol no ve cae en la primera); y, mientras
- * R4 E3b no las porte, «Socios del club» (alta, renombrar, activar y desactivar) y «Precios
- * especiales» (franjas validadas, activar y desactivar, y borrar con el aviso de «ya usado»), que
- * son las secciones de siempre montadas en «Ajustes». Port de `cuentas-page.test.tsx`.
+ * /mi-club/cuentas en A (R4 E3a y E3b): solo con el módulo encendido; las pestañas según el rol y
+ * la tesorería, con `?tab=` (una que no existe o que el rol no ve cae en la primera); y qué monta
+ * cada una. El contenido de cada pestaña tiene sus propios tests (`cuentas-a-*.test.tsx`): aquí
+ * las piezas se sustituyen por un rótulo con el club que reciben. Port de `cuentas-page.test.tsx`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 
-vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-// La pestaña sale de ?tab=; los tests de socios y precios viven en «Ajustes»
-const nav = vi.hoisted(() => ({ tab: "ajustes" as string | null }));
+// La pestaña sale de ?tab=
+const nav = vi.hoisted(() => ({ tab: null as string | null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/mi-club/cuentas",
@@ -75,33 +73,29 @@ vi.mock("@/lib/use-accounts-enabled", () => ({
   // La cabecera (PageHeader) lee de aquí si el menú lleva «Cuentas»
   useAccountsEnabled: () => clubState.value.on,
 }));
-// La tesorería tiene sus propios tests: aquí solo importa que su pestaña la enseñe
-vi.mock("@/components/admin/accounts-treasury-section", () => ({
-  AccountsTreasurySection: ({ clubId }: { clubId: string }) => (
-    <section aria-label="Tesorería del club">club {clubId}</section>
+// Tesorería, socios y reparto, deudas, tienda y ajustes tienen sus propios tests: aquí solo
+// importa que su pestaña los monte con lo que toca
+vi.mock("@/components/admin/cuentas-a/treasury", () => ({
+  Treasury: ({ clubId }: { clubId: string }) => <section aria-label="Tesorería del club">club {clubId}</section>,
+}));
+vi.mock("@/components/admin/cuentas-a/profit", () => ({
+  Profit: ({ clubId }: { clubId: string }) => <section aria-label="Socios y reparto del club">club {clubId}</section>,
+}));
+vi.mock("@/components/admin/cuentas-a/debts", () => ({
+  Debts: ({ clubId }: { clubId: string }) => <section aria-label="Deudas del club">club {clubId}</section>,
+}));
+vi.mock("@/components/admin/cuentas-a/shop", () => ({
+  Shop: ({ clubId }: { clubId: string }) => <section aria-label="Tienda del club">club {clubId}</section>,
+}));
+vi.mock("@/components/admin/cuentas-a/settings", () => ({
+  Settings: ({ clubId, treasuryOn }: { clubId: string; treasuryOn?: boolean }) => (
+    <section aria-label="Ajustes de cuentas">
+      club {clubId} · tesorería {treasuryOn ? "encendida" : "apagada"}
+    </section>
   ),
-}));
-const accounts = vi.hoisted(() => ({
-  partners: { list: vi.fn(), create: vi.fn(), update: vi.fn() },
-  partPrices: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
-}));
-vi.mock("@/lib/services/accounts", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/accounts")>()),
-  accountsService: accounts,
 }));
 
 import CuentasPage from "@/app/(a)/mi-club/cuentas/page";
-import { toast } from "@/lib/toast";
-
-const PRICES = [
-  {
-    id: "pp1", name: "Alumno", kind: "STUDENT", perCourt: false, active: true, displayOrder: 0,
-    slots: [
-      { daysOfWeek: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "14:00", priceCents: 500 },
-      { daysOfWeek: [1, 2, 3, 4, 5], startTime: "14:00", endTime: "22:00", priceCents: 550 },
-    ],
-  },
-];
 
 function renderPage() {
   return render(
@@ -123,7 +117,7 @@ describe("página Cuentas", () => {
     }));
     clubState.value = { on: true, known: true, isError: false, refetch: vi.fn() };
     treasury.on = false;
-    nav.tab = "ajustes";
+    nav.tab = null;
     session.role = "club";
     session.clubId = "c1";
     access.roles = ["OWNER"];
@@ -140,16 +134,6 @@ describe("página Cuentas", () => {
     });
     coaches.rates.list.mockResolvedValue([]);
     coaches.extraHours.list.mockResolvedValue([]);
-    accounts.partners.list.mockResolvedValue([
-      { id: "s1", name: "Marta", active: true },
-      { id: "s2", name: "Antiguo", active: false },
-    ]);
-    accounts.partners.create.mockResolvedValue({ id: "s3", name: "Luis", active: true });
-    accounts.partners.update.mockResolvedValue({});
-    accounts.partPrices.list.mockResolvedValue(PRICES);
-    accounts.partPrices.create.mockResolvedValue({});
-    accounts.partPrices.update.mockResolvedValue({});
-    accounts.partPrices.remove.mockResolvedValue(undefined);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -169,8 +153,8 @@ describe("página Cuentas", () => {
     expect(screen.getByText(/no está activado en tu club/)).toBeInTheDocument();
     expect(screen.getByText(/pídeselo a AMT/)).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-    expect(accounts.partners.list).not.toHaveBeenCalled();
-    expect(accounts.partPrices.list).not.toHaveBeenCalled();
+    expect(ledger.categories.list).not.toHaveBeenCalled();
+    expect(ledger.entries.list).not.toHaveBeenCalled();
   });
 
   it("si no llega el club, lo dice con «Reintentar»", () => {
@@ -200,7 +184,7 @@ describe("página Cuentas", () => {
       expect(screen.getByRole("region", { name: "Resumen de cuentas" })).toHaveTextContent("club c1");
       // Lo de otras pestañas no se pide
       expect(ledger.entries.list).not.toHaveBeenCalled();
-      expect(accounts.partners.list).not.toHaveBeenCalled();
+      expect(ledger.categories.list).not.toHaveBeenCalled();
     });
 
     it("?tab=gastos enseña «Gastos e ingresos»", async () => {
@@ -251,18 +235,17 @@ describe("página Cuentas", () => {
       access.roles = ["RECEPTION"];
       nav.tab = "resumen";
       renderPage();
-      // «Deudas» trae sus propias pestañas dentro: se cuentan las de la página
       expect(within(screen.getByRole("tablist", { name: "Cuentas" })).getAllByRole("tab").map((t) => t.textContent)).toEqual([
         "Deudas", "Tienda", "Ajustes",
       ]);
       expect(screen.getByRole("tab", { name: "Deudas" })).toHaveAttribute("aria-selected", "true");
-      // Sin cuentas abiertas ni categorías: son de propietario y gestor
-      expect(screen.queryByRole("region", { name: "Cuentas abiertas" })).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Deudas del club" })).toHaveTextContent("club c1");
       expect(screen.queryByRole("region", { name: "Resumen de cuentas" })).not.toBeInTheDocument();
       cleanup();
       nav.tab = "ajustes";
       renderPage();
-      expect(await screen.findByText("Socios del club")).toBeInTheDocument();
+      // Sin categorías de gastos e ingresos: son de propietario y gestor
+      expect(await screen.findByRole("region", { name: "Ajustes de cuentas" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Categorías de gastos e ingresos" })).not.toBeInTheDocument();
     });
 
@@ -289,15 +272,32 @@ describe("página Cuentas", () => {
       expect(screen.getByRole("tab", { name: "Gastos e ingresos" })).toHaveAttribute("aria-selected", "true");
     });
 
-    it("«Deudas» trae arriba las cuentas abiertas, y «Ajustes» las categorías", async () => {
-      nav.tab = "deudas";
+    it("?tab=socios enseña «Socios y reparto», y ?tab=tienda y ?tab=deudas, la tienda y las deudas", () => {
+      treasury.on = true;
+      nav.tab = "socios";
       const { unmount } = renderPage();
-      expect(await screen.findByRole("region", { name: "Cuentas abiertas" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Socios y reparto" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("region", { name: "Socios y reparto del club" })).toHaveTextContent("club c1");
       unmount();
-      nav.tab = "ajustes";
+      nav.tab = "tienda";
+      const second = renderPage();
+      expect(screen.getByRole("region", { name: "Tienda del club" })).toHaveTextContent("club c1");
+      second.unmount();
+      nav.tab = "deudas";
       renderPage();
+      // Las cuentas abiertas ya van dentro de «Deudas»: la página no las monta aparte
+      expect(screen.getByRole("region", { name: "Deudas del club" })).toHaveTextContent("club c1");
+    });
+
+    it("«Ajustes» monta los ajustes con la tesorería que tenga el club y, debajo, las categorías", async () => {
+      nav.tab = "ajustes";
+      const { unmount } = renderPage();
+      expect(screen.getByRole("region", { name: "Ajustes de cuentas" })).toHaveTextContent("club c1 · tesorería apagada");
       expect(await screen.findByRole("region", { name: "Categorías de gastos e ingresos" })).toBeInTheDocument();
-      expect(await screen.findByText("Socios del club")).toBeInTheDocument();
+      unmount();
+      treasury.on = true;
+      renderPage();
+      expect(screen.getByRole("region", { name: "Ajustes de cuentas" })).toHaveTextContent("club c1 · tesorería encendida");
     });
   });
 
@@ -305,134 +305,5 @@ describe("página Cuentas", () => {
     clubState.value = { on: false, known: false, isError: false, refetch: vi.fn() };
     renderPage();
     expect(screen.queryByText(/no está activado/)).not.toBeInTheDocument();
-  });
-
-  describe("socios del club", () => {
-    it("explica para qué sirven y lista activos y desactivados", async () => {
-      renderPage();
-      expect(await screen.findByText("Marta")).toBeInTheDocument();
-      expect(screen.getByText(/a cuyo móvil llega un Bizum/)).toBeInTheDocument();
-      expect(screen.getByText("Antiguo")).toBeInTheDocument();
-      expect(screen.getByText("Desactivado")).toBeInTheDocument();
-    });
-
-    it("da de alta un socio con su nombre", async () => {
-      renderPage();
-      await screen.findByText("Marta");
-      const add = screen.getByRole("button", { name: /Añadir socio/ });
-      expect(add).toBeDisabled();
-      fireEvent.change(screen.getByLabelText("Nombre del nuevo socio"), { target: { value: "  Luis  " } });
-      fireEvent.click(add);
-      await waitFor(() => expect(accounts.partners.create).toHaveBeenCalledWith("c1", "Luis"));
-    });
-
-    it("renombra y desactiva o activa; no se borra", async () => {
-      renderPage();
-      await screen.findByText("Marta");
-      fireEvent.click(screen.getByRole("button", { name: "Renombrar a Marta" }));
-      fireEvent.change(screen.getByLabelText("Nuevo nombre del socio"), { target: { value: "Marta R." } });
-      fireEvent.click(screen.getByRole("button", { name: "Guardar el nombre" }));
-      await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s1", { name: "Marta R." }));
-
-      const partners = within(screen.getByText("Socios del club").closest("section") as HTMLElement);
-      fireEvent.click(partners.getByRole("button", { name: "Desactivar" }));
-      await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s1", { active: false }));
-      fireEvent.click(partners.getByRole("button", { name: "Activar" }));
-      await waitFor(() => expect(accounts.partners.update).toHaveBeenCalledWith("c1", "s2", { active: true }));
-      expect(screen.queryByRole("button", { name: /Borrar Marta/ })).not.toBeInTheDocument();
-    });
-  });
-
-  describe("precios especiales", () => {
-    const section = async () => within((await screen.findByText("Precios especiales")).closest("section") as HTMLElement);
-
-    it("lista cada precio con su tipo, cómo se aplica y sus franjas", async () => {
-      renderPage();
-      const prices = await section();
-      // El nombre y la etiqueta de su tipo
-      expect(await prices.findAllByText("Alumno")).toHaveLength(2);
-      expect(prices.getByText("Por jugador")).toBeInTheDocument();
-      expect(prices.getByText("Lun–Vie · 09:00–14:00 · 5,00 €")).toBeInTheDocument();
-      expect(prices.getByText("Lun–Vie · 14:00–22:00 · 5,50 €")).toBeInTheDocument();
-    });
-
-    it("un precio nuevo no se guarda sin nombre ni franja válida, y al guardar manda las franjas en céntimos", async () => {
-      renderPage();
-      const prices = await section();
-      await prices.findByRole("button", { name: "Editar Alumno" });
-      fireEvent.click(prices.getByRole("button", { name: /Nuevo precio/ }));
-      const dialog = within(screen.getByRole("dialog", { name: "Nuevo precio" }));
-      const save = dialog.getByRole("button", { name: "Guardar" });
-      expect(save).toBeDisabled();
-
-      fireEvent.change(dialog.getByLabelText("Nombre del precio"), { target: { value: "Amigo del club" } });
-      expect(save).toBeDisabled();
-      expect(dialog.getByRole("alert")).toHaveTextContent("elige al menos un día");
-      fireEvent.click(dialog.getByRole("button", { name: "Lun" }));
-      fireEvent.click(dialog.getByRole("button", { name: "Mié" }));
-      fireEvent.change(dialog.getByLabelText("Desde de la franja 1"), { target: { value: "16:00" } });
-      fireEvent.change(dialog.getByLabelText("Hasta de la franja 1"), { target: { value: "12:00" } });
-      expect(dialog.getByRole("alert")).toHaveTextContent("anterior a la de fin");
-      fireEvent.change(dialog.getByLabelText("Hasta de la franja 1"), { target: { value: "20:00" } });
-      fireEvent.change(dialog.getByLabelText("Precio de la franja 1"), { target: { value: "4,5" } });
-      expect(dialog.queryByRole("alert")).not.toBeInTheDocument();
-
-      fireEvent.change(dialog.getByLabelText("Cómo se aplica el precio"), { target: { value: "court" } });
-      fireEvent.click(save);
-      await waitFor(() =>
-        expect(accounts.partPrices.create).toHaveBeenCalledWith("c1", {
-          name: "Amigo del club", kind: "SPECIAL", perCourt: true,
-          slots: [{ daysOfWeek: [1, 3], startTime: "16:00", endTime: "20:00", priceCents: 450 }],
-        }),
-      );
-    });
-
-    it("editar sustituye las franjas y conserva si está activo y su orden", async () => {
-      renderPage();
-      const prices = await section();
-      fireEvent.click(await prices.findByRole("button", { name: "Editar Alumno" }));
-      const dialog = within(screen.getByRole("dialog", { name: "Editar precio" }));
-      expect(dialog.getByLabelText("Precio de la franja 2")).toHaveValue("5,50");
-      fireEvent.click(dialog.getByRole("button", { name: "Quitar la franja 2" }));
-      fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
-      await waitFor(() =>
-        expect(accounts.partPrices.update).toHaveBeenCalledWith("c1", "pp1", {
-          name: "Alumno", kind: "STUDENT", perCourt: false, active: true, displayOrder: 0,
-          slots: [{ daysOfWeek: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "14:00", priceCents: 500 }],
-        }),
-      );
-    });
-
-    it("desactivar un precio lo manda inactivo con todo lo demás igual", async () => {
-      renderPage();
-      const prices = await section();
-      fireEvent.click(await prices.findByRole("button", { name: "Desactivar" }));
-      await waitFor(() =>
-        expect(accounts.partPrices.update).toHaveBeenCalledWith(
-          "c1", "pp1", expect.objectContaining({ active: false, name: "Alumno", slots: PRICES[0].slots }),
-        ),
-      );
-    });
-
-    it("borrar uno sin usar lo borra tras confirmar", async () => {
-      renderPage();
-      const prices = await section();
-      fireEvent.click(await prices.findByRole("button", { name: "Borrar Alumno" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Sí, borrar" }));
-      await waitFor(() => expect(accounts.partPrices.remove).toHaveBeenCalledWith("c1", "pp1"));
-    });
-
-    it("si ya se usó (ACCOUNTS_IN_USE) no se borra: ofrece desactivarlo", async () => {
-      accounts.partPrices.remove.mockRejectedValue(Object.assign(new Error("En uso"), { code: "ACCOUNTS_IN_USE", status: 409 }));
-      renderPage();
-      const prices = await section();
-      fireEvent.click(await prices.findByRole("button", { name: "Borrar Alumno" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Sí, borrar" }));
-      fireEvent.click(await screen.findByRole("button", { name: "Desactivarlo" }));
-      await waitFor(() =>
-        expect(accounts.partPrices.update).toHaveBeenCalledWith("c1", "pp1", expect.objectContaining({ active: false })),
-      );
-      expect(toast.error).not.toHaveBeenCalled();
-    });
   });
 });

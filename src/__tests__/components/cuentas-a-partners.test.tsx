@@ -101,6 +101,8 @@ describe("lista", () => {
     const antiguo = await rowOf("Antiguo");
     expect(antiguo).toHaveTextContent("De baja");
     expect(within(antiguo).getByRole("button", { name: "Reactivar a Antiguo" })).toBeInTheDocument();
+    // Un socio no se borra: se da de baja
+    expect(screen.queryByRole("button", { name: /Borrar/ })).not.toBeInTheDocument();
   });
 
   it("mientras carga enseña el esqueleto, y si falla deja reintentar", async () => {
