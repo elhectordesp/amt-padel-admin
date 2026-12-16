@@ -10,11 +10,21 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil, Plus, Ticket, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Ticket, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { ErrorState } from "@/components/admin/error-state";
 import { errorText } from "@/components/admin/price-seasons-panel";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Modal, ModalFooter } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Table } from "@/components/ui/table";
 import {
   clubVouchersQK,
   clubVouchersService,
@@ -35,8 +45,6 @@ import {
   type TypeFormValues,
 } from "@/lib/utils/voucher";
 
-const inputCls = "rounded border border-border bg-background px-2 py-1 text-sm";
-
 export function VoucherTypesSection({ clubId }: { clubId: string }) {
   const qc = useQueryClient();
   const { can } = useClubAccess();
@@ -48,6 +56,8 @@ export function VoucherTypesSection({ clubId }: { clubId: string }) {
   });
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [form, setForm] = useState<TypeFormValues>(EMPTY_TYPE_FORM);
+  // Lo que había al abrir: con otra cosa escrita, cerrar la ventana pregunta antes
+  const [initial, setInitial] = useState<TypeFormValues>(EMPTY_TYPE_FORM);
   const [toDelete, setToDelete] = useState<ClubVoucherType | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: clubVouchersQK.types(clubId) });
@@ -88,8 +98,15 @@ export function VoucherTypesSection({ clubId }: { clubId: string }) {
     onError: (err: unknown) => toast.error(errorText(err)),
   });
 
+  const open = (id: string | "new", values: TypeFormValues) => {
+    setForm(values);
+    setInitial(values);
+    setEditing(id);
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (save.isPending) return;
     const checked = checkTypeForm(form);
     if (!checked.ok) {
       toast.error(checked.message);
@@ -99,202 +116,167 @@ export function VoucherTypesSection({ clubId }: { clubId: string }) {
   };
 
   const list = types.data ?? [];
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
 
   return (
-    <section aria-label="Bonos">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-medium">Bonos</h2>
+    <section aria-labelledby="bonos-titulo" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="bonos-titulo" className="text-base font-semibold">
+          Bonos
+        </h2>
         {canEdit && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setForm(EMPTY_TYPE_FORM);
-              setEditing("new");
-            }}
-          >
-            <Plus className="h-3.5 w-3.5" /> Nuevo bono
+          <Button variant="secondary" size="sm" iconStart={Plus} onClick={() => open("new", EMPTY_TYPE_FORM)}>
+            Nuevo bono
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Un bono de N sesiones: de reservas de pista (cada sesión es una reserva entera) o de clases
-        privadas de la escuela (cada sesión es una clase). Se vende desde la ficha del cliente, se
-        cobra a mano y se descuenta al cobrar sus reservas o sus clases privadas. Cambiar o borrar
-        un bono de aquí no toca los ya vendidos.
+      <p className="text-sm text-muted-foreground">
+        Un bono de N sesiones: de reservas de pista (cada sesión es una reserva entera) o de clases privadas de la
+        escuela (cada sesión es una clase). Se vende desde la ficha del cliente, se cobra a mano y se descuenta al
+        cobrar sus reservas o sus clases privadas. Cambiar o borrar un bono de aquí no toca los ya vendidos.
       </p>
 
       {types.isLoading ? (
-        <Loader2 className="mt-4 h-5 w-5 animate-spin text-muted-foreground" />
+        <Skeleton variant="table" rows={3} />
       ) : types.isError ? (
-        <p className="mt-4 text-sm text-destructive">No se han podido cargar los bonos.</p>
+        <ErrorState message="No se han podido cargar los bonos." onRetry={() => void types.refetch()} />
       ) : list.length === 0 ? (
-        <div className="mt-3 flex flex-col items-center gap-2 rounded-lg border border-border p-6 text-center text-sm text-muted-foreground">
-          <Ticket className="h-7 w-7 opacity-50" />
-          Aún no hay bonos en el catálogo.
-        </div>
+        <Card>
+          <EmptyState kind="first-use" icon={Ticket} title="Aún no hay bonos en el catálogo" />
+        </Card>
       ) : (
-        <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-sm">
+        <Table label="Bonos del catálogo">
+          <Table.Head>
+            <Table.Col primary>Bono</Table.Col>
+            <Table.Col>Para</Table.Col>
+            <Table.Col>Sesiones</Table.Col>
+            <Table.Col numeric>Precio</Table.Col>
+            <Table.Col>Validez</Table.Col>
+            {canEdit && <Table.Col actions>Acciones</Table.Col>}
+          </Table.Head>
           {list.map((t) => (
-            <li key={t.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
-              <div>
-                <div>
-                  <span className="font-medium">{t.name}</span>
-                  {!t.active && (
-                    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">De baja</span>
-                  )}
-                </div>
-                <div className="mt-0.5 text-xs text-muted-foreground">
-                  {VOUCHER_KIND_LABEL[t.kind]} · {t.sessions} {t.sessions === 1 ? "sesión" : "sesiones"} ·{" "}
-                  {formatCents(t.priceCents)} · {validityLabel(t.validDays)}
-                </div>
-              </div>
+            <Table.Row key={t.id}>
+              <Table.Cell>
+                <span className="font-medium">{t.name}</span>
+                {!t.active && (
+                  <>
+                    {" "}
+                    <StatusChip tone="neutral" icon={null}>
+                      De baja
+                    </StatusChip>
+                  </>
+                )}
+              </Table.Cell>
+              <Table.Cell>{VOUCHER_KIND_LABEL[t.kind]}</Table.Cell>
+              <Table.Cell>
+                {t.sessions} {t.sessions === 1 ? "sesión" : "sesiones"}
+              </Table.Cell>
+              <Table.Cell>{formatCents(t.priceCents)}</Table.Cell>
+              <Table.Cell>{validityLabel(t.validDays)}</Table.Cell>
               {canEdit && (
-                <span className="flex items-center gap-1">
+                <Table.Cell>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     disabled={setActive.isPending}
                     onClick={() => setActive.mutate({ id: t.id, active: !t.active })}
                   >
                     {t.active ? "Dar de baja" : "Reactivar"}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      setForm(typeFormOf(t));
-                      setEditing(t.id);
-                    }}
-                    aria-label={`Editar ${t.name}`}
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setToDelete(t)}
-                    aria-label={`Borrar ${t.name}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                </span>
+                  <IconButton label={`Editar ${t.name}`} icon={Pencil} size="sm" onClick={() => open(t.id, typeFormOf(t))} />
+                  <IconButton label={`Borrar ${t.name}`} icon={Trash2} size="sm" onClick={() => setToDelete(t)} />
+                </Table.Cell>
               )}
-            </li>
+            </Table.Row>
           ))}
-        </ul>
+        </Table>
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => {
-              if (!save.isPending) setEditing(null);
-            }}
-          />
-          <form
-            onSubmit={onSubmit}
-            noValidate
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="voucher-type-dialog-title"
-            className="relative max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl sm:p-6"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <h3 id="voucher-type-dialog-title" className="font-heading text-base">
-                {editing === "new" ? "Nuevo bono" : "Editar bono"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                aria-label="Cerrar"
-                className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <label className="block text-xs text-muted-foreground">
-              Nombre
-              <input
+        <Modal
+          open
+          onOpenChange={(next) => {
+            if (!next) setEditing(null);
+          }}
+          title={editing === "new" ? "Nuevo bono" : "Editar bono"}
+          busy={save.isPending}
+          dirty={dirty}
+          footer={
+            <ModalFooter
+              secondary={
+                <Button variant="secondary" size="md" disabled={save.isPending} onClick={() => setEditing(null)}>
+                  Cancelar
+                </Button>
+              }
+              primary={
+                <Button type="submit" form="voucher-type-form" size="md" loading={save.isPending} loadingLabel="Guardando…">
+                  Guardar bono
+                </Button>
+              }
+            />
+          }
+        >
+          <form id="voucher-type-form" noValidate className="space-y-4" onSubmit={onSubmit}>
+            <Field label="Nombre">
+              <Input
                 type="text"
                 maxLength={80}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Bono 10 reservas"
-                className={`${inputCls} mt-1 w-full`}
+                autoComplete="off"
               />
-            </label>
+            </Field>
 
-            <label className="block text-xs text-muted-foreground">
-              Tipo de bono
-              <select
+            <Field label="Tipo de bono">
+              <Select
                 value={form.kind}
                 onChange={(e) => setForm({ ...form, kind: e.target.value as VoucherKind })}
-                className={`${inputCls} mt-1 w-full`}
-              >
-                {(Object.keys(VOUCHER_KIND_LABEL) as VoucherKind[]).map((k) => (
-                  <option key={k} value={k}>
-                    {VOUCHER_KIND_LABEL[k]}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={(Object.keys(VOUCHER_KIND_LABEL) as VoucherKind[]).map((k) => ({
+                  value: k,
+                  label: VOUCHER_KIND_LABEL[k],
+                }))}
+              />
+            </Field>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-muted-foreground">
-                Sesiones ({form.kind === "COURT" ? "reservas" : "clases"})
-                <input
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={`Sesiones (${form.kind === "COURT" ? "reservas" : "clases"})`}>
+                <Input
                   type="number"
                   min={1}
                   max={VOUCHER_MAX_SESSIONS}
+                  inputMode="numeric"
                   value={form.sessions}
                   onChange={(e) => setForm({ ...form, sessions: e.target.value })}
-                  className={`${inputCls} mt-1 w-full`}
                 />
-              </label>
-              <label className="block text-xs text-muted-foreground">
-                Precio del bono (€)
-                <input
+              </Field>
+              <Field label="Precio del bono (€)">
+                <Input
                   type="text"
                   inputMode="decimal"
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                   placeholder="120"
-                  className={`${inputCls} mt-1 w-full`}
                 />
-              </label>
+              </Field>
             </div>
 
-            <label className="block text-xs text-muted-foreground">
-              Días de validez desde la venta
-              <input
+            <Field
+              label="Días de validez desde la venta"
+              optional
+              hint={`Vacío: no caduca. Caduca al final del día que toque, en la hora del club. Una sesión se puede gastar en una ${VOUCHER_KIND_SESSION[form.kind]} que sea hasta ese día.`}
+            >
+              <Input
                 type="number"
                 min={1}
                 max={VOUCHER_MAX_VALID_DAYS}
+                inputMode="numeric"
                 value={form.validDays}
                 onChange={(e) => setForm({ ...form, validDays: e.target.value })}
-                placeholder="Vacío: no caduca"
-                className={`${inputCls} mt-1 w-full`}
               />
-            </label>
-            <p className="-mt-2 text-xs text-muted-foreground">
-              Caduca al final del día que toque, en la hora del club. Una sesión se puede gastar en
-              una {VOUCHER_KIND_SESSION[form.kind]} que sea hasta ese día.
-            </p>
-
-            <div className="flex justify-end gap-2 pt-1">
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
-                Cancelar
-              </Button>
-              <Button type="submit" size="sm" disabled={save.isPending}>
-                {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Guardar bono
-              </Button>
-            </div>
+            </Field>
           </form>
-        </div>
+        </Modal>
       )}
 
       <ConfirmModal

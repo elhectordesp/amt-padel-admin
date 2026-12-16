@@ -4,11 +4,23 @@
  * botones de guardar, crear, editar ni borrar. Un test por página: ajustes,
  * normas, extras, pistas y activación.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/mi-club/reservas",
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
 vi.mock("@/components/admin/header", () => ({
   Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
 }));
@@ -20,7 +32,7 @@ vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
 const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can }) }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can, known: true }) }));
 const courtsMock = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { courts: courtsMock, players: { search: vi.fn() } } }));
 const svc = vi.hoisted(() => ({
@@ -36,11 +48,11 @@ vi.mock("@/lib/services/bookings", async () => {
   return { ...actual, bookingsService: svc };
 });
 
-import ConfiguracionPage from "../../../app/(admin)/mi-club/reservas/configuracion/page";
-import NormasPage from "../../../app/(admin)/mi-club/reservas/normas/page";
-import ExtrasPage from "../../../app/(admin)/mi-club/reservas/extras/page";
-import PistasPage from "../../../app/(admin)/mi-club/reservas/pistas/page";
-import ActivacionPage from "../../../app/(admin)/mi-club/reservas/activacion/page";
+import ConfiguracionPage from "../../../app/(a)/mi-club/reservas/configuracion/page";
+import NormasPage from "../../../app/(a)/mi-club/reservas/normas/page";
+import ExtrasPage from "../../../app/(a)/mi-club/reservas/extras/page";
+import PistasPage from "../../../app/(a)/mi-club/reservas/pistas/page";
+import ActivacionPage from "../../../app/(a)/mi-club/reservas/activacion/page";
 
 const CONFIG = {
   cancellationWindowHours: 12, minBookingAheadMinutes: 60, maxBookingAheadDays: 14,
@@ -68,6 +80,13 @@ const READ_ONLY = (_area: string, level = "read") => level === "read";
 describe("Configuración de reservas con un rol de solo lectura", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Segmented (el modo de las reglas de reserva) mide la pantalla: en el PC, los segmentos
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     accessMock.can.mockReturnValue(true);
     svc.config.get.mockResolvedValue(CONFIG);
     svc.rules.get.mockResolvedValue({ rulesMarkdown: "# Normas\n\n- Calzado de pista", version: "v1" });
@@ -83,11 +102,18 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
     ]);
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   describe("ajustes", () => {
-    it("con escritura: «Guardar» y los campos se pueden cambiar", async () => {
+    it("con escritura: los campos se pueden cambiar y el primer cambio saca el «Guardar» del pie", async () => {
       renderPage(<ConfiguracionPage />);
+      const first = (await screen.findAllByRole("spinbutton"))[0];
+      expect(first).toBeEnabled();
+      expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
+      fireEvent.change(first, { target: { value: "24" } });
       expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
-      expect(screen.getAllByRole("spinbutton")[0]).toBeEnabled();
     });
 
     it("solo lectura: se ven los valores, sin «Guardar» y con los campos fijos", async () => {
@@ -101,11 +127,14 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
   });
 
   describe("normas", () => {
-    it("con escritura: editor, pestañas y «Guardar»", async () => {
+    it("con escritura: editor, modos y el «Guardar» del pie al cambiar el texto", async () => {
       renderPage(<NormasPage />);
-      expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
+      const editor = await screen.findByRole("textbox");
       expect(screen.getByRole("button", { name: /Editar/ })).toBeInTheDocument();
-      expect(screen.getByRole("textbox")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Vista previa/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Guardar/ })).not.toBeInTheDocument();
+      fireEvent.change(editor, { target: { value: "# Normas\n\n- Otra" } });
+      expect(await screen.findByRole("button", { name: /Guardar/ })).toBeInTheDocument();
     });
 
     it("solo lectura: se lee el reglamento, sin editor, sin pestañas y sin «Guardar»", async () => {
@@ -124,8 +153,8 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
       renderPage(<ExtrasPage />);
       expect(await screen.findByText("Luz")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Nuevo extra/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
-      expect(screen.getByTitle("Desactivar")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Editar Luz" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Desactivar Luz" })).toBeInTheDocument();
     });
 
     it("solo lectura: se ven los extras, sin crear, editar ni desactivar", async () => {
@@ -133,30 +162,32 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
       renderPage(<ExtrasPage />);
       expect(await screen.findByText("Luz")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Nuevo extra/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
-      expect(screen.queryByTitle("Desactivar")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Editar/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Desactivar/ })).not.toBeInTheDocument();
     });
   });
 
   describe("pistas y duraciones", () => {
-    it("con escritura: guardar atributos y duraciones, y editar la lista", async () => {
+    it("con escritura: se cambian los atributos y las duraciones, y sale el «Guardar» del pie", async () => {
       renderPage(<PistasPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "Expandir" }));
-      expect(await screen.findByRole("button", { name: /Guardar atributos/ })).toBeInTheDocument();
-      expect(await screen.findByRole("button", { name: /Guardar duraciones/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "60 min" })).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
+      expect(await screen.findByRole("button", { name: "60 min" })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "90 min por defecto" })).toBeEnabled();
+      expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+      fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "SINGLES" } });
+      expect(await screen.findByRole("button", { name: "Guardar" })).toBeInTheDocument();
     });
 
     it("solo lectura: atributos fijos y duraciones guardadas en una lista, sin botones", async () => {
       accessMock.can.mockImplementation(READ_ONLY);
       renderPage(<PistasPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "Expandir" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
       expect(await screen.findByText("90 min")).toBeInTheDocument();
       expect(screen.getByText("Sí")).toBeInTheDocument(); // la de por defecto
       const selects = screen.getAllByRole("combobox");
       expect(selects.length).toBeGreaterThan(0);
       for (const select of selects) expect(select).toBeDisabled();
-      for (const name of [/Guardar atributos/, /Guardar duraciones/, /Guardar ahora/, /^Añadir$/, "60 min"]) {
+      for (const name of [/Guardar/, /^Añadir$/, "60 min"]) {
         expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
       }
       expect(screen.queryByRole("radio")).not.toBeInTheDocument();
@@ -166,7 +197,7 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
       accessMock.can.mockImplementation(READ_ONLY);
       svc.courtDurations.list.mockResolvedValue([]);
       renderPage(<PistasPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "Expandir" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
       expect(await screen.findByText("Esta pista no tiene duraciones guardadas")).toBeInTheDocument();
       expect(screen.queryByText(/solo una sugerencia/)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Guardar ahora/ })).not.toBeInTheDocument();
@@ -174,22 +205,23 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
   });
 
   describe("activación", () => {
-    it("con escritura: «Solicitar activación» y añadir/quitar testers", async () => {
+    it("con escritura: «Solicitar activación» y añadir/quitar jugadores de prueba", async () => {
       renderPage(<ActivacionPage />);
       expect(await screen.findByRole("button", { name: /Solicitar activación/ })).toBeInTheDocument();
       expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Añadir/ })).toBeInTheDocument();
-      expect(screen.getByTitle("Eliminar")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Añadir jugador de prueba" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Quitar a Ana Tester" })).toBeInTheDocument();
     });
 
-    it("solo lectura: ve el estado y los testers, sin solicitar, añadir ni quitar", async () => {
+    it("solo lectura: ve el estado y los jugadores de prueba, sin solicitar, añadir ni quitar", async () => {
       accessMock.can.mockImplementation(READ_ONLY);
       renderPage(<ActivacionPage />);
-      expect(await screen.findByText("Módulo INACTIVO")).toBeInTheDocument();
+      expect(await screen.findByText("Las reservas en la app no están activadas")).toBeInTheDocument();
       expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
+      expect(screen.getByText(/tu rol no permite pedir la activación ni gestionarlos/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Solicitar activación/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Añadir/ })).not.toBeInTheDocument();
-      expect(screen.queryByTitle("Eliminar")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Quitar a/ })).not.toBeInTheDocument();
     });
 
     it("solo lectura en modo prueba: sin «Publicar al público»", async () => {
@@ -198,7 +230,7 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
         status: "TESTER_MODE", activeTesterCount: 1, bookingPublicAt: null, bookingActivationRequestedAt: null,
       });
       renderPage(<ActivacionPage />);
-      expect(await screen.findByText("Modo TESTER")).toBeInTheDocument();
+      expect(await screen.findByText("Modo de prueba")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Publicar al público/ })).not.toBeInTheDocument();
     });
   });
