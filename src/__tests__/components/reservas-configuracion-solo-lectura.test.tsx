@@ -52,7 +52,7 @@ import ConfiguracionPage from "../../../app/(a)/mi-club/reservas/configuracion/p
 import NormasPage from "../../../app/(a)/mi-club/reservas/normas/page";
 import ExtrasPage from "../../../app/(a)/mi-club/reservas/extras/page";
 import PistasPage from "../../../app/(a)/mi-club/reservas/pistas/page";
-import ActivacionPage from "../../../app/(admin)/mi-club/reservas/activacion/page";
+import ActivacionPage from "../../../app/(a)/mi-club/reservas/activacion/page";
 
 const CONFIG = {
   cancellationWindowHours: 12, minBookingAheadMinutes: 60, maxBookingAheadDays: 14,
@@ -205,22 +205,23 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
   });
 
   describe("activación", () => {
-    it("con escritura: «Solicitar activación» y añadir/quitar testers", async () => {
+    it("con escritura: «Solicitar activación» y añadir/quitar jugadores de prueba", async () => {
       renderPage(<ActivacionPage />);
       expect(await screen.findByRole("button", { name: /Solicitar activación/ })).toBeInTheDocument();
       expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Añadir/ })).toBeInTheDocument();
-      expect(screen.getByTitle("Eliminar")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Añadir jugador de prueba" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Quitar a Ana Tester" })).toBeInTheDocument();
     });
 
-    it("solo lectura: ve el estado y los testers, sin solicitar, añadir ni quitar", async () => {
+    it("solo lectura: ve el estado y los jugadores de prueba, sin solicitar, añadir ni quitar", async () => {
       accessMock.can.mockImplementation(READ_ONLY);
       renderPage(<ActivacionPage />);
-      expect(await screen.findByText("Módulo INACTIVO")).toBeInTheDocument();
+      expect(await screen.findByText("Las reservas en la app no están activadas")).toBeInTheDocument();
       expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
+      expect(screen.getByText(/tu rol no permite pedir la activación ni gestionarlos/)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Solicitar activación/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Añadir/ })).not.toBeInTheDocument();
-      expect(screen.queryByTitle("Eliminar")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Quitar a/ })).not.toBeInTheDocument();
     });
 
     it("solo lectura en modo prueba: sin «Publicar al público»", async () => {
@@ -229,7 +230,7 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
         status: "TESTER_MODE", activeTesterCount: 1, bookingPublicAt: null, bookingActivationRequestedAt: null,
       });
       renderPage(<ActivacionPage />);
-      expect(await screen.findByText("Modo TESTER")).toBeInTheDocument();
+      expect(await screen.findByText("Modo de prueba")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Publicar al público/ })).not.toBeInTheDocument();
     });
   });
