@@ -198,6 +198,27 @@ describe("middleware — role gate (CLUB)", () => {
     middleware(makeRequest("/soporte", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
+
+  it("CLUB en /rankings → redirige a /dashboard", () => {
+    middleware(makeRequest("/rankings", clubToken));
+    expect(redirectMock).toHaveBeenCalled();
+    expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
+  });
+
+  // Las pantallas de AMT en A (R5 E2) viven en app/(a)/<ruta>: un rol de club no entra en
+  // ninguna de ellas ni en sus subrutas, y nunca llega a servirse la página
+  it("CLUB en cada pantalla exclusiva de AMT y en sus subrutas → /dashboard, sin pasar", () => {
+    for (const base of ["/jugadores", "/clubes", "/rankings", "/estadisticas", "/finanzas", "/soporte", "/configuracion"]) {
+      for (const path of [base, `${base}/xyz`]) {
+        nextMock.mockClear();
+        redirectMock.mockClear();
+        middleware(makeRequest(path, clubToken));
+        expect(redirectMock, path).toHaveBeenCalledTimes(1);
+        expect(redirectMock.mock.calls[0][0].pathname, path).toBe("/dashboard");
+        expect(nextMock, path).not.toHaveBeenCalled();
+      }
+    }
+  });
 });
 
 describe("middleware — ADMIN passthrough (no role gating)", () => {
@@ -217,6 +238,18 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
   it("ADMIN en /finanzas → pasa", () => {
     middleware(makeRequest("/finanzas", adminToken));
     expect(nextMock).toHaveBeenCalled();
+  });
+
+  it("ADMIN pasa por cada pantalla exclusiva de AMT y sus subrutas", () => {
+    for (const base of ["/jugadores", "/clubes", "/rankings", "/estadisticas", "/finanzas", "/soporte", "/configuracion"]) {
+      for (const path of [base, `${base}/xyz`]) {
+        nextMock.mockClear();
+        redirectMock.mockClear();
+        middleware(makeRequest(path, adminToken));
+        expect(nextMock, path).toHaveBeenCalledTimes(1);
+        expect(redirectMock, path).not.toHaveBeenCalled();
+      }
+    }
   });
 });
 
