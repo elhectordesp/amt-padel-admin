@@ -16,6 +16,7 @@ vi.mock("@/lib/services/admin", () => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 
 import type { PaymentValues } from "@/components/admin/payment/use-payment-form";
+import { ApiError } from "@/lib/api";
 import { adminService } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { useRegistrationPayment } from "@/lib/use-registration-payment";
@@ -91,6 +92,27 @@ describe("useRegistrationPayment: el final de punta a punta", () => {
     expect(invalidate).toHaveBeenCalledTimes(row.inDialog.reloads ? 1 : 0);
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s: `onSubmitError` solo lo atiende si ya no vale lo que se veía", (_name, row) => {
+    const error = row.error();
+    const { result } = setup(registrationFor({ status: "PENDING", paid: "none" }));
+
+    const handled = result.current.onSubmitError(error);
+
+    // Ya pagados o cambió entretanto: se dice con el mensaje del back y la ventana no lo pinta; el resto, la ventana lo enseña
+    expect(handled).toBe(row.kind === "alreadyPaid" || row.kind === "changedMeanwhile");
+    if (handled) expect(toast.error).toHaveBeenCalledWith(error.message);
+    else expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("sin mensaje del back, `onSubmitError` dice qué pasó con las palabras del panel", () => {
+    const { result } = setup(registrationFor({ status: "PENDING", paid: "none" }));
+
+    expect(result.current.onSubmitError(new ApiError("", 400, "PAYMENT_PLAYER_REQUIRED"))).toBe(true);
+    expect(toast.error).toHaveBeenLastCalledWith("Ya estaban pagados: no se ha cobrado otra vez.");
+    expect(result.current.onSubmitError(new ApiError("", 409, "REGISTRATION_NOT_FOUND"))).toBe(true);
+    expect(toast.error).toHaveBeenLastCalledWith("La inscripción ha cambiado. Vuelve a abrirla.");
   });
 
   it("traspasar el cobro de Bea deja por cobrar solo a Ana, sin `confirmNewPayment`", async () => {

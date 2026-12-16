@@ -27,6 +27,12 @@ export interface RegistrationPaymentOptions {
 
 const PLAYERS: readonly PaymentPlayer[] = ["titular", "partner"];
 
+/** Lo que se dice si el back no explica por qué el cobro ya no vale. */
+const STALE_MESSAGE = {
+  alreadyPaid:      "Ya estaban pagados: no se ha cobrado otra vez.",
+  changedMeanwhile: "La inscripción ha cambiado. Vuelve a abrirla.",
+} as const;
+
 /** Lo que la ventana de cobro manda, en lo que `buildPayPairRequest` necesita. */
 function payPairInputOf(values: PaymentValues, registration: AdminRegistration): PayPairInput {
   const method = values.method;
@@ -61,8 +67,10 @@ function payPairInputOf(values: PaymentValues, registration: AdminRegistration):
  *   traspasar ese cobro o cobrar igualmente; lo que queda por cobrar se
  *   cobra después, y si no queda nada, avisa «Cobro traspasado».
  * - «Ya están pagados» (doble toque, otro aparato) y «cambió entretanto»
- *   (pareja cambiada, ya no existe) recargan la lista y dejan el mensaje del
- *   back en la ventana, que no cobra otra vez. Cualquier otro error, también.
+ *   (pareja cambiada, ya no existe) recargan la lista y rechazan el cobro sin
+ *   repetirlo; quien abre la ventana lo atiende con `onSubmitError`: dice el
+ *   mensaje del back en un aviso y cierra, porque con los datos de antes cada
+ *   reintento fallaría igual. Cualquier otro error se queda en la ventana.
  */
 export function useRegistrationPayment({ registration, tournamentId, perPlayer = false, href }: RegistrationPaymentOptions) {
   const qc = useQueryClient();
@@ -121,6 +129,19 @@ export function useRegistrationPayment({ registration, tournamentId, perPlayer =
     announce(transferredNotice(registration.status));
   };
 
+  /**
+   * Para el `onSubmitError` de `PaymentDialog`: «ya están pagados» y «cambió
+   * entretanto» (`charge` ya ha recargado la lista) se dicen en un aviso y
+   * devuelven `true`, para que la ventana no los pinte y quien la abre la cierre.
+   * Cualquier otro error devuelve `false`: la ventana lo enseña y se puede reintentar.
+   */
+  const onSubmitError = (err: Error): boolean => {
+    const kind = registrationPaymentErrorKind(err);
+    if (kind !== "alreadyPaid" && kind !== "changedMeanwhile") return false;
+    toast.error(err.message || STALE_MESSAGE[kind]);
+    return true;
+  };
+
   /** Para `PaymentDialog`: cobra y, si el back dice que no, rechaza para que la ventana enseñe el error. */
   const onSubmit = async (values: PaymentValues): Promise<PaymentResult> => {
     const failure = await charge(payPairInputOf(values, registration));
@@ -128,5 +149,5 @@ export function useRegistrationPayment({ registration, tournamentId, perPlayer =
     return {};
   };
 
-  return { onSubmit, cancelledPrompt };
+  return { onSubmit, onSubmitError, cancelledPrompt };
 }

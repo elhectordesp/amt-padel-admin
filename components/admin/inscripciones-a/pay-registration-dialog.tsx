@@ -31,7 +31,9 @@ const METHODS: readonly PaymentMethod[] = PAYMENT_METHOD_OPTIONS.map((o) => o.va
  * `useRegistrationPayment` (E1): la lista se recarga, el aviso dice si la
  * pareja quedó confirmada, en espera o pendiente, y un 409 «ya pagó en una
  * inscripción cancelada» abre el aviso de traspasar o cobrar igualmente, que
- * este componente mantiene montado hasta que se resuelve. En espera, un aviso
+ * este componente mantiene montado hasta que se resuelve. «Ya están pagados» y
+ * «la inscripción cambió entretanto» recargan, avisan y cierran la ventana (con
+ * los datos de antes, cada reintento fallaría igual). En espera, un aviso
  * arriba: se cobra pero no se confirma.
  *
  * Se monta al abrirse, con la inscripción de ese momento; al terminar llama a
@@ -58,7 +60,7 @@ export function PayRegistrationDialog({
   href: string;
   onClose: () => void;
 }) {
-  const { onSubmit, cancelledPrompt } = useRegistrationPayment({ registration, tournamentId, perPlayer, href });
+  const { onSubmit, onSubmitError, cancelledPrompt } = useRegistrationPayment({ registration, tournamentId, perPlayer, href });
   const receivers = useBizumReceivers(clubId);
   const [closed, setClosed] = useState(false);
   // Cerrada la ventana, el aviso de la cancelada (si lo hubo) sigue hasta resolverse; después, se desmonta
@@ -98,6 +100,12 @@ export function PayRegistrationDialog({
         bizumPartners={receivers}
         subject={`Inscripción de ${names}`}
         onSubmit={onSubmit}
+        onSubmitError={(err) => {
+          // Ya están pagados o la inscripción cambió: la lista está recargada y el aviso puesto; no se reintenta con lo de antes
+          if (!onSubmitError(err)) return false;
+          setClosed(true);
+          return true;
+        }}
       />
       <CancelledPaymentPrompt prompt={cancelledPrompt.pending} timeZone={timeZone} onClose={cancelledPrompt.close} />
     </>
