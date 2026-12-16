@@ -8,10 +8,16 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
+import { DateField } from "@/components/ui/date-field";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Modal, ModalFooter } from "@/components/ui/modal";
+import { Segmented } from "@/components/ui/segmented";
+import { Table } from "@/components/ui/table";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { useClubAccess } from "@/lib/use-club-access";
 import { dateOnlyKey, formatDayKey } from "@/lib/utils/time-zone";
@@ -31,7 +37,9 @@ export function seasonRange(s: Pick<ClubSeason, "startDate" | "endDate">): strin
   return `${formatDayKey(dateOnlyKey(s.startDate), DATE_FMT)} – ${formatDayKey(dateOnlyKey(s.endDate), DATE_FMT)}`;
 }
 
-const inputCls = "rounded border border-border bg-background px-2 py-1 text-sm";
+/** El valor del selector para «Precios base» (ninguna temporada). */
+const BASE = "__base__";
+const EMPTY_FORM = { name: "", startDate: "", endDate: "" };
 
 export function PriceSeasonsPanel({
   clubId,
@@ -50,7 +58,9 @@ export function PriceSeasonsPanel({
   const canWrite = useClubAccess().can("settings", "write");
   // "new" = alta; un id = edición de esa temporada; null = formulario cerrado
   const [editing, setEditing] = useState<string | "new" | null>(null);
-  const [form, setForm] = useState({ name: "", startDate: "", endDate: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
+  // Lo que había al abrir: con otra cosa escrita, cerrar la ventana pregunta antes
+  const [initial, setInitial] = useState(EMPTY_FORM);
   const [toDelete, setToDelete] = useState<ClubSeason | null>(null);
 
   const refresh = () => {
@@ -83,17 +93,18 @@ export function PriceSeasonsPanel({
     onError: (err: unknown) => toast.error(errorText(err)),
   });
 
-  const openNew = () => {
-    setForm({ name: "", startDate: "", endDate: "" });
-    setEditing("new");
+  const open = (id: string | "new", values: typeof EMPTY_FORM) => {
+    setForm(values);
+    setInitial(values);
+    setEditing(id);
   };
-  const openEdit = (s: ClubSeason) => {
-    setForm({ name: s.name, startDate: dateOnlyKey(s.startDate), endDate: dateOnlyKey(s.endDate) });
-    setEditing(s.id);
-  };
+  const openNew = () => open("new", EMPTY_FORM);
+  const openEdit = (s: ClubSeason) =>
+    open(s.id, { name: s.name, startDate: dateOnlyKey(s.startDate), endDate: dateOnlyKey(s.endDate) });
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (save.isPending) return;
     if (!form.name.trim() || !form.startDate || !form.endDate) {
       toast.error("Pon nombre, fecha de inicio y fecha de fin");
       return;
@@ -105,121 +116,100 @@ export function PriceSeasonsPanel({
     save.mutate();
   };
 
-  const chip = (active: boolean) =>
-    `rounded-md border px-3 py-1.5 text-sm transition-colors ${
-      active
-        ? "border-primary bg-primary text-primary-foreground"
-        : "border-border bg-background text-foreground hover:bg-muted"
-    }`;
+  const dirty = form.name !== initial.name || form.startDate !== initial.startDate || form.endDate !== initial.endDate;
 
   return (
-    <section aria-label="Temporadas de precios">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">Precios:</span>
-        <button type="button" onClick={() => onSelect(null)} className={chip(selectedId === null)}>
-          Precios base
-        </button>
-        {seasons.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            onClick={() => onSelect(s.id)}
-            className={chip(selectedId === s.id)}
-          >
-            {s.name}
-          </button>
-        ))}
+    <section aria-label="Temporadas de precios" className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented
+          label="Precios de"
+          value={selectedId ?? BASE}
+          onValueChange={(value) => onSelect(value === BASE ? null : value)}
+          items={[{ value: BASE, label: "Precios base" }, ...seasons.map((s) => ({ value: s.id, label: s.name }))]}
+        />
         {canWrite && (
-          <Button variant="outline" size="sm" onClick={openNew}>
-            <Plus className="h-3.5 w-3.5" /> Nueva temporada
+          <Button variant="secondary" size="sm" iconStart={Plus} onClick={openNew}>
+            Nueva temporada
           </Button>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Los precios base valen todo el año. Una temporada (verano, invierno…) tiene los suyos para sus
-        fechas; si una pista no tiene precios en la temporada, esos días usa los base.
+      <p className="text-sm text-muted-foreground">
+        Los precios base valen todo el año. Una temporada (verano, invierno…) tiene los suyos para sus fechas; si una
+        pista no tiene precios en la temporada, esos días usa los base.
       </p>
 
       {seasons.length > 0 && (
-        <ul className="mt-3 divide-y divide-border rounded-lg border border-border text-sm">
+        <Table label="Temporadas">
+          <Table.Head>
+            <Table.Col primary>Temporada</Table.Col>
+            <Table.Col>Fechas</Table.Col>
+            {canWrite && <Table.Col actions>Acciones</Table.Col>}
+          </Table.Head>
           {seasons.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <span>
-                <span className="font-medium">{s.name}</span>{" "}
+            <Table.Row key={s.id}>
+              <Table.Cell>
+                <span className="font-medium">{s.name}</span>
+              </Table.Cell>
+              <Table.Cell>
                 <span className="text-muted-foreground">{seasonRange(s)}</span>
-              </span>
+              </Table.Cell>
               {canWrite && (
-                <span className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => openEdit(s)}
-                    aria-label={`Editar ${s.name}`}
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setToDelete(s)}
-                    aria-label={`Borrar ${s.name}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-                  </Button>
-                </span>
+                <Table.Cell>
+                  <IconButton label={`Editar ${s.name}`} icon={Pencil} size="sm" onClick={() => openEdit(s)} />
+                  <IconButton label={`Borrar ${s.name}`} icon={Trash2} size="sm" onClick={() => setToDelete(s)} />
+                </Table.Cell>
               )}
-            </li>
+            </Table.Row>
           ))}
-        </ul>
+        </Table>
       )}
 
       {canWrite && editing && (
-        <form
-          onSubmit={onSubmit}
-          className="mt-3 space-y-3 rounded-lg border border-border bg-card p-4"
-          aria-label={editing === "new" ? "Nueva temporada" : "Editar temporada"}
+        <Modal
+          open
+          onOpenChange={(next) => {
+            if (!next) setEditing(null);
+          }}
+          title={editing === "new" ? "Nueva temporada" : "Editar temporada"}
+          busy={save.isPending}
+          dirty={dirty}
+          footer={
+            <ModalFooter
+              secondary={
+                <Button variant="secondary" size="md" disabled={save.isPending} onClick={() => setEditing(null)}>
+                  Cancelar
+                </Button>
+              }
+              primary={
+                <Button type="submit" form="season-form" size="md" loading={save.isPending} loadingLabel="Guardando…">
+                  Guardar temporada
+                </Button>
+              }
+            />
+          }
         >
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs text-muted-foreground">
-              Nombre
-              <input
+          <form id="season-form" noValidate className="space-y-4" onSubmit={onSubmit}>
+            <Field label="Nombre">
+              <Input
                 type="text"
                 maxLength={60}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Verano, Invierno…"
-                className={`${inputCls} mt-1 w-full`}
+                autoComplete="off"
               />
-            </label>
-            <label className="block text-xs text-muted-foreground">
-              Desde
-              <input
-                type="date"
-                value={form.startDate}
-                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                className={`${inputCls} mt-1 w-full`}
-              />
-            </label>
-            <label className="block text-xs text-muted-foreground">
-              Hasta (incluido)
-              <input
-                type="date"
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <DateField label="Desde" value={form.startDate} onChange={(startDate) => setForm({ ...form, startDate })} />
+              <DateField
+                label="Hasta (incluido)"
                 value={form.endDate}
-                onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                className={`${inputCls} mt-1 w-full`}
+                min={form.startDate || undefined}
+                onChange={(endDate) => setForm({ ...form, endDate })}
               />
-            </label>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(null)}>
-              Cancelar
-            </Button>
-            <Button type="submit" size="sm" disabled={save.isPending}>
-              {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Guardar temporada
-            </Button>
-          </div>
-        </form>
+            </div>
+          </form>
+        </Modal>
       )}
 
       <ConfirmModal
