@@ -13,7 +13,6 @@ import { useRole, isClub } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
 import { hasDate } from "@/lib/utils/match-status";
 import { tournamentUpdatePayload } from "@/lib/utils/tournament-update";
-import { registrationDeadlineIssue } from "@/lib/utils/registration-deadline";
 import { isStandardTransition, standardNextStatuses } from "@/lib/utils/tournament-status";
 import {
   dateOnlyKey,
@@ -23,14 +22,12 @@ import {
   tournamentTimeZone,
 } from "@/lib/utils/time-zone";
 import {
-  HIDE_FROM_APP_MAX_DAYS,
   TOURNAMENT_DESCRIPTION_MAX,
   TOURNAMENT_RULES_MAX,
   matchDurationOptions,
   plainTextOrNull,
-  textTooLong,
-  tooLongMessage,
 } from "@/lib/utils/tournament-options";
+import { makeTournamentEditSchema as makeSchema, type TournamentEditFormData as FormData, type TournamentEditOriginal as Original } from "@/lib/tournament-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ChevronLeft, Loader2, Save } from "lucide-react";
@@ -40,79 +37,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "@/lib/toast";
 import { kindWord, tournamentsBase } from "@/lib/league";
-import { z } from "zod";
 import type { TournamentStatus } from "@/types";
-
-/** Lo que tenía el torneo al abrir el formulario (para saber qué se ha tocado). */
-interface Original {
-  registrationDeadline: string;
-  startDate:            string;
-  timezone:             string;
-}
-
-// ── Schema ───────────────────────────────────────────────────────────────
-const HIDE_DAYS_MESSAGE = `Entre 0 y ${HIDE_FROM_APP_MAX_DAYS} días`;
-
-const makeSchema = (original: { current: Original | null }) => z.object({
-  name:                 z.string().min(3, "Nombre requerido"),
-  clubId:               z.string().min(1, "Club requerido"),
-  imageUrl:             z.string().nullable().optional(),
-  startDate:            z.string().min(1, "Fecha de inicio requerida"),
-  endDate:              z.string().min(1, "Fecha de fin requerida"),
-  // Solo en una liga (el formulario de un torneo no lo trae): fin de la fase de grupos
-  groupsEndDate:        z.string().optional(),
-  prize:                z.string().optional(),
-  tier:                 z.enum(["BRONZE", "SILVER", "GOLD", "PLATINUM"]),
-  format:               z.string().optional(),
-  scoringSystem:        z.string().optional(),
-  matchDuration:             z.number().optional(),
-  elimMatchDuration:         z.number().min(15).max(180).nullable().optional(),
-  maxMatchesPerPlayerPerDay: z.number().min(1).max(10).nullable().optional(),
-  maxUnavailableTotalHours:  z.number().min(0).optional(),
-  hasShirts:                 z.boolean().optional(),
-  useSeeding:                z.boolean().optional(),
-  requirePaymentToConfirm:   z.boolean().optional(),
-  registrationDeadline:      z.string().optional(),
-  timezone:                  z.string().min(1),
-  status:               z.enum(["DRAFT", "OPEN", "DRAW", "SCHEDULED", "ONGOING", "FINISHED", "CANCELLED"]),
-  // Texto plano; se manda sin los espacios de los bordes, y vacío lo quita
-  description:               z.string().optional()
-    .refine((v) => !textTooLong(v, TOURNAMENT_DESCRIPTION_MAX), tooLongMessage(TOURNAMENT_DESCRIPTION_MAX)),
-  rules:                     z.string().optional()
-    .refine((v) => !textTooLong(v, TOURNAMENT_RULES_MAX), tooLongMessage(TOURNAMENT_RULES_MAX)),
-  participantsVisibility:    z.enum(["PUBLIC", "REGISTERED_ONLY", "HIDDEN_UNTIL_START"]),
-  showClubInsteadOfCourt:    z.boolean(),
-  // null: no se quita nunca del listado de la app
-  hideFromAppAfterDays:      z.number({ error: HIDE_DAYS_MESSAGE }).int(HIDE_DAYS_MESSAGE).min(0, HIDE_DAYS_MESSAGE).max(HIDE_FROM_APP_MAX_DAYS, HIDE_DAYS_MESSAGE).nullable(),
-}).superRefine((data, ctx) => {
-  if (data.startDate && data.endDate && data.endDate < data.startDate) {
-    ctx.addIssue({ code: "custom", path: ["endDate"], message: "La fecha de fin no puede ser anterior a la de inicio" });
-  }
-  // Liga: obligatorio, posterior al inicio y no posterior al fin (como el back)
-  if (data.groupsEndDate !== undefined) {
-    if (!data.groupsEndDate) {
-      ctx.addIssue({ code: "custom", path: ["groupsEndDate"], message: "Indica el fin de la fase de grupos" });
-    } else if (data.startDate && data.endDate && (data.groupsEndDate <= data.startDate || data.groupsEndDate > data.endDate)) {
-      ctx.addIssue({ code: "custom", path: ["groupsEndDate"], message: "Debe ser posterior al inicio y no posterior al fin de la liga" });
-    }
-  }
-  // La regla del asistente y del back, en la zona del torneo y sin exigir que
-  // sea futuro (un torneo pasado se tiene que poder guardar). Solo si cambia
-  // el cierre o el inicio, como el back: un cierre guardado con la regla de
-  // antes (que dejaba las 00:00-02:00 del día de inicio) no impide guardar lo
-  // demás. Cambiar la zona no cuenta: el cierre conserva su hora del reloj
-  const o = original.current;
-  const touched =
-    !o ||
-    data.registrationDeadline !== o.registrationDeadline ||
-    data.startDate !== o.startDate;
-  const issue = data.registrationDeadline && touched
-    ? registrationDeadlineIssue(data.registrationDeadline, data.startDate, { timeZone: data.timezone })
-    : null;
-  if (issue) ctx.addIssue({ code: "custom", path: ["registrationDeadline"], message: issue });
-});
-
-type FormData = z.infer<ReturnType<typeof makeSchema>>;
 
 // ── Main Page ─────────────────────────────────────────────────────────────
 export default function EditarTorneoPage() {

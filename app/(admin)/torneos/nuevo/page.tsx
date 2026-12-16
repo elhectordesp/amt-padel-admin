@@ -9,15 +9,20 @@ import { PlainTextField, TournamentVisibilityFields, type TournamentVisibility }
 import { ApiError } from "@/lib/api";
 import { adminService, clubTournamentConfigQK } from "@/lib/services/admin";
 import { TIER_LABEL } from "@/lib/constants";
-import { CATEGORY_GENDERS, CATEGORY_GENDER_OPTIONS, categoryLabel } from "@/lib/category-gender";
-import { SCORING_FORMAT_OPTIONS, isScoringFormat, scoringFormatLabel, typicalDurationText } from "@/lib/scoring-format";
+import { CATEGORY_GENDER_OPTIONS, categoryLabel } from "@/lib/category-gender";
+import { SCORING_FORMAT_OPTIONS, scoringFormatLabel, typicalDurationText } from "@/lib/scoring-format";
+import {
+  DAY_TYPE_OPTIONS, FORMAT_LABEL, LEAGUE_FORMAT, LEVELS, SCORING_LABEL, WIZARD_STEPS as STEPS,
+  buildTournamentCreatePayload, catSchema, configSchema, infoSchemaFor, scheduleSchema,
+  type CatData, type ConfigData, type InfoData, type ScheduleData,
+} from "@/lib/tournament-form";
 import { useRole, isClub } from "@/lib/use-role";
 import { useClubAccess } from "@/lib/use-club-access";
 import { CLUB_ROLE_FORBIDDEN_MESSAGE } from "@/lib/club-permissions";
 import { tournamentsBase, useRouteKind } from "@/lib/league";
-import { leagueDaysIssue, leagueDaysPayload, weekdayLabel, type LeagueDayForm } from "@/lib/utils/league-days";
+import { leagueDaysIssue, weekdayLabel, type LeagueDayForm } from "@/lib/utils/league-days";
 import { registrationDeadlineIssue } from "@/lib/utils/registration-deadline";
-import { nextFreeBlock, overlappingBlocks } from "@/lib/utils/schedule-windows";
+import { nextFreeBlock } from "@/lib/utils/schedule-windows";
 import {
   addDaysToKey,
   formatDayKey,
@@ -29,7 +34,6 @@ import {
 } from "@/lib/utils/time-zone";
 import {
   DEFAULT_TOURNAMENT_DEFAULTS,
-  HIDE_FROM_APP_MAX_DAYS,
   TOURNAMENT_DESCRIPTION_MAX,
   TOURNAMENT_RULES_MAX,
   WIZARD_FORMAT_OPTIONS,
@@ -37,12 +41,10 @@ import {
   matchDurationOptions,
   participantsVisibilityLabel,
   plainText,
-  textTooLong,
-  tooLongMessage,
   tournamentDefaultsFromConfig,
   untouchedChanges,
 } from "@/lib/utils/tournament-options";
-import type { CategoryGender, CategoryLevel, ScoringFormat } from "@/types";
+import type { CategoryGender, ScoringFormat } from "@/types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Check, Loader2, Lock, Plus, Trash2 } from "lucide-react";
@@ -51,159 +53,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "@/lib/toast";
-import { z } from "zod";
-
-// ── Schemas ──────────────────────────────────────────────────────────────
-const infoSchema = z.object({
-  name:      z.string().min(3, "Nombre requerido"),
-  // El club se elige en un desplegable que empieza sin valor: sin el mensaje
-  // propio, zod daba el suyo en inglés («Invalid input: expected string…»)
-  clubId:    z.string({ error: "Club requerido" }).min(1, "Club requerido"),
-  startDate: z.string().min(1, "Fecha de inicio requerida"),
-  endDate:   z.string().min(1, "Fecha de fin requerida"),
-  // Fin de la fase de grupos: solo se pide en una liga (infoSchemaFor)
-  groupsEndDate: z.string().optional(),
-  prize:       z.string().optional(),
-  imageUrl:    z.string().nullable().optional(),
-  // Texto plano; se manda sin los espacios de los bordes
-  description: z.string().optional()
-    .refine((v) => !textTooLong(v, TOURNAMENT_DESCRIPTION_MAX), tooLongMessage(TOURNAMENT_DESCRIPTION_MAX)),
-  rules:       z.string().optional()
-    .refine((v) => !textTooLong(v, TOURNAMENT_RULES_MAX), tooLongMessage(TOURNAMENT_RULES_MAX)),
-}).refine(
-  (d) => !d.startDate || !d.endDate || d.endDate >= d.startDate,
-  { message: "La fecha de fin debe ser igual o posterior al inicio", path: ["endDate"] },
-);
-
-// En una liga, el fin de la fase de grupos es obligatorio, posterior al inicio y
-// no posterior al fin (la regla del back)
-const infoSchemaFor = (league: boolean) => infoSchema
-  .refine((d) => !league || !!d.groupsEndDate, { message: "Indica el fin de la fase de grupos", path: ["groupsEndDate"] })
-  .refine(
-    (d) => !league || !d.groupsEndDate || !d.startDate || !d.endDate || (d.groupsEndDate > d.startDate && d.groupsEndDate <= d.endDate),
-    { message: "Debe ser posterior al inicio y no posterior al fin de la liga", path: ["groupsEndDate"] },
-  );
-
-const catSchema = z.object({
-  categories: z.array(z.object({
-    gender:            z.enum(CATEGORY_GENDERS),
-    level:             z.string().min(1),
-    // Enteros: el back los guarda así y rechaza los decimales al crear
-    totalSpots:        z.number({ error: "Pon el número de plazas" }).int("Las plazas son un número entero").min(4, "Mínimo 4 plazas").max(128, "Máximo 128 plazas"),
-    price:             z.number({ error: "Pon el precio (0 si es gratis)" }).int("El precio va en euros, sin céntimos").min(0, "El precio no puede ser negativo"),
-    prizeChampion:     z.string().optional(),
-    prizeRunnerUp:     z.string().optional(),
-    prizeConsolation:  z.string().optional(),
-    hasConsolation:    z.boolean().optional(),
-  })).min(1, "Añade al menos una categoría"),
-});
-
-const HIDE_DAYS_MESSAGE = `Entre 0 y ${HIDE_FROM_APP_MAX_DAYS} días`;
-
-const configSchema = z.object({
-  tier:                z.enum(["BRONZE", "SILVER", "GOLD", "PLATINUM"]),
-  format:              z.string().min(1),
-  // Cómo se juega cada partido: se manda en todas las categorías
-  scoringFormat:       z.custom<ScoringFormat>(isScoringFormat, "Elige el formato de partido"),
-  scoringSystem:       z.string().min(1),
-  matchDuration:       z.number().int().min(10).max(180),
-  registrationDeadline:z.string().min(1, "La fecha de cierre de inscripciones es obligatoria"),
-  // Zona de las horas del torneo; por defecto, la de su club
-  timezone:            z.string().min(1),
-  hasShirts:           z.boolean(),
-  useSeeding:          z.boolean(),
-  requirePaymentToConfirm: z.boolean(),
-  participantsVisibility: z.enum(["PUBLIC", "REGISTERED_ONLY", "HIDDEN_UNTIL_START"]),
-  showClubInsteadOfCourt: z.boolean(),
-  // null: no se quita nunca del listado de la app
-  hideFromAppAfterDays: z.number({ error: HIDE_DAYS_MESSAGE }).int(HIDE_DAYS_MESSAGE).min(0, HIDE_DAYS_MESSAGE).max(HIDE_FROM_APP_MAX_DAYS, HIDE_DAYS_MESSAGE).nullable(),
-});
-
-const DAY_TYPE_OPTIONS = [
-  { value: "AMBOS",         label: "Grupos + Eliminatorias", labelShort: "Ambos" },
-  { value: "GRUPOS",        label: "Solo grupos",            labelShort: "Grupos" },
-  { value: "ELIMINATORIAS", label: "Solo eliminatorias",     labelShort: "Elim." },
-] as const;
-
-const TIME_RE = /^\d{2}:\d{2}$/;
-
-const scheduleSchema = z.object({
-  maxUnavailableTotalHours: z.number().int().min(0).default(0),
-  days: z.array(z.object({
-    date:                z.string().min(1, "La fecha de la jornada es obligatoria"),
-    type:                z.enum(["GRUPOS", "ELIMINATORIAS", "AMBOS"]).default("AMBOS"),
-    isFinal:             z.boolean().default(false),
-    maxUnavailableSlots: z.number().int().min(0).default(0),
-    blocks: z.array(z.object({
-      start: z.string().regex(TIME_RE, "Formato HH:MM"),
-      end:   z.string().regex(TIME_RE, "Formato HH:MM"),
-    }))
-      .min(1, "Añade al menos un bloque horario")
-      .superRefine((blocks, ctx) => {
-        // 1) end > start per block
-        blocks.forEach((b, i) => {
-          if (b.start && b.end && b.start >= b.end) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              path: [i, "end"],
-              message: "La hora fin debe ser posterior a la hora inicio",
-            });
-          }
-        });
-        // 2) no overlap between blocks of the same day: la misma regla que
-        // «Editar jornadas». Comparar cada tramo solo con el anterior dejaba
-        // pasar 09-14, 10-11 y 12-13 (el de 12-13 pisa el de 09-14)
-        for (const i of overlappingBlocks(blocks)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [i, "start"],
-            message: "Este bloque se solapa con otro de la misma jornada",
-          });
-        }
-      }),
-  })).min(1, "Añade al menos una jornada"),
-});
-
-type InfoData     = z.infer<typeof infoSchema>;
-type CatData      = z.infer<typeof catSchema>;
-type ConfigData   = z.infer<typeof configSchema>;
-type ScheduleData = z.infer<typeof scheduleSchema>;
-
-// ── Constants ─────────────────────────────────────────────────────────────
-const LEVELS: { value: CategoryLevel; label: string }[] = [
-  { value: "1a", label: "1ª" }, { value: "2a", label: "2ª" },
-  { value: "3a", label: "3ª" }, { value: "4a", label: "4ª" },
-  { value: "5a", label: "5ª" }, { value: "6a", label: "6ª" },
-  { value: "iniciacion", label: "Iniciación" },
-];
-
-/** El formato de toda liga: fase de grupos (la liga) y fase final. */
-const LEAGUE_FORMAT = "grupos+eliminatoria";
-
-const FORMAT_LABEL: Record<string, string> = {
-  "eliminatoria":        "Eliminatoria + Consolación",
-  "grupos+eliminatoria": "Grupos + Eliminatoria",
-  "round-robin":         "Round Robin",
-  "cuadro":              "Cuadro",
-};
-
-const SCORING_LABEL: Record<string, string> = {
-  "AMT+ELO+SPA": "Puntos AMT + ELO + SPA",
-  "AMT":         "Solo Puntos AMT",
-  "ELO":         "Solo ELO",
-};
 
 /** Etiqueta de cada campo de una categoría en móvil (en escritorio la da la cabecera). */
 const MOBILE_LABEL = "sm:hidden text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1";
-
-
-const STEPS = [
-  { num: 1, label: "Información"  },
-  { num: 2, label: "Categorías"   },
-  { num: 3, label: "Configuración"},
-  { num: 4, label: "Horarios"     },
-  { num: 5, label: "Confirmación" },
-];
 
 // ── Main ──────────────────────────────────────────────────────────────────
 // También es el asistente de Nueva liga (`/ligas/nuevo`, que lo reexporta): la
@@ -452,55 +304,14 @@ export default function NuevoTorneoPage() {
 
   // ── Mutation ──────────────────────────────────────────────────────────
   const create = useMutation({
-    mutationFn: () => adminService.tournaments.create({
-      ...infoData!,
-      // Una liga lleva su tipo y el fin de los grupos; un torneo, ninguno de los dos
-      kind:          league ? "LEAGUE" : undefined,
-      groupsEndDate: league ? infoData!.groupsEndDate : undefined,
-      // Sanitiza imageUrl: backend valida con @IsUrl() y "" lo rechaza.
-      // Si no hay banner, omitimos el campo del payload.
-      imageUrl: infoData!.imageUrl?.trim() ? infoData!.imageUrl : undefined,
-      // Sin texto, no se mandan (el torneo nace sin ellos)
-      description: plainText(infoData!.description) || undefined,
-      rules:       plainText(infoData!.rules) || undefined,
-      tier:        configData!.tier,
-      format:      league ? LEAGUE_FORMAT : configData!.format,
-      scoringSystem: configData!.scoringSystem,
-      matchDuration: configData!.matchDuration,
-      // Como instante: lo escrito es hora de la zona del torneo (sin zona, un
-      // back anterior lo leía en la hora del servidor, UTC en producción)
-      registrationDeadline: zonedDateTimeToIso(configData!.registrationDeadline, configData!.timezone),
-      timezone:    configData!.timezone,
-      hasShirts:   configData!.hasShirts,
-      useSeeding:  configData!.useSeeding,
-      requirePaymentToConfirm: configData!.requirePaymentToConfirm,
-      participantsVisibility:  configData!.participantsVisibility,
-      showClubInsteadOfCourt:  configData!.showClubInsteadOfCourt,
-      hideFromAppAfterDays:    configData!.hideFromAppAfterDays,
-      categories: catData!.categories.map((c) => ({
-        gender:          c.gender,
-        level:           c.level  as CategoryLevel,
-        totalSpots:      c.totalSpots,
-        price:           c.price,
-        // El del paso 3, para todas las categorías (cada una se puede cambiar después en la ficha)
-        scoringFormat:   configData!.scoringFormat,
-        prizeChampion:   c.prizeChampion   || undefined,
-        prizeRunnerUp:   c.prizeRunnerUp   || undefined,
-        prizeConsolation:c.hasConsolation ? (c.prizeConsolation || undefined) : undefined,
-        hasConsolation:  c.hasConsolation  ?? false,
-      })),
-      maxUnavailableTotalHours: scheduleData?.maxUnavailableTotalHours ?? 0,
-      // Una liga, un día por día de la semana (sin fecha); un torneo, uno por fecha
-      schedule: league
-        ? leagueDaysPayload(leagueDays)
-        : scheduleData?.days.map(d => ({
-            date:                d.date,
-            type:                d.type,
-            isFinal:             d.isFinal,
-            maxUnavailableSlots: d.maxUnavailableSlots,
-            blocks:              d.blocks,
-          })),
-    }),
+    mutationFn: () => adminService.tournaments.create(buildTournamentCreatePayload({
+      league,
+      info:       infoData!,
+      categories: catData!,
+      config:     configData!,
+      schedule:   scheduleData,
+      leagueDays,
+    })),
     onSuccess: (t) => {
       qc.invalidateQueries({ queryKey: ["tournaments"] });
       toast.success(league ? "Liga creada correctamente" : "Torneo creado correctamente");

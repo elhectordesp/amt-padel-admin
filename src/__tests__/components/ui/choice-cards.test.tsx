@@ -128,4 +128,14 @@ describe("ChoiceCards", () => {
     expect(onValueChange).not.toHaveBeenCalled();
     expect(onOptionActivate).not.toHaveBeenCalled();
   });
+  it("la ayuda se corta a una línea; con wrapHints se parte en varias, y una sola columna es posible", () => {
+    const options = [{ value: "A", label: "Todos", hint: "Cualquier jugador ve en la app qué parejas están inscritas." }] as const;
+    const { rerender } = render(
+      <ChoiceCards label="Quién ve" value={null} onValueChange={() => {}} options={options} />,
+    );
+    expect(screen.getByText(options[0].hint)).toHaveClass("truncate");
+    rerender(<ChoiceCards label="Quién ve" value={null} onValueChange={() => {}} options={options} columns={1} wrapHints />);
+    expect(screen.getByText(options[0].hint)).not.toHaveClass("truncate");
+    expect(screen.getByRole("radiogroup", { name: "Quién ve" })).toHaveClass("grid-cols-1");
+  });
 });

@@ -61,6 +61,15 @@ describe("navForRole — resultado por rol (§3.1)", () => {
     ]);
   });
 
+  it("Torneos para el equipo que solo lee (Recepción y Resultados): entrada y las cinco pestañas, que no dependen de escribir", () => {
+    for (const role of ["RECEPTION", "RESULTS"] as ClubStaffRole[]) {
+      const torneos = navForRole("club", accessOf([role]), true)
+        .flatMap((g) => g.entries)
+        .find((e) => e.label === "Torneos");
+      expect(torneos?.sections?.map((s) => s.label)).toEqual(["Torneos", "Ligas", "Ruedas", "Patrocinadores", "Opciones"]);
+    }
+  });
+
   it("las pestañas se filtran con el área de su página: Resultados ve las de Torneos", () => {
     const torneos = navForRole("club", accessOf(["RESULTS"]))[1].entries[0];
     expect(torneos.sections?.map((s) => s.label)).toEqual(["Torneos", "Ligas", "Ruedas", "Patrocinadores", "Opciones"]);
@@ -138,6 +147,19 @@ describe("activeNavEntry — por el prefijo más largo (§3.1)", () => {
     expect(active("/historial")).toBe("Mi club");
   });
 
+  it("crear, editar y duplicar (R3 E4) cuelgan de Torneos: nuevo, nueva, editar y patrocinadores", () => {
+    for (const path of [
+      "/torneos/nuevo",
+      "/ligas/nuevo",
+      "/ruedas/nueva",
+      "/torneos/t1/editar",
+      "/ligas/l1/editar",
+      "/patrocinadores",
+    ]) {
+      expect(active(path)).toBe("Torneos");
+    }
+  });
+
   it("/mi-club solo marca Mi club exacta: no tapa lo que cuelga de ella", () => {
     expect(active("/mi-club/otra")).toBeNull();
   });
@@ -161,6 +183,22 @@ describe("activeLink", () => {
     expect(activeLink(tabs, "/torneos/t1")?.label).toBe("Torneos");
     expect(activeLink(tabs, "/mi-club/torneos")?.label).toBe("Opciones");
     expect(activeLink(tabs, "/ligas")).toBeNull();
+  });
+
+  it("las pestañas de Torneos (R3 E4): cada ruta de crear o editar marca la suya", () => {
+    const tabs =
+      navForRole("club", accessOf(["OWNER"]))
+        .flatMap((g) => g.entries)
+        .find((e) => e.label === "Torneos")?.sections ?? [];
+    expect(tabs).toHaveLength(5);
+    const tab = (pathname: string) => activeLink(tabs, pathname)?.label ?? null;
+    expect(tab("/torneos/nuevo")).toBe("Torneos");
+    expect(tab("/torneos/t1/editar")).toBe("Torneos");
+    expect(tab("/ligas/nuevo")).toBe("Ligas");
+    expect(tab("/ligas/l1/editar")).toBe("Ligas");
+    expect(tab("/ruedas/nueva")).toBe("Ruedas");
+    expect(tab("/patrocinadores")).toBe("Patrocinadores");
+    expect(tab("/mi-club/torneos")).toBe("Opciones");
   });
 });
 
