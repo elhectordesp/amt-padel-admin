@@ -1,52 +1,38 @@
 "use client";
 
-import { ExternalLink, Pencil, Share2, Trash2, Tv2, UserPlus, Ban } from "lucide-react";
+import { Ban, Copy, ExternalLink, Pencil, Share2, Trash2, Tv2, UserPlus } from "lucide-react";
 import { PageHeader, type PageAction } from "@/components/shell/page-header";
 import type { MenuItem } from "@/components/ui/menu";
-import { resolveTier, tournamentStatusLabel } from "@/lib/constants";
+import { resolveTier } from "@/lib/constants";
 import { useClubAccess } from "@/lib/use-club-access";
 import { kindWord, type tournamentsBase } from "@/lib/league";
-import type { StatusTone } from "@/lib/status";
 import { formatDateRange } from "@/lib/utils/formatDateRange";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { standardNextStatuses } from "@/lib/utils/tournament-status";
 import { dateOnlyKey, formatDayKey } from "@/lib/utils/time-zone";
 import type { Tournament, TournamentStatus } from "@/types";
+import { tournamentStatusChip } from "./tournament-status-chip";
 
 /** Mientras el torneo admite inscripciones a mano, «Inscribir pareja» es la acción principal. */
 const ENROLLABLE: readonly TournamentStatus[] = ["DRAFT", "OPEN", "SCHEDULED"];
-
-const STATUS_TONE: Record<TournamentStatus, StatusTone> = {
-  DRAFT: "neutral",
-  OPEN: "success",
-  DRAW: "info",
-  SCHEDULED: "info",
-  ONGOING: "warning",
-  FINISHED: "neutral",
-  CANCELLED: "danger",
-};
-
-/** El estado del torneo o de la liga como chip: su texto de siempre y un tono. */
-export function tournamentStatusChip(status: TournamentStatus, kind?: Tournament["kind"]): { tone: StatusTone; label: string } {
-  return { tone: STATUS_TONE[status] ?? "neutral", label: tournamentStatusLabel(status, kind) };
-}
 
 /**
  * La cabecera de la ficha de un torneo o de una liga (R3 E3, plantilla T3
  * ancha con fases): su nombre con el estado, las fechas y el club; «Inscribir
  * pareja» como acción principal mientras admite inscripciones; «Editar» y, en
- * «⋯», el visor público, cancelar y eliminar.
+ * «⋯», el visor público, duplicar, cancelar y eliminar.
  *
  * Cada acción pide el área que le pide su endpoint (`tournaments: write` para
  * cambiar el torneo e inscribir; el back es quien manda de verdad): quien solo
- * mira ve la cabecera sin ninguna acción que cambie nada. Duplicar (R3 E4,
- * `DuplicateDialog`) se enchufa en `menu`.
+ * mira ve la cabecera sin ninguna acción que cambie nada. «Duplicar» abre el
+ * `DuplicateDialog` de R3 E4 (lo monta la ficha).
  */
 export function TournamentHeader({
   tournament,
   base,
   onEnroll,
   onShare,
+  onDuplicate,
   onCancelTournament,
   onDelete,
 }: {
@@ -54,6 +40,7 @@ export function TournamentHeader({
   base: ReturnType<typeof tournamentsBase>;
   onEnroll: () => void;
   onShare: () => void;
+  onDuplicate: () => void;
   onCancelTournament: () => void;
   onDelete: () => void;
 }) {
@@ -97,6 +84,7 @@ export function TournamentHeader({
     { label: "Compartir visor público", icon: Share2, onSelect: onShare, disabled: isDraft },
     { label: "Abrir visor público", icon: ExternalLink, onSelect: open(`/torneo/${tournament.id}`), disabled: isDraft },
     { label: "Widget TV", icon: Tv2, onSelect: open(`/torneo/${tournament.id}/live`), disabled: isDraft },
+    ...(canEdit ? [{ label: `Duplicar ${word}`, icon: Copy, onSelect: onDuplicate } satisfies MenuItem] : []),
     ...(canEdit && standardNextStatuses(tournament.status).includes("CANCELLED")
       ? [{ label: `Cancelar ${word}`, icon: Ban, onSelect: onCancelTournament } satisfies MenuItem]
       : []),

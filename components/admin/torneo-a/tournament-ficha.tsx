@@ -11,6 +11,7 @@ import { EnrollSheet } from "@/components/admin/inscripciones-a/enroll-sheet";
 import { LeagueRoundsTab, LeagueStandingsTab, type LeagueStandingsGroup } from "@/components/admin/league-tabs";
 import { ResultModal } from "@/components/admin/result-modal";
 import { ShareViewerModal } from "@/components/admin/share-viewer-modal";
+import { DuplicateDialog } from "@/components/admin/torneo-a/duplicate-dialog";
 import { LeagueCalendarA } from "@/components/admin/torneo-a/league-calendar-a";
 import { LeagueFinalA } from "@/components/admin/torneo-a/league-final-a";
 import { useForceConfirm } from "@/components/admin/torneo-a/force-confirm";
@@ -19,6 +20,7 @@ import { TournamentHeader } from "@/components/admin/torneo-a/tournament-header"
 import { TournamentMoreTab } from "@/components/admin/torneo-a/tournament-more-tab";
 import { TournamentNotices } from "@/components/admin/torneo-a/tournament-notices";
 import { TournamentRegistrationsTab } from "@/components/admin/torneo-a/tournament-registrations-tab";
+import { TournamentScheduleTab } from "@/components/admin/torneo-a/tournament-schedule-tab";
 import { TournamentSummaryTab } from "@/components/admin/torneo-a/tournament-summary-tab";
 import {
   parseTournamentTab,
@@ -56,7 +58,7 @@ interface ResultTarget {
  * partidos y la clasificación, lleva la pestaña en `?tab=` (como el calendario
  * de Reservas: `history.replaceState`, sin navegar) y monta los diálogos que
  * comparten varias pestañas (inscribir, disponibilidad, resultado, compartir,
- * cancelar y eliminar).
+ * duplicar, cancelar y eliminar).
  *
  * Torneo y liga comparten ficha: el tipo lo da el propio torneo, y una liga
  * abierta por `/torneos/:id` pasa a `/ligas/:id` (y al revés; una rueda, a la
@@ -79,6 +81,7 @@ export function TournamentFicha({ id }: { id: string }) {
   const [availRegId, setAvailRegId] = useState<string | null>(null);
   const [showShare, setShowShare] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [result, setResult] = useState<ResultTarget | null>(null);
   const [savingResultId, setSavingResultId] = useState<string | null>(null);
 
@@ -229,6 +232,7 @@ export function TournamentFicha({ id }: { id: string }) {
         base={base}
         onEnroll={() => setEnrollOpen(true)}
         onShare={() => setShowShare(true)}
+        onDuplicate={() => setDuplicateOpen(true)}
         onCancelTournament={() => setCancelOpen(true)}
         onDelete={() => setShowDeleteModal(true)}
       />
@@ -302,7 +306,19 @@ export function TournamentFicha({ id }: { id: string }) {
           </Tabs.Panel>
 
           <Tabs.Panel value="horarios" className="pt-4">
-            <AvailabilityHeatmap tournamentId={id} categories={tournament.categories} />
+            {league ? (
+              <AvailabilityHeatmap tournamentId={id} categories={tournament.categories} />
+            ) : (
+              <TournamentScheduleTab
+                tournament={tournament}
+                standings={standings}
+                canEdit={canEdit}
+                canResults={canResults}
+                onEnterResult={enterResult}
+                onCorrectResult={correctResult}
+                onChanged={refreshBracket}
+              />
+            )}
           </Tabs.Panel>
 
           <Tabs.Panel value="mas" className="pt-4">
@@ -319,6 +335,8 @@ export function TournamentFicha({ id }: { id: string }) {
           onEnrolled={setAvailRegId}
         />
       )}
+
+      {duplicateOpen && <DuplicateDialog tournament={tournament} onClose={() => setDuplicateOpen(false)} />}
 
       {availRegId && <AvailabilityModal registrationId={availRegId} onClose={() => setAvailRegId(null)} canEdit={canEdit} />}
 
