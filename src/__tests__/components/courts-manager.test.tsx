@@ -1,5 +1,6 @@
 /**
- * Tests del componente compartido CourtsManager.
+ * Tests del componente compartido CourtsManager (tema A, R5 E1: lo de cada pista va en «⋯»
+ * y en «Gestionar bloqueos», siempre a la vista; los campos llevan su etiqueta).
  *
  * Cubre el comportamiento clave:
  *  - Estado vacío vs lista de pistas
@@ -12,6 +13,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const listMock = vi.fn();
@@ -110,16 +112,50 @@ describe("CourtsManager", () => {
     });
   });
 
-  it("los iconos de cada pista tienen nombre accesible con la pista y no se esconden en una tablet táctil", async () => {
+  it("los botones de cada pista tienen nombre accesible con la pista y se ven siempre, con ratón y con el dedo", async () => {
     listMock.mockResolvedValueOnce([makeCourt({ id: "c1", name: "Pista Central" }), makeCourt({ id: "c2", name: "Pista 2" })]);
     renderWithClient(<CourtsManager clubId="club-1" />);
-    const edit = await screen.findByRole("button", { name: "Editar Pista Central" });
-    expect(screen.getByRole("button", { name: "Eliminar Pista 2" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gestionar bloqueos de Pista 2" })).toBeInTheDocument();
-    // Esconderse al no pasar el ratón solo vale con ratón, nunca con el dedo
-    const bar = edit.parentElement as HTMLElement;
-    expect(bar.className).not.toMatch(/(^|\s)sm:opacity-0/);
-    expect(bar.className).toContain("hover:hover");
+    const more = await screen.findByRole("button", { name: "Más acciones de Pista Central" });
+    const blocks = screen.getByRole("button", { name: "Gestionar bloqueos de Pista 2" });
+    expect(screen.getByRole("button", { name: "Más acciones de Pista 2" })).toBeInTheDocument();
+    // Antes se escondían con el ratón y medían 20×20: ahora están siempre y miden lo de un botón de icono
+    for (const button of [more, blocks]) {
+      expect((button.parentElement as HTMLElement).className).not.toMatch(/opacity-0/);
+      expect(button.className).toContain("ui-a:size-(--control-h-sm)");
+      expect(button.className).toContain("max-[1024px]:size-11");
+    }
+  });
+
+  it("«⋯» de cada pista: Subir, Bajar, Editar y Eliminar (al final, en rojo); subir la primera y bajar la última, apagados", async () => {
+    listMock.mockResolvedValueOnce([makeCourt({ id: "c1", name: "Pista 1" }), makeCourt({ id: "c2", name: "Pista 2" })]);
+    renderWithClient(<CourtsManager clubId="club-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Más acciones de Pista 1" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Subir", "Bajar", "Editar", "Eliminar"]);
+    expect(screen.getByRole("menuitem", { name: "Subir" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: "Bajar" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("«Bajar» reordena: manda el orden nuevo de todas las pistas", async () => {
+    listMock.mockResolvedValue([makeCourt({ id: "c1", name: "Pista 1" }), makeCourt({ id: "c2", name: "Pista 2" })]);
+    renderWithClient(<CourtsManager clubId="club-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Más acciones de Pista 1" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Bajar" }));
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(2));
+    expect(updateMock).toHaveBeenCalledWith("club-1", "c2", { order: 0 });
+    expect(updateMock).toHaveBeenCalledWith("club-1", "c1", { order: 1 });
+  });
+
+  it("«Editar» abre el formulario con el nombre y guarda nombre, cubierta y central", async () => {
+    listMock.mockResolvedValue([makeCourt({ id: "c1", name: "Pista 1" })]);
+    renderWithClient(<CourtsManager clubId="club-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Más acciones de Pista 1" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Nombre de la pista"), { target: { value: "Pista Sol" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cubierta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith("club-1", "c1", { name: "Pista Sol", isIndoor: true, isCentral: false }),
+    );
   });
 
   it("clic en 'Añadir pista' abre el formulario inline", async () => {
@@ -130,7 +166,7 @@ describe("CourtsManager", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Añadir pista/i }));
     expect(screen.getByText("Nueva pista")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Nombre *")).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre de la pista")).toBeInTheDocument();
   });
 
   it("no llama a create si el nombre está vacío y muestra toast de error", async () => {
@@ -153,7 +189,7 @@ describe("CourtsManager", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Añadir pista/i }));
-    const nameInput = screen.getByPlaceholderText("Nombre *");
+    const nameInput = screen.getByLabelText("Nombre de la pista");
     fireEvent.change(nameInput, { target: { value: "Pista nueva" } });
     fireEvent.click(screen.getByRole("button", { name: /Crear/i }));
 
@@ -173,11 +209,11 @@ describe("CourtsManager", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Añadir pista/i }));
-    fireEvent.change(screen.getByPlaceholderText("Nombre *"), {
+    fireEvent.change(screen.getByLabelText("Nombre de la pista"), {
       target: { value: "P Central" },
     });
     // Marca el checkbox "Pista Central"
-    fireEvent.click(screen.getByLabelText("Pista Central"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Pista Central" }));
     fireEvent.click(screen.getByRole("button", { name: /Crear/i }));
 
     await waitFor(() => {
@@ -194,7 +230,7 @@ describe("CourtsManager", () => {
       { id: "k2", courtId: "c1", startDate: "2026-11-21", endDate: "2026-11-21", createdAt: "" },
     ]);
     renderWithClient(<CourtsManager clubId="club-1" />);
-    fireEvent.click(await screen.findByTitle("Gestionar bloqueos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
 
     // Un bloqueo de antes de que hubiera tipos es «Otro»
     expect(await screen.findByText("Clase")).toBeInTheDocument();
@@ -222,7 +258,7 @@ describe("CourtsManager", () => {
     async function openFormAndSubmit() {
       listMock.mockResolvedValue([makeCourt({ id: "c1", name: "Pista 1" })]);
       renderWithClient(<CourtsManager clubId="club-1" />);
-      fireEvent.click(await screen.findByTitle("Gestionar bloqueos"));
+      fireEvent.click(await screen.findByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
       fireEvent.click(await screen.findByRole("button", { name: /Añadir bloqueo/i }));
       const [from] = document.querySelectorAll('input[type="date"]');
       fireEvent.change(from, { target: { value: "2026-12-01" } });
@@ -309,32 +345,32 @@ describe("CourtsManager", () => {
       for (const name of [/Añadir pista/i]) {
         expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
       }
-      for (const title of ["Editar pista", "Eliminar pista", "Subir pista", "Bajar pista"]) {
-        expect(screen.queryByTitle(title)).not.toBeInTheDocument();
-      }
-      fireEvent.click(screen.getByTitle("Gestionar bloqueos"));
+      // Sin «⋯»: Subir, Bajar, Editar y Eliminar son de quien escribe la configuración
+      expect(screen.queryByRole("button", { name: /Más acciones de/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
       expect(await screen.findByText("Clase")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Añadir bloqueo/i })).toBeInTheDocument();
-      expect(screen.getByTitle("Eliminar bloqueo")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Eliminar bloqueo" })).toBeInTheDocument();
     });
 
     it("Entrenador: ve las pistas y sus bloqueos, sin poder cambiar nada", async () => {
       renderAs("COACH");
       await screen.findByText("Pista 1");
       expect(screen.queryByRole("button", { name: /Añadir pista/i })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByTitle("Ver bloqueos"));
+      expect(screen.queryByRole("button", { name: /Más acciones de/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Ver bloqueos de Pista 1" }));
       expect(await screen.findByText("Clase")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Añadir bloqueo/i })).not.toBeInTheDocument();
-      expect(screen.queryByTitle("Eliminar bloqueo")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Eliminar bloqueo" })).not.toBeInTheDocument();
     });
 
     it("Propietario: todo", async () => {
       renderAs("OWNER");
       await screen.findByText("Pista 1");
       expect(screen.getByRole("button", { name: /Añadir pista/i })).toBeInTheDocument();
-      for (const title of ["Editar pista", "Eliminar pista", "Subir pista", "Bajar pista", "Gestionar bloqueos"]) {
-        expect(screen.getByTitle(title)).toBeInTheDocument();
-      }
+      expect(screen.getByRole("button", { name: "Gestionar bloqueos de Pista 1" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Más acciones de Pista 1" }));
+      expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Subir", "Bajar", "Editar", "Eliminar"]);
     });
   });
 
@@ -345,11 +381,11 @@ describe("CourtsManager", () => {
       { id: "k2", courtId: "c1", kind: "MAINTENANCE", startDate: "2026-11-24", endDate: "2026-11-24", reason: "Obras", createdAt: "" },
     ]);
     renderWithClient(<CourtsManager clubId="club-1" />);
-    fireEvent.click(await screen.findByTitle("Gestionar bloqueos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
 
     expect(await screen.findByText("Escuela")).toBeInTheDocument();
     // Solo el bloqueo normal se puede eliminar
-    expect(screen.getAllByTitle("Eliminar bloqueo")).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Eliminar bloqueo" })).toHaveLength(1);
   });
 
   it("el bloqueo de una clase privada se llama «Clase privada», sin repetir el motivo, y también se gestiona desde Escuela", async () => {
@@ -358,14 +394,14 @@ describe("CourtsManager", () => {
       { id: "k1", courtId: "c1", kind: "CLASS", startDate: "2026-11-23", endDate: "2026-11-23", startTime: "18:00", endTime: "19:00", reason: "Clase privada", schoolPrivateClassId: "pc-1", createdAt: "" },
     ]);
     renderWithClient(<CourtsManager clubId="club-1" />);
-    fireEvent.click(await screen.findByTitle("Gestionar bloqueos"));
+    fireEvent.click(await screen.findByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
 
     const block = (await screen.findByText("Escuela")).parentElement as HTMLElement;
     expect(block).toHaveTextContent("Clase privada · 2026-11-23 · 18:00–19:00");
     // El motivo («Clase privada») no se repite detrás
     expect(block.textContent?.match(/Clase privada/g)).toHaveLength(1);
     // Y no se puede borrar desde aquí
-    expect(screen.queryByTitle("Eliminar bloqueo")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Eliminar bloqueo" })).not.toBeInTheDocument();
   });
 
   it("los bloqueos salen sin los pasados; «Ver también los pasados» los pide desde hace un año", async () => {
@@ -383,7 +419,7 @@ describe("CourtsManager", () => {
         ),
       );
       renderWithClient(<CourtsManager clubId="club-1" />);
-      fireEvent.click(await screen.findByTitle("Gestionar bloqueos"));
+      fireEvent.click(await screen.findByRole("button", { name: "Gestionar bloqueos de Pista 1" }));
 
       // Sin `from`: lo que quedó por delante, que decide el back
       expect(await screen.findByText(/Obras/)).toBeInTheDocument();
