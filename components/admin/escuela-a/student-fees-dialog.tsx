@@ -24,7 +24,9 @@ import { monthLabel, pendingFeesOf } from "@/lib/utils/school-billing";
  * parcial) pero no subir: no hay «cambio» como en el diálogo de antes, el back no
  * cobra más de lo que se debe y no tiene sentido apuntar un cobro que no se hace.
  * Lo que se cobra va a esas cuotas y no a otras que aparezcan entretanto: se
- * mandan sus `feeIds`.
+ * mandan sus `feeIds`. Si otro aparato las ha cobrado o anulado entretanto, el
+ * back da 409 (o 400 si ya no queda nada pendiente): se recarga, se avisa en llano
+ * y la ventana se cierra.
  *
  * Como la ventana de una cuota, **montarla es abrirla**:
  *
@@ -168,7 +170,7 @@ function StudentPay({
         )
       }
       onSubmitError={(err) => {
-        if (!payment.onConflict(err)) return false;
+        if (!payment.onCollectConflict(err)) return false;
         onClose();
         return true;
       }}

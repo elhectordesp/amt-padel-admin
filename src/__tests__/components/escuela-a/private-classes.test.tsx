@@ -26,9 +26,12 @@ vi.mock("@/components/admin/booking-customer-picker", () => ({
   ),
 }));
 
-const access = vi.hoisted(() => ({ cash: true }));
+const access = vi.hoisted(() => ({ cash: true, accounts: true }));
 vi.mock("@/lib/use-club-access", () => ({
-  useClubAccess: () => ({ roles: null, can: (area: string) => (area === "cash" ? access.cash : true) }),
+  useClubAccess: () => ({
+    roles: null,
+    can: (area: string) => (area === "cash" ? access.cash : area === "accounts" ? access.accounts : true),
+  }),
 }));
 
 const school = vi.hoisted(() => ({ coaches: { list: vi.fn() } }));
@@ -52,6 +55,7 @@ vi.mock("@/lib/services/school-billing", async (orig) => {
 });
 
 import { PrivateClasses } from "@/components/admin/escuela-a/private-classes";
+import { ApiError } from "@/lib/api";
 
 const student = (over: Record<string, unknown> = {}) => ({
   id: "st1", clubCustomerId: "cc-1", name: "Marta", priceCents: 2000, paymentMethod: null, paidAt: null, paid: false, ...over,
@@ -87,6 +91,7 @@ describe("Escuela A: clases privadas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     access.cash = true;
+    access.accounts = true;
     // «Hoy» es el 18 de noviembre de 2026
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
@@ -190,6 +195,98 @@ describe("Escuela A: clases privadas", () => {
     expect(billing.privateClasses.unpay).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
     await waitFor(() => expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2"), WAIT);
+  });
+
+  describe("quitar el cobro: la recepción solo el de hoy (como el back)", () => {
+    // «Hoy» es el 18/11/2026 (11:00 en Madrid): Pablo es el alumno cobrado, en la fecha y con el método que se diga
+    const paidOn = (paidAt: string, paymentMethod = "CASH") =>
+      billing.privateClasses.list.mockResolvedValue([
+        klass({ students: [student({ id: "st2", name: "Pablo", paymentMethod, paidAt, paid: true })] }),
+      ]);
+
+    it("el de hoy lo quita recepción (sin las cuentas)", async () => {
+      access.accounts = false;
+      paidOn("2026-11-18T08:30:00Z");
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.getByRole("button", { name: "Quitar el cobro a Pablo" })).toBeEnabled();
+      expect(screen.queryByText(/Cobro de otro día/)).not.toBeInTheDocument();
+    });
+
+    it("el de otro día no se ofrece a recepción: dice quién lo quita", async () => {
+      access.accounts = false;
+      paidOn("2026-11-17T09:00:00Z");
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.queryByRole("button", { name: /Quitar el cobro/ })).not.toBeInTheDocument();
+      expect(screen.getByText("Cobro de otro día: lo quita el propietario o el gestor")).toBeInTheDocument();
+    });
+
+    it("el día es el de la zona del club: las 23:30 UTC del 17 ya son del 18 en Madrid", async () => {
+      access.accounts = false;
+      paidOn("2026-11-17T23:30:00Z");
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.getByRole("button", { name: "Quitar el cobro a Pablo" })).toBeInTheDocument();
+    });
+
+    it("con bono, igual: el de otro día no se ofrece a recepción", async () => {
+      access.accounts = false;
+      paidOn("2026-11-10T09:00:00Z", "VOUCHER");
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.queryByRole("button", { name: /Quitar el cobro/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/Cobro de otro día/)).toBeInTheDocument();
+    });
+
+    it("un cobro sin fecha cuenta como de otro día", async () => {
+      access.accounts = false;
+      paidOn(null as unknown as string);
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.queryByRole("button", { name: /Quitar el cobro/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/Cobro de otro día/)).toBeInTheDocument();
+    });
+
+    it("quien lleva las cuentas quita también el de otro día", async () => {
+      paidOn("2026-11-10T09:00:00Z");
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      expect(screen.getByRole("button", { name: "Quitar el cobro a Pablo" })).toBeEnabled();
+      expect(screen.queryByText(/Cobro de otro día/)).not.toBeInTheDocument();
+    });
+
+    it("si el back dice que la clase ya está cancelada (409): recarga, lo dice en llano y cierra la confirmación", async () => {
+      billing.privateClasses.unpay.mockRejectedValueOnce(
+        new ApiError("La clase privada está cancelada", 409, "SCHOOL_PRIVATE_CLASS_CANCELLED"),
+      );
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      const before = billing.privateClasses.list.mock.calls.length;
+      fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
+
+      await waitFor(
+        () => expect(toast.error).toHaveBeenCalledWith("La clase se ha cancelado desde otro aparato. Hemos recargado la lista."),
+        WAIT,
+      );
+      await waitFor(() => expect(billing.privateClasses.list.mock.calls.length).toBeGreaterThan(before), WAIT);
+      expect(toast.success).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Quitar el cobro" })).not.toBeInTheDocument(), WAIT);
+    });
+
+    it("si el back dice 403 (otro día), muestra su mensaje y no recarga como si fuera un conflicto", async () => {
+      billing.privateClasses.unpay.mockRejectedValueOnce(
+        new ApiError("Solo el propietario o el gestor pueden deshacer un cobro de un día anterior.", 403, "CLUB_ROLE_FORBIDDEN"),
+      );
+      renderSection();
+      await screen.findByText("Pablo", {}, WAIT);
+      fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1), WAIT);
+      expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/propietario o el gestor/);
+    });
   });
 
   it("al abrir «Quitar el cobro», el foco va a «Volver», no al botón que lo quita", async () => {

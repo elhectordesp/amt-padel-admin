@@ -22,10 +22,11 @@ import type { SchoolGroupDetail } from "@/types/school";
 type Phase = { kind: "form" } | { kind: "collect"; fee: FeeToCollect };
 
 /**
- * La primera cuota del alumno que acaba de entrar: se generan las cuotas de este
- * mes del grupo (idempotente: no duplica ni toca las que ya existen, y la de
- * quien entra a mitad de mes sale prorrateada) y se busca la suya. `null` si no
- * le toca cuota este mes (paga con bono, grupo sin cuota) o ya está cobrada.
+ * La primera cuota del alumno que acaba de entrar: se genera la cuota de este
+ * mes de ese alumno en el grupo, solo la suya (idempotente: no duplica ni toca
+ * las que ya existen, y la de quien entra a mitad de mes sale prorrateada) y se
+ * busca. `null` si no le toca cuota este mes (paga con bono, grupo sin cuota) o
+ * ya está cobrada.
  */
 async function firstFeeOf(
   clubId: string,
@@ -34,7 +35,7 @@ async function firstFeeOf(
   timeZone: string,
 ): Promise<FeeToCollect | null> {
   const month = currentMonth(new Date(), timeZone);
-  await schoolBillingService.fees.generate(clubId, month, groupId);
+  await schoolBillingService.fees.generate(clubId, month, groupId, clubCustomerId);
   const fees = await schoolBillingService.fees.list(clubId, { month, groupId, clubCustomerId });
   const due = fees.find((f) => f.status !== "CANCELLED" && f.status !== "ARCHIVED" && f.pendingCents > 0);
   return due ? feeToCollect(due) : null;

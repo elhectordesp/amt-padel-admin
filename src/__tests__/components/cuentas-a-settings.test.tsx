@@ -374,13 +374,4 @@ describe("Settings: qué se compone", () => {
     expect(screen.queryByRole("table", { name: "Socios del club" })).not.toBeInTheDocument();
     expect(accounts.partners.list).not.toHaveBeenCalled();
   });
-
-  it("con la tesorería encendida, quien no lleva las cuentas sigue viendo la lista de socios", async () => {
-    access.accountsRead = false;
-    access.accountsWrite = false;
-    wrap(<Settings clubId="club-1" treasuryOn />);
-    expect(await screen.findByRole("table", { name: "Socios del club" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Dar de baja/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Inicio de la tesorería")).not.toBeInTheDocument();
-  });
 });

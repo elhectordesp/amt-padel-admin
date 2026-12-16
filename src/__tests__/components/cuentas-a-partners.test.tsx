@@ -227,6 +227,32 @@ describe("dar de baja con la tesorería encendida", () => {
     expect(accounts.partners.update).not.toHaveBeenCalled();
   });
 
+  it("si falla la carga del resumen no se sabe lo que queda pendiente: no se da de baja a nadie, lo dice y deja reintentar", async () => {
+    treasury.summary.mockRejectedValueOnce(new Error("x"));
+    renderSection(true);
+    const marta = await leaveOf("Marta");
+    expect(await screen.findByText("No se pudo cargar lo que guarda cada socio")).toBeInTheDocument();
+    expect(marta).toBeDisabled();
+    expect(await leaveOf("Luis")).toBeDisabled();
+    fireEvent.click(marta);
+    expect(accounts.partners.update).not.toHaveBeenCalled();
+
+    // Al reintentar y llegar el resumen, vuelve a poder darse de baja, con su aviso
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(marta).toBeEnabled());
+    expect(screen.queryByText("No se pudo cargar lo que guarda cada socio")).not.toBeInTheDocument();
+    fireEvent.click(marta);
+    expect(await screen.findByRole("alertdialog", { name: "¿Dar de baja a Marta?" })).toBeInTheDocument();
+    expect(accounts.partners.update).not.toHaveBeenCalled();
+  });
+
+  it("con la tesorería apagada no hay resumen que esperar ni aviso de fallo", async () => {
+    renderSection(false);
+    expect(await leaveOf("Marta")).toBeEnabled();
+    expect(treasury.summary).not.toHaveBeenCalled();
+    expect(screen.queryByText("No se pudo cargar lo que guarda cada socio")).not.toBeInTheDocument();
+  });
+
   it("si el back rechaza la baja, lo dice y cierra la pregunta", async () => {
     accounts.partners.update.mockRejectedValue(Object.assign(new Error("No se pudo"), { code: "ACCOUNTS_PARTNER_NOT_FOUND" }));
     renderSection(true);

@@ -54,6 +54,17 @@ describe("ShopLowStockNotice (portada)", () => {
     expect(within(notice).queryByText(/Bolas/)).not.toBeInTheDocument();
   });
 
+  it("«Apuntar una compra» lleva a la pestaña Tienda de Cuentas, no a la primera; sin permiso de edición no sale", async () => {
+    wrap(<ShopLowStockNotice clubId="c1" />);
+    const link = await screen.findByRole("link", { name: "Apuntar una compra en Cuentas" });
+    expect(link).toHaveAttribute("href", "/mi-club/cuentas?tab=tienda");
+
+    flags.settingsWrite = false;
+    wrap(<ShopLowStockNotice clubId="c1" />);
+    await waitFor(() => expect(screen.getAllByRole("region", { name: "Stock bajo" })).toHaveLength(2));
+    expect(screen.getAllByRole("link", { name: "Apuntar una compra en Cuentas" })).toHaveLength(1);
+  });
+
   it("un producto sin control de stock no sale en el aviso", async () => {
     shop.products.list.mockResolvedValue([product({ stockTracked: false, stock: null, lowStock: false })]);
     const { container } = wrap(<ShopLowStockNotice clubId="c1" />);

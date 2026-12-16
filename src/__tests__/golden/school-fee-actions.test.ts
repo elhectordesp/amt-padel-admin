@@ -9,8 +9,8 @@ import { describe, it, expect } from "vitest";
 import { canAccess, type AccessLevel, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 import { ApiError } from "@/lib/api";
 import {
-  canUndoPaymentOf, collectionOf, feeHasPayment, isPreviousMonthFee, isSchoolMoneyConflict, isStaleCollect,
-  schoolFeeActions, schoolMoneyErrorText,
+  canUndoPaymentOf, collectionOf, feeHasPayment, isNothingPending, isPreviousMonthFee, isSchoolMoneyConflict, isStaleCollect,
+  privateClassUnpayActions, schoolFeeActions, schoolMoneyErrorText,
 } from "@/lib/utils/school-fee-actions";
 import type { SchoolFee } from "@/types/school-billing";
 import {
@@ -134,6 +134,42 @@ describe("canUndoPaymentOf: quitar un pago concreto desde «Pagos de la cuota»"
   });
 });
 
+describe("privateClassUnpayActions: quitar el cobro de un alumno de una clase privada, como el back", () => {
+  const clock = { timeZone: MADRID, now: NOW };
+  const paid = (paidAt: string | null) => ({ paid: true, paidAt });
+  const offers = (role: ClubStaffRole, student: { paid: boolean; paidAt: string | null }, c: { timeZone: string | null; now: Date } = clock) =>
+    privateClassUnpayActions(student, canOf(role), c);
+
+  it.each<[ClubStaffRole, string, "undo" | "undoLocked"]>([
+    ["OWNER", PAID_TODAY_AT, "undo"],
+    ["OWNER", PAID_OLD_AT, "undo"],
+    ["MANAGER", PAID_YESTERDAY_AT, "undo"],
+    ["RECEPTION", PAID_TODAY_AT, "undo"],
+    ["RECEPTION", PAID_TODAY_EARLY_AT, "undo"],
+    ["RECEPTION", PAID_YESTERDAY_AT, "undoLocked"],
+    ["RECEPTION", PAID_YESTERDAY_LATE_AT, "undoLocked"],
+    ["RECEPTION", PAID_OLD_AT, "undoLocked"],
+  ])("%s · cobrado %s: %s", (role, paidAt, offered) => {
+    expect(offers(role, paid(paidAt))).toEqual({ undo: offered === "undo", undoLocked: offered === "undoLocked" });
+  });
+
+  it("un cobro sin fecha cuenta como de otro día: lo quita quien lleva las cuentas, no recepción", () => {
+    expect(offers("RECEPTION", paid(null))).toEqual({ undo: false, undoLocked: true });
+    expect(offers("OWNER", paid(null))).toEqual({ undo: true, undoLocked: false });
+  });
+
+  it("sin la zona del club no se sabe qué es «hoy»: recepción no lo quita; propietario y gestor, sí", () => {
+    const noZone = { timeZone: null, now: NOW };
+    expect(offers("RECEPTION", paid(PAID_TODAY_AT), noZone)).toEqual({ undo: false, undoLocked: true });
+    expect(offers("MANAGER", paid(PAID_TODAY_AT), noZone)).toEqual({ undo: true, undoLocked: false });
+  });
+
+  it("sin cobro no hay nada que quitar, ni el aviso; y quien no escribe la escuela (el entrenador) no ve nada", () => {
+    expect(offers("OWNER", { paid: false, paidAt: null })).toEqual({ undo: false, undoLocked: false });
+    expect(offers("COACH", paid(PAID_TODAY_AT))).toEqual({ undo: false, undoLocked: false });
+  });
+});
+
 describe("isPreviousMonthFee: «Mes anterior»", () => {
   it.each<[string, string, boolean]>([
     ["el mes de hoy", "2026-12", false],
@@ -200,7 +236,10 @@ describe("collectionOf: el cobro que se acaba de hacer, para su «Deshacer»", (
 describe("los 409 de la escuela", () => {
   const conflict = (code: string, message = "Mensaje del back") => new ApiError(message, 409, code);
 
-  it.each(["SCHOOL_FEE_PAID", "SCHOOL_FEE_CANCELLED", "SCHOOL_FEE_ARCHIVED", "SCHOOL_PRIVATE_CLASS_PAID", "SCHOOL_PRIVATE_CLASS_CANCELLED"])(
+  it.each([
+    "SCHOOL_FEE_PAID", "SCHOOL_FEE_CANCELLED", "SCHOOL_FEE_ARCHIVED", "SCHOOL_FEE_PENDING_CHANGED",
+    "SCHOOL_PRIVATE_CLASS_PAID", "SCHOOL_PRIVATE_CLASS_CANCELLED",
+  ])(
     "%s es un conflicto: recarga y avisa",
     (code) => {
       expect(isSchoolMoneyConflict(conflict(code))).toBe(true);
@@ -224,6 +263,9 @@ describe("los 409 de la escuela", () => {
       "Esta cuota ya estaba cobrada: otro aparato la ha cobrado. Hemos recargado la lista.",
     );
     expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_CANCELLED"))).toBe("Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.");
+    expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_PENDING_CHANGED"))).toBe(
+      "Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista.",
+    );
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_PAID"))).toContain("ya había pagado la clase");
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_CANCELLED"))).toContain("cancelado");
   });
@@ -235,6 +277,16 @@ describe("los 409 de la escuela", () => {
     expect(isStaleCollect(overpaid)).toBe(true);
     expect(isSchoolMoneyConflict(invalid)).toBe(false);
     expect(isSchoolMoneyConflict(overpaid)).toBe(false);
+  });
+
+  it("«ya no queda nada pendiente» (400 SCHOOL_FEE_INVALID) es lo que cierra la ventana; «queda menos» (SCHOOL_FEE_OVERPAID), no", () => {
+    expect(isNothingPending(new ApiError("No hay nada pendiente", 400, "SCHOOL_FEE_INVALID"))).toBe(true);
+    expect(isNothingPending(new ApiError("El importe supera lo pendiente", 400, "SCHOOL_FEE_OVERPAID"))).toBe(false);
+    expect(isNothingPending(new ApiError("Importe inválido", 400, "VALIDATION_ERROR"))).toBe(false);
+    expect(isNothingPending(new ApiError("Ya cobrada", 409, "SCHOOL_FEE_PAID"))).toBe(false);
+    expect(isNothingPending(new ApiError("Pendiente", 500, "SCHOOL_FEE_INVALID"))).toBe(false);
+    expect(isNothingPending(new Error("Network Error"))).toBe(false);
+    expect(isNothingPending(null)).toBe(false);
   });
 
   it("un importe que no es válido por otra causa, un 409 o una caída de red no piden recargar el cobro", () => {

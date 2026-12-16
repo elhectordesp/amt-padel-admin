@@ -124,8 +124,9 @@ export function TodayClasses({ clubId }: { clubId: string }) {
                 )
               )}
             </Table.Cell>
-            {!cancelled && (
-              <Table.Cell>
+            {/* Una clase cancelada no pasa lista, pero su fila lleva la celda de acciones: la tabla tiene tantas celdas como columnas */}
+            <Table.Cell>
+              {!cancelled && (
                 <Link
                   href={classHref(c.id)}
                   data-slot="button"
@@ -133,8 +134,8 @@ export function TodayClasses({ clubId }: { clubId: string }) {
                 >
                   {done ? "Ver lista" : "Pasar lista"}
                 </Link>
-              </Table.Cell>
-            )}
+              )}
+            </Table.Cell>
           </Table.Row>
         );
       })}

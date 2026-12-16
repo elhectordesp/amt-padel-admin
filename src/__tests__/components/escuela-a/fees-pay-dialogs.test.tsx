@@ -193,16 +193,20 @@ describe("Cobrar al alumno lo que debe", () => {
     expect(await screen.findByRole("radio", { name: "Efectivo" })).toBeInTheDocument();
   });
 
-  it("si otro aparato las ha cobrado entretanto (400): recarga y la ventana dice el motivo del back", async () => {
+  it("si otro aparato las ha cobrado entretanto (400, ya no queda nada): recarga, lo dice en llano y cierra, como con un 409", async () => {
     billing.fees.collect.mockRejectedValueOnce(
       new ApiError("El alumno no tiene nada pendiente en esas cuotas", 400, "SCHOOL_FEE_INVALID"),
     );
     const { user, onClose, invalidate } = renderStudent();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
-    expect(await screen.findByText("El alumno no tiene nada pendiente en esas cuotas")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Ya no queda nada pendiente en esas cuotas: otro aparato las ha cobrado. Hemos recargado la lista.",
+      ),
+    );
     expect(refreshed(invalidate)).toBe(true);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("si alguna cuota se ha anulado entretanto (409): lo dice en llano y cierra", async () => {
@@ -258,7 +262,7 @@ describe("Cobrar todo lo pendiente del mes", () => {
     const { user, onClose, onDone, invalidate } = renderAll();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", "g1", undefined));
+    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", "g1", undefined, 13500));
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Cobrado: 135,00 € en efectivo · Cuotas de diciembre de 2026 (Iniciación)"),
     );
@@ -272,7 +276,7 @@ describe("Cobrar todo lo pendiente del mes", () => {
     billing.fees.payPending.mockResolvedValue({ paid: 3, totalCents: 13500 });
     const { user } = renderAll({ groupId: undefined, groupName: undefined });
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", undefined, undefined));
+    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", undefined, undefined, 13500));
   });
 
   it("con Cuentas, el Bizum pregunta a qué móvil llegó y lo manda (el club, como null)", async () => {
@@ -282,15 +286,33 @@ describe("Cobrar todo lo pendiente del mes", () => {
     expect(billing.fees.payPending).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("radiogroup", { name: "¿A qué móvil llegó?" })).getByRole("radio", { name: "Móvil del club" }));
 
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "BIZUM", "g1", null));
+    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "BIZUM", "g1", null, 13500));
   });
 
-  it("si otro aparato ha cobrado alguna entretanto, el aviso dice lo que se ha cobrado de verdad", async () => {
-    billing.fees.payPending.mockResolvedValue({ paid: 2, totalCents: 9000 });
-    const { user } = renderAll();
+  it("manda el total que se veía como tope: es lo que enseña la ventana, no lo que haya luego", async () => {
+    billing.fees.payPending.mockResolvedValue({ paid: 3, totalCents: 13500 });
+    const { user } = renderAll({ totalCents: 13500 });
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado: 90,00 € de 2 cuotas · Iniciación"));
+    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledTimes(1));
+    expect(billing.fees.payPending.mock.calls[0][5]).toBe(13500);
+  });
+
+  it("si otro aparato ha movido lo pendiente (409): lo dice en llano, recarga, cierra y no reintenta ni avisa de cobro", async () => {
+    billing.fees.payPending.mockRejectedValueOnce(
+      new ApiError("Las cuotas pendientes han cambiado desde que viste el total: revísalo", 409, "SCHOOL_FEE_PENDING_CHANGED"),
+    );
+    const { user, onClose, onDone, invalidate } = renderAll();
+    await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista."),
+    );
+    expect(onClose).toHaveBeenCalled();
+    expect(refreshed(invalidate)).toBe(true);
+    expect(billing.fees.payPending).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it("si ya no quedaba ninguna, lo dice", async () => {
