@@ -4,7 +4,8 @@
  * el armazón y los tests.
  *
  * Solo hay rutas aquí donde una URL la comparten una pantalla de A y una de
- * AMT (`/dashboard`): el resto del panel nuevo se sirve directo en `app/(a)/<ruta>`.
+ * AMT (`/dashboard` y las de torneos, ligas, ruedas e inscripciones): el resto
+ * del panel nuevo se sirve directo en `app/(a)/<ruta>`.
  * Una ruta en `all` la ve en A todo el que tenga el rol. Una en `window` solo la
  * ven las cuentas que llevan la copia `amt_ui=a` del ajuste de su cuenta
  * (`User.panelDesign`, ver lib/ui-copy.ts); ya no queda ninguna, y la copia y el
@@ -35,11 +36,31 @@ export interface UiARoute {
 }
 
 /**
- * «Hoy» en A para todo el equipo de un club (R1 cerrado). `/dashboard` es
- * también la portada de AMT (rol `admin`), que pasa a A en R5.
+ * Lo que se sirve en A a todo el equipo de un club: Hoy (R1) y Torneos, ligas,
+ * ruedas e inscripciones (R3). Son URL que comparte AMT (rol `admin`), que sigue
+ * con las pantallas de `app/(admin)/` hasta R5.
+ *
+ * El orden importa: `uiARewrite` toma la primera que casa y `[id]` casa con
+ * `nuevo` y `nueva`, así que cada ruta fija va antes que la ficha de su carpeta.
+ * (Next ya prefiere la carpeta fija a `[id]` al servir; el orden evita que dos
+ * entradas con estado o roles distintos se pisen.) Un test lo comprueba.
  */
 export const UI_A_ROUTES: readonly UiARoute[] = [
   { path: "/dashboard", block: "R1", state: "all", roles: ["club"] },
+  { path: "/torneos", block: "R3", state: "all", roles: ["club"] },
+  { path: "/torneos/nuevo", block: "R3", state: "all", roles: ["club"] },
+  { path: "/torneos/[id]", block: "R3", state: "all", roles: ["club"] },
+  { path: "/torneos/[id]/editar", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ligas", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ligas/nuevo", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ligas/[id]", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ligas/[id]/editar", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ruedas", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ruedas/nueva", block: "R3", state: "all", roles: ["club"] },
+  { path: "/ruedas/[id]", block: "R3", state: "all", roles: ["club"] },
+  { path: "/patrocinadores", block: "R3", state: "all", roles: ["club"] },
+  { path: "/mi-club/torneos", block: "R3", state: "all", roles: ["club"] },
+  { path: "/inscripciones", block: "R3", state: "all", roles: ["club"] },
 ];
 
 function hasRole(route: UiARoute, role: string | null | undefined): boolean {
