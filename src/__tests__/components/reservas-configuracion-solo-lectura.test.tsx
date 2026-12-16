@@ -50,7 +50,7 @@ vi.mock("@/lib/services/bookings", async () => {
 
 import ConfiguracionPage from "../../../app/(admin)/mi-club/reservas/configuracion/page";
 import NormasPage from "../../../app/(admin)/mi-club/reservas/normas/page";
-import ExtrasPage from "../../../app/(admin)/mi-club/reservas/extras/page";
+import ExtrasPage from "../../../app/(a)/mi-club/reservas/extras/page";
 import PistasPage from "../../../app/(a)/mi-club/reservas/pistas/page";
 import ActivacionPage from "../../../app/(admin)/mi-club/reservas/activacion/page";
 
@@ -136,8 +136,8 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
       renderPage(<ExtrasPage />);
       expect(await screen.findByText("Luz")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Nuevo extra/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
-      expect(screen.getByTitle("Desactivar")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Editar Luz" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Desactivar Luz" })).toBeInTheDocument();
     });
 
     it("solo lectura: se ven los extras, sin crear, editar ni desactivar", async () => {
@@ -145,8 +145,8 @@ describe("Configuración de reservas con un rol de solo lectura", () => {
       renderPage(<ExtrasPage />);
       expect(await screen.findByText("Luz")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Nuevo extra/ })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
-      expect(screen.queryByTitle("Desactivar")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Editar/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Desactivar/ })).not.toBeInTheDocument();
     });
   });
 
