@@ -4,6 +4,9 @@
  * inicio de hoy en la zona del club), las próximas reservas, los avisos con
  * Banner y las acciones según el rol.
  *
+ * «Clases de hoy» (R4 E4) se monta bajo las cifras y las próximas reservas, para
+ * quien lee la escuela; su comportamiento propio está en `today-classes.test.tsx`.
+ *
  * Hoy es el 28/10/2026 a las 11:00 de Madrid; el club está en Madrid.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
@@ -78,6 +81,11 @@ vi.mock("@/lib/services/club-reports", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/club-reports")>()),
   reportsService: { attention: vi.fn().mockResolvedValue({ items: [] }) },
 }));
+const school = vi.hoisted(() => ({ sessions: { list: vi.fn() } }));
+vi.mock("@/lib/services/school", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/school")>()),
+  schoolService: school,
+}));
 
 import TodayPage from "../../../app/(a)/ui-a/dashboard/page";
 import { buttonVariants } from "@/components/ui/button";
@@ -134,6 +142,7 @@ beforeEach(() => {
   bookings.activation.state.mockResolvedValue({ status: "ACTIVE" });
   bookings.rules.get.mockResolvedValue({ rulesMarkdown: "Normas" });
   closure.unclosed.mockResolvedValue([]);
+  school.sessions.list.mockResolvedValue([]);
 });
 
 describe("Hoy en A", () => {
@@ -288,6 +297,51 @@ describe("Hoy en A", () => {
     expect(bookings.activation.state).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Cifras de hoy" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Nueva reserva" })).not.toBeInTheDocument();
+  });
+
+  it("«Clases de hoy»: con clases, su tabla con «Pasar lista» a la clase, bajo las próximas reservas", async () => {
+    school.sessions.list.mockResolvedValue([
+      {
+        id: "s1", groupId: "g1", groupName: "Iniciación", startsAt: "2026-10-28T17:00:00.000Z", endsAt: "2026-10-28T18:00:00.000Z",
+        status: "SCHEDULED", coach: { staffId: "st1", name: "Rodri Mora" }, courtName: "Pista 1",
+        activeStudents: 6, attendanceCount: 0, presentCount: 0,
+      },
+    ]);
+    renderPage();
+    const classes = await screen.findByRole("table", { name: "Clases de hoy" });
+    expect(school.sessions.list).toHaveBeenCalledWith("c1", "2026-10-28", "2026-10-28");
+    expect(within(classes).getByRole("link", { name: "Pasar lista" })).toHaveAttribute(
+      "href",
+      "/mi-club/escuela/clases/s1?volver=/dashboard",
+    );
+    const upcoming = await screen.findByRole("table", { name: "Próximas reservas" });
+    expect(upcoming.compareDocumentPosition(classes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("«Clases de hoy»: sin clases hoy no aparece ni deja hueco ni aviso", async () => {
+    renderPage();
+    await waitFor(() => expect(school.sessions.list).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("table", { name: "Próximas reservas" })).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Clases de hoy" })).not.toBeInTheDocument();
+    expect(screen.queryByText("No se pudieron cargar las clases de hoy")).not.toBeInTheDocument();
+  });
+
+  it("«Clases de hoy»: quien no lee la escuela (resultados) no la pide", async () => {
+    state.roles = ["RESULTS"];
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 2, name: "Torneos" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(school.sessions.list).not.toHaveBeenCalled();
+  });
+
+  it("«Clases de hoy»: si su listado falla, un aviso discreto y el resto de Hoy sigue en pie", async () => {
+    school.sessions.list.mockRejectedValue(new Error("caída"));
+    renderPage();
+    expect(await screen.findByText("No se pudieron cargar las clases de hoy")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Cifras de hoy" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Próximas reservas" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Torneos" })).toBeInTheDocument();
+    expect(screen.queryByText("No se pudo cargar el día del club")).not.toBeInTheDocument();
   });
 
   it("AMT no tiene versión A de Hoy: vuelve a su portada", async () => {

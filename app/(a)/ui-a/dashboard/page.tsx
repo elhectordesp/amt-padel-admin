@@ -20,6 +20,7 @@ import { isClub, useRole } from "@/lib/use-role";
 import { bookingHolder } from "@/lib/utils/booking-labels";
 import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import { StatGroup, STAT_ROW_ON_MOBILE } from "./stat-group";
+import { TodayClasses } from "./today-classes";
 import { LaunchChecklist, TodayNotices } from "./today-notices";
 import { TodayTournaments } from "./today-tournaments";
 
@@ -181,6 +182,7 @@ export default function TodayPage() {
               <ClubDay clubId={clubId} />
             </section>
           )}
+          <TodayClasses clubId={clubId} />
           {showTournaments && <TodayTournaments launchPending={launch.pending} />}
         </div>
       )}

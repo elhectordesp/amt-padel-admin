@@ -149,6 +149,29 @@ export interface SchoolSession {
 /** Una clase dentro de la ficha de su grupo (el grupo ya se sabe). */
 export type SchoolGroupSession = Omit<SchoolSession, "groupId">;
 
+/**
+ * Una clase del listado por fechas (`GET school/sessions?from=&to=`, las «Clases
+ * de hoy»): sin nombres de alumnos, solo cuántos son y cómo va la lista.
+ */
+export interface SchoolSessionListItem {
+  id:             string;
+  groupId:        string;
+  groupName:      string;
+  startsAt:       string;
+  endsAt:         string;
+  status:         SchoolSessionStatus;
+  /** Quien da la clase (el del grupo o una sustitución); null: sin entrenador. */
+  coach:          { staffId: string; name: string } | null;
+  /** null: la clase está «sin pista». */
+  courtName:      string | null;
+  /** Los alumnos de la lista de la clase (los del grupo ese día y quien recupera en ella). */
+  activeStudents: number;
+  /** Lista ya apuntada, sin las ausencias avisadas por adelantado: 0 = lista sin pasar. */
+  attendanceCount: number;
+  /** De esos apuntes, los presentes; el resto son ausentes (justificadas en la clase incluidas). */
+  presentCount:   number;
+}
+
 export interface SchoolGroupDetail extends SchoolGroup {
   members:        SchoolGroupMember[];
   activeStudents: number;
