@@ -5,7 +5,7 @@
  * las piezas se sustituyen por un rótulo con el club que reciben. Port de `cuentas-page.test.tsx`.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 

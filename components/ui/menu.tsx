@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { Menu as MenuPrimitive } from "@base-ui/react/menu"
 import type { LucideIcon } from "lucide-react"
@@ -47,9 +47,35 @@ function Item({ item }: { item: MenuItem }) {
 }
 
 /**
+ * Devuelve el foco al botón cuando el menú acaba de cerrarse, pero solo si el foco no tiene
+ * otro sitio: lo perdió al desaparecer el elemento elegido, o al cerrar con Escape o pulsando
+ * en un hueco. Si lo tiene una ventana que ese elemento acaba de abrir, o el campo en el que
+ * se pulsó fuera, ahí se queda.
+ *
+ * base-ui devuelve el foco al botón por su cuenta, pero decide en el momento de cerrar, antes
+ * de que la ventana abierta por el elemento tome el foco, y se lo quita después (el foco acaba
+ * por encima del diálogo, fuera de él). Por eso el `Popup` lleva `finalFocus={false}` y esto
+ * decide cuando el menú ya se ha desmontado, con el foco donde de verdad ha quedado.
+ */
+function ReturnFocus({ to }: { to: React.RefObject<HTMLElement | null> }) {
+  useEffect(
+    () => () => {
+      const active = document.activeElement
+      const trigger = to.current
+      if ((!active || active === document.body) && trigger?.isConnected) {
+        trigger.focus({ preventScroll: true })
+      }
+    },
+    [to],
+  )
+  return null
+}
+
+/**
  * Menú «⋯» y menús desplegables (spec §4.8). Se abre con Intro, Espacio o ↓; las
  * flechas, Inicio y Fin lo recorren y la inicial salta; Escape lo cierra y el
- * foco vuelve al botón. Las acciones destructivas se ordenan solas al final.
+ * foco vuelve al botón, salvo que el elemento elegido abra una ventana: el foco
+ * se queda en ella. Las acciones destructivas se ordenan solas al final.
  */
 export function Menu({
   trigger,
@@ -77,6 +103,7 @@ export function Menu({
       <MenuPrimitive.Portal container={container}>
         <MenuPrimitive.Positioner align={align} sideOffset={4} className="z-60 outline-none">
           <MenuPrimitive.Popup
+            finalFocus={false}
             className={cn(
               "max-h-(--available-height) max-w-80 min-w-50 overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-e2 outline-none",
               "origin-(--transform-origin) transition-[opacity,scale] duration-(--motion-base) data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:opacity-0"
@@ -91,6 +118,7 @@ export function Menu({
             {destructive.map((item) => (
               <Item key={item.label} item={item} />
             ))}
+            <ReturnFocus to={triggerRef} />
           </MenuPrimitive.Popup>
         </MenuPrimitive.Positioner>
       </MenuPrimitive.Portal>

@@ -203,9 +203,9 @@ describe("Escuela A: alumnos del grupo", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Dar de baja" }));
     expect(school.members.leave).not.toHaveBeenCalled();
     const confirm = within(await screen.findByRole("alertdialog", { name: "Dar de baja a Ana Prueba" }));
-    // El foco inicial en «Volver» (focusCancel) no se comprueba aquí: al venir de «⋯», jsdom devuelve el foco
-    // al botón del menú; queda para la prueba en navegador (ventanas abiertas desde «⋯»)
-    expect(confirm.getByRole("button", { name: "Volver" })).toBeInTheDocument();
+    // Viene de «⋯»: el foco inicial (focusCancel) tiene que quedarse en «Volver», dentro de la ventana
+    expect(confirm.getByRole("button", { name: "Volver" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Dar de baja" })).not.toHaveFocus();
     fireEvent.click(confirm.getByRole("button", { name: "Dar de baja" }));
     await waitFor(() => expect(school.members.leave).toHaveBeenCalledWith("c1", "g1", "m1"), WAIT);
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("La cuota de 2026-12 ya tiene pagos: se queda como está"), WAIT);
