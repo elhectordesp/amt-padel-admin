@@ -266,28 +266,34 @@ describe("Cuando otro aparato ha movido la cuota", () => {
     );
   });
 
-  it("ya sin nada pendiente (400 del cobro por importe): recarga la lista y la ventana dice el motivo del back, sin cerrarse", async () => {
+  it("ya sin nada pendiente (400 del cobro por importe: otro aparato la cobró): recarga, lo dice en llano y cierra, como con un 409", async () => {
     billing.fees.collect.mockRejectedValueOnce(
       new ApiError("El alumno no tiene nada pendiente en esas cuotas", 400, "SCHOOL_FEE_INVALID"),
     );
     const { user, onClose, invalidate } = renderDialog();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
-    expect(await screen.findByText("El alumno no tiene nada pendiente en esas cuotas")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Ya no queda nada pendiente en esas cuotas: otro aparato las ha cobrado. Hemos recargado la lista.",
+      ),
+    );
     expect(refreshed(invalidate)).toBe(true);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
     expect(toast.undo).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("queda menos de lo que se cobra (400 SCHOOL_FEE_OVERPAID): recarga y dice cuánto queda", async () => {
+  it("queda menos de lo que se cobra (400 SCHOOL_FEE_OVERPAID): recarga y dice cuánto queda, sin cerrar para poder bajar el importe", async () => {
     billing.fees.collect.mockRejectedValueOnce(
       new ApiError("El importe supera lo pendiente (25,00 €) en 20,00 €", 400, "SCHOOL_FEE_OVERPAID"),
     );
-    const { user, invalidate } = renderDialog();
+    const { user, onClose, invalidate } = renderDialog();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
     expect(await screen.findByText("El importe supera lo pendiente (25,00 €) en 20,00 €")).toBeInTheDocument();
     expect(refreshed(invalidate)).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("otro error (500): lo dice dentro de la ventana, sin recargar ni avisar", async () => {

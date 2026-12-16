@@ -50,10 +50,17 @@ export const schoolBillingService = {
       api
         .get<SchoolFee[]>(`${base(clubId)}/fees`, { params: filters })
         .then((r) => r.data),
-    /** Crea las cuotas del mes de los grupos con cuota (o solo de uno), sin duplicar. */
-    generate: (clubId: string, month: string, groupId?: string) =>
+    /**
+     * Crea las cuotas del mes de los grupos con cuota (o solo de uno), sin duplicar.
+     * Con `clubCustomerId`, solo las de ese alumno.
+     */
+    generate: (clubId: string, month: string, groupId?: string, clubCustomerId?: string) =>
       api
-        .post<GenerateFeesResult>(`${base(clubId)}/fees/generate`, { month, ...(groupId ? { groupId } : {}) })
+        .post<GenerateFeesResult>(`${base(clubId)}/fees/generate`, {
+          month,
+          ...(groupId ? { groupId } : {}),
+          ...(clubCustomerId ? { clubCustomerId } : {}),
+        })
         .then((r) => r.data),
     update: (clubId: string, feeId: string, payload: { amountCents?: number; note?: string | null }) =>
       api.patch<SchoolFee>(`${base(clubId)}/fees/${feeId}`, payload).then((r) => r.data),
@@ -68,14 +75,24 @@ export const schoolBillingService = {
     /**
      * Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador.
      * Con Bizum y el módulo Cuentas, el socio que lo recibió (`null`: la cuenta del club).
+     * Con `expectedTotalCents` (el total que se ve), si lo pendiente ya no suma eso el back
+     * responde 409 `SCHOOL_FEE_PENDING_CHANGED` y no cobra nada.
      */
-    payPending: (clubId: string, month: string, paymentMethod: string, groupId?: string, bizumPartnerId?: string | null) =>
+    payPending: (
+      clubId: string,
+      month: string,
+      paymentMethod: string,
+      groupId?: string,
+      bizumPartnerId?: string | null,
+      expectedTotalCents?: number,
+    ) =>
       api
         .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, {
           month,
           paymentMethod,
           ...(groupId ? { groupId } : {}),
           ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+          ...(expectedTotalCents !== undefined ? { expectedTotalCents } : {}),
         })
         .then((r) => r.data),
     /**

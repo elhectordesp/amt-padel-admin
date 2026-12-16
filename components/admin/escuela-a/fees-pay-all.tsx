@@ -5,7 +5,7 @@ import { FEES_HREF } from "@/components/admin/escuela-a/fees-model";
 import { useSchoolPaySetup, withSchoolFormError } from "@/components/admin/escuela-a/fees-pay-shared";
 import type { Payer } from "@/components/admin/payment/payer-lines";
 import { PaymentDialog } from "@/components/admin/payment/payment-dialog";
-import { formatAmountCents, formatCount } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { notifyPaid } from "@/lib/notify-paid";
 import { toast } from "@/lib/toast";
 import { monthLabel } from "@/lib/utils/school-billing";
@@ -17,11 +17,13 @@ import type { PayPendingFeesResult } from "@/types/school-billing";
  * Cuentas, un mismo receptor del Bizum). El importe es el total que se ve: no se
  * puede cambiar, porque el back cobra lo pendiente de cada cuota.
  *
- * El back cobra lo que quede **en ese momento**: si otro aparato ha cobrado
- * alguna cuota entretanto, se cobra menos que lo que decía la ventana, y el
- * aviso dice lo cobrado de verdad. El back no devuelve el cobro como tal, así que
- * este aviso no lleva «Deshacer»: cada pago se quita desde su cuota («Ver
- * pagos»).
+ * Ese total viaja al back como tope (`expectedTotalCents`): si al cobrar lo
+ * pendiente ya no suma lo mismo (otro aparato ha cobrado, deshecho o generado
+ * cuotas), el back responde 409 y no cobra nada; `onConflict` recarga y avisa, y
+ * la ventana se cierra para volver a abrirla con el total nuevo. Por eso lo
+ * cobrado es siempre lo que decía la ventana. El back no devuelve el cobro como
+ * tal, así que este aviso no lleva «Deshacer»: cada pago se quita desde su
+ * cuota («Ver pagos»).
  *
  * Como las otras ventanas de cobro de la escuela, **montarla es abrirla**:
  *
@@ -58,7 +60,7 @@ export function FeesPayAll({
   onDone?: () => void;
 }) {
   const { payment, partners, methods } = useSchoolPaySetup(clubId);
-  // Lo que el back dice que ha cobrado, para el aviso: puede ser menos que lo que se veía
+  // Lo que el back dice que ha cobrado, para el aviso
   const charged = useRef<PayPendingFeesResult | null>(null);
   const scope = groupName ?? "todos los grupos";
   const payers: Payer[] = [
@@ -98,10 +100,7 @@ export function FeesPayAll({
       onPaid={(outcome) => {
         const result = charged.current;
         if (result && result.paid === 0) toast.info("No quedaba ninguna cuota por cobrar");
-        else if (result && result.totalCents !== totalCents) {
-          // Otro aparato cobró alguna entretanto: el aviso dice lo que se ha cobrado de verdad
-          toast.success(`Cobrado: ${formatAmountCents(result.totalCents)} de ${formatCount(result.paid, "cuota", "cuotas")} · ${scope}`);
-        } else notifyPaid({ ...outcome, href: FEES_HREF, hrefLabel: "Abrir las cuotas", place: "la lista de cuotas" });
+        else notifyPaid({ ...outcome, href: FEES_HREF, hrefLabel: "Abrir las cuotas", place: "la lista de cuotas" });
         onDone?.();
       }}
     />

@@ -10,7 +10,8 @@
  * - quitar un cobro de **otro día** (`assertCollectedToday`), recalcular
  *   (`assertManagesAccounts`) y cambiar el importe son del área «accounts»: un
  *   cobro de otro día ya está en una caja que pudo cerrarse. Una cuota antigua
- *   cobrada sin pagos cuenta con su `paidAt`;
+ *   cobrada sin pagos cuenta con su `paidAt`. Lo mismo vale para quitar el cobro
+ *   de un alumno de una clase privada (`privateClassUnpayActions`);
  * - recalcular y anular piden una cuota sin pagos ni cobro (`assertNoPayments`);
  * - una cuota anulada o archivada (más de 6 años) no admite nada (409), tampoco
  *   al propietario;
@@ -24,7 +25,8 @@ import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
 import { accountsErrorText } from "@/lib/utils/booking-parts";
 import { isMoneyConflict } from "@/lib/utils/money-conflict";
 import { currentMonth, feeCollectedToday } from "@/lib/utils/school-billing";
-import type { SchoolFee } from "@/types/school-billing";
+import { isBeforeToday } from "@/lib/utils/time-zone";
+import type { SchoolFee, SchoolPrivateClassStudent } from "@/types/school-billing";
 
 /** Lo que puede quien mira, en el club con el que trabaja (`useClubAccess().can`). */
 type Can = (area: ClubArea, level?: AccessLevel) => boolean;
@@ -104,6 +106,33 @@ export function canUndoPaymentOf(paidAt: string, can: Can, { timeZone, now }: Cl
   return timeZone !== null && feeCollectedToday({ payments: [], paidAt }, timeZone, now);
 }
 
+/** Qué se ofrece del cobro de un alumno de una clase privada. */
+export interface StudentUnpayActions {
+  /** «Quitar cobro»: está cobrado, y es de hoy o quien mira lleva las cuentas. */
+  undo:       boolean;
+  /** Se cobró otro día (o sin fecha) y quien mira no lleva las cuentas: lo dice en vez de ofrecerlo. */
+  undoLocked: boolean;
+}
+
+const NO_UNPAY: StudentUnpayActions = { undo: false, undoLocked: false };
+
+/**
+ * Quitar el cobro de un alumno de una clase privada, como el back
+ * (`school-private-classes.service.ts`, `unpayStudent`): lo cobrado **hoy**, quien
+ * escribe la escuela; lo de otro día, solo quien lleva las cuentas. También con
+ * bono (su `paidAt` es el día en que se gastó la sesión). Un cobro sin fecha no
+ * se sabe de qué día es: cuenta como de otro día, y sin la zona del club, también.
+ */
+export function privateClassUnpayActions(
+  student: Pick<SchoolPrivateClassStudent, "paid" | "paidAt">,
+  can: Can,
+  { timeZone, now }: Clock,
+): StudentUnpayActions {
+  if (!can("school", "write") || !student.paid) return NO_UNPAY;
+  const allowed = can("accounts", "write") || (!!student.paidAt && !isBeforeToday(student.paidAt, timeZone, now));
+  return { undo: allowed, undoLocked: !allowed };
+}
+
 /** ¿Es una cuota de un mes anterior al de hoy (en la zona del club)? Sin la zona, no se sabe: no se marca. */
 export function isPreviousMonthFee(fee: Pick<SchoolFee, "month">, { timeZone, now }: Clock): boolean {
   return timeZone !== null && fee.month < currentMonth(now, timeZone);
@@ -141,15 +170,18 @@ export function collectionOf(
 
 /**
  * Los 409 de la escuela que dicen «esto ya no es lo que veías»: la cuota ya
- * está cobrada, anulada o archivada, o el alumno de la clase privada ya pagó o
- * la clase se canceló. No hay guarda `expected` como en las reservas: el back
- * bloquea y comprueba el estado al cobrar, y responde esto.
+ * está cobrada, anulada o archivada, el alumno de la clase privada ya pagó o
+ * la clase se canceló, o lo pendiente del mes ya no suma el total que se veía
+ * al «Cobrar todo» (`SCHOOL_FEE_PENDING_CHANGED`, la guarda de ese cobro). No hay
+ * guarda `expected` como en las reservas: el back bloquea y comprueba el estado
+ * al cobrar, y responde esto.
  */
 const SCHOOL_MONEY_CONFLICTS: ReadonlySet<unknown> = new Set([
   "SCHOOL_FEE_PAID",
   "SCHOOL_FEE_CANCELLED",
   "SCHOOL_FEE_ARCHIVED",
   "SCHOOL_FEE_HAS_PAYMENTS",
+  "SCHOOL_FEE_PENDING_CHANGED",
   "SCHOOL_PRIVATE_CLASS_PAID",
   "SCHOOL_PRIVATE_CLASS_CANCELLED",
 ]);
@@ -165,13 +197,26 @@ export function isSchoolMoneyConflict(err: unknown): boolean {
  * se veía: el back no da 409 sino 400, con `SCHOOL_FEE_INVALID` si ya no hay nada
  * pendiente en esas cuotas (otro aparato las cobró) y `SCHOOL_FEE_OVERPAID` si lo
  * pendiente es menos que el importe (cobró una parte). No son un conflicto de
- * guarda: el mensaje del back explica qué falta y no cambia; pero la lista que se
- * veía está vieja y se recarga.
+ * guarda, pero la lista que se veía está vieja y se recarga.
  */
 export function isStaleCollect(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const { status, code } = err as { status?: unknown; code?: unknown };
   return status === 400 && (code === "SCHOOL_FEE_INVALID" || code === "SCHOOL_FEE_OVERPAID");
+}
+
+/**
+ * De los dos, el de «ya no queda nada pendiente» (`SCHOOL_FEE_INVALID`): no hay
+ * nada que cobrar, así que la ventana, con su importe viejo, no sirve y se
+ * cierra como con un 409. Con `SCHOOL_FEE_OVERPAID` queda algo, menos que el
+ * importe: la ventana se queda abierta y dice cuánto, para bajarlo. Solo vale
+ * para el cobro de un importe: el mismo código en otras acciones (editar, generar)
+ * es un dato inválido, no un cobro que ya no cuadra.
+ */
+export function isNothingPending(err: unknown): boolean {
+  if (typeof err !== "object" || err === null) return false;
+  const { status, code } = err as { status?: unknown; code?: unknown };
+  return status === 400 && code === "SCHOOL_FEE_INVALID";
 }
 
 /**
@@ -183,6 +228,7 @@ export function isStaleCollect(err: unknown): boolean {
 const SCHOOL_CHANGED_MESSAGES: Record<string, string> = {
   SCHOOL_FEE_PAID: "Esta cuota ya estaba cobrada: otro aparato la ha cobrado. Hemos recargado la lista.",
   SCHOOL_FEE_CANCELLED: "Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.",
+  SCHOOL_FEE_PENDING_CHANGED: "Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista.",
   SCHOOL_PRIVATE_CLASS_PAID: "Este alumno ya había pagado la clase: otro aparato la ha cobrado. Hemos recargado la lista.",
   SCHOOL_PRIVATE_CLASS_CANCELLED: "La clase se ha cancelado desde otro aparato. Hemos recargado la lista.",
 };

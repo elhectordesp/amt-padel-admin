@@ -396,8 +396,8 @@ describe("Escuela A: «Cobrar primera cuota»", () => {
     await user.click(within(sheet).getByRole("button", { name: "Apuntar alumno" }));
 
     await waitFor(() => expect(school.members.add).toHaveBeenCalledWith("c1", "g1", "cc-9"), WAIT);
-    // La generación es del mes en curso (noviembre de 2026) y solo de este grupo; la búsqueda, solo de este alumno
-    await waitFor(() => expect(billing.fees.generate).toHaveBeenCalledWith("c1", "2026-11", "g1"), WAIT);
+    // La generación es del mes en curso (noviembre de 2026), de este grupo y solo de este alumno, no de todo el grupo; la búsqueda, también de este alumno
+    await waitFor(() => expect(billing.fees.generate).toHaveBeenCalledWith("c1", "2026-11", "g1", "cc-9"), WAIT);
     expect(billing.fees.list).toHaveBeenCalledWith("c1", { month: "2026-11", groupId: "g1", clubCustomerId: "cc-9" });
     const pay = await screen.findByRole("dialog", { name: "Cobrar cuota" }, WAIT);
     expect(pay).toHaveTextContent("cuota fee1 · Nuria Nueva · 8000 · 2026-11");

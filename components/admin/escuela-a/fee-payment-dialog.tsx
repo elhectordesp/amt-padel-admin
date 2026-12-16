@@ -31,8 +31,10 @@ import { monthLabel } from "@/lib/utils/school-billing";
  * ```
  *
  * Con el módulo Cuentas, el Bizum pregunta a qué móvil llegó. Si otro aparato la
- * ha cobrado o anulado entretanto, el back da 409: se recarga, se avisa en llano y
- * la ventana se cierra.
+ * ha cobrado o anulado entretanto, el back da 409 (o 400 si ya no queda nada
+ * pendiente): se recarga, se avisa en llano y la ventana se cierra. Si queda algo,
+ * pero menos que el importe, se recarga y la ventana se queda abierta con el
+ * motivo del back, para bajarlo.
  */
 export function FeePaymentDialog({
   clubId,
@@ -81,7 +83,7 @@ export function FeePaymentDialog({
         )
       }
       onSubmitError={(err) => {
-        if (!payment.onConflict(err)) return false;
+        if (!payment.onCollectConflict(err)) return false;
         onClose();
         return true;
       }}

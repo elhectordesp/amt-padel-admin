@@ -4,7 +4,7 @@ import { counterMethods } from "@/components/admin/reservas-a/booking-money";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useSchoolPayment } from "@/lib/use-school-payment";
-import { isSchoolMoneyConflict, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
+import { isNothingPending, isSchoolMoneyConflict, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
 
 /**
  * Lo que comparten las cuatro ventanas de cobro de la escuela (una cuota, un
@@ -29,14 +29,15 @@ export function useSchoolPaySetup(clubId: string) {
 /**
  * Un cobro desde la ventana de cobro: si el back dice que no, la ventana lo
  * enseña con el texto en llano. El 409 (la cuota ya cobrada o anulada, la clase
- * ya pagada) pasa tal cual, con su código: lo atiende `onSubmitError`, que
- * recarga, avisa y cierra, y la ventana no lo pinta.
+ * ya pagada) y el 400 de «ya no queda nada pendiente» pasan tal cual, con su
+ * código: los atiende `onSubmitError`, que recarga, avisa y cierra, y la ventana
+ * no los pinta.
  */
 export async function withSchoolFormError<T>(request: Promise<T>): Promise<T> {
   try {
     return await request;
   } catch (err) {
-    if (isSchoolMoneyConflict(err)) throw err;
+    if (isSchoolMoneyConflict(err) || isNothingPending(err)) throw err;
     throw new Error(schoolMoneyErrorText(err));
   }
 }

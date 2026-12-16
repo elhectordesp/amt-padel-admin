@@ -21,6 +21,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { invalidateSchoolBilling, schoolBillingQK, schoolBillingService } from "@/lib/services/school-billing";
 import { toast } from "@/lib/toast";
 import { useClubAccess } from "@/lib/use-club-access";
+import { useSchoolPayment } from "@/lib/use-school-payment";
 import { formatCents } from "@/lib/utils/booking-price";
 import {
   classPaymentSummary,
@@ -28,6 +29,7 @@ import {
   privateClassWhen,
   studentPaymentText,
 } from "@/lib/utils/school-billing";
+import { privateClassUnpayActions } from "@/lib/utils/school-fee-actions";
 import { capitalizeFirst, formatDayKey, zonedDayKey } from "@/lib/utils/time-zone";
 import type { SchoolPrivateClass, SchoolPrivateClassStudent } from "@/types/school-billing";
 
@@ -60,6 +62,8 @@ function ClassCard({
   onPay: (ref: StudentRef) => void;
   onUnpay: (ref: StudentRef) => void;
 }) {
+  const { can } = useClubAccess();
+  const clock = { timeZone, now: new Date() };
   const scheduled = c.status === "SCHEDULED";
   return (
     <li>
@@ -79,42 +83,48 @@ function ClassCard({
         {!c.court && scheduled && <Banner tone="warning">La pista de esta clase ya no existe: edítala para elegir otra.</Banner>}
 
         <ul className="divide-y divide-border rounded-lg border border-border">
-          {c.students.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <div className="flex min-w-0 flex-col">
-                <PersonName person={{ name: s.name ?? "Sin nombre" }} show={[]} />
-                {/* El dinero es de recepción: el entrenador ve a quién da clase, no lo que paga */}
-                {showMoney && (
-                  <span className="text-xs text-muted-foreground">
-                    {formatCents(s.priceCents)} · {studentPaymentText(s)}
-                  </span>
-                )}
-              </div>
-              {canWrite && scheduled && (
-                <div className="flex items-center gap-1">
-                  {s.paid ? (
-                    <Button
-                      variant="secondary"
-                      iconStart={Undo2}
-                      onClick={() => onUnpay({ cls: c, student: s })}
-                      aria-label={`Quitar el cobro a ${s.name ?? "este alumno"}`}
-                    >
-                      Quitar cobro
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      iconStart={CreditCard}
-                      onClick={() => onPay({ cls: c, student: s })}
-                      aria-label={`Cobrar a ${s.name ?? "este alumno"}`}
-                    >
-                      Cobrar
-                    </Button>
+          {c.students.map((s) => {
+            // Quitar un cobro de otro día es de quien lleva las cuentas (el back da 403 a recepción)
+            const unpay = privateClassUnpayActions(s, can, clock);
+            return (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <div className="flex min-w-0 flex-col">
+                  <PersonName person={{ name: s.name ?? "Sin nombre" }} show={[]} />
+                  {/* El dinero es de recepción: el entrenador ve a quién da clase, no lo que paga */}
+                  {showMoney && (
+                    <span className="text-xs text-muted-foreground">
+                      {formatCents(s.priceCents)} · {studentPaymentText(s)}
+                    </span>
                   )}
                 </div>
-              )}
-            </li>
-          ))}
+                {canWrite && scheduled && (
+                  <div className="flex items-center gap-1">
+                    {!s.paid ? (
+                      <Button
+                        variant="secondary"
+                        iconStart={CreditCard}
+                        onClick={() => onPay({ cls: c, student: s })}
+                        aria-label={`Cobrar a ${s.name ?? "este alumno"}`}
+                      >
+                        Cobrar
+                      </Button>
+                    ) : unpay.undo ? (
+                      <Button
+                        variant="secondary"
+                        iconStart={Undo2}
+                        onClick={() => onUnpay({ cls: c, student: s })}
+                        aria-label={`Quitar el cobro a ${s.name ?? "este alumno"}`}
+                      >
+                        Quitar cobro
+                      </Button>
+                    ) : unpay.undoLocked ? (
+                      <span className="text-xs text-muted-foreground">Cobro de otro día: lo quita el propietario o el gestor</span>
+                    ) : null}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         {c.notes && <p className="text-xs text-muted-foreground">{c.notes}</p>}
@@ -144,6 +154,7 @@ function ClassCard({
 export function PrivateClasses({ clubId, timeZone, canWrite }: { clubId: string; timeZone: string; canWrite: boolean }) {
   const showMoney = useClubAccess().can("cash");
   const qc = useQueryClient();
+  const payment = useSchoolPayment(clubId);
   const [range, setRange] = useState(() => defaultPrivateClassRange(new Date(), timeZone));
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<SchoolPrivateClass | null>(null);
@@ -175,14 +186,14 @@ export function PrivateClasses({ clubId, timeZone, canWrite }: { clubId: string;
   });
 
   const unpay = useMutation({
-    mutationFn: ({ cls, student }: StudentRef) => schoolBillingService.privateClasses.unpay(clubId, cls.id, student.id),
+    mutationFn: ({ cls, student }: StudentRef) => payment.unpayStudent(cls.id, student.id),
     onSuccess: () => {
-      refresh();
       toast.success("Cobro quitado: el alumno vuelve a estar sin cobrar");
       setUnpaying(null);
     },
+    // Un 409 (la clase ya cancelada, el cobro ya quitado) recarga y avisa; otro error, su mensaje
     onError: (err: unknown) => {
-      toast.error(schoolErrorText(err));
+      payment.onError(err);
       setUnpaying(null);
     },
   });
