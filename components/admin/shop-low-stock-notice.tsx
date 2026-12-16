@@ -28,7 +28,7 @@ export function ShopLowStockNotice({ clubId }: { clubId: string }) {
         ))}
       </ul>
       {canEdit && (
-        <Link href="/mi-club/cuentas" className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
+        <Link href="/mi-club/cuentas?tab=tienda" className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
           Apuntar una compra en Cuentas
         </Link>
       )}
