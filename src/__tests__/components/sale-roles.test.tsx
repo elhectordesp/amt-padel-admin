@@ -6,7 +6,7 @@
  * Resultados y Entrenador no ven el botón. Dentro de una reserva, solo productos.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ClubStaffRole } from "@/lib/club-permissions";
@@ -113,9 +113,9 @@ describe("«Vender en esta reserva» según el rol", () => {
     shop.sales.list.mockResolvedValue([]);
     const user = renderUi(<BookingSales clubId="c1" bookingId="b1" status="CONFIRMED" onChanged={vi.fn()} />);
     if (!SELLERS.includes(role)) {
-      // Sin permiso y sin nada vendido, la sección sobra
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      expect(screen.queryByText("Tienda")).not.toBeInTheDocument();
+      // Sin permiso y sin nada vendido, la sección sobra: se ve cargar hasta que llega la lista vacía
+      await waitFor(() => expect(shop.sales.list).toHaveBeenCalled());
+      await waitFor(() => expect(screen.queryByText("Tienda")).not.toBeInTheDocument());
       expect(screen.queryByRole("button", { name: "Vender en esta reserva" })).not.toBeInTheDocument();
       return;
     }
