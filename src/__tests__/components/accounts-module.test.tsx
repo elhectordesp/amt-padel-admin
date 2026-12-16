@@ -14,7 +14,7 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
   accountsService: accounts,
 }));
 
-import { ClubAccountsToggle, ClubTreasuryToggle } from "@/components/admin/club-accounts-toggle";
+import { ClubAccountsToggle, ClubTreasuryToggle } from "@/components/admin/amt-a/club-accounts-toggle";
 import CollectModal from "@/components/admin/collect-modal";
 import { navForRole } from "@/components/admin/sidebar";
 import { toast } from "@/lib/toast";
@@ -71,7 +71,8 @@ describe("interruptor de «Socios y tesorería» (AMT)", () => {
 
   it("sin Cuentas no se puede encender, pero encendida siempre se puede apagar", async () => {
     const { unmount } = withQuery(<ClubTreasuryToggle clubId="club-9" enabled={false} accountsEnabled={false} />);
-    expect(screen.getByRole("switch", { name: "Socios y tesorería" })).toBeDisabled();
+    // El interruptor de A no es un <button>: se apaga con aria-disabled
+    expect(screen.getByRole("switch", { name: "Socios y tesorería" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Necesita el módulo Cuentas encendido")).toBeInTheDocument();
     unmount();
     accounts.setTreasuryEnabled.mockResolvedValue({ treasuryEnabled: false });
