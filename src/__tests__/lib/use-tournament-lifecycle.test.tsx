@@ -131,6 +131,41 @@ describe("useTournamentLifecycle: borrar", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Confirma para borrar un torneo en curso"));
     expect(tournaments.delete).toHaveBeenCalledTimes(1);
   });
+
+  it("con diálogo propio (A): el «Confirma para…» no abre el del navegador, cierra la ventana y entrega cómo repetir forzado", async () => {
+    tournaments.delete
+      .mockRejectedValueOnce(new Error("Confirma para borrar un torneo en curso"))
+      .mockResolvedValueOnce({});
+    const confirmSpy = vi.spyOn(window, "confirm");
+    const onNeedsForce = vi.fn();
+    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos", { onNeedsForce }));
+
+    act(() => result.current.setShowDeleteModal(true));
+    act(() => result.current.deleteTournament.mutate(undefined));
+
+    await waitFor(() => expect(onNeedsForce).toHaveBeenCalledWith("Confirma para borrar un torneo en curso", expect.any(Function)));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(result.current.showDeleteModal).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tournaments.delete).toHaveBeenCalledTimes(1);
+
+    // Repetir lo que entrega: borra con force y vuelve al listado
+    act(() => onNeedsForce.mock.calls[0][1]());
+    await waitFor(() => expect(tournaments.delete).toHaveBeenLastCalledWith("t1", true));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/torneos"));
+    confirmSpy.mockRestore();
+  });
+
+  it("con diálogo propio, un error que no es «Confirma para…» sigue saliendo como error", async () => {
+    tournaments.delete.mockRejectedValue(new Error("No se pudo eliminar"));
+    const onNeedsForce = vi.fn();
+    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos", { onNeedsForce }));
+
+    act(() => result.current.deleteTournament.mutate(undefined));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("No se pudo eliminar"));
+    expect(onNeedsForce).not.toHaveBeenCalled();
+  });
 });
 
 describe("useTournamentStatus", () => {
