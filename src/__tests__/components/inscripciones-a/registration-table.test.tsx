@@ -59,10 +59,17 @@ function show(
     pairs: PairRegistration[];
     queuePairs: PairRegistration[];
     filter: RegFilter;
-    selection: { keys: ReadonlySet<string>; allSelected: boolean };
+    selection: {
+      keys: ReadonlySet<string>;
+      allSelected?: boolean;
+      canSelect?: (pair: PairRegistration) => boolean;
+      /** Una tabla que no ofrece «Elegir todas» (la rueda). */
+      withoutToggleAll?: boolean;
+    };
     busyIds: ReadonlySet<string>;
     tournament: RegistrationTournament;
     perPlayer: boolean;
+    locked: boolean;
   }> = {},
 ) {
   const onFilterChange = vi.fn();
@@ -70,7 +77,14 @@ function show(
   const onAvailability = vi.fn();
   const onToggle = vi.fn();
   const onToggleAll = vi.fn();
-  const { selection, ...rest } = props;
+  const { selection: selectionProps, ...rest } = props;
+  const selection = selectionProps && {
+    keys: selectionProps.keys,
+    allSelected: selectionProps.allSelected,
+    canSelect: selectionProps.canSelect,
+    onToggle,
+    onToggleAll: selectionProps.withoutToggleAll ? undefined : onToggleAll,
+  };
   const view = renderA(
     <RegistrationTable
       tournament={TOURNAMENT}
@@ -78,7 +92,7 @@ function show(
       filter="all"
       onFilterChange={onFilterChange}
       counts={COUNTS}
-      selection={selection && { ...selection, onToggle, onToggleAll }}
+      selection={selection}
       href="/inscripciones/t1"
       onStatusChange={onStatusChange}
       onAvailability={onAvailability}
@@ -131,6 +145,22 @@ describe("elegir filas", () => {
     expect(screen.getByRole("checkbox", { name: "Elegir todas" })).toBeChecked();
   });
 
+  it("`canSelect` deja elegir solo algunas filas y guarda el hueco de la casilla en las demás (la rueda: solo los sueltos)", async () => {
+    const pairs = [pairFor("PENDING", "none"), pairFor("PENDING", "none", "reg-2")];
+    const { user, onToggle } = show({ pairs, selection: { ...selection, canSelect: (p) => p.pairKey === "k-reg-2" } });
+    expect(screen.getAllByRole("checkbox", { name: /^Elegir a / })).toHaveLength(1);
+    await user.click(screen.getByRole("checkbox", { name: `Elegir a ${NAMES}` }));
+    expect(onToggle).toHaveBeenCalledWith("k-reg-2");
+    // Todas las filas tienen su celda de selección, con o sin casilla: las columnas no se corren
+    expect(document.querySelectorAll('[data-slot="row-select"]')).toHaveLength(2);
+  });
+
+  it("sin `onToggleAll` no sale «Elegir todas», pero sí las casillas", () => {
+    show({ selection: { keys: new Set<string>(), withoutToggleAll: true } });
+    expect(screen.queryByRole("checkbox", { name: "Elegir todas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: `Elegir a ${NAMES}` })).toBeInTheDocument();
+  });
+
   it("sin `selection` no hay casillas aunque se gestione", () => {
     show();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
@@ -154,6 +184,17 @@ describe("sin filas", () => {
     show({ pairs: [] });
     expect(screen.getByText("No hay inscripciones")).toBeInTheDocument();
     expect(screen.queryByText(/Inscribe a la primera pareja/)).not.toBeInTheDocument();
+  });
+
+  it("en una rueda invita a «Inscribir» (no a «Inscribir pareja») y bloqueada, a nada", () => {
+    const rueda = { ...TOURNAMENT, kind: "RUEDA", categories: [CATEGORIES[0]] } as RegistrationTournament;
+    const open = show({ tournament: rueda, pairs: [] });
+    expect(screen.getByText("Inscribe al primer jugador con «Inscribir».")).toBeInTheDocument();
+    open.unmount();
+
+    show({ tournament: rueda, pairs: [], locked: true });
+    expect(screen.getByText("No hay inscripciones")).toBeInTheDocument();
+    expect(screen.queryByText(/Inscribe al primer jugador/)).not.toBeInTheDocument();
   });
 
   it("con un filtro dice que ninguna coincide y ofrece quitarlo", async () => {
@@ -232,6 +273,27 @@ describe("lo que se hace desde la fila", () => {
 
     show({ pairs: [behind], queuePairs: [ahead, behind], filter: "WAITLIST" });
     expect(screen.getByText("En espera · 2.ª")).toBeInTheDocument();
+  });
+});
+
+describe("bloqueada (una rueda que ya empezó): solo se cobra", () => {
+  const rueda = { ...TOURNAMENT, kind: "RUEDA", categories: [CATEGORIES[0]] } as RegistrationTournament;
+  const selection = { keys: new Set<string>(), allSelected: false };
+
+  it("el propietario cobra y corrige el cobro, pero no confirma, cancela ni elige filas", async () => {
+    const { user } = show({ tournament: rueda, pairs: [pairFor("PENDING", "titular")], locked: true, selection });
+    expect(screen.getByRole("button", { name: "Cobrar a Bea Ruiz" })).toBeEnabled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+    expect(await screen.findByRole("menuitem", { name: "Corregir cobro de Ana López" })).toBeInTheDocument();
+    for (const name of ["Confirmar", "Mover a espera", "Cancelar inscripción"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("una por confirmar y ya cobrada no ofrece «Confirmar»: el back respondería 409 RUEDA_ALREADY_STARTED", () => {
+    show({ tournament: rueda, pairs: [pairFor("PENDING", "both")], locked: true });
+    expect(screen.queryByRole("button", { name: /Confirmar/ })).not.toBeInTheDocument();
   });
 });
 

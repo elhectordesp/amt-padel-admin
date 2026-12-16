@@ -5,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { toast } from "@/lib/toast";
 import { adminService, invalidateRegistrations, registrationsQK } from "@/lib/services/admin";
-import { groupByPair, type PairRegistration } from "@/lib/utils/registration-pairs";
+import { categoryLabel } from "@/lib/category-gender";
+import { compareWaitlist, groupByPair, type PairRegistration } from "@/lib/utils/registration-pairs";
 import { isUnpaidPair } from "@/lib/utils/registration-amounts";
 import { needsForce } from "@/lib/utils/registration-force";
 import { leftMatchesNotice, type LeftMatch } from "@/lib/utils/registration-left-matches";
+import { matchesSearch } from "@/lib/utils/search";
 import type { RegistrationStatus } from "@/types";
 
 /** Parejas por página en la lista de Inscripciones. */
@@ -28,9 +30,10 @@ export type RegFilter = "all" | RegistrationStatus | "UNPAID";
  *
  * `enabled` dice cuándo se piden las inscripciones: la ficha las necesita en
  * Inscripciones, en el reparto manual de grupos y al crear un partido, y no
- * antes.
+ * antes. `refetchInterval` (ms) las vuelve a pedir solas: la lista global de
+ * Inscripciones, que se queda abierta en el mostrador, las trae así; la ficha, no.
  */
-export function useTournamentRegistrations(tournamentId: string, enabled: boolean) {
+export function useTournamentRegistrations(tournamentId: string, enabled: boolean, refetchInterval?: number) {
   const qc = useQueryClient();
 
   const [regFilter,    setRegFilter]    = useState<RegFilter>("all");
@@ -51,6 +54,7 @@ export function useTournamentRegistrations(tournamentId: string, enabled: boolea
     queryFn:   () => adminService.registrations.list(tournamentId),
     enabled,
     staleTime: 60_000,
+    refetchInterval,
   });
 
   const bulkStatus = useMutation({
@@ -79,17 +83,25 @@ export function useTournamentRegistrations(tournamentId: string, enabled: boolea
 
   const pairs = useMemo(() => groupByPair(registrations), [registrations]);
 
-  const filteredPairs = useMemo(() =>
-    pairs
+  const filteredPairs = useMemo(() => {
+    const list = pairs
       .filter((p) => regFilter === "all" || (regFilter === "UNPAID" ? isUnpaidPair(p) : p.status === regFilter))
       .filter((p) => regCatFilter === "all" || p.primary.categoryId === regCatFilter)
-      .filter((p) => {
-        if (!regSearch.trim()) return true;
-        const q = regSearch.toLowerCase();
-        return p.primary.user.name.toLowerCase().includes(q) ||
-               (p.primary.partner?.name ?? "").toLowerCase().includes(q);
-      }),
-  [pairs, regFilter, regCatFilter, regSearch]);
+      // Sin mirar tildes («inigo» encuentra a «Íñigo») y también por la categoría como se ve
+      // («mixta», «general») y su nivel como se escribe («4a»)
+      .filter((p) => matchesSearch(
+        regSearch,
+        p.primary.user.name,
+        p.primary.partner?.name,
+        categoryLabel(p.primary.category, "full"),
+        p.primary.category.level,
+      ));
+    // «En espera»: en el orden de la cola de cada categoría (el de subir)
+    return regFilter === "WAITLIST"
+      ? [...list].sort((a, b) =>
+          a.primary.categoryId.localeCompare(b.primary.categoryId) || compareWaitlist(a.primary, b.primary))
+      : list;
+  }, [pairs, regFilter, regCatFilter, regSearch]);
 
   const totalPages = Math.ceil(filteredPairs.length / REGISTRATIONS_PAGE_SIZE);
   const pagedPairs = filteredPairs.slice(regPage * REGISTRATIONS_PAGE_SIZE, (regPage + 1) * REGISTRATIONS_PAGE_SIZE);

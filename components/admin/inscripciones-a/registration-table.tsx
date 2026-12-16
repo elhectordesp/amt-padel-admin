@@ -32,12 +32,17 @@ export interface RegistrationCounts {
   unpaid: number;
 }
 
-/** La selección de filas (para las acciones en bloque de quien monta la tabla); solo se ofrece a quien gestiona. */
+/**
+ * La selección de filas (para las acciones en bloque de quien monta la tabla); solo se ofrece a quien gestiona.
+ * `canSelect` deja elegir solo algunas filas (la rueda: los sueltos, que son los que se juntan); las demás
+ * guardan el hueco de la casilla. Sin `onToggleAll` no sale «Elegir todas».
+ */
 export interface RegistrationSelection {
   keys: ReadonlySet<string>;
   onToggle: (pairKey: string) => void;
-  onToggleAll: () => void;
-  allSelected: boolean;
+  onToggleAll?: () => void;
+  allSelected?: boolean;
+  canSelect?: (pair: PairRegistration) => boolean;
 }
 
 /**
@@ -63,6 +68,7 @@ export interface RegistrationSelection {
  * Lo que se ofrece depende del rol (`registrationRowPlan`): Recepción cobra y
  * corrige el cobro pero no ve las acciones de gestión ni las casillas; Resultados
  * solo mira. `extraItems(pair)` añade entradas a «⋯» (la rueda: «Separar»).
+ * `locked` (una rueda empezada): las inscripciones ya no cambian, solo se cobra.
  */
 export function RegistrationTable({
   tournament,
@@ -74,6 +80,7 @@ export function RegistrationTable({
   selection,
   busyIds,
   perPlayer = tournament.kind === "RUEDA",
+  locked = false,
   href,
   onStatusChange,
   onAvailability,
@@ -92,6 +99,8 @@ export function RegistrationTable({
   busyIds?: ReadonlySet<string>;
   /** Cobrar por jugador (una rueda): un suelto se cobra solo y no se cambia el compañero desde aquí. */
   perPlayer?: boolean;
+  /** Las inscripciones ya no cambian y solo se cobra: una rueda empezada, terminada o cancelada. */
+  locked?: boolean;
   /** La ficha donde se ve el cobro, para el aviso de fin. */
   href: string;
   onStatusChange: (pair: PairRegistration, status: "CONFIRMED" | "WAITLIST") => void;
@@ -99,7 +108,7 @@ export function RegistrationTable({
   extraItems?: (pair: PairRegistration) => readonly MenuItem[];
 }) {
   const { can } = useClubAccess();
-  const manage = canManageRegistrations(can);
+  const manage = canManageRegistrations(can) && !locked;
   const selectable = !!selection && manage;
   const timeZone = tournamentTimeZone(tournament);
   const clubId = tournament.club?.id ?? null;
@@ -126,10 +135,10 @@ export function RegistrationTable({
             { value: "UNPAID", label: "Sin cobrar", count: counts.unpaid },
           ]}
         />
-        {selectable && pairs.length > 0 && (
+        {selectable && selection.onToggleAll && pairs.length > 0 && (
           <Checkbox
             label="Elegir todas"
-            checked={selection.allSelected}
+            checked={!!selection.allSelected}
             indeterminate={!selection.allSelected && selection.keys.size > 0}
             onCheckedChange={selection.onToggleAll}
           />
@@ -141,7 +150,13 @@ export function RegistrationTable({
           <EmptyState
             kind="first-use"
             title="No hay inscripciones"
-            description={manage ? "Inscribe a la primera pareja con «Inscribir pareja»." : undefined}
+            description={
+              manage
+                ? tournament.kind === "RUEDA"
+                  ? "Inscribe al primer jugador con «Inscribir»."
+                  : "Inscribe a la primera pareja con «Inscribir pareja»."
+                : undefined
+            }
           />
         ) : (
           <EmptyState
@@ -171,8 +186,10 @@ export function RegistrationTable({
               waitPosition={positions.get(pair.pairKey)}
               can={can}
               perPlayer={perPlayer}
+              locked={locked}
               severalCategories={tournament.categories.length > 1}
-              selectable={selectable}
+              selectColumn={selectable}
+              selectable={selectable && (selection?.canSelect?.(pair) ?? true)}
               selected={!!selection?.keys.has(pair.pairKey)}
               onToggle={() => selection?.onToggle(pair.pairKey)}
               busy={pair.ids.some((id) => busyIds?.has(id))}
