@@ -12,13 +12,13 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/admin/error-state";
 import { categoryLabel } from "@/lib/category-gender";
-import { REGISTRATION_STATUS_CONFIG } from "@/lib/constants";
 import { useCancelRegistration } from "@/lib/use-cancel-registration";
 import { useClubAccess } from "@/lib/use-club-access";
 import type { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
 import { downloadCsv } from "@/lib/utils/csv";
 import { printRegistrations } from "@/lib/utils/print";
 import { formatEuros, paymentTotals } from "@/lib/utils/registration-amounts";
+import { registrationStatusChip } from "@/lib/utils/registration-chips";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { pairsSummary, paymentCsvColumns } from "@/lib/utils/registration-pairs";
 import type { Tournament } from "@/types";
@@ -78,8 +78,8 @@ export function TournamentRegistrationsTab({
       "Nivel J2": p.primary.partner?.categoryLevel ?? "",
       "SPA J2": p.primary.partner?.spaPoints ?? "",
       Categoría: categoryLabel(p.primary.category),
-      // Por su nombre: salía el código («WAITLIST»)
-      Estado: REGISTRATION_STATUS_CONFIG[p.status]?.label ?? p.status,
+      // Con el texto de A («Por confirmar»), no el código («WAITLIST») ni el de la pantalla vieja («Pendiente»)
+      Estado: registrationStatusChip(p.status).label,
       ...paymentCsvColumns(p.primary),
       Fecha: p.primary.createdAt,
     }));
@@ -245,7 +245,7 @@ export function TournamentRegistrationsTab({
         open={!!reg.forcePrompt}
         title="La categoría está llena"
         description={reg.forcePrompt?.message ?? ""}
-        confirmLabel="Forzar el cambio"
+        confirmLabel="Cambiar igualmente"
         onClose={() => reg.setForcePrompt(null)}
         onConfirm={() => {
           const prompt = reg.forcePrompt;

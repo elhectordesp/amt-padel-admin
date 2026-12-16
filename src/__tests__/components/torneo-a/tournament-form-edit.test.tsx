@@ -210,7 +210,7 @@ describe("Editar torneo en A", { timeout: 30_000 }, () => {
   });
 
   describe("Avanzado: el estado", () => {
-    it("dice qué cambios son los habituales desde el estado guardado y marca, sin emojis, los que piden forzar", async () => {
+    it("dice qué cambios son los habituales desde el estado guardado y marca, sin emojis, los que piden confirmar", async () => {
       renderPage();
       // Abierto: lo habitual es Sorteo o Cancelado
       expect(
@@ -222,12 +222,12 @@ describe("Editar torneo en A", { timeout: 30_000 }, () => {
       ).toBeInTheDocument();
       const options = within(statusSelect()).getAllByRole("option", { hidden: true });
       expect(options.map((o) => o.textContent)).toEqual([
-        "Borrador · pide forzar",
+        "Borrador · pide confirmar",
         "Abierto (inscripciones)",
         "Sorteo (generando cuadro)",
-        "Programado (cuadro listo) · pide forzar",
-        "En curso · pide forzar",
-        "Finalizado · pide forzar",
+        "Programado (cuadro listo) · pide confirmar",
+        "En curso · pide confirmar",
+        "Finalizado · pide confirmar",
         "Cancelado",
       ]);
       expect(options.some((o) => /\p{Extended_Pictographic}/u.test(o.textContent ?? ""))).toBe(false);

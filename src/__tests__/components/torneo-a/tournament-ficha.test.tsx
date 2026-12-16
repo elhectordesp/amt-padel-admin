@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   groups: vi.fn(async () => [] as unknown[]),
   update: vi.fn(async () => ({})),
   remove: vi.fn(async () => ({})),
+  bulkStatus: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => ({})),
+  csv: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
 }));
@@ -32,6 +34,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => undefined }));
+vi.mock("@/lib/utils/csv", async (orig) => ({
+  ...(await orig<typeof import("@/lib/utils/csv")>()),
+  downloadCsv: (...args: unknown[]) => state.csv(...args),
+}));
 vi.mock("@/lib/person-search", async (orig) => ({ ...(await orig<typeof import("@/lib/person-search")>()), searchPeopleForEnrollment: vi.fn(async () => []) }));
 vi.mock("@/lib/use-club-access", async () => {
   const { canAccess } = await import("@/lib/club-permissions");
@@ -73,7 +79,10 @@ vi.mock("@/lib/services/admin", async (orig) => {
       levelBands: async () => [],
       auditLog: async () => [],
     },
-    registrations: { list: async () => state.registrations },
+    registrations: {
+      list: async () => state.registrations,
+      bulkStatus: (...args: never[]) => state.bulkStatus(...args),
+    },
     matches: { list: async () => state.matches },
     tournamentCourts: { list: async () => [] },
   };
@@ -86,6 +95,7 @@ vi.mock("@/lib/services/admin", async (orig) => {
 });
 
 import { TournamentFicha } from "@/components/admin/torneo-a/tournament-ficha";
+import { ApiError } from "@/lib/api";
 import { DEFAULT_SCORING_FORMAT } from "@/lib/scoring-format";
 import { registrationFor } from "../../golden/registration-money-rows";
 import { renderA } from "../inscripciones-a/render-a";
@@ -133,6 +143,8 @@ beforeEach(() => {
   state.groups.mockClear();
   state.update.mockReset().mockResolvedValue({});
   state.remove.mockReset().mockResolvedValue({});
+  state.bulkStatus.mockReset().mockResolvedValue({});
+  state.csv.mockReset();
   state.push.mockClear();
   state.replace.mockClear();
 });
@@ -278,6 +290,45 @@ describe("«Confirma para…» en un diálogo del panel", () => {
     const force = await screen.findByRole("alertdialog", { name: "¿Cancelar torneo igualmente?" }, WAIT);
     await user.click(within(force).getByRole("button", { name: "Cancelar igualmente" }));
     await waitFor(() => expect(state.update).toHaveBeenLastCalledWith("t-1", { status: "CANCELLED", force: true }), WAIT);
+  });
+});
+
+describe("Pestaña Inscripciones: textos de A", () => {
+  it("categoría llena: el aviso ofrece «Cambiar igualmente», no «Forzar», y repite el cambio con la bandera", async () => {
+    state.search = "tab=inscripciones";
+    const reg = registrationFor({ status: "PENDING", paid: "both" });
+    state.registrations = [reg];
+    state.bulkStatus
+      .mockRejectedValueOnce(new ApiError("La categoría está llena: no queda plaza.", 409, "CATEGORY_FULL"))
+      .mockResolvedValueOnce({ count: 1 });
+    const { user } = await show();
+
+    await user.click(await screen.findByRole("button", { name: /^Confirmar la inscripción de/ }, WAIT));
+    const ask = await screen.findByRole("alertdialog", { name: "La categoría está llena" }, WAIT);
+    expect(within(ask).getByText("La categoría está llena: no queda plaza.")).toBeInTheDocument();
+    expect(within(ask).queryByRole("button", { name: /forzar/i })).not.toBeInTheDocument();
+
+    await user.click(within(ask).getByRole("button", { name: "Cambiar igualmente" }));
+    await waitFor(() => expect(state.bulkStatus).toHaveBeenLastCalledWith([reg.id], "CONFIRMED", true), WAIT);
+  });
+
+  it("el CSV dice el estado como la tabla («Por confirmar»), no como la pantalla vieja («Pendiente»)", async () => {
+    state.search = "tab=inscripciones";
+    state.registrations = [
+      registrationFor({ status: "PENDING", paid: "none" }),
+      { ...registrationFor({ status: "CONFIRMED", paid: "both" }), id: "reg-2", userId: "u-2", user: { name: "Carla Pons", email: "c@x.es" }, partner: null, partnerId: null },
+      { ...registrationFor({ status: "CANCELLED", paid: "none" }), id: "reg-3", userId: "u-3", user: { name: "Dani Vera", email: "d@x.es" }, partner: null, partnerId: null },
+    ];
+    const { user } = await show();
+
+    await user.click(await screen.findByRole("button", { name: "Exportar CSV" }, WAIT));
+    expect(state.csv).toHaveBeenCalledTimes(1);
+    const rows = state.csv.mock.calls[0][1] as Array<Record<string, string>>;
+    expect(Object.fromEntries(rows.map((r) => [r.Jugador1, r.Estado]))).toEqual({
+      "Ana López": "Por confirmar",
+      "Carla Pons": "Confirmada",
+      "Dani Vera": "Cancelada",
+    });
   });
 });
 
