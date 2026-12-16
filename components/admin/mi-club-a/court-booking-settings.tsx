@@ -422,7 +422,10 @@ export function CourtBookingSettings() {
         qc.invalidateQueries({ queryKey: ["admin-courts", clubId] }),
         ...done.filter((j) => j.kind === "rows").map((j) => invalidate(j.court.id)),
       ]);
-      for (const job of done) dropDraft(job.court.id, job.kind === "attrs" ? setAttrDrafts : setRowDrafts);
+      for (const job of done) {
+        if (job.kind === "attrs") dropDraft(job.court.id, setAttrDrafts);
+        else dropDraft(job.court.id, setRowDrafts);
+      }
       if (failed.length === 0) {
         setServerError(null);
         toast.success("Cambios guardados");
