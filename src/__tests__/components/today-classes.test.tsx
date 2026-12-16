@@ -183,10 +183,15 @@ describe("Clases de hoy", () => {
     expect(within(cancelled).getByText("18:00–19:00")).toHaveClass("line-through");
     expect(within(cancelled).getByText("Cancelada")).toBeInTheDocument();
     expect(within(cancelled).queryByRole("link")).not.toBeInTheDocument();
+    // Sin botón, pero con su celda: la fila tiene tantas celdas como columnas tiene la cabecera
+    const columns = within(table).getAllByRole("columnheader").length;
+    const cellsOf = (row: HTMLElement) => row.querySelectorAll('[role="cell"], [role="rowheader"]').length;
+    expect(cellsOf(cancelled)).toBe(columns);
 
     const live = within(table).getByRole("row", { name: /Competición/ });
     expect(within(live).getByText("Competición")).not.toHaveClass("line-through");
     expect(within(live).getByRole("link", { name: "Pasar lista" })).toHaveAttribute("href", "/mi-club/escuela/clases/s2?volver=/dashboard");
+    expect(cellsOf(live)).toBe(columns);
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
