@@ -8,6 +8,7 @@ import { AvailabilityModal } from "@/components/admin/availability-modal";
 import { ErrorState } from "@/components/admin/error-state";
 import { EnrollSheet } from "@/components/admin/inscripciones-a/enroll-sheet";
 import { TournamentSelectOptions } from "@/components/admin/tournament-select-options";
+import { ENROLLABLE } from "@/components/admin/torneo-a/tournament-header";
 import { TournamentRegistrationsTab } from "@/components/admin/torneo-a/tournament-registrations-tab";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader, type PageAction } from "@/components/shell/page-header";
@@ -108,8 +109,9 @@ function InscripcionesContent({ tournaments, tournamentId }: { tournaments: Tour
   const registrations = useTournamentRegistrations(tournamentId, !!selected, REFRESH_MS);
 
   const tournament = detail.data;
+  // Como en la cabecera de la ficha: solo mientras el torneo admite inscripciones a mano
   const primaryAction: PageAction | undefined =
-    selected && manage
+    selected && manage && ENROLLABLE.includes(selected.status)
       ? { label: "Inscribir pareja", icon: UserPlus, disabled: !tournament, onSelect: () => setEnrollOpen(true) }
       : undefined;
   const actions: PageAction[] = selected

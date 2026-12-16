@@ -13,8 +13,8 @@ import { dateOnlyKey, formatDayKey } from "@/lib/utils/time-zone";
 import type { Tournament, TournamentStatus } from "@/types";
 import { tournamentStatusChip } from "./tournament-status-chip";
 
-/** Mientras el torneo admite inscripciones a mano, «Inscribir pareja» es la acción principal. */
-const ENROLLABLE: readonly TournamentStatus[] = ["DRAFT", "OPEN", "SCHEDULED"];
+/** Mientras el torneo admite inscripciones a mano, «Inscribir pareja» es la acción principal (también en Inscripciones). */
+export const ENROLLABLE: readonly TournamentStatus[] = ["DRAFT", "OPEN", "SCHEDULED"];
 
 /**
  * La cabecera de la ficha de un torneo o de una liga (R3 E3, plantilla T3

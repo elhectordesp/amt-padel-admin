@@ -426,6 +426,22 @@ describe("Inscripciones en A: por rol (contrato §E2)", () => {
     expect(await screen.findByRole("heading", { name: "Inscribir pareja" }, WAIT)).toBeInTheDocument();
   });
 
+  // Como la cabecera de la ficha: solo mientras el torneo admite inscripciones a mano
+  it.each([
+    ["DRAFT", true], ["OPEN", true], ["SCHEDULED", true],
+    ["DRAW", false], ["ONGOING", false], ["FINISHED", false], ["CANCELLED", false],
+  ])("un torneo en %s: «Inscribir pareja» %s", async (status, offered) => {
+    state.search = "torneo=t1";
+    state.tournaments = [tournamentOf("t1", "Open Valencia", { status })];
+    state.registrations = pending();
+    renderA(<InscripcionesPage />);
+    await loaded();
+
+    expect(!!screen.queryByRole("button", { name: "Inscribir pareja" })).toBe(offered);
+    // Cobrar y gestionar las que ya hay no depende del estado del torneo
+    expect(screen.getByRole("button", { name: `Cobrar pareja de ${NAMES}` })).toBeEnabled();
+  });
+
   it("RECEPTION cobra y corrige el cobro, pero no inscribe, ni elige filas ni gestiona", async () => {
     state.role = "RECEPTION";
     state.search = "torneo=t1";
