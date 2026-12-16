@@ -3,7 +3,9 @@
  * - cabecera «Reservas» con las pestañas Calendario · Lista · Fijas;
  * - Hoy · Próximas · Histórico · Todas con las mismas peticiones que hoy, el
  *   día en «Hoy» y «Solo sin cobrar»;
- * - sigue leyendo `?sinpagar=1&vista=historial`, el enlace de Hoy;
+ * - sigue leyendo `?sinpagar=1&vista=historial`, el enlace de Hoy, y lee también
+ *   `?vista=hoy|proximas|historial|todas` y `?q=` (R2b E9: el enlace «Ver todas las
+ *   reservas con…» del buscador), también si la URL cambia con la lista abierta;
  * - la fila lleva a la ficha, con el cobro en un chip, y «⋯» tiene «Cancelar»;
  * - seleccionar y «Cancelar varias» (`CancelManyBookingsDialog` tal cual);
  * - el entrenador solo la lee.
@@ -82,14 +84,17 @@ function stubDesktop() {
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const user = userEvent.setup();
-  render(
+  // Un elemento nuevo cada vez: con el mismo, React no vuelve a pintar
+  const tree = () => (
     <QueryClientProvider client={qc}>
       <Suspense fallback={null}>
         <BookingsListAPage />
       </Suspense>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { user };
+  const { rerender } = render(tree());
+  // Lo que pasa al navegar con la lista ya abierta: la URL cambia (`nav.search`) y la página se pinta de nuevo
+  return { user, navigate: (search: string) => { nav.search = search; rerender(tree()); } };
 }
 
 /** El filtro segmentado: su «Hoy» no es el acceso rápido «Hoy» del campo de fecha. */
@@ -239,6 +244,85 @@ describe("Lista de reservas (A)", () => {
 });
 
 // ── Lo que probaba la lista de hoy y A conserva: el filtro, la fila, las páginas y la búsqueda (B3), la zona del club, los roles ──
+
+describe("Lista de reservas (A): la URL pide el filtro (R2b E9)", () => {
+  const searchbox = () => screen.getByRole("searchbox", { name: "Buscar reservas" });
+
+  it.each([
+    ["hoy", "Hoy", expect.objectContaining({ ...TODAY, order: "asc" })],
+    ["proximas", "Próximas", expect.objectContaining({ fromDate: TODAY.toDate, statuses: ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"], order: "asc" })],
+    ["historial", "Histórico", expect.objectContaining({ toDate: TODAY.fromDate })],
+    ["todas", "Todas", { clubId: "c1", limit: 50, offset: 0 }],
+  ])("«?vista=%s» abre «%s» con su petición", async (vista, label, filters) => {
+    nav.search = `vista=${vista}`;
+    renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    expect(segment(label)).toHaveAttribute("aria-pressed", "true");
+    expect(bookings.bookings.list).toHaveBeenLastCalledWith(filters);
+  });
+
+  it("una vista que no existe (o que es una propiedad de los objetos) abre «Hoy»", async () => {
+    nav.search = "vista=constructor";
+    renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    expect(segment("Hoy")).toHaveAttribute("aria-pressed", "true");
+    expect(bookings.bookings.list).toHaveBeenLastCalledWith(expect.objectContaining({ ...TODAY, order: "asc" }));
+  });
+
+  it("«?q=» rellena la búsqueda y pide con ella desde la primera petición, sin esperar los 300 ms", async () => {
+    nav.search = "q=carlos";
+    renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    expect(searchbox()).toHaveValue("carlos");
+    expect(bookings.bookings.list.mock.calls.every(([filters]) => filters.q === "carlos")).toBe(true);
+    expect(bookings.bookings.list).toHaveBeenLastCalledWith(expect.objectContaining({ q: "carlos", ...TODAY }));
+  });
+
+  it("«?q=» sin letras (solo espacios) no filtra", async () => {
+    nav.search = "q=%20%20";
+    renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    expect(searchbox()).toHaveValue("");
+    expect(bookings.bookings.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ q: expect.anything() }));
+  });
+
+  it("el enlace del buscador, «?vista=todas&q=…»: «Todas» con la búsqueda puesta", async () => {
+    nav.search = "vista=todas&q=Ana%20P%C3%A9";
+    renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    expect(segment("Todas")).toHaveAttribute("aria-pressed", "true");
+    expect(searchbox()).toHaveValue("Ana Pé");
+    expect(bookings.bookings.list).toHaveBeenLastCalledWith({ clubId: "c1", limit: 50, offset: 0, q: "Ana Pé" });
+  });
+
+  it("con la lista ya abierta, si la URL cambia el filtro la sigue entero y vuelve a la primera página", async () => {
+    bookings.bookings.list.mockResolvedValue({ items: [booking(1)], total: 120 });
+    nav.search = "sinpagar=1&vista=historial";
+    const { user, navigate } = renderPage();
+    await screen.findByText("Mostrando 1–50 de 120 reservas");
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await waitFor(() => expect(bookings.bookings.list).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
+
+    navigate("vista=todas&q=carlos");
+    await waitFor(() =>
+      expect(bookings.bookings.list).toHaveBeenLastCalledWith({ clubId: "c1", limit: 50, offset: 0, q: "carlos" }),
+    );
+    expect(segment("Todas")).toHaveAttribute("aria-pressed", "true");
+    expect(searchbox()).toHaveValue("carlos");
+    // «Solo sin cobrar» venía de la URL anterior: la nueva no lo pide
+    expect(screen.getByRole("checkbox", { name: "Solo sin cobrar" })).toHaveAttribute("aria-checked", "false");
+    expect(await screen.findByText("Mostrando 1–50 de 120 reservas")).toBeInTheDocument();
+  });
+
+  it("si la URL no cambia, lo que se ha tocado en la lista se queda", async () => {
+    const { user, navigate } = renderPage();
+    await screen.findByRole("table", { name: "Reservas" });
+    await user.click(segment("Histórico"));
+    await waitFor(() => expect(bookings.bookings.list).toHaveBeenLastCalledWith(expect.objectContaining({ toDate: TODAY.fromDate })));
+    navigate("");
+    expect(segment("Histórico")).toHaveAttribute("aria-pressed", "true");
+  });
+});
 
 describe("Lista de reservas (A): el filtro, el orden y la fila", () => {
   it("sin «vista», con ?sinpagar=1 sigue abriendo en «Hoy»", async () => {

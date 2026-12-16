@@ -48,6 +48,29 @@ const TABS: readonly SegmentedItem<Tab>[] = [
   { value: "all", label: "Todas" },
 ];
 
+/** `?vista=` de la URL: la pestaña que abre; sin ella o con otro valor, «Hoy». */
+function tabOfVista(vista: string | null): Tab {
+  switch (vista) {
+    case "proximas":
+      return "upcoming";
+    case "historial":
+      return "history";
+    case "todas":
+      return "all";
+    default:
+      return "today";
+  }
+}
+
+/** Lo que pide la URL: la pestaña (`?vista`), «Solo sin cobrar» (`?sinpagar=1`) y el texto de la búsqueda (`?q`). */
+function listFromUrl(params: { get(name: string): string | null }) {
+  return {
+    tab: tabOfVista(params.get("vista")),
+    unpaid: params.get("sinpagar") === "1",
+    q: (params.get("q") ?? "").trim(),
+  };
+}
+
 const UPCOMING_STATUSES: BookingStatus[] = ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"];
 const isCancelable = (b: Booking) => CANCELABLE_STATUSES.includes(b.status);
 
@@ -69,11 +92,14 @@ function Loading() {
  * a la ficha y «⋯ Cancelar»; la selección y «Cancelar varias». Las peticiones
  * son las de la lista de hoy.
  *
- * El enlace de Hoy llega con `?sinpagar=1&vista=historial`: lo que se debe de
- * días ya jugados.
+ * La URL pide el filtro: `?vista=hoy|proximas|historial|todas`, `?sinpagar=1` y
+ * `?q=` (rellena la búsqueda). El enlace de Hoy llega con
+ * `?sinpagar=1&vista=historial` (lo que se debe de días ya jugados) y el del
+ * buscador, «Ver todas las reservas con…», con `?vista=todas&q=…`. Si la URL
+ * cambia estando ya en la lista, el filtro la sigue.
  */
 export default function BookingsListAPage() {
-  // ?sinpagar y ?vista salen de la URL (useSearchParams): dentro de Suspense
+  // ?sinpagar, ?vista y ?q salen de la URL (useSearchParams): dentro de Suspense
   return (
     <Suspense fallback={<Loading />}>
       <BookingsList />
@@ -94,19 +120,35 @@ function BookingsList() {
   const clubTimeZone = useClubTimeZone(clubId, club);
   const timeZone = clubTimeZone.timeZone;
 
-  const [tab, setTab] = useState<Tab>(() => (searchParams.get("vista") === "historial" ? "history" : "today"));
-  const [unpaid, setUnpaid] = useState(() => searchParams.get("sinpagar") === "1");
+  const asked = listFromUrl(searchParams);
+  const [tab, setTab] = useState<Tab>(asked.tab);
+  const [unpaid, setUnpaid] = useState(asked.unpaid);
   // En «Hoy», otro día (AAAA-MM-DD del club); vacío, hoy
   const [day, setDay] = useState("");
   const { page, setPage, pageSize, setPageSize } = usePagination();
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(asked.q);
+  const [search, setSearch] = useState(asked.q);
   // Las marcadas para cancelar de golpe, con sus datos para el resumen
   const [selected, setSelected] = useState<Map<string, Booking>>(new Map());
   const [selectingAll, setSelectingAll] = useState(false);
   const [showCancelMany, setShowCancelMany] = useState(false);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [cancelResult, setCancelResult] = useState<{ result: CancelManyResult; byId: Map<string, Booking> } | null>(null);
+
+  // Sigue a la URL si un enlace de la propia página la cambia (el buscador estando ya en la lista):
+  // lo que dice se pone entero, sin esperar los 300 ms de la búsqueda, y se vuelve a la primera página
+  const askedKey = `${asked.tab}|${asked.unpaid}|${asked.q}`;
+  const [seenKey, setSeenKey] = useState(askedKey);
+  if (seenKey !== askedKey) {
+    setSeenKey(askedKey);
+    setTab(asked.tab);
+    setUnpaid(asked.unpaid);
+    setSearchInput(asked.q);
+    setSearch(asked.q);
+    setDay("");
+    setPage(1);
+    setSelected(new Map());
+  }
 
   // La búsqueda espera 300 ms sin teclear y vuelve a la primera página; solo si cambia el texto
   useEffect(() => {
