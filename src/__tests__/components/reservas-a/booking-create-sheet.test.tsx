@@ -79,9 +79,13 @@ async function slotReady() {
   await waitFor(() => expect(within(sheet()).getByRole("combobox", { name: "Hora de inicio" })).toHaveValue(SLOT));
 }
 
+/** El selector de persona de A (§4.17): se escribe, sale la lista y se elige la fila. */
+const customerBox = () => within(sheet()).getByRole("combobox", { name: /^Cliente/ });
+
 async function pickCustomer(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.type(within(sheet()).getByLabelText("Buscar cliente"), name);
-  await user.click(await within(sheet()).findByRole("button", { name: new RegExp(name) }));
+  await user.type(customerBox(), name);
+  // «Dar de alta a "Hugo"» sale desde el primer momento: la persona es la fila que empieza por su nombre
+  await user.click(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
 }
 
 beforeAll(() => {
@@ -313,15 +317,29 @@ describe("BookingCreateSheet · lo que manda y lo que no", () => {
     );
   });
 
+  it("la reserva es de un cliente del club: el selector no ofrece un nombre sin ficha, y «Cambiar» vuelve a buscar", async () => {
+    const { user } = renderSheet();
+    await slotReady();
+    await user.type(customerBox(), "Hugo");
+    await screen.findByRole("option", { name: /^Hugo/ });
+    expect(screen.queryByRole("option", { name: /sin ficha/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /^Hugo/ }));
+
+    await user.click(within(sheet()).getByRole("button", { name: "Cambiar Cliente" }));
+    expect(customerBox()).toHaveValue("");
+    await user.click(create());
+    expect(svc.bookings.create).toHaveBeenCalledWith(expect.not.objectContaining({ clubCustomerId: expect.anything() }));
+  });
+
   it("cliente nuevo sin teléfono: avisa de que no podrá escribirle, pero lo da de alta con solo el nombre", async () => {
     customers.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 6 });
     customers.create.mockResolvedValue({ id: "cc8", name: "Pablo", phone: null });
     const { user } = renderSheet();
     await slotReady();
-    await user.type(within(sheet()).getByLabelText("Buscar cliente"), "Pablo");
-    await user.click(await within(sheet()).findByRole("button", { name: /Dar de alta/ }));
+    await user.type(customerBox(), "Pablo");
+    await user.click(await screen.findByRole("option", { name: 'Dar de alta a "Pablo"' }));
     expect(within(sheet()).getByText("Sin teléfono ni email no podrás escribirle desde el club.")).toBeInTheDocument();
-    await user.click(within(sheet()).getByRole("button", { name: "Añadir cliente" }));
+    await user.click(within(sheet()).getByRole("button", { name: "Dar de alta" }));
 
     await waitFor(() => expect(customers.create).toHaveBeenCalledWith("c1", { name: "Pablo" }));
     await user.click(await within(sheet()).findByRole("button", { name: "Crear reserva" }));
@@ -333,10 +351,10 @@ describe("BookingCreateSheet · lo que manda y lo que no", () => {
     customers.create.mockResolvedValue({ id: "cc9", name: "Luis", phone: "611222333" });
     const { user } = renderSheet();
     await slotReady();
-    await user.type(within(sheet()).getByLabelText("Buscar cliente"), "Luis");
-    await user.click(await within(sheet()).findByRole("button", { name: /Dar de alta/ }));
-    await user.type(within(sheet()).getByLabelText("Teléfono del cliente"), "611222333");
-    await user.click(within(sheet()).getByRole("button", { name: "Añadir cliente" }));
+    await user.type(customerBox(), "Luis");
+    await user.click(await screen.findByRole("option", { name: 'Dar de alta a "Luis"' }));
+    await user.type(within(sheet()).getByLabelText(/Teléfono/), "611222333");
+    await user.click(within(sheet()).getByRole("button", { name: "Dar de alta" }));
 
     await waitFor(() => expect(customers.create).toHaveBeenCalledWith("c1", { name: "Luis", phone: "611222333" }));
     await user.click(await within(sheet()).findByRole("button", { name: "Crear reserva" }));

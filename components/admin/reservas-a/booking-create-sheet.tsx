@@ -13,16 +13,16 @@ import { Field } from "@/components/ui/field";
 import { INPUT_CLASS, Input, MoneyInput, SearchInput } from "@/components/ui/input";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
-import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { SeriesPreviewPanel } from "@/components/admin/booking-series-preview";
 import { SeriesRepeatFields } from "@/components/admin/booking-series-repeat-fields";
 import { BizumReceiverPicker } from "@/components/admin/payment/bizum-receiver-picker";
+import { PersonPicker, type PersonPickerValue } from "@/components/admin/person-picker";
 import type { BizumReceiver } from "@/components/admin/bizum-receiver";
+import { customerQuickCreate, searchClubCustomers, type CustomerOption } from "@/lib/customer-search";
 import { formatAmountCents } from "@/lib/format";
 import { adminService } from "@/lib/services/admin";
 import { bookingsQK, bookingsService } from "@/lib/services/bookings";
 import type { SeriesPreview } from "@/lib/services/booking-series";
-import type { ClubCustomer } from "@/lib/services/club-customers";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useBookingCreate, useBookingSeriesCreate } from "@/lib/use-booking-create";
@@ -85,7 +85,7 @@ interface Errors {
 /**
  * «Nueva reserva» en A (contrato de R2a, E3-4): lo mismo que el alta de hoy
  * (pista, fecha, duración y hueco libre; por teléfono, con jugadores o abierta;
- * el cliente con `BookingCustomerPicker`; fija y competitiva) sobre los mismos
+ * el cliente con `PersonPicker`; fija y competitiva) sobre los mismos
  * hooks (`useBookingCreate`, `useBookingSeriesCreate`) y el mismo cuerpo
  * (`buildBookingCreatePayload`). Panel lateral en el PC y hoja inferior en el
  * móvil (`Modal`), con el pie a la vista también con el teclado abierto.
@@ -126,7 +126,9 @@ export function BookingCreateSheet({
   const [players, setPlayers] = useState<Player[]>([]);
   const [guests, setGuests] = useState<{ guestName: string }[]>([]);
   const [guestDraft, setGuestDraft] = useState("");
-  const [customer, setCustomer] = useState<ClubCustomer | null>(null);
+  const [person, setPerson] = useState<PersonPickerValue<CustomerOption>>(null);
+  // Una reserva es de un cliente del club: este selector no admite nombres sin ficha
+  const customer = person?.kind === "customer" ? person.customer : null;
   const [skipPlayerNotices, setSkipPlayerNotices] = useState(false);
   const [payChoice, setPayChoice] = useState<PayChoice>("NONE");
   // El importe cobrado, en euros; sin tocar, el precio del hueco
@@ -528,7 +530,13 @@ export function BookingCreateSheet({
           </section>
         )}
 
-        <BookingCustomerPicker clubId={clubId} value={customer} onChange={setCustomer} />
+        <PersonPicker<CustomerOption>
+          label="Cliente"
+          value={person}
+          onChange={setPerson}
+          search={(q) => searchClubCustomers(clubId, q)}
+          quickCreate={customerQuickCreate(clubId)}
+        />
 
         {canRepeat && (
           <SeriesRepeatFields

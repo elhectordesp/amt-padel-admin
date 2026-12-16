@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import type { BizumReceiver } from "@/components/admin/bizum-receiver";
-import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { BizumReceiverPicker } from "@/components/admin/payment/bizum-receiver-picker";
 import { PaymentMethodPicker, type PaymentMethod } from "@/components/admin/payment/payment-method-picker";
+import { PersonPicker, type PersonPickerValue } from "@/components/admin/person-picker";
+import { SaleFieldError } from "@/components/admin/sale/sale-person";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, MoneyInput } from "@/components/ui/input";
@@ -15,10 +16,10 @@ import { PersonName } from "@/components/ui/person-name";
 import { RowActions } from "@/components/ui/row-actions";
 import { Select } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { customerQuickCreate, searchClubCustomers, type CustomerOption } from "@/lib/customer-search";
 import { formatAmountCents } from "@/lib/format";
 import type { ClubPartner } from "@/lib/services/accounts";
 import type { BookingPart, BookingPartsView, UpdatePartPayload } from "@/lib/services/booking-parts";
-import type { ClubCustomer } from "@/lib/services/club-customers";
 import type { StatusTone } from "@/lib/status";
 import {
   PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, REFUND_REASON_MAX, REFUND_REASON_MIN, namedPriceChoice, partWho,
@@ -234,6 +235,15 @@ export function BookingPartItem({
   );
 }
 
+/** Lo más largo que admite el back: el nombre de una parte (`PART_LABEL_MAX`) y el de quien debe (`personName`). */
+const PART_NAME_MAX = 60;
+const DEBT_NAME_MAX = 80;
+
+/** El aviso de un nombre sin ficha que el back no aceptaría; `null` si cabe o si es un cliente. */
+function freeNameError(person: PersonPickerValue<CustomerOption>, max: number): string | null {
+  return person?.kind === "free" && person.name.length > max ? `El nombre admite hasta ${max} letras` : null;
+}
+
 /** Quién es la parte: un cliente del club o un nombre sin ficha. */
 function WhoDialog({
   clubId, label, hasName, onClose, onPick,
@@ -244,14 +254,19 @@ function WhoDialog({
   onClose: () => void;
   onPick: (data: UpdatePartPayload) => void;
 }) {
-  const [name, setName] = useState("");
+  const [person, setPerson] = useState<PersonPickerValue<CustomerOption>>(null);
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
-    if (name.trim() === "") {
+    if (!person) {
       setError("Escribe el nombre o elige un cliente");
       return;
     }
-    onPick({ label: name.trim(), clubCustomerId: null });
+    const tooLong = freeNameError(person, PART_NAME_MAX);
+    if (tooLong) {
+      setError(tooLong);
+      return;
+    }
+    onPick(person.kind === "customer" ? { clubCustomerId: person.customer.id, label: null } : { label: person.name, clubCustomerId: null });
   };
   return (
     <Modal
@@ -262,14 +277,19 @@ function WhoDialog({
       footer={
         <ModalFooter
           secondary={<Button variant="secondary" size="md" onClick={onClose}>Volver</Button>}
-          primary={<Button size="md" onClick={submit}>Poner nombre</Button>}
+          primary={<Button size="md" onClick={submit}>Guardar</Button>}
         />
       }
     >
-      <BookingCustomerPicker clubId={clubId} value={null} onChange={(c) => c && onPick({ clubCustomerId: c.id, label: null })} />
-      <Field label="O un nombre sin ficha de cliente" error={error}>
-        <Input value={name} maxLength={60} onChange={(e) => { setName(e.target.value); setError(null); }} />
-      </Field>
+      <PersonPicker<CustomerOption>
+        label="Cliente o nombre"
+        value={person}
+        onChange={(next) => { setPerson(next); setError(null); }}
+        allowFreeText
+        search={(q) => searchClubCustomers(clubId, q)}
+        quickCreate={customerQuickCreate(clubId)}
+      />
+      <SaleFieldError>{error}</SaleFieldError>
       {hasName && (
         <Button variant="link" size="sm" onClick={() => onPick({ clubCustomerId: null, label: null })}>
           Quitar el nombre
@@ -388,8 +408,8 @@ function DebtDialog({
   onClose: () => void;
   onDebt: (who: { clubCustomerId?: string; personName?: string }) => void;
 }) {
-  const [customer, setCustomer] = useState<ClubCustomer | null>(null);
-  const [name, setName] = useState("");
+  const [person, setPerson] = useState<PersonPickerValue<CustomerOption>>(null);
+  const nameError = freeNameError(person, DEBT_NAME_MAX);
   return (
     <ConfirmModal
       open
@@ -398,28 +418,22 @@ function DebtDialog({
       confirmLabel="Apuntar la deuda"
       cancelLabel="Volver"
       focusCancel
-      confirmDisabled={customer === null && name.trim() === ""}
+      confirmDisabled={person === null || nameError !== null}
       onClose={onClose}
-      onConfirm={() => onDebt(customer ? { clubCustomerId: customer.id } : { personName: name.trim() })}
+      onConfirm={() => {
+        if (person) onDebt(person.kind === "customer" ? { clubCustomerId: person.customer.id } : { personName: person.name });
+      }}
     >
-      <BookingCustomerPicker
-        clubId={clubId}
-        value={customer}
-        onChange={(c) => {
-          setCustomer(c);
-          if (c) setName("");
-        }}
+      <PersonPicker<CustomerOption>
+        label="Quién debe"
+        value={person}
+        onChange={setPerson}
+        required
+        allowFreeText
+        search={(q) => searchClubCustomers(clubId, q)}
+        quickCreate={customerQuickCreate(clubId)}
       />
-      <Field label="O escribe un nombre" className="mt-3">
-        <Input
-          value={name}
-          maxLength={120}
-          onChange={(e) => {
-            setName(e.target.value);
-            if (e.target.value) setCustomer(null);
-          }}
-        />
-      </Field>
+      <SaleFieldError>{nameError}</SaleFieldError>
     </ConfirmModal>
   );
 }
