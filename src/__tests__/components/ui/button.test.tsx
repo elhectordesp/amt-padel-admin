@@ -31,8 +31,6 @@ const OLD_SIZE = {
   sm: "h-7 max-[1024px]:h-11 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
   lg: "h-9 max-[1024px]:h-11 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
   icon: "size-8 max-[1024px]:size-11",
-  "icon-xs":
-    "size-6 max-[1024px]:size-11 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
   "icon-sm": "size-7 max-[1024px]:size-11 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
   "icon-lg": "size-9 max-[1024px]:size-11",
 } as const;
@@ -70,8 +68,7 @@ describe("Button — en el tema actual, las clases de hoy (e371b1e)", () => {
     expect(currentTheme(renderedClasses({}))).toEqual(oldClasses("default", "default"));
   });
 
-  it("icon-xs sigue midiendo 24 px (size-6) y destructive sigue siendo rojo suave", () => {
-    expect(renderedClasses({ size: "icon-xs" })).toContain("size-6");
+  it("destructive sigue siendo rojo suave", () => {
     const destructive = renderedClasses({ variant: "destructive" });
     expect(destructive).toEqual(expect.arrayContaining(["bg-destructive/10", "text-destructive"]));
     expect(destructive).not.toContain("bg-destructive");
@@ -96,7 +93,6 @@ describe("Button — en el tema A (clases ui-a:)", () => {
     expect(renderedClasses({ size: "md" })).toContain("ui-a:h-(--control-h)");
     expect(renderedClasses({ size: "default" })).toContain("ui-a:h-(--control-h)");
     expect(renderedClasses({ size: "lg" })).toContain("ui-a:h-(--control-h-lg)");
-    expect(renderedClasses({ size: "icon-xs" })).toContain("ui-a:size-(--control-h-sm)");
     expect(renderedClasses({ size: "icon-sm" })).toContain("ui-a:size-(--control-h-sm)");
     expect(renderedClasses({ size: "icon" })).toContain("ui-a:size-(--control-h)");
     expect(renderedClasses({ size: "icon-lg" })).toContain("ui-a:size-(--control-h-lg)");

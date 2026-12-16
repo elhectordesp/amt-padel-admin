@@ -27,18 +27,6 @@ export const OCCUPANCY_BAND_LABEL: Record<OccupancyBand, string> = {
 
 export const WEEKDAY_LABEL = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
-/**
- * Colores de cada tipo en la barra: tonos de la paleta de Tailwind que se leen
- * sobre el fondo oscuro del panel y sobre uno claro; la leyenda y las cifras
- * dicen lo mismo con texto, así que no depende solo del color.
- */
-export const OCCUPANCY_TYPE_BAR: Record<OccupancyType, string> = {
-  BOOKING:  "bg-amber-500",
-  CONTRACT: "bg-sky-500",
-  CLASS:    "bg-emerald-500",
-  EVENT:    "bg-violet-500",
-};
-
 /** El rango de un preajuste que acaba en `today`: 30 o 90 días contando hoy. */
 export function presetRange(preset: "MONTH" | "QUARTER", today: string): { from: string; to: string } {
   return { from: addDaysToKey(today, preset === "MONTH" ? -29 : -89), to: today };

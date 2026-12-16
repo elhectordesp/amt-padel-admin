@@ -54,9 +54,6 @@ const buttonVariants = cva(
         default: MD,
         /** @deprecated Botón de icono `md` en A; se borra en R5. */
         icon: "size-8 max-[1024px]:size-11 ui-a:size-(--control-h)",
-        /** @deprecated 24 px en el tema actual (8 usos en Cuentas y Escuela); botón de icono `sm` en A. Se borra en R5. */
-        "icon-xs":
-          "size-6 max-[1024px]:size-11 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3 ui-a:size-(--control-h-sm) ui-a:rounded-lg ui-a:[&_svg:not([class*='size-'])]:size-4",
         /** @deprecated Botón de icono `sm` en A; se borra en R5. */
         "icon-sm":
           "size-7 max-[1024px]:size-11 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg ui-a:size-(--control-h-sm) ui-a:rounded-lg",
