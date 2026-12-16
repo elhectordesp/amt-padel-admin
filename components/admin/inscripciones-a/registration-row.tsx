@@ -42,6 +42,7 @@ export function RegistrationRow({
   perPlayer,
   locked = false,
   severalCategories,
+  selectColumn = false,
   selectable,
   selected,
   onToggle,
@@ -57,6 +58,9 @@ export function RegistrationRow({
   /** Las inscripciones ya no cambian (una rueda empezada): solo se cobra. */
   locked?: boolean;
   severalCategories: boolean;
+  /** La tabla tiene la columna de casillas: una fila que no se puede elegir deja su hueco vacío. */
+  selectColumn?: boolean;
+  /** Esta fila lleva su casilla (necesita `selectColumn` o, si no se indica, basta con ella). */
   selectable: boolean;
   selected: boolean;
   onToggle: () => void;
@@ -106,9 +110,11 @@ export function RegistrationRow({
 
   return (
     <Table.Row selected={selected}>
-      {selectable && (
+      {(selectColumn || selectable) && (
         <Table.Cell>
-          <Checkbox label={<span className="sr-only">{`Elegir a ${names}`}</span>} checked={selected} onCheckedChange={onToggle} />
+          {selectable && (
+            <Checkbox label={<span className="sr-only">{`Elegir a ${names}`}</span>} checked={selected} onCheckedChange={onToggle} />
+          )}
         </Table.Cell>
       )}
       <Table.Cell>

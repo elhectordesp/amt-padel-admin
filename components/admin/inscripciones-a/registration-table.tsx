@@ -32,12 +32,17 @@ export interface RegistrationCounts {
   unpaid: number;
 }
 
-/** La selección de filas (para las acciones en bloque de quien monta la tabla); solo se ofrece a quien gestiona. */
+/**
+ * La selección de filas (para las acciones en bloque de quien monta la tabla); solo se ofrece a quien gestiona.
+ * `canSelect` deja elegir solo algunas filas (la rueda: los sueltos, que son los que se juntan); las demás
+ * guardan el hueco de la casilla. Sin `onToggleAll` no sale «Elegir todas».
+ */
 export interface RegistrationSelection {
   keys: ReadonlySet<string>;
   onToggle: (pairKey: string) => void;
-  onToggleAll: () => void;
-  allSelected: boolean;
+  onToggleAll?: () => void;
+  allSelected?: boolean;
+  canSelect?: (pair: PairRegistration) => boolean;
 }
 
 /**
@@ -130,10 +135,10 @@ export function RegistrationTable({
             { value: "UNPAID", label: "Sin cobrar", count: counts.unpaid },
           ]}
         />
-        {selectable && pairs.length > 0 && (
+        {selectable && selection.onToggleAll && pairs.length > 0 && (
           <Checkbox
             label="Elegir todas"
-            checked={selection.allSelected}
+            checked={!!selection.allSelected}
             indeterminate={!selection.allSelected && selection.keys.size > 0}
             onCheckedChange={selection.onToggleAll}
           />
@@ -183,7 +188,8 @@ export function RegistrationTable({
               perPlayer={perPlayer}
               locked={locked}
               severalCategories={tournament.categories.length > 1}
-              selectable={selectable}
+              selectColumn={selectable}
+              selectable={selectable && (selection?.canSelect?.(pair) ?? true)}
               selected={!!selection?.keys.has(pair.pairKey)}
               onToggle={() => selection?.onToggle(pair.pairKey)}
               busy={pair.ids.some((id) => busyIds?.has(id))}

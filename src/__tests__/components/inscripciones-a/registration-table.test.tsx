@@ -59,7 +59,13 @@ function show(
     pairs: PairRegistration[];
     queuePairs: PairRegistration[];
     filter: RegFilter;
-    selection: { keys: ReadonlySet<string>; allSelected: boolean };
+    selection: {
+      keys: ReadonlySet<string>;
+      allSelected?: boolean;
+      canSelect?: (pair: PairRegistration) => boolean;
+      /** Una tabla que no ofrece «Elegir todas» (la rueda). */
+      withoutToggleAll?: boolean;
+    };
     busyIds: ReadonlySet<string>;
     tournament: RegistrationTournament;
     perPlayer: boolean;
@@ -71,7 +77,14 @@ function show(
   const onAvailability = vi.fn();
   const onToggle = vi.fn();
   const onToggleAll = vi.fn();
-  const { selection, ...rest } = props;
+  const { selection: selectionProps, ...rest } = props;
+  const selection = selectionProps && {
+    keys: selectionProps.keys,
+    allSelected: selectionProps.allSelected,
+    canSelect: selectionProps.canSelect,
+    onToggle,
+    onToggleAll: selectionProps.withoutToggleAll ? undefined : onToggleAll,
+  };
   const view = renderA(
     <RegistrationTable
       tournament={TOURNAMENT}
@@ -79,7 +92,7 @@ function show(
       filter="all"
       onFilterChange={onFilterChange}
       counts={COUNTS}
-      selection={selection && { ...selection, onToggle, onToggleAll }}
+      selection={selection}
       href="/inscripciones/t1"
       onStatusChange={onStatusChange}
       onAvailability={onAvailability}
@@ -130,6 +143,22 @@ describe("elegir filas", () => {
     some.unmount();
     show({ selection: { keys: new Set(["k-reg-1"]), allSelected: true } });
     expect(screen.getByRole("checkbox", { name: "Elegir todas" })).toBeChecked();
+  });
+
+  it("`canSelect` deja elegir solo algunas filas y guarda el hueco de la casilla en las demás (la rueda: solo los sueltos)", async () => {
+    const pairs = [pairFor("PENDING", "none"), pairFor("PENDING", "none", "reg-2")];
+    const { user, onToggle } = show({ pairs, selection: { ...selection, canSelect: (p) => p.pairKey === "k-reg-2" } });
+    expect(screen.getAllByRole("checkbox", { name: /^Elegir a / })).toHaveLength(1);
+    await user.click(screen.getByRole("checkbox", { name: `Elegir a ${NAMES}` }));
+    expect(onToggle).toHaveBeenCalledWith("k-reg-2");
+    // Todas las filas tienen su celda de selección, con o sin casilla: las columnas no se corren
+    expect(document.querySelectorAll('[data-slot="row-select"]')).toHaveLength(2);
+  });
+
+  it("sin `onToggleAll` no sale «Elegir todas», pero sí las casillas", () => {
+    show({ selection: { keys: new Set<string>(), withoutToggleAll: true } });
+    expect(screen.queryByRole("checkbox", { name: "Elegir todas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: `Elegir a ${NAMES}` })).toBeInTheDocument();
   });
 
   it("sin `selection` no hay casillas aunque se gestione", () => {
