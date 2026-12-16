@@ -607,6 +607,30 @@ describe("RuedaInscritos", () => {
       expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado");
     });
 
+    const cancelElena = async () => {
+      await ctx.user.click(menuOf("Elena Mora"));
+      await ctx.user.click(await screen.findByRole("menuitem", { name: "Cancelar inscripción" }));
+      await ctx.user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar inscripción" }));
+    };
+
+    it("al cancelar desde la tabla: se vuelve a pedir la vista y la lista, y el motivo se queda en el diálogo", async () => {
+      registrations.bulkStatus.mockRejectedValue(conflict);
+      const { invalidate } = await renderInscritos();
+      await cancelElena();
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
+      expect(within(screen.getByRole("alertdialog")).getByText("La rueda ya ha empezado")).toBeInTheDocument();
+    });
+
+    it("al cancelar con un error que no es un 409 no se vuelve a pedir nada (el mensaje basta)", async () => {
+      registrations.bulkStatus.mockRejectedValue(new ApiError("No se pudo", 500));
+      const { invalidate } = await renderInscritos();
+      await cancelElena();
+      expect(await screen.findByText("No se pudo")).toBeInTheDocument();
+      expect(invalidate).not.toHaveBeenCalledWith(viewRefetch);
+      expect(invalidate).not.toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
+    });
+
     it("si no es un 409 no se vuelve a pedir (el mensaje basta)", async () => {
       rueda.joinPairs.mockRejectedValue(new ApiError("Pareja 1: \"Carlos Gil\" ya tiene pareja", 400, "RUEDA_JOIN_INVALID"));
       rueda.splitPair.mockRejectedValue(new ApiError("No se pudo", 400));

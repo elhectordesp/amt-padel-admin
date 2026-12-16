@@ -282,6 +282,8 @@ export function RuedaInscritos({ tournament, view, highlight = [], onShowAll }: 
         locked={locked}
         href={`/ruedas/${id}?tab=inscritos`}
         onStatusChange={changeStatus}
+        // Cancelar con un 409 (la rueda ya empezó): se vuelve a pedir su vista y la tabla deja de ser editable
+        onCancelError={sync.failed}
         // Una rueda no tiene jornadas: con `perPlayer` la fila no ofrece «Disponibilidad»
         onAvailability={() => undefined}
         extraItems={extraItems}

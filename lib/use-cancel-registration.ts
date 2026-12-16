@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { ApiError } from "@/lib/api";
 import { adminService, invalidateRegistrations } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { leftMatchesNotice, type LeftMatch } from "@/lib/utils/registration-left-matches";
@@ -15,9 +16,14 @@ import { leftMatchesNotice, type LeftMatch } from "@/lib/utils/registration-left
  *
  * - Cancelar con el sorteo hecho deja partidos sin jugar: se avisa con la lista.
  * - El error del back se queda en `error` para decirlo en el mismo diálogo
- *   (no se cierra ni se pierde en un aviso que desaparece).
+ *   (no se cierra ni se pierde en un aviso que desaparece). Un 409 es que lo que
+ *   se veía ya no es lo que hay (una rueda que ya empezó, otro aparato que cambió
+ *   la inscripción): se vuelve a pedir la lista, y `onError` deja a quien monta
+ *   el diálogo hacer lo suyo (la rueda recarga su vista y bloquea la tabla).
  */
-export function useCancelRegistration({ tournamentId, onDone }: { tournamentId: string; onDone: () => void }) {
+export function useCancelRegistration({
+  tournamentId, onDone, onError,
+}: { tournamentId: string; onDone: () => void; onError?: (err: Error) => void }) {
   const qc = useQueryClient();
   const mutation = useMutation({
     mutationFn: ({ ids, notify }: { ids: string[]; notify: boolean }) =>
@@ -29,6 +35,10 @@ export function useCancelRegistration({ tournamentId, onDone }: { tournamentId: 
       const left = leftMatchesNotice(res?.leftMatches);
       if (left) toast.warning(left, { duration: 20_000 });
       onDone();
+    },
+    onError: (err: Error) => {
+      if (err instanceof ApiError && err.status === 409) invalidateRegistrations(qc, tournamentId);
+      onError?.(err);
     },
   });
 

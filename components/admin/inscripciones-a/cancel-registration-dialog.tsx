@@ -21,13 +21,16 @@ export function CancelRegistrationDialog({
   pair,
   tournamentId,
   onClose,
+  onError,
 }: {
   pair: Pick<PairRegistration, "ids" | "primary">;
   tournamentId: string;
   onClose: () => void;
+  /** El back ha rechazado la cancelación (además de decirlo aquí): la rueda recarga su vista con un 409. */
+  onError?: (err: Error) => void;
 }) {
   const [notify, setNotify] = useState(true);
-  const cancel = useCancelRegistration({ tournamentId, onDone: onClose });
+  const cancel = useCancelRegistration({ tournamentId, onDone: onClose, onError });
   const names = pairNames(pair.primary);
 
   return (
