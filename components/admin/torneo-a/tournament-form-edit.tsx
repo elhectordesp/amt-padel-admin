@@ -684,7 +684,7 @@ export function TournamentFormEdit({ id }: { id: string }) {
                   // Los saltos que no son el paso habitual desde el estado guardado lo dicen
                   options={STATUS_OPTIONS.map((o) => ({
                     value: o.value,
-                    label: isStandardTransition(savedStatus, o.value) ? o.label : `${o.label} · pide forzar`,
+                    label: isStandardTransition(savedStatus, o.value) ? o.label : `${o.label} · pide confirmar`,
                   }))}
                 />
               </Field>

@@ -65,7 +65,7 @@ describe("uiARewrite", () => {
   });
 
   it("la tabla de verdad sirve Hoy en A a todo el equipo de un club, con o sin la copia, y a nadie más", () => {
-    expect(UI_A_ROUTES).toEqual([{ path: "/dashboard", block: "R1", state: "all", roles: ["club"] }]);
+    expect(UI_A_ROUTES[0]).toEqual({ path: "/dashboard", block: "R1", state: "all", roles: ["club"] });
     expect(uiARewrite("/dashboard", "club", "a")).toBe("/ui-a/dashboard");
     expect(uiARewrite("/dashboard", "club", undefined)).toBe("/ui-a/dashboard");
     expect(uiARewrite("/dashboard", "admin", "a")).toBeNull();
@@ -162,10 +162,107 @@ describe("rutas con [id] en la tabla", () => {
   });
 });
 
+// Las rutas de R3 (torneos, ligas, ruedas, inscripciones) de la tabla de verdad
+const R3_PATHS = [
+  "/torneos",
+  "/torneos/nuevo",
+  "/torneos/[id]",
+  "/torneos/[id]/editar",
+  "/ligas",
+  "/ligas/nuevo",
+  "/ligas/[id]",
+  "/ligas/[id]/editar",
+  "/ruedas",
+  "/ruedas/nueva",
+  "/ruedas/[id]",
+  "/patrocinadores",
+  "/mi-club/torneos",
+  "/inscripciones",
+];
+
+/** Una URL concreta del patrón: cada `[id]` pasa a ser un id cualquiera. */
+const concrete = (path: string) => path.replace(/\[\w+\]/g, "cmq2x9");
+
+describe("las rutas de R3 en la tabla de verdad", () => {
+  it("están todas las de R3 y solo ellas, en `all` y para el rol club (sin ventana)", () => {
+    const r3 = UI_A_ROUTES.filter((r) => r.block === "R3");
+    expect(r3.map((r) => r.path).sort()).toEqual([...R3_PATHS].sort());
+    for (const r of r3) {
+      expect(r.state).toBe("all");
+      expect(r.roles).toEqual(["club"]);
+    }
+    expect(UI_A_ROUTES.filter((r) => r.block !== "R3").map((r) => r.path)).toEqual(["/dashboard"]);
+  });
+
+  it("un club ve cada una en A, con o sin la copia, bajo /ui-a y con el id de la URL", () => {
+    for (const path of R3_PATHS) {
+      const url = concrete(path);
+      expect(uiARewrite(url, "club", undefined), url).toBe(`/ui-a${url}`);
+      expect(uiARewrite(url, "club", "a"), url).toBe(`/ui-a${url}`);
+    }
+    expect(uiARewrite("/torneos/abc123/editar", "club", undefined)).toBe("/ui-a/torneos/abc123/editar");
+  });
+
+  it("AMT (rol admin) no se reescribe: sigue con la pantalla de hoy, tenga o no la copia", () => {
+    for (const path of R3_PATHS) {
+      const url = concrete(path);
+      expect(uiARewrite(url, "admin", undefined), url).toBeNull();
+      expect(uiARewrite(url, "admin", "a"), url).toBeNull();
+    }
+  });
+
+  it("sin rol, o con el de un jugador, tampoco", () => {
+    for (const path of R3_PATHS) {
+      const url = concrete(path);
+      for (const role of [undefined, null, "", "user"]) {
+        expect(uiARewrite(url, role, "a"), `${url} (${String(role)})`).toBeNull();
+      }
+    }
+  });
+
+  it("la primera entrada que casa con cada URL es la suya: `[id]` no se traga a nuevo ni a nueva", () => {
+    const firstMatch = (url: string) => UI_A_ROUTES.find((r) => matchUiARoute(r.path, url))?.path;
+    for (const path of R3_PATHS) expect(firstMatch(concrete(path)), path).toBe(path);
+    // la que importa: la página de crear, no la ficha de un torneo que se llame «nuevo»
+    expect(firstMatch("/torneos/nuevo")).toBe("/torneos/nuevo");
+    expect(firstMatch("/ligas/nuevo")).toBe("/ligas/nuevo");
+    expect(firstMatch("/ruedas/nueva")).toBe("/ruedas/nueva");
+    // y un id que no es «nuevo» sí va a la ficha
+    expect(firstMatch("/torneos/nuevo2")).toBe("/torneos/[id]");
+    expect(firstMatch("/ruedas/nuevo")).toBe("/ruedas/[id]");
+  });
+
+  it("lo que cuelga de ellas sin pantalla A, y lo que sigue fuera de R3, se sirve tal cual", () => {
+    for (const path of [
+      "/torneos/abc/x",
+      "/torneos/abc/editar/x",
+      "/torneos/nuevo/x",
+      "/ligas/abc/x",
+      "/ruedas/abc/editar",
+      "/inscripciones/x",
+      "/patrocinadores/x",
+      "/mi-club/torneos/x",
+      "/resultados",
+      "/jugadores",
+      "/mi-club",
+      "/mi-club/reservas/bookings",
+    ]) {
+      expect(uiARewrite(path, "club", "a"), path).toBeNull();
+    }
+  });
+
+  it("ninguna está en ventana: «Probar el diseño nuevo» sigue sin salir", () => {
+    expect(blocksInWindow(UI_A_ROUTES)).toEqual([]);
+    expect(uiAWindowOpenFor("club")).toBe(false);
+    expect(R3_PATHS.some((path) => servedInAByCopy(concrete(path)))).toBe(false);
+  });
+});
+
 describe("stripUiAPrefix", () => {
   it("quita el prefijo de las rutas A y deja las demás", () => {
     expect(stripUiAPrefix("/ui-a/dashboard")).toBe("/dashboard");
     expect(stripUiAPrefix("/ui-a/torneos")).toBe("/torneos");
+    expect(stripUiAPrefix("/ui-a/torneos/abc/editar")).toBe("/torneos/abc/editar");
     expect(stripUiAPrefix("/ui-a")).toBe("/");
     expect(stripUiAPrefix("/dashboard")).toBe("/dashboard");
     expect(stripUiAPrefix("/ui-ab/x")).toBe("/ui-ab/x");

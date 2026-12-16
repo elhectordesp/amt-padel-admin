@@ -147,14 +147,18 @@ describe("middleware — role gate (CLUB)", () => {
     expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
   });
 
-  it("CLUB en /torneos → pasa", () => {
+  it("CLUB en /torneos → pasa (a la lista en A, reescrita a /ui-a/torneos)", () => {
+    rewriteMock.mockClear();
     middleware(makeRequest("/torneos", clubToken));
-    expect(nextMock).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/torneos");
   });
 
-  it("CLUB en /torneos/abc/editar → pasa (sub-path permitido)", () => {
+  it("CLUB en /torneos/abc/editar → pasa (sub-path permitido, reescrito a su versión A)", () => {
+    rewriteMock.mockClear();
     middleware(makeRequest("/torneos/abc/editar", clubToken));
-    expect(nextMock).toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/torneos/abc/editar");
   });
 
   it("CLUB en /mi-club → pasa", () => {
@@ -217,6 +221,32 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
   it("ADMIN en /finanzas → pasa", () => {
     middleware(makeRequest("/finanzas", adminToken));
     expect(nextMock).toHaveBeenCalled();
+  });
+
+  it("ADMIN en las pantallas de R3 (también la ficha) → tal cual, sin reescribir: AMT sigue en app/(admin) hasta R5", () => {
+    for (const path of [
+      "/torneos",
+      "/torneos/nuevo",
+      "/torneos/abc",
+      "/torneos/abc/editar",
+      "/ligas",
+      "/ligas/abc",
+      "/ruedas",
+      "/ruedas/nueva",
+      "/ruedas/abc",
+      "/patrocinadores",
+      "/mi-club/torneos",
+      "/inscripciones",
+    ]) {
+      for (const copy of [undefined, "a"]) {
+        nextMock.mockClear();
+        rewriteMock.mockClear();
+        middleware(makeRequest(path, adminToken, copy));
+        expect(nextMock, `${path} (copia ${String(copy)})`).toHaveBeenCalledTimes(1);
+        expect(rewriteMock, `${path} (copia ${String(copy)})`).not.toHaveBeenCalled();
+        expect(redirectMock).not.toHaveBeenCalled();
+      }
+    }
   });
 });
 
@@ -314,6 +344,43 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     middleware(makeRequest("/dashboard", adminToken, "a"));
     expect(rewriteMock).not.toHaveBeenCalled();
     expect(nextMock).toHaveBeenCalled();
+  });
+
+  it("un club ve las pantallas de R3 en A también sin la copia, con la misma query (la ficha lee ?tab, ?cat, ?inscripcion)", () => {
+    const casos: Array<[string, string]> = [
+      ["/torneos", "http://localhost/ui-a/torneos"],
+      ["/torneos?tipo=liga", "http://localhost/ui-a/torneos?tipo=liga"],
+      ["/torneos/abc?tab=inscripciones&cat=c1&inscripcion=i9", "http://localhost/ui-a/torneos/abc?tab=inscripciones&cat=c1&inscripcion=i9"],
+      ["/ligas/abc", "http://localhost/ui-a/ligas/abc"],
+      ["/ruedas/abc", "http://localhost/ui-a/ruedas/abc"],
+      ["/patrocinadores", "http://localhost/ui-a/patrocinadores"],
+      ["/mi-club/torneos", "http://localhost/ui-a/mi-club/torneos"],
+      ["/inscripciones?q=ana", "http://localhost/ui-a/inscripciones?q=ana"],
+    ];
+    for (const [path, destino] of casos) {
+      for (const copy of [undefined, "a"]) {
+        rewriteMock.mockClear();
+        nextMock.mockClear();
+        middleware(makeRequest(path, clubToken, copy));
+        expect(rewriteMock, path).toHaveBeenCalledTimes(1);
+        expect(rewriteMock.mock.calls[0][0].toString(), path).toBe(destino);
+        expect(nextMock, path).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("/torneos/nuevo, /ligas/nuevo y /ruedas/nueva van a la página de crear, no a la ficha: el destino es la carpeta fija", () => {
+    for (const path of ["/torneos/nuevo", "/ligas/nuevo", "/ruedas/nueva"]) {
+      rewriteMock.mockClear();
+      middleware(makeRequest(path, clubToken));
+      expect(rewriteMock.mock.calls[0][0].pathname, path).toBe(`/ui-a${path}`);
+    }
+  });
+
+  it("las puertas van antes en R3: sin sesión, /torneos/abc va al login y no se reescribe a A", () => {
+    middleware(makeRequest("/torneos/abc", undefined));
+    expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
+    expect(rewriteMock).not.toHaveBeenCalled();
   });
 
   describe("con una ruta en ventana (el mecanismo de la copia)", () => {
