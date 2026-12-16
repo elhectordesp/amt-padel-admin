@@ -92,6 +92,61 @@ describe("useTournamentRegistrations: la lista", () => {
     expect(result.current.filteredPairs.map((p) => p.primary.id)).toEqual([ana.id]);
   });
 
+  it("la búsqueda no mira tildes ni mayúsculas y también encuentra por la categoría como se ve y por su nivel (D2, P3-6)", async () => {
+    const inigo = reg({ user: { name: "Íñigo Pons", email: "i@x.es" }, categoryId: "c-mx", category: { gender: "MX", level: "4a", price: 40 } });
+    const gema = reg({ user: { name: "Gema Ruiz", email: "g@x.es" }, categoryId: "c-g", category: { gender: "G", level: "3a", price: 40 } });
+    registrations.list.mockResolvedValue([inigo, gema]);
+    const { result } = setup();
+    await waitFor(() => expect(result.current.pairs).toHaveLength(2));
+    const names = () => result.current.filteredPairs.map((p) => p.primary.user.name);
+
+    act(() => result.current.handleSearchChange("INIGO"));
+    expect(names()).toEqual(["Íñigo Pons"]);
+    // La mixta ya no sale como «Fem.»: se busca por su nombre
+    act(() => result.current.handleSearchChange("mixta"));
+    expect(names()).toEqual(["Íñigo Pons"]);
+    act(() => result.current.handleSearchChange("general"));
+    expect(names()).toEqual(["Gema Ruiz"]);
+    // El nivel, como se escribe («4a», sin la «ª»)
+    act(() => result.current.handleSearchChange("4a"));
+    expect(names()).toEqual(["Íñigo Pons"]);
+    // Varias palabras, en el orden que sea
+    act(() => result.current.handleSearchChange("pons mixta"));
+    expect(names()).toEqual(["Íñigo Pons"]);
+    act(() => result.current.handleSearchChange("gema mixta"));
+    expect(names()).toEqual([]);
+  });
+
+  it("«En espera» va en el orden de la cola de cada categoría (el de subir), no en el de inscripción", async () => {
+    const late = reg({ user: { name: "Inscrita antes, bajó después", email: "a@x.es" }, status: "WAITLIST", createdAt: "2026-12-01T10:00:00Z", waitlistedAt: "2026-12-05T10:00:00Z" });
+    const first = reg({ user: { name: "Entró primero en la cola", email: "b@x.es" }, status: "WAITLIST", createdAt: "2026-12-03T10:00:00Z", waitlistedAt: "2026-12-03T10:00:00Z" });
+    registrations.list.mockResolvedValue([late, first, reg({ status: "CONFIRMED" })]);
+    const { result } = setup();
+    await waitFor(() => expect(result.current.pairs).toHaveLength(3));
+
+    // Sin el filtro, el orden de la lista
+    expect(result.current.filteredPairs.map((p) => p.primary.user.name)[0]).toBe("Inscrita antes, bajó después");
+    act(() => result.current.handleFilterChange("WAITLIST"));
+    expect(result.current.filteredPairs.map((p) => p.primary.user.name)).toEqual(["Entró primero en la cola", "Inscrita antes, bajó después"]);
+  });
+
+  it("con `refetchInterval` vuelve a pedir las inscripciones solo; sin él, no", async () => {
+    registrations.list.mockResolvedValue([reg()]);
+    const polling = renderHook(() => useTournamentRegistrations("t1", true, 40), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
+      ),
+    });
+    await waitFor(() => expect(registrations.list.mock.calls.length).toBeGreaterThanOrEqual(3));
+    polling.unmount();
+
+    registrations.list.mockClear();
+    const quiet = setup();
+    await waitFor(() => expect(quiet.result.current.pairs).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(registrations.list).toHaveBeenCalledTimes(1);
+  });
+
   it("pagina de 25 en 25 y cambiar el filtro o la búsqueda vuelve a la primera página y vacía la selección", async () => {
     registrations.list.mockResolvedValue(Array.from({ length: REGISTRATIONS_PAGE_SIZE + 3 }, () => reg()));
     const { result } = setup();
