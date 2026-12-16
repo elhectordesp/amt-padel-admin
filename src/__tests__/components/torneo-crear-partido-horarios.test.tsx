@@ -55,6 +55,7 @@ const registration = (id: string, userId: string, user: string, partnerId: strin
   id,
   tournamentId: "t-1",
   categoryId: "c-1",
+  category: { gender: "M", level: "4a", price: 20 },
   userId,
   partnerId,
   user: { id: userId, name: user },
