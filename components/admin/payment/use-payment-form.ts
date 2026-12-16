@@ -91,6 +91,22 @@ const PHRASE: Record<Exclude<PaymentMethod, "DEBT" | "VOUCHER" | "BIZUM">, strin
 }
 
 /**
+ * Cómo se pagó, en una frase para el aviso: «en efectivo», «con tarjeta», «por
+ * Bizum a Miguel». `receiverName`: como en `paymentDoneMessage`. Lo comparten
+ * ese aviso y el de las ventas («Vendido: 2 × Bolas · 12,00 € en efectivo»).
+ */
+export function paymentMethodPhrase(
+  method: Exclude<PaymentMethod, "DEBT" | "VOUCHER">,
+  receiverName?: string | null
+): string {
+  if (method === "BIZUM") {
+    const to = receiverName === undefined ? "" : receiverName === null ? " al móvil del club" : ` a ${receiverName}`
+    return `por Bizum${to}`
+  }
+  return PHRASE[method]
+}
+
+/**
  * El texto del aviso al terminar (spec §4.18): «Cobrado: 20,00 € en efectivo ·
  * Reserva de Carlos Fernández», «… por Bizum a Miguel», «Apuntado a deber: …».
  * `receiverName`: el socio al que llegó el Bizum, `null` si llegó al móvil del
@@ -110,11 +126,7 @@ export function paymentDoneMessage({
   const amount = formatAmountCents(totalCents)
   if (method === "DEBT") return `Apuntado a deber: ${amount} · ${subject}`
   if (method === "VOUCHER") return `Cobrado con bono · ${subject}`
-  if (method === "BIZUM") {
-    const to = receiverName === undefined ? "" : receiverName === null ? " al móvil del club" : ` a ${receiverName}`
-    return `Cobrado: ${amount} por Bizum${to} · ${subject}`
-  }
-  return `Cobrado: ${amount} ${PHRASE[method]} · ${subject}`
+  return `Cobrado: ${amount} ${paymentMethodPhrase(method, receiverName)} · ${subject}`
 }
 
 /**

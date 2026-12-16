@@ -206,6 +206,12 @@ describe("Calendario A · cabecera y barra", () => {
     expect(screen.getByRole("link", { name: "Saltar al calendario" })).toHaveAttribute("href", "#rejilla-calendario");
   });
 
+  it("«Vender» (la ventana de venta de R2b) sale junto a «Nueva reserva» para quien cobra", async () => {
+    renderPage({ role: "RECEPTION" });
+    await grid();
+    expect(screen.getByRole("button", { name: "Vender" })).toHaveAttribute("aria-haspopup", "dialog");
+  });
+
   it("pide las reservas del día del club, en su zona", async () => {
     renderPage();
     await grid();
@@ -317,6 +323,7 @@ describe("Calendario A · el entrenador solo lee", () => {
     const { user } = renderPage({ role: "COACH" });
     const table = await grid();
     expect(screen.queryByRole("button", { name: "Nueva reserva" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Vender" })).not.toBeInTheDocument();
     expect(within(table).queryByRole("button", { name: /libre$/ })).not.toBeInTheDocument();
     expect(within(table).getByRole("gridcell", { name: "Pista 2, miércoles 28 de octubre, 10:30, libre" })).toBeInTheDocument();
 

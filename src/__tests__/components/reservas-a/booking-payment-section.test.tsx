@@ -642,9 +642,35 @@ describe("Partes: precio, deuda, invitación y devolución", () => {
     const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
     expect(confirm).toBeDisabled();
 
-    await user.type(within(dialog).getByLabelText("O escribe un nombre"), "Pepe");
+    await user.type(within(dialog).getByRole("combobox", { name: /Quién debe/ }), "Pepe");
+    await user.click(await screen.findByRole("option", { name: 'Usar "Pepe" sin ficha' }));
+    // Elegido, pero aún sin apuntar
+    expect(parts.debt).not.toHaveBeenCalled();
     await user.click(confirm);
     await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", { personName: "Pepe" }));
+  });
+
+  it("«Queda a deber» con un nombre de más de 80 letras no se manda: el back lo rechazaría", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Queda a deber");
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
+
+    const long = "A".repeat(81);
+    await user.click(within(dialog).getByRole("combobox", { name: /Quién debe/ }));
+    await user.paste(long);
+    await user.click(await screen.findByRole("option", { name: /sin ficha/ }));
+    expect(within(dialog).getByText("El nombre admite hasta 80 letras")).toBeInTheDocument();
+    const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
+    expect(confirm).toBeDisabled();
+    expect(parts.debt).not.toHaveBeenCalled();
+
+    // Con otro nombre que sí cabe, se puede apuntar
+    await user.click(within(dialog).getByRole("button", { name: "Cambiar Quién debe" }));
+    await user.type(within(dialog).getByRole("combobox", { name: /Quién debe/ }), "Pepe");
+    await user.click(await screen.findByRole("option", { name: 'Usar "Pepe" sin ficha' }));
+    expect(confirm).toBeEnabled();
   });
 
   it("«Queda a deber»: elegir un cliente de la lista no apunta la deuda hasta pulsar «Apuntar la deuda»", async () => {
@@ -655,8 +681,8 @@ describe("Partes: precio, deuda, invitación y devolución", () => {
     await choose(user, 1, "Queda a deber");
     const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
 
-    await user.type(within(dialog).getByLabelText("Buscar cliente"), "Marta");
-    await user.click(await within(dialog).findByRole("button", { name: /Marta Ruiz/ }));
+    await user.type(within(dialog).getByRole("combobox", { name: /Quién debe/ }), "Marta");
+    await user.click(await screen.findByRole("option", { name: /^Marta Ruiz/ }));
     // Elegido, pero aún sin apuntar
     expect(parts.debt).not.toHaveBeenCalled();
     const confirm = within(dialog).getByRole("button", { name: "Apuntar la deuda" });
@@ -664,6 +690,62 @@ describe("Partes: precio, deuda, invitación y devolución", () => {
 
     await user.click(confirm);
     await waitFor(() => expect(parts.debt).toHaveBeenCalledWith("c1", "b1", "p1", { clubCustomerId: "cc9" }));
+  });
+
+  it("«Poner nombre»: elegir un cliente del club lo pone en la parte al pulsar «Guardar»", async () => {
+    customers.list.mockResolvedValue({ items: [{ id: "cc9", name: "Marta Ruiz", phone: "600" }], total: 1, page: 1, pageSize: 6 });
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Poner nombre");
+    const dialog = await screen.findByRole("dialog", { name: "Quién es la parte 1" });
+
+    await user.type(within(dialog).getByRole("combobox", { name: /Cliente o nombre/ }), "Marta");
+    await user.click(await screen.findByRole("option", { name: /^Marta Ruiz/ }));
+    expect(parts.update).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(parts.update).toHaveBeenCalledWith("c1", "b1", "p1", { clubCustomerId: "cc9", label: null }));
+  });
+
+  it("«Poner nombre»: un nombre sin ficha va como nombre de la parte, sin cliente", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Poner nombre");
+    const dialog = await screen.findByRole("dialog", { name: "Quién es la parte 1" });
+
+    await user.type(within(dialog).getByRole("combobox", { name: /Cliente o nombre/ }), "Pepe");
+    await user.click(await screen.findByRole("option", { name: 'Usar "Pepe" sin ficha' }));
+    await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(parts.update).toHaveBeenCalledWith("c1", "b1", "p1", { label: "Pepe", clubCustomerId: null }));
+  });
+
+  it("«Poner nombre»: «Guardar» sin elegir a nadie lo dice y no manda nada; con más de 60 letras tampoco", async () => {
+    parts.view.mockResolvedValue(allPending());
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Poner nombre");
+    const dialog = await screen.findByRole("dialog", { name: "Quién es la parte 1" });
+
+    await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    expect(within(dialog).getByText("Escribe el nombre o elige un cliente")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("combobox", { name: /Cliente o nombre/ }));
+    await user.paste("B".repeat(61));
+    await user.click(await screen.findByRole("option", { name: /sin ficha/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    expect(within(dialog).getByText("El nombre admite hasta 60 letras")).toBeInTheDocument();
+    expect(parts.update).not.toHaveBeenCalled();
+  });
+
+  it("«Cambiar el nombre» ofrece «Quitar el nombre», que deja la parte sin nadie", async () => {
+    parts.view.mockResolvedValue(allPending({ parts: [part(1, { customerName: "Ana" }), part(2), part(3), part(4)] }));
+    const { user } = renderSection(WITH_PARTS);
+    await screen.findByRole("listitem", { name: "Parte 1" });
+    await choose(user, 1, "Cambiar el nombre");
+    const dialog = await screen.findByRole("dialog", { name: "Quién es la parte 1" });
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el nombre" }));
+    await waitFor(() => expect(parts.update).toHaveBeenCalledWith("c1", "b1", "p1", { clubCustomerId: null, label: null }));
   });
 
   it("«Invitar» pide el motivo (3 caracteres como mínimo) y no confirma al abrir", async () => {

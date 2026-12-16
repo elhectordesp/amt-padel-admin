@@ -297,9 +297,10 @@ async function replace(user: User, field: HTMLElement, value: string) {
   await user.type(field, value);
 }
 
+/** El selector de persona de A (§4.17): se escribe, sale la lista y se elige a quien empieza por ese nombre. */
 async function pickCustomer(user: User, name: string, where: HTMLElement = document.body) {
-  await user.type(within(where).getByLabelText("Buscar cliente"), name);
-  await user.click(await within(where).findByRole("button", { name: new RegExp(name) }));
+  await user.type(within(where).getByRole("combobox", { name: /^(Cliente|Quién debe)/ }), name);
+  await user.click(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
 }
 
 /** Hace la acción como la haría el club en A, en esa pantalla. */
@@ -339,7 +340,10 @@ async function perform(user: User, where: Where, a: GoldenAction, c: GoldenConte
       await partMenu(user, a.part, "Queda a deber");
       if (!a.personName && !a.customer) return;
       const dialog = await screen.findByRole("alertdialog", { name: "¿Quién debe esta parte?" });
-      if (a.personName) await user.type(within(dialog).getByLabelText("O escribe un nombre"), a.personName);
+      if (a.personName) {
+        await user.type(within(dialog).getByRole("combobox", { name: /^Quién debe/ }), a.personName);
+        await user.click(await screen.findByRole("option", { name: `Usar "${a.personName}" sin ficha` }));
+      }
       if (a.customer) await pickCustomer(user, a.customer, dialog);
       await user.click(within(dialog).getByRole("button", { name: "Apuntar la deuda" }));
       return;

@@ -20,7 +20,7 @@ import {
 } from "@/components/admin/reservas-a/calendar-model";
 import { canCharge } from "@/components/admin/reservas-a/booking-money";
 import { CalendarWeekGrid } from "@/components/admin/reservas-a/calendar-week-grid";
-import { ShopSellButton } from "@/components/admin/shop-day-sales";
+import { SellButton } from "@/components/admin/sale/sell-button";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader } from "@/components/shell/page-header";
 import { formatCount } from "@/lib/format";
@@ -188,7 +188,7 @@ function CalendarBody({ clubId, timeZone, canCreate }: { clubId: string; timeZon
           Nueva reserva
         </Button>
       )}
-      <ShopSellButton clubId={clubId} />
+      <SellButton clubId={clubId} />
     </>
   );
 

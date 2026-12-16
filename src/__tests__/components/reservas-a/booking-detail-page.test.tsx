@@ -58,8 +58,8 @@ vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   clubVouchersService: vouchers,
 }));
 // Las piezas que la ficha reutiliza tal cual tienen sus propios tests: aquí, que se montan
-vi.mock("@/components/admin/booking-shop-sales", () => ({
-  BookingShopSales: ({ bookingId }: { bookingId: string }) => <div data-testid="shop-sales">{bookingId}</div>,
+vi.mock("@/components/admin/sale/booking-sales", () => ({
+  BookingSales: ({ bookingId }: { bookingId: string }) => <div data-testid="shop-sales">{bookingId}</div>,
 }));
 vi.mock("@/components/admin/booking-result-panel", () => ({ BookingResultPanel: () => <div data-testid="result-panel" /> }));
 vi.mock("@/components/admin/booking-series-notice", () => ({

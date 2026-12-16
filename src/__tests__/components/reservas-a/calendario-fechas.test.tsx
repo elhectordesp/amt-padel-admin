@@ -197,6 +197,13 @@ afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
 
+/** El aviso en una zona `role="status"`: el selector de persona de la hoja tiene la suya, así que son varias. */
+async function expectStatus(within_: HTMLElement, text: string) {
+  await waitFor(() =>
+    expect(within(within_).getAllByRole("status").some((el) => el.textContent?.includes(text))).toBe(true),
+  );
+}
+
 describe("Calendario A · el día del club", () => {
   it("pide las reservas, las ocupaciones, las pistas y las excepciones del día: de las 00:00 a las 23:59:59.999 de Madrid", async () => {
     renderPage();
@@ -269,7 +276,7 @@ describe("Calendario A · el día del club", () => {
     await user.click(within(table).getByRole("button", { name: slot("Pista 2", SUNDAY, "22:30") }));
 
     const create = await screen.findByRole("dialog", { name: "Nueva reserva" });
-    expect(await within(create).findByRole("status")).toHaveTextContent("A las 22:30 no hay hueco de 90 min en Pista 2.");
+    await expectStatus(create, "A las 22:30 no hay hueco de 90 min en Pista 2.");
     // Sin hora libre elegida no manda nada
     await user.click(within(create).getByRole("button", { name: "Crear reserva" }));
     expect(svc.bookings.create).not.toHaveBeenCalled();
@@ -637,7 +644,7 @@ describe("Calendario A · un club en Canarias (B1)", () => {
     await user.click(within(table).getByRole("button", { name: slot("Pista 2", SUNDAY, "22:30") }));
     // 22:30 de Canarias son las 22:30 UTC: en el alta, la misma hora
     const create = await screen.findByRole("dialog", { name: "Nueva reserva" });
-    expect(await within(create).findByRole("status")).toHaveTextContent("A las 22:30 no hay hueco de 90 min en Pista 2.");
+    await expectStatus(create, "A las 22:30 no hay hueco de 90 min en Pista 2.");
   });
 
   it("la semana va de lunes a domingo de Canarias y cada reserva en su día de allí", async () => {
