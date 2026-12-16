@@ -121,9 +121,6 @@ export function UiCatalog() {
           <Button>default</Button>
           <Button variant="outline">outline</Button>
           <Button variant="destructive">destructive</Button>
-          <Button variant="outline" size="icon-xs" aria-label="icon-xs">
-            <Pencil />
-          </Button>
           <Button variant="outline" size="icon-sm" aria-label="icon-sm">
             <Pencil />
           </Button>

@@ -2,44 +2,43 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AccountsConfigSection } from "@/components/admin/accounts-config-section";
-import { AccountsDebtsSection } from "@/components/admin/accounts-debts-section";
-import { AccountsPartnersSection } from "@/components/admin/accounts-partners-section";
-import { AccountsPartPricesSection } from "@/components/admin/accounts-part-prices-section";
-import { AccountsProfitSection } from "@/components/admin/accounts-profit-section";
-import { AccountsShopSection } from "@/components/admin/accounts-shop-section";
-import { AccountsTreasurySection } from "@/components/admin/accounts-treasury-section";
+import { Lock } from "lucide-react";
 import { Coaches } from "@/components/admin/cuentas-a/coaches";
+import { Debts } from "@/components/admin/cuentas-a/debts";
 import { LedgerCategories } from "@/components/admin/cuentas-a/ledger-categories";
 import { LedgerEntries } from "@/components/admin/cuentas-a/ledger-entries";
 import { Occupancy } from "@/components/admin/cuentas-a/occupancy";
+import { Profit } from "@/components/admin/cuentas-a/profit";
+import { Settings } from "@/components/admin/cuentas-a/settings";
+import { Shop } from "@/components/admin/cuentas-a/shop";
 import { Summary } from "@/components/admin/cuentas-a/summary";
+import { Treasury } from "@/components/admin/cuentas-a/treasury";
 import { ErrorState } from "@/components/admin/error-state";
-import { OpenAccountsSection } from "@/components/admin/open-accounts-section";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { NO_SECTION_ACCESS_MESSAGE } from "@/lib/club-permissions";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useClubAccess } from "@/lib/use-club-access";
 import { isClub, useRole } from "@/lib/use-role";
 
 /**
- * Las pestañas de Cuentas. `needsAccounts`: solo propietario y gestor; `needsTreasury`:
- * solo con la tesorería encendida (la enciende AMT sobre «Cuentas»). Las reglas son las de
- * la página de siempre.
+ * Las pestañas de Cuentas. `needsTreasury`: solo con la tesorería encendida (la enciende AMT
+ * sobre «Cuentas»). A la página solo entra quien tiene `accounts` (propietario y gestor): la
+ * recepción cobra deudas y vende desde la Caja.
  */
 const TABS = [
-  { value: "resumen", label: "Resumen", needsAccounts: true, needsTreasury: false },
-  { value: "gastos", label: "Gastos e ingresos", needsAccounts: true, needsTreasury: false },
-  { value: "entrenadores", label: "Entrenadores", needsAccounts: true, needsTreasury: false },
-  { value: "ocupacion", label: "Ocupación", needsAccounts: true, needsTreasury: false },
-  { value: "tesoreria", label: "Tesorería", needsAccounts: true, needsTreasury: true },
-  { value: "socios", label: "Socios y reparto", needsAccounts: true, needsTreasury: true },
-  { value: "deudas", label: "Deudas", needsAccounts: false, needsTreasury: false },
-  { value: "tienda", label: "Tienda", needsAccounts: false, needsTreasury: false },
-  { value: "ajustes", label: "Ajustes", needsAccounts: false, needsTreasury: false },
+  { value: "resumen", label: "Resumen", needsTreasury: false },
+  { value: "gastos", label: "Gastos e ingresos", needsTreasury: false },
+  { value: "entrenadores", label: "Entrenadores", needsTreasury: false },
+  { value: "ocupacion", label: "Ocupación", needsTreasury: false },
+  { value: "tesoreria", label: "Tesorería", needsTreasury: true },
+  { value: "socios", label: "Socios y reparto", needsTreasury: true },
+  { value: "deudas", label: "Deudas", needsTreasury: false },
+  { value: "tienda", label: "Tienda", needsTreasury: false },
+  { value: "ajustes", label: "Ajustes", needsTreasury: false },
 ] as const;
 
 type TabId = (typeof TABS)[number]["value"];
@@ -56,11 +55,11 @@ function Loading() {
 }
 
 /**
- * /mi-club/cuentas en el diseño nuevo (R4 E3a): el módulo «Cuentas» del club, en pestañas
+ * /mi-club/cuentas en el diseño nuevo (R4 E3a y E3b): el módulo «Cuentas» del club, en pestañas
  * (`?tab=`; una que no existe o que el rol no ve cae en la primera). Resumen, Gastos e
- * ingresos (con sus fijos), Entrenadores y Ocupación son de aquí; Tesorería, Socios y
- * reparto, Deudas, Tienda y Ajustes siguen siendo las secciones de siempre hasta R4 E3b.
- * Solo con el módulo encendido (lo enciende AMT).
+ * ingresos (con sus fijos), Entrenadores, Ocupación, Tesorería, Socios y reparto, Deudas (con
+ * las cuentas abiertas), Tienda y Ajustes (socios, precios especiales, ajustes de cuentas y
+ * categorías). Solo con el módulo encendido (lo enciende AMT).
  */
 export default function CuentasPage() {
   // ?tab= sale de la URL (useSearchParams): dentro de Suspense
@@ -100,9 +99,24 @@ function CuentasContent() {
     );
   }
 
-  const tabs: TabItem<TabId>[] = TABS.filter(
-    (t) => (canAccounts || !t.needsAccounts) && (accounts.treasuryOn || !t.needsTreasury),
-  ).map(({ value, label }) => ({ value, label }));
+  // La puerta del panel (`AccessGate`) ya corta antes; sin `accounts` no hay pestañas que elegir
+  if (!canAccounts) {
+    return (
+      <PageContainer width="narrow">
+        <PageHeader title="Cuentas" />
+        <EmptyState
+          kind="first-use"
+          icon={Lock}
+          title={NO_SECTION_ACCESS_MESSAGE}
+          description="Si lo necesitas, pídele al propietario del club que amplíe tus roles."
+        />
+      </PageContainer>
+    );
+  }
+
+  const tabs: TabItem<TabId>[] = TABS.filter((t) => accounts.treasuryOn || !t.needsTreasury).map(
+    ({ value, label }) => ({ value, label }),
+  );
   const tab: TabId = tabs.find((t) => t.value === picked)?.value ?? tabs[0].value;
   const select = (next: TabId) => {
     setPicked(next);
@@ -124,29 +138,20 @@ function CuentasContent() {
         />
       ) : (
         <Tabs label="Cuentas" value={tab} onValueChange={select} items={tabs}>
-          {/* Resumen, Gastos e ingresos, Entrenadores y Ocupación, en A. El resto, las secciones de
-              hoy tal cual hasta R4 E3b, que las porta a A y las cambia aquí. */}
           {tabs.map((t) => (
             <Tabs.Panel key={t.value} value={t.value}>
               {t.value === "resumen" && <Summary clubId={clubId} />}
               {t.value === "gastos" && <LedgerEntries clubId={clubId} />}
               {t.value === "entrenadores" && <Coaches clubId={clubId} />}
               {t.value === "ocupacion" && <Occupancy clubId={clubId} />}
-              {t.value === "tesoreria" && <AccountsTreasurySection clubId={clubId} />}
-              {t.value === "socios" && <AccountsProfitSection clubId={clubId} />}
-              {t.value === "deudas" && (
-                <div className="space-y-6">
-                  {canAccounts && <OpenAccountsSection clubId={clubId} />}
-                  <AccountsDebtsSection clubId={clubId} />
-                </div>
-              )}
-              {t.value === "tienda" && <AccountsShopSection clubId={clubId} />}
+              {t.value === "tesoreria" && <Treasury clubId={clubId} />}
+              {t.value === "socios" && <Profit clubId={clubId} />}
+              {t.value === "deudas" && <Debts clubId={clubId} />}
+              {t.value === "tienda" && <Shop clubId={clubId} />}
               {t.value === "ajustes" && (
-                <div className="space-y-6">
-                  <AccountsPartnersSection clubId={clubId} treasuryOn={accounts.treasuryOn && canAccounts} />
-                  <AccountsPartPricesSection clubId={clubId} />
-                  <AccountsConfigSection clubId={clubId} treasuryOn={accounts.treasuryOn} />
-                  {canAccounts && <LedgerCategories clubId={clubId} />}
+                <div className="space-y-8">
+                  <Settings clubId={clubId} treasuryOn={accounts.treasuryOn} />
+                  <LedgerCategories clubId={clubId} />
                 </div>
               )}
             </Tabs.Panel>

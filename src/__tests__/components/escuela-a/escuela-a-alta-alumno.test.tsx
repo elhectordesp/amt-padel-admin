@@ -203,9 +203,9 @@ describe("Escuela A: alumnos del grupo", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Dar de baja" }));
     expect(school.members.leave).not.toHaveBeenCalled();
     const confirm = within(await screen.findByRole("alertdialog", { name: "Dar de baja a Ana Prueba" }));
-    // El foco inicial en «Volver» (focusCancel) no se comprueba aquí: al venir de «⋯», jsdom devuelve el foco
-    // al botón del menú; queda para la prueba en navegador (ventanas abiertas desde «⋯»)
-    expect(confirm.getByRole("button", { name: "Volver" })).toBeInTheDocument();
+    // Viene de «⋯»: el foco inicial (focusCancel) tiene que quedarse en «Volver», dentro de la ventana
+    expect(confirm.getByRole("button", { name: "Volver" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Dar de baja" })).not.toHaveFocus();
     fireEvent.click(confirm.getByRole("button", { name: "Dar de baja" }));
     await waitFor(() => expect(school.members.leave).toHaveBeenCalledWith("c1", "g1", "m1"), WAIT);
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith("La cuota de 2026-12 ya tiene pagos: se queda como está"), WAIT);
@@ -259,6 +259,40 @@ describe("Escuela A: alumnos del grupo", () => {
         }),
       WAIT,
     );
+  });
+
+  it("«Pago y baja»: «Vuelve el…» sobre una baja sin fecha de vuelta solo manda la vuelta, y «Reactivar hoy» pone la de hoy", async () => {
+    renderStudents(group([member("m1", "Ana", { pausedFrom: "2026-11-02", pauseReason: "Lesión" })]));
+    fireEvent.click(screen.getByRole("button", { name: "Pago y baja temporal de Ana" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ana: pago y baja" });
+    fireEvent.change(within(dialog).getByLabelText(/Vuelve el/), { target: { value: "2026-12-01" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(
+      () => expect(school.members.update).toHaveBeenCalledWith("c1", "g1", "m1", { pausedUntil: "2026-12-01" }),
+      WAIT,
+    );
+    // Guardar cierra la ventana; al reabrirla, «Reactivar hoy» pone el día de hoy como vuelta
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Ana: pago y baja" })).not.toBeInTheDocument(), WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Pago y baja temporal de Ana" }));
+    const again = await screen.findByRole("dialog", { name: "Ana: pago y baja" });
+    fireEvent.click(within(again).getByRole("button", { name: "Reactivar hoy" }));
+    expect(within(again).getByLabelText(/Vuelve el/)).toHaveValue("2026-11-18");
+    fireEvent.click(within(again).getByRole("button", { name: "Guardar" }));
+    await waitFor(
+      () => expect(school.members.update).toHaveBeenLastCalledWith("c1", "g1", "m1", { pausedUntil: "2026-11-18" }),
+      WAIT,
+    );
+  });
+
+  it("«Pago y baja»: un grupo sin cuota no admite descuento y, sin cambios, no se llama al back", async () => {
+    renderStudents(group([member("m1", "Ana")], { monthlyFeeCents: null }));
+    fireEvent.click(screen.getByRole("button", { name: "Pago y baja temporal de Ana" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ana: pago y baja" });
+    expect(within(dialog).queryByLabelText(/Descuento en cada cuota/)).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/no hay descuento que poner/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("No había cambios"), WAIT);
+    expect(school.members.update).not.toHaveBeenCalled();
   });
 });
 

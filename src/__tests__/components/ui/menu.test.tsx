@@ -3,12 +3,15 @@
  * las flechas, Inicio y Fin lo recorren, Escape lo cierra y devuelve el foco, y
  * lo destructivo va al final tras un separador aunque llegue antes.
  */
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import { Menu } from "@/components/ui/menu";
 import { IconButton } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { Modal } from "@/components/ui/modal";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -105,5 +108,120 @@ describe("Menu", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "Más" }));
     expect(screen.getByTestId("tema-a").contains(await screen.findByRole("menu"))).toBe(true);
+  });
+});
+
+/** Un menú cuyo elemento abre una confirmación: el caso de «Cerrar la cuenta», «Quitar el cobro»... */
+function MenuWithConfirm() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Menu
+        trigger={<IconButton label="Más acciones de Rodri" icon={MoreHorizontal} />}
+        items={[{ label: "Cerrar la cuenta", onSelect: () => setOpen(true) }]}
+      />
+      <ConfirmModal
+        open={open}
+        title="¿Cerrar la cuenta?"
+        description="Sus deudas se quedan como están."
+        confirmLabel="Cerrar cuenta"
+        focusCancel
+        onClose={() => setOpen(false)}
+        onConfirm={() => setOpen(false)}
+      />
+    </>
+  )
+}
+
+describe("Menu: el foco al cerrarse", () => {
+  it("si un elemento abre una ventana, el foco se queda dentro de ella y no vuelve al botón del menú", async () => {
+    const user = userEvent.setup();
+    render(<MenuWithConfirm />);
+    const trigger = screen.getByRole("button", { name: "Más acciones de Rodri" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "¿Cerrar la cuenta?" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    // Con «focusCancel», el foco inicial de la ventana es «Cancelar»
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(trigger).not.toHaveFocus();
+  });
+
+  it("con un Modal pasa lo mismo: el foco se queda dentro de la ventana que abre el elemento", async () => {
+    function MenuWithModal() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Menu
+            trigger={<IconButton label="Más acciones de Rodri" icon={MoreHorizontal} />}
+            items={[{ label: "Editar", onSelect: () => setOpen(true) }]}
+          />
+          <Modal open={open} onOpenChange={setOpen} title="Editar a Rodri">
+            <p>Contenido</p>
+          </Modal>
+        </>
+      )
+    }
+    const user = userEvent.setup();
+    render(<MenuWithModal />);
+    const trigger = screen.getByRole("button", { name: "Más acciones de Rodri" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Editar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar a Rodri" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(trigger).not.toHaveFocus();
+  });
+
+  it("un elemento que no abre nada deja el foco en el botón del menú", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const trigger = renderMenu(onSelect);
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Cambiar de hora" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("al cerrar esa ventana, el foco vuelve al botón del menú", async () => {
+    const user = userEvent.setup();
+    render(<MenuWithConfirm />);
+    const trigger = screen.getByRole("button", { name: "Más acciones de Rodri" });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("Escape sin elegir nada: el foco vuelve al botón y no se abre ninguna ventana", async () => {
+    const user = userEvent.setup();
+    render(<MenuWithConfirm />);
+    const trigger = screen.getByRole("button", { name: "Más acciones de Rodri" });
+    await user.click(trigger);
+    await screen.findByRole("menu");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("clic fuera, sobre otro botón: el menú se cierra sin abrir nada y el foco se queda en el botón pulsado", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <MenuWithConfirm />
+        <button type="button">Otro botón</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Más acciones de Rodri" }));
+    await screen.findByRole("menu");
+    const other = screen.getByRole("button", { name: "Otro botón" });
+    await user.click(other);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    // Lo que el menú no debe hacer es quitarle el foco al sitio donde el usuario ha pulsado
+    await waitFor(() => expect(other).toHaveFocus());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
