@@ -6,13 +6,14 @@
  * lo que dice el aviso.
  *
  * Patrón de `booking-money-rows.ts`: las filas no saben de botones, cada
- * pantalla es una columna. La de hoy es `club-money-hoy.test.tsx`: hace cada
- * fila con los componentes de hoy (`caja-debts`, `customer-debts-section`,
- * `customer-vouchers-section`, `shop-sell-dialog`, `shop-sale-list` y
- * `cash-closure-panel`) y fija lo que mandan HOY, sacado del código antes de que
- * nadie lo reescriba. Quien reescribe una pantalla (E3 la venta, E6 los bonos y
- * las deudas de la ficha, E7 la Caja, E8 la ficha) hace las mismas filas en la
- * suya y compara con `hoy` más lo que dice `a`.
+ * pantalla es una columna. La de hoy es `club-money-hoy.test.tsx`: hace con los
+ * componentes de hoy las filas que siguen en pie (`customer-debts-section` y
+ * `customer-vouchers-section`) y fija lo que mandan HOY, sacado del código antes
+ * de que nadie lo reescriba. Quien reescribe una pantalla (E3 la venta, E6 los
+ * bonos y las deudas de la ficha, E7 la Caja, E8 la ficha) hace las mismas filas
+ * en la suya y compara con `hoy` más lo que dice `a`. La venta (`venta.test.tsx`)
+ * y la Caja con su cierre (`caja.test.tsx`) ya lo hicieron: de sus filas, `hoy`
+ * queda como lo que mandaban los componentes viejos, ya borrados.
  *
  * - `hoy`: lo que pasa con los componentes de hoy. `null`: la fila hoy no existe
  *   (no hay «Deshacer» ni guarda `expected`), y entonces `a` lleva todo lo que

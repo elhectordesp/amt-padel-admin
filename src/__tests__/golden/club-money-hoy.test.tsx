@@ -1,11 +1,13 @@
 /**
  * Dorados del dinero común de R2b, columna «hoy» (E2): cada fila de
  * `club-money-rows.ts` se hace con los botones de los componentes de hoy (la
- * Caja, la ficha del cliente con sus deudas y sus bonos, «Vender», la lista de
- * ventas y el cierre de caja) y se compara lo que sale hacia el back, lo que se
- * recarga y lo que dice el aviso. Fija lo que se manda HOY, antes de que nadie
- * reescriba esas pantallas: E3, E6, E7 y E8 hacen las mismas filas en las
- * suyas y comparan con esto más las diferencias de la columna `a`.
+ * ficha del cliente con sus deudas y sus bonos) y se compara lo que sale hacia
+ * el back, lo que se recarga y lo que dice el aviso. Fija lo que se manda HOY,
+ * antes de que nadie reescriba esas pantallas: E8 hace las mismas filas en la
+ * suya y compara con esto más las diferencias de la columna `a`. La Caja, el
+ * cierre, «Vender» y la lista de ventas ya no existen en el tema actual: E3 y E7
+ * borraron su parte de aquí y sus filas se hacen en `venta.test.tsx` y
+ * `caja.test.tsx`.
  *
  * Los servicios están simulados: se mira la llamada, no la red. Hoy es el
  * 28/10/2026 a las 11:00 de Madrid (solo el reloj; los temporizadores son los
@@ -52,37 +54,12 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/accounts")>()),
   accountsService: accounts,
 }));
-const shop = vi.hoisted(() => ({ products: { list: vi.fn() }, sales: { sell: vi.fn(), pay: vi.fn(), cancel: vi.fn() } }));
-vi.mock("@/lib/services/shop", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/shop")>()),
-  shopService: shop,
-}));
-const cash = vi.hoisted(() => ({ debts: vi.fn() }));
-vi.mock("@/lib/services/cash", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/cash")>()),
-  cashService: cash,
-}));
-const closure = vi.hoisted(() => ({ get: vi.fn(), close: vi.fn(), reopen: vi.fn() }));
-vi.mock("@/lib/services/cash-closure", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/cash-closure")>()),
-  cashClosureService: closure,
-}));
-const customers = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }));
-vi.mock("@/lib/services/club-customers", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/club-customers")>()),
-  clubCustomersService: customers,
-}));
 
-import { CajaDebts } from "@/components/admin/caja-debts";
-import { CashClosurePanel } from "@/components/admin/cash-closure-panel";
 import { CustomerDebtsSection } from "@/components/admin/customer-debts-section";
 import { CustomerVouchersSection } from "@/components/admin/customer-vouchers-section";
-import { ShopSaleList } from "@/components/admin/shop-sale-list";
-import { ShopSellDialog } from "@/components/admin/shop-sell-dialog";
 import { ApiError } from "@/lib/api";
 import {
-  CAJA_DEBTS, CLOSURE_DATE, CLUB_ID, CUSTOMER_DEBTS, NOW, PARTNERS, PRODUCTS, ROWS, SALE_CUSTOMERS, VOUCHER_TYPES,
-  closureStateOf, paidDebtsOf, paidVoucherOf, saleOf, voucherOf,
+  CLUB_ID, CUSTOMER_DEBTS, NOW, PARTNERS, ROWS, VOUCHER_TYPES, paidDebtsOf, paidVoucherOf, voucherOf,
   type MoneyAction, type MoneyContext, type MoneyRow, type Outcome, type Receiver,
 } from "./club-money-rows";
 
@@ -93,11 +70,6 @@ const WRITES = {
   "vouchers.sell":        vouchers.customer.sell,
   "vouchers.setPayment":  vouchers.setPayment,
   "vouchers.cancel":      vouchers.cancel,
-  "shop.sell":            shop.sales.sell,
-  "shop.pay":             shop.sales.pay,
-  "shop.cancel":          shop.sales.cancel,
-  "closure.close":        closure.close,
-  "closure.reopen":       closure.reopen,
 };
 
 const METHOD_LABEL = { CASH: "Efectivo", CARD: "Tarjeta", BIZUM: "Bizum", TRANSFER: "Transferencia", OTHER: "Otro" } as const;
@@ -132,7 +104,6 @@ function serve(row: MoneyRow) {
     id: CLUB_ID, name: "Club Centro", timezone: "Europe/Madrid", accountsEnabled: c.accounts, treasuryEnabled: false,
   });
   accounts.partners.list.mockResolvedValue(PARTNERS);
-  cash.debts.mockResolvedValue(CAJA_DEBTS);
   debts.list.mockResolvedValue(CUSTOMER_DEBTS);
   debts.pay.mockImplementation((_club: string, input: { debtIds: string[]; method: never; bizumPartnerId?: string | null }) =>
     Promise.resolve(paidDebtsOf(input.debtIds, input.method, input.bizumPartnerId)));
@@ -142,14 +113,6 @@ function serve(row: MoneyRow) {
   vouchers.setPayment.mockImplementation((_club: string, _id: string, method: string) =>
     Promise.resolve(method === "PENDING" ? voucherOf("unpaid") : paidVoucherOf(method as never)));
   vouchers.cancel.mockResolvedValue({ ...voucherOf(c.state), status: "CANCELLED" });
-  shop.products.list.mockResolvedValue(PRODUCTS);
-  shop.sales.sell.mockResolvedValue({ sale: saleOf("paidToday", { id: "s1" }), stockAfter: 47 });
-  shop.sales.pay.mockResolvedValue(saleOf("paidToday"));
-  shop.sales.cancel.mockResolvedValue(saleOf(c.state, { cancelledAt: NOW }));
-  closure.get.mockResolvedValue(closureStateOf(c.closure));
-  closure.close.mockResolvedValue({});
-  closure.reopen.mockResolvedValue({ reopened: true, date: CLOSURE_DATE });
-  customers.list.mockResolvedValue({ items: SALE_CUSTOMERS, total: SALE_CUSTOMERS.length, page: 1, pageSize: 6 });
   if (row.rejects) {
     WRITES[row.rejects.service as keyof typeof WRITES].mockRejectedValue(
       new ApiError(row.rejects.message, 409, row.rejects.code),
@@ -161,28 +124,15 @@ function serve(row: MoneyRow) {
 async function open(row: MoneyRow) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const invalidate = vi.spyOn(qc, "invalidateQueries");
-  const inBooking = row.action.kind === "saleSell" ? row.action.inBooking : undefined;
   const ui =
-    row.screen === "caja" ? <CajaDebts clubId={CLUB_ID} timeZone="Europe/Madrid" />
-    : row.screen === "ficha-deudas" ? <CustomerDebtsSection clubId={CLUB_ID} customerId="cc2" />
-    : row.screen === "ficha-bonos" ? <CustomerVouchersSection clubId={CLUB_ID} customerId="cc1" timeZone="Europe/Madrid" />
-    : row.screen === "venta"
-      ? <ShopSellDialog
-          clubId={CLUB_ID} bookingId={inBooking ? "b1" : undefined} bookingHasCustomer={inBooking?.hasCustomer} onClose={vi.fn()}
-        />
-    : row.screen === "ventas" ? <ShopSaleList clubId={CLUB_ID} sales={[saleOf(row.context.state)]} canWrite />
-    : <CashClosurePanel clubId={CLUB_ID} date={CLOSURE_DATE} timeZone="Europe/Madrid" />;
+    row.screen === "ficha-deudas" ? <CustomerDebtsSection clubId={CLUB_ID} customerId="cc2" />
+    : <CustomerVouchersSection clubId={CLUB_ID} customerId="cc1" timeZone="Europe/Madrid" />;
   await act(async () => {
     render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
   });
   // Lista cuando se ve lo que la fila va a tocar
-  if (row.screen === "caja") await screen.findByText("Ana");
-  else if (row.screen === "ficha-deudas") await screen.findByRole("heading", { name: /Deudas/ });
-  else if (row.screen === "ficha-bonos") await screen.findByText("Bono 10");
-  else if (row.screen === "venta") await screen.findByRole("button", { name: /Bolas/ });
-  else if (row.screen === "ventas") await screen.findByText(/Bolas/);
-  else if (row.context.closure === "closed") await screen.findByText(/Día cerrado por/);
-  else await screen.findByText("Este día aún no está cerrado.");
+  if (row.screen === "ficha-deudas") await screen.findByRole("heading", { name: /Deudas/ });
+  else await screen.findByText("Bono 10");
   invalidate.mockClear();
   return { refreshed: () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey) };
 }
@@ -190,7 +140,6 @@ async function open(row: MoneyRow) {
 // ── Los botones de hoy ──────────────────────────────────────────────────────
 
 const click = (el: HTMLElement) => fireEvent.click(el);
-const type = (el: HTMLElement, value: string) => fireEvent.change(el, { target: { value } });
 
 async function pickReceiver(receiver: Receiver | undefined, where: HTMLElement) {
   if (receiver) click(await within(where).findByRole("button", { name: receiver }));
@@ -210,18 +159,10 @@ async function confirm(title: string, button: string) {
   return dialog;
 }
 
-async function pickCustomer(name: string) {
-  type(screen.getByLabelText("Buscar cliente"), name);
-  click(await screen.findByRole("button", { name: new RegExp(name) }));
-}
-
 /** Hace la acción como la haría el club hoy, en la pantalla de la fila. */
 async function perform(row: MoneyRow) {
   const a: MoneyAction = row.action;
   switch (a.kind) {
-    case "debtPay":
-      click(await screen.findByRole("button", { name: "Cobrar" }));
-      return payInDialog("Cobrar deuda", a.method, a.receiver, "Cobrar");
     case "debtPayAll":
       click(await screen.findByRole("button", { name: "Cobrar todo" }));
       return payInDialog("Cobrar deuda", a.method, undefined, "Cobrar");
@@ -248,51 +189,6 @@ async function perform(row: MoneyRow) {
       click(screen.getByRole("button", { name: "Cancelar bono" }));
       await confirm("Cancelar el bono «Bono 10»", "Cancelar bono");
       return;
-    case "saleSell": {
-      click(screen.getByRole("button", { name: /Bolas/ }));
-      if (a.who && "customer" in a.who) await pickCustomer(a.who.customer);
-      if (a.who && "label" in a.who) type(screen.getByLabelText("Nombre de quien compra"), a.who.label);
-      const group = screen.getByRole("group", { name: "Cómo se cobra" });
-      const choice = a.way === "DEBT" ? "Debe" : a.way === "PENDING" ? "Sin cobrar" : METHOD_LABEL[a.way];
-      click(within(group).getByRole("button", { name: choice }));
-      await pickReceiver(a.receiver, screen.getByRole("dialog", { name: "Vender" }));
-      const submit = a.way === "DEBT" ? "Dejar a deber" : a.way === "PENDING" ? "Dejar sin cobrar" : "Cobrar";
-      click(screen.getByRole("button", { name: submit }));
-      return;
-    }
-    case "saleCollect":
-      click(screen.getByRole("button", { name: "Cobrar" }));
-      return payInDialog("Cobrar la venta", a.method, undefined, "Cobrar");
-    case "saleCancel": {
-      click(screen.getByRole("button", { name: /^Anular / }));
-      const dialog = await screen.findByRole("alertdialog", { name: "Anular la venta" });
-      if (a.reason) type(within(dialog).getByLabelText("Motivo de la anulación"), a.reason);
-      click(within(dialog).getByRole("button", { name: "Anular venta" }));
-      return;
-    }
-    case "closeDay": {
-      click(screen.getByRole("button", { name: "Cerrar el día" }));
-      const dialog = await screen.findByRole("dialog", { name: "Cerrar el día" });
-      type(within(dialog).getByLabelText("Efectivo contado"), a.counted);
-      if (a.note) type(within(dialog).getByLabelText("Nota del cierre"), a.note);
-      click(within(dialog).getByRole("button", { name: "Confirmar cierre" }));
-      // Con descuadre, el cierre pide confirmarlo antes de guardarse
-      if (a.note) click(await within(dialog).findByRole("button", { name: "Cerrar igualmente" }));
-      return;
-    }
-    case "closeDayNoNote": {
-      click(screen.getByRole("button", { name: "Cerrar el día" }));
-      const dialog = await screen.findByRole("dialog", { name: "Cerrar el día" });
-      type(within(dialog).getByLabelText("Efectivo contado"), a.counted);
-      click(within(dialog).getByRole("button", { name: "Confirmar cierre" }));
-      // Sin la nota del descuadre, el botón no se deja pulsar
-      expect(within(dialog).getByRole("button", { name: "Confirmar cierre" })).toBeDisabled();
-      return;
-    }
-    case "reopenDay":
-      click(screen.getByRole("button", { name: "Reabrir el día" }));
-      await confirm("Reabrir el día", "Reabrir");
-      return;
     case "absent":
       expect(screen.queryByRole("button", { name: a.button })).not.toBeInTheDocument();
       return;
@@ -300,6 +196,15 @@ async function perform(row: MoneyRow) {
     case "debtUndoCard":
       // Hoy no existen: sus filas llevan `hoy: null` y no llegan aquí
       throw new Error(`«${row.name}» no existe hoy`);
+    case "debtPay":
+    case "saleSell":
+    case "saleCollect":
+    case "saleCancel":
+    case "closeDay":
+    case "closeDayNoNote":
+    case "reopenDay":
+      // La Caja, «Vender», la lista de ventas y el cierre ya no existen en el tema actual
+      throw new Error(`«${row.name}» ya no se hace con los componentes de hoy`);
   }
 }
 
@@ -316,7 +221,10 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-const today = ROWS.filter((row): row is MoneyRow & { hoy: Outcome } => row.hoy !== null);
+const FICHA_SCREENS: MoneyRow["screen"][] = ["ficha-deudas", "ficha-bonos"];
+const today = ROWS.filter(
+  (row): row is MoneyRow & { hoy: Outcome } => row.hoy !== null && FICHA_SCREENS.includes(row.screen),
+);
 
 describe("Dorados del dinero común: componentes de hoy", () => {
   it.each(today.map((row) => [`${row.group} · ${row.name}`, row] as const))("%s", async (_name, row) => {
