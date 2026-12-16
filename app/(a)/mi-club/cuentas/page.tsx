@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Lock } from "lucide-react";
 import { Coaches } from "@/components/admin/cuentas-a/coaches";
 import { Debts } from "@/components/admin/cuentas-a/debts";
 import { LedgerCategories } from "@/components/admin/cuentas-a/ledger-categories";
@@ -18,25 +19,26 @@ import { PageHeader } from "@/components/shell/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { NO_SECTION_ACCESS_MESSAGE } from "@/lib/club-permissions";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useClubAccess } from "@/lib/use-club-access";
 import { isClub, useRole } from "@/lib/use-role";
 
 /**
- * Las pestañas de Cuentas. `needsAccounts`: solo propietario y gestor; `needsTreasury`:
- * solo con la tesorería encendida (la enciende AMT sobre «Cuentas»). Las reglas son las de
- * la página de siempre.
+ * Las pestañas de Cuentas. `needsTreasury`: solo con la tesorería encendida (la enciende AMT
+ * sobre «Cuentas»). A la página solo entra quien tiene `accounts` (propietario y gestor): la
+ * recepción cobra deudas y vende desde la Caja.
  */
 const TABS = [
-  { value: "resumen", label: "Resumen", needsAccounts: true, needsTreasury: false },
-  { value: "gastos", label: "Gastos e ingresos", needsAccounts: true, needsTreasury: false },
-  { value: "entrenadores", label: "Entrenadores", needsAccounts: true, needsTreasury: false },
-  { value: "ocupacion", label: "Ocupación", needsAccounts: true, needsTreasury: false },
-  { value: "tesoreria", label: "Tesorería", needsAccounts: true, needsTreasury: true },
-  { value: "socios", label: "Socios y reparto", needsAccounts: true, needsTreasury: true },
-  { value: "deudas", label: "Deudas", needsAccounts: false, needsTreasury: false },
-  { value: "tienda", label: "Tienda", needsAccounts: false, needsTreasury: false },
-  { value: "ajustes", label: "Ajustes", needsAccounts: false, needsTreasury: false },
+  { value: "resumen", label: "Resumen", needsTreasury: false },
+  { value: "gastos", label: "Gastos e ingresos", needsTreasury: false },
+  { value: "entrenadores", label: "Entrenadores", needsTreasury: false },
+  { value: "ocupacion", label: "Ocupación", needsTreasury: false },
+  { value: "tesoreria", label: "Tesorería", needsTreasury: true },
+  { value: "socios", label: "Socios y reparto", needsTreasury: true },
+  { value: "deudas", label: "Deudas", needsTreasury: false },
+  { value: "tienda", label: "Tienda", needsTreasury: false },
+  { value: "ajustes", label: "Ajustes", needsTreasury: false },
 ] as const;
 
 type TabId = (typeof TABS)[number]["value"];
@@ -97,9 +99,24 @@ function CuentasContent() {
     );
   }
 
-  const tabs: TabItem<TabId>[] = TABS.filter(
-    (t) => (canAccounts || !t.needsAccounts) && (accounts.treasuryOn || !t.needsTreasury),
-  ).map(({ value, label }) => ({ value, label }));
+  // La puerta del panel (`AccessGate`) ya corta antes; sin `accounts` no hay pestañas que elegir
+  if (!canAccounts) {
+    return (
+      <PageContainer width="narrow">
+        <PageHeader title="Cuentas" />
+        <EmptyState
+          kind="first-use"
+          icon={Lock}
+          title={NO_SECTION_ACCESS_MESSAGE}
+          description="Si lo necesitas, pídele al propietario del club que amplíe tus roles."
+        />
+      </PageContainer>
+    );
+  }
+
+  const tabs: TabItem<TabId>[] = TABS.filter((t) => accounts.treasuryOn || !t.needsTreasury).map(
+    ({ value, label }) => ({ value, label }),
+  );
   const tab: TabId = tabs.find((t) => t.value === picked)?.value ?? tabs[0].value;
   const select = (next: TabId) => {
     setPicked(next);
@@ -134,7 +151,7 @@ function CuentasContent() {
               {t.value === "ajustes" && (
                 <div className="space-y-8">
                   <Settings clubId={clubId} treasuryOn={accounts.treasuryOn} />
-                  {canAccounts && <LedgerCategories clubId={clubId} />}
+                  <LedgerCategories clubId={clubId} />
                 </div>
               )}
             </Tabs.Panel>

@@ -231,22 +231,28 @@ describe("página Cuentas", () => {
       expect(screen.getByRole("tab", { name: "Resumen" })).toHaveAttribute("aria-selected", "true");
     });
 
-    it("quien no es propietario ni gestor (recepción) solo ve Deudas, Tienda y Ajustes, y ?tab=resumen cae en Deudas", async () => {
-      access.roles = ["RECEPTION"];
-      nav.tab = "resumen";
+    it("sin el área «accounts» (recepción, entrenador) no hay pestañas ni se pide nada, sea cual sea ?tab=", () => {
+      for (const roles of [["RECEPTION"], ["COACH"]]) {
+        for (const tab of ["resumen", "deudas", "tienda", "ajustes"]) {
+          access.roles = roles;
+          nav.tab = tab;
+          const { unmount } = renderPage();
+          expect(screen.getByText("Tu rol en este club no da acceso a esta sección")).toBeInTheDocument();
+          expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+          for (const name of ["Deudas del club", "Tienda del club", "Ajustes de cuentas", "Resumen de cuentas"]) {
+            expect(screen.queryByRole("region", { name })).not.toBeInTheDocument();
+          }
+          unmount();
+        }
+      }
+      expect(ledger.categories.list).not.toHaveBeenCalled();
+    });
+
+    it("el gestor ve las nueve pestañas con la tesorería encendida", () => {
+      access.roles = ["MANAGER"];
+      treasury.on = true;
       renderPage();
-      expect(within(screen.getByRole("tablist", { name: "Cuentas" })).getAllByRole("tab").map((t) => t.textContent)).toEqual([
-        "Deudas", "Tienda", "Ajustes",
-      ]);
-      expect(screen.getByRole("tab", { name: "Deudas" })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getByRole("region", { name: "Deudas del club" })).toHaveTextContent("club c1");
-      expect(screen.queryByRole("region", { name: "Resumen de cuentas" })).not.toBeInTheDocument();
-      cleanup();
-      nav.tab = "ajustes";
-      renderPage();
-      // Sin categorías de gastos e ingresos: son de propietario y gestor
-      expect(await screen.findByRole("region", { name: "Ajustes de cuentas" })).toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Categorías de gastos e ingresos" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("tab")).toHaveLength(9);
     });
 
     it("pulsar una pestaña la pone en la URL sin recargar ni navegar", () => {
