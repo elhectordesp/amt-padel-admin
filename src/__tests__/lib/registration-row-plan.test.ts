@@ -12,13 +12,14 @@ import { registrationFor, type PaidState } from "../golden/registration-money-ro
 const can = (role: ClubStaffRole) => (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
   canAccess([role], area, level);
 
-function plan(role: ClubStaffRole, status: RegistrationStatus, paid: PaidState, over: { price?: number; solo?: boolean; perPlayer?: boolean; severalCategories?: boolean } = {}) {
-  const { perPlayer, severalCategories = true, ...ctx } = over;
+function plan(role: ClubStaffRole, status: RegistrationStatus, paid: PaidState, over: { price?: number; solo?: boolean; perPlayer?: boolean; locked?: boolean; severalCategories?: boolean } = {}) {
+  const { perPlayer, locked, severalCategories = true, ...ctx } = over;
   return registrationRowPlan({
     reg: registrationFor({ status, paid, ...ctx }),
     status,
     can: can(role),
     perPlayer,
+    locked,
     severalCategories,
   });
 }
@@ -119,5 +120,30 @@ describe("por rol (contrato §E2)", () => {
     const p = plan(role, "PENDING", "titular");
     expect(p.primary).toBeNull();
     expect(labels(p)).toEqual(["Disponibilidad"]);
+  });
+});
+
+describe("bloqueada: una rueda que ya empezó (las inscripciones ya no cambian, los cobros sí)", () => {
+  const MANAGE = ["Confirmar", "Mover a espera", "Cambiar pareja", "Poner pareja", "Cambiar categoría", "Cancelar inscripción", "Reactivar como confirmada", "Reactivar en espera"];
+
+  it.each(["OWNER", "MANAGER", "TOURNAMENTS"] as const)("%s ya no gestiona ninguna inscripción, ni siquiera la que está por confirmar", (role) => {
+    const p = plan(role, "PENDING", "both", { perPlayer: true, locked: true });
+    // «Confirmar» ya no es la principal y no queda en «⋯»
+    expect(p.primary).toBeNull();
+    for (const label of MANAGE) expect(labels(p)).not.toContain(label);
+  });
+
+  it("cobra y corrige el cobro como siempre", () => {
+    const p = plan("OWNER", "CONFIRMED", "titular", { perPlayer: true, locked: true, solo: false });
+    expect(p.primary).toEqual({ id: "collect", label: "Cobrar a Bea Ruiz" });
+    expect(labels(p)).toContain("Corregir cobro de Ana López");
+  });
+
+  it("una cancelada no ofrece reactivarla", () => {
+    expect(labels(plan("OWNER", "CANCELLED", "none", { perPlayer: true, locked: true }))).toEqual([]);
+  });
+
+  it("sin bloquear (por defecto) todo sigue como antes", () => {
+    expect(plan("OWNER", "PENDING", "both", { perPlayer: true, locked: false }).primary).toEqual({ id: "confirm", label: "Confirmar" });
   });
 });

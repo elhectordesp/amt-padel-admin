@@ -14,6 +14,10 @@
  * - **Recepción y Resultados** no gestionan: no se pintan Confirmar, Mover a
  *   espera, Cambiar pareja ni categoría ni Cancelar. Recepción cobra y corrige
  *   el cobro; Resultados solo mira.
+ * - **Bloqueada** (`locked`: una rueda que ya empezó, terminó o se canceló): las
+ *   inscripciones ya no cambian, así que nada de lo que gestiona se ofrece a
+ *   nadie (el back respondería 409 `RUEDA_ALREADY_STARTED`); cobrar y corregir
+ *   el cobro siguen igual: los cobros se pueden hacer siempre.
  */
 import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
 import { isFreeRegistration } from "@/lib/utils/registration-amounts";
@@ -54,6 +58,7 @@ export function registrationRowPlan({
   status,
   can,
   perPlayer = false,
+  locked = false,
   severalCategories,
 }: {
   reg: AdminRegistration;
@@ -62,10 +67,12 @@ export function registrationRowPlan({
   can: Can;
   /** Una rueda: se cobra por jugador y no se cambia el compañero desde aquí. */
   perPlayer?: boolean;
+  /** Las inscripciones ya no cambian (solo se cobra): una rueda empezada, terminada o cancelada. */
+  locked?: boolean;
   /** Hay otra categoría a la que moverla. */
   severalCategories: boolean;
 }): RowPlan {
-  const manage = canManageRegistrations(can);
+  const manage = canManageRegistrations(can) && !locked;
   const pay = registrationPaymentActions(reg, can, { kind: perPlayer ? "rueda" : "torneo" });
   const players = pairPlayers(reg);
   const unpaid = players.filter((p) => !p.payment.paid);

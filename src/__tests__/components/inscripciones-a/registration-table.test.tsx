@@ -63,6 +63,7 @@ function show(
     busyIds: ReadonlySet<string>;
     tournament: RegistrationTournament;
     perPlayer: boolean;
+    locked: boolean;
   }> = {},
 ) {
   const onFilterChange = vi.fn();
@@ -156,6 +157,17 @@ describe("sin filas", () => {
     expect(screen.queryByText(/Inscribe a la primera pareja/)).not.toBeInTheDocument();
   });
 
+  it("en una rueda invita a «Inscribir» (no a «Inscribir pareja») y bloqueada, a nada", () => {
+    const rueda = { ...TOURNAMENT, kind: "RUEDA", categories: [CATEGORIES[0]] } as RegistrationTournament;
+    const open = show({ tournament: rueda, pairs: [] });
+    expect(screen.getByText("Inscribe al primer jugador con «Inscribir».")).toBeInTheDocument();
+    open.unmount();
+
+    show({ tournament: rueda, pairs: [], locked: true });
+    expect(screen.getByText("No hay inscripciones")).toBeInTheDocument();
+    expect(screen.queryByText(/Inscribe al primer jugador/)).not.toBeInTheDocument();
+  });
+
   it("con un filtro dice que ninguna coincide y ofrece quitarlo", async () => {
     const { user, onFilterChange } = show({ pairs: [], filter: "WAITLIST" });
     expect(screen.getByText("Ninguna inscripción coincide con el filtro")).toBeInTheDocument();
@@ -232,6 +244,27 @@ describe("lo que se hace desde la fila", () => {
 
     show({ pairs: [behind], queuePairs: [ahead, behind], filter: "WAITLIST" });
     expect(screen.getByText("En espera · 2.ª")).toBeInTheDocument();
+  });
+});
+
+describe("bloqueada (una rueda que ya empezó): solo se cobra", () => {
+  const rueda = { ...TOURNAMENT, kind: "RUEDA", categories: [CATEGORIES[0]] } as RegistrationTournament;
+  const selection = { keys: new Set<string>(), allSelected: false };
+
+  it("el propietario cobra y corrige el cobro, pero no confirma, cancela ni elige filas", async () => {
+    const { user } = show({ tournament: rueda, pairs: [pairFor("PENDING", "titular")], locked: true, selection });
+    expect(screen.getByRole("button", { name: "Cobrar a Bea Ruiz" })).toBeEnabled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+    expect(await screen.findByRole("menuitem", { name: "Corregir cobro de Ana López" })).toBeInTheDocument();
+    for (const name of ["Confirmar", "Mover a espera", "Cancelar inscripción"]) {
+      expect(screen.queryByRole("menuitem", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("una por confirmar y ya cobrada no ofrece «Confirmar»: el back respondería 409 RUEDA_ALREADY_STARTED", () => {
+    show({ tournament: rueda, pairs: [pairFor("PENDING", "both")], locked: true });
+    expect(screen.queryByRole("button", { name: /Confirmar/ })).not.toBeInTheDocument();
   });
 });
 

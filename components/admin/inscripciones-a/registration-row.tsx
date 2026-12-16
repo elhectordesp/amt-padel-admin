@@ -40,6 +40,7 @@ export function RegistrationRow({
   waitPosition,
   can,
   perPlayer,
+  locked = false,
   severalCategories,
   selectable,
   selected,
@@ -53,6 +54,8 @@ export function RegistrationRow({
   waitPosition?: number;
   can: (area: ClubArea, level?: AccessLevel) => boolean;
   perPlayer: boolean;
+  /** Las inscripciones ya no cambian (una rueda empezada): solo se cobra. */
+  locked?: boolean;
   severalCategories: boolean;
   selectable: boolean;
   selected: boolean;
@@ -64,7 +67,7 @@ export function RegistrationRow({
 } & RegistrationRowHandlers) {
   const reg = pair.primary;
   const names = pairNames(reg);
-  const plan = registrationRowPlan({ reg, status: pair.status, can, perPlayer, severalCategories });
+  const plan = registrationRowPlan({ reg, status: pair.status, can, perPlayer, locked, severalCategories });
   const status = registrationStatusChip(pair.status, waitPosition);
   const invite = pendingInviteLabel(reg);
 
