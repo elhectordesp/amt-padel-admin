@@ -1,11 +1,11 @@
 /**
- * Pestaña Administradores (D4): todos ven la lista; invitar, cambiar el rol y
+ * Configuración › Administradores en A (D4): todos ven la lista; invitar, cambiar el rol y
  * revocar solo el Super Admin, y nunca sobre sí mismo. Si el back no dice el
  * rol (versión anterior), los botones salen y decide el back.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { renderA } from "./inscripciones-a/render-a";
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
@@ -21,7 +21,7 @@ const adminMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/services/admin", () => ({ adminService: adminMock }));
 
-import { AdminsTab } from "../../../components/admin/admins-tab";
+import { AdminsTab } from "../../../components/admin/amt-a/admins-tab";
 
 const ADMINS = [
   { id: "super-1", name: "Sara Super", email: "sara@x.com", role: "SUPERADMIN", createdAt: "2026-01-01", pendingActivation: false },
@@ -29,14 +29,7 @@ const ADMINS = [
 ];
 
 function renderTab() {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={qc}>
-      <AdminsTab />
-    </QueryClientProvider>,
-  );
+  return renderA(<AdminsTab />);
 }
 
 const rowOf = (name: string) => screen.getByText(name).closest("tr")!;
