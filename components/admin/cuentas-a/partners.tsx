@@ -92,8 +92,10 @@ export function Partners({ clubId, treasuryOn = false }: {
     onError: (err: unknown) => toast.error(accountsErrorText(err)),
   });
   const busy = create.isPending || update.isPending;
-  // Hasta saber su saldo, no se da de baja a nadie: el aviso depende de él
-  const waitingBalance = treasuryOn && treasury.isPending;
+  // Hasta saber su saldo, no se da de baja a nadie: el aviso depende de él. Si la carga falla tampoco se sabe: sin el
+  // aviso se daría de baja a quien guarda dinero del club sin decirlo (con datos de una carga anterior, vale lo último que se vio)
+  const balanceUnknown = treasuryOn && treasury.data === undefined;
+  const balanceFailed = balanceUnknown && treasury.isError;
 
   const pendingOf = (id: string) => {
     const balance = summary?.partners.find((t) => t.partnerId === id);
@@ -141,6 +143,16 @@ export function Partners({ clubId, treasuryOn = false }: {
           ) : undefined}
         >
           Queda pendiente: {pendingSentence(justLeft.name, leftItems)}.
+        </Banner>
+      )}
+
+      {balanceFailed && (
+        <Banner
+          tone="warning"
+          title="No se pudo cargar lo que guarda cada socio"
+          action={<Button size="sm" variant="secondary" onClick={() => void treasury.refetch()}>Reintentar</Button>}
+        >
+          Hasta tenerlo no se puede dar de baja a nadie: el aviso del saldo pendiente depende de ello.
         </Banner>
       )}
 
@@ -195,7 +207,7 @@ export function Partners({ clubId, treasuryOn = false }: {
                             size="sm"
                             variant="secondary"
                             aria-label={`Dar de baja a ${p.name}`}
-                            disabled={busy || waitingBalance}
+                            disabled={busy || balanceUnknown}
                             onClick={() => leave(p)}
                           >
                             Dar de baja
