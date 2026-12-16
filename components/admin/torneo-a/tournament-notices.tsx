@@ -24,7 +24,7 @@ export function TournamentNotices({
   tournament: Tournament;
   onGoTo: (tab: TournamentTab) => void;
 }) {
-  const word = kindWord(tournament.kind);
+  const feminine = tournament.kind !== "TOURNAMENT";
   const deadline = tournament.registrationDeadline;
   const closed = !!deadline && new Date() > new Date(deadline);
   const label = deadline
@@ -40,8 +40,8 @@ export function TournamentNotices({
   return (
     <>
       {tournament.status === "CANCELLED" && (
-        <Banner tone="danger" title={`Este ${word} está cancelado`}>
-          No admite más cambios de estado. Para quitarlo del panel, elimínalo desde «⋯».
+        <Banner tone="danger" title={feminine ? `Esta ${kindWord(tournament.kind)} está cancelada` : "Este torneo está cancelado"}>
+          No admite más cambios de estado. Para quitar{feminine ? "la" : "lo"} del panel, elimín{feminine ? "ala" : "alo"} desde «⋯».
         </Banner>
       )}
       {registering && deadline && (
