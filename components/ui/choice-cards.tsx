@@ -29,7 +29,7 @@ export function focusChoiceCards(id: string): void {
   target?.focus()
 }
 
-const COLUMNS = { 2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3" } as const
+const COLUMNS = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3" } as const
 
 const CARD = {
   /** 56 px, icono de 20 y texto 14/600 (spec §4.5). */
@@ -57,6 +57,7 @@ export function ChoiceCards<V extends string>({
   onOptionActivate,
   options,
   columns = 2,
+  wrapHints = false,
   size = "md",
   error,
   disabled = false,
@@ -72,6 +73,8 @@ export function ChoiceCards<V extends string>({
   onOptionActivate?: (value: V) => void
   options: readonly ChoiceOption<V>[]
   columns?: keyof typeof COLUMNS
+  /** La ayuda de cada tarjeta se parte en varias líneas en vez de cortarse a una (para explicaciones largas). */
+  wrapHints?: boolean
   /** `sm`: en fila y del alto de un control, para la fila de una parte. */
   size?: keyof typeof CARD
   error?: React.ReactNode
@@ -133,7 +136,7 @@ export function ChoiceCards<V extends string>({
                   {o.label}
                 </span>
                 {optionHint && (
-                  <span id={optionHint} className="block truncate text-xs font-normal text-muted-foreground">
+                  <span id={optionHint} className={cn("block text-xs font-normal text-muted-foreground", !wrapHints && "truncate")}>
                     {o.hint}
                   </span>
                 )}
