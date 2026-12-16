@@ -52,21 +52,41 @@ export function PersonName({
     <span data-slot="person-name" className={cn("inline-flex min-w-0 flex-col", className)}>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 truncate text-sm font-semibold">{person.name}</span>
-        {show.includes("inactive") && person.inactive && (
-          <StatusChip tone="neutral" icon={UserX}>
-            De baja
-          </StatusChip>
-        )}
-        {show.includes("hasApp") && person.hasApp === false && <StatusChip tone="neutral">Sin app</StatusChip>}
-        {show.includes("minor") && person.minor && (
-          <StatusChip tone="info" icon={null}>
-            Menor
-          </StatusChip>
-        )}
-        {show.includes("member") && person.member && <StatusChip tone="primary">Socio</StatusChip>}
+        <PersonTags person={person} show={show} />
       </span>
       {phone && <span className="text-xs text-muted-foreground tabular-nums">{phone}</span>}
     </span>
+  )
+}
+
+/**
+ * Solo las etiquetas de `PersonName` («De baja», «Sin app», «Menor», «Socio»),
+ * con el mismo aspecto, para una pantalla que ya pone el nombre en su propio
+ * título (la cabecera de la ficha del cliente). Sin etiquetas que aplicar, no
+ * pinta nada.
+ */
+export function PersonTags({
+  person,
+  show = ALL_TAGS,
+}: {
+  person: Omit<PersonNameData, "name"> & { name?: string }
+  show?: readonly PersonTag[]
+}) {
+  return (
+    <>
+      {show.includes("inactive") && person.inactive && (
+        <StatusChip tone="neutral" icon={UserX}>
+          De baja
+        </StatusChip>
+      )}
+      {show.includes("hasApp") && person.hasApp === false && <StatusChip tone="neutral">Sin app</StatusChip>}
+      {show.includes("minor") && person.minor && (
+        <StatusChip tone="info" icon={null}>
+          Menor
+        </StatusChip>
+      )}
+      {show.includes("member") && person.member && <StatusChip tone="primary">Socio</StatusChip>}
+    </>
   )
 }
 

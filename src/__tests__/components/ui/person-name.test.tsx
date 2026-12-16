@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { PersonName, personLabel } from "@/components/ui/person-name";
+import { PersonName, PersonTags, personLabel } from "@/components/ui/person-name";
 
 const slot = (container: HTMLElement) => container.querySelector('[data-slot="person-name"]')!;
 
@@ -103,6 +103,26 @@ describe("PersonName · De baja, Menor y Socio (R2b E1)", () => {
       <PersonName person={{ name: "Rodri", phone: "612345678", inactive: true }} secondary="phone" />,
     );
     expect(slot(container)).toHaveTextContent("RodriDe baja612 345 678");
+  });
+});
+
+describe("PersonTags · solo las etiquetas (R2b E8, la cabecera de la ficha del cliente)", () => {
+  it("pinta las mismas etiquetas que PersonName, en el mismo orden y con el mismo aspecto, sin el nombre", () => {
+    const person = { name: "Ana", inactive: true, hasApp: false, minor: true, member: true };
+    const tags = render(<PersonTags person={person} />);
+    expect(tags.container).not.toHaveTextContent("Ana");
+    const fromTags = chips(tags.container);
+    expect(fromTags.map((c) => c.text)).toEqual(["De baja", "Sin app", "Menor", "Socio"]);
+    const name = render(<PersonName person={person} />);
+    expect(chips(name.container)).toEqual(fromTags);
+  });
+
+  it("show elige cuáles, y sin nada que aplicar no pinta nada", () => {
+    const { container, rerender } = render(<PersonTags person={{ inactive: true, member: true }} show={["member"]} />);
+    expect(chips(container).map((c) => c.text)).toEqual(["Socio"]);
+    rerender(<PersonTags person={{ hasApp: true }} />);
+    expect(chips(container)).toEqual([]);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
