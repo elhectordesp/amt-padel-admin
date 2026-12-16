@@ -175,7 +175,7 @@ export function RuedaInscritos({ tournament, view, highlight = [], onShowAll }: 
       <p className="mb-3 text-sm text-muted-foreground">
         Ya no ocupan plaza, pero pagaron. La rueda no devuelve nada sola: ese dinero sigue en la caja y, si hay que devolverlo, se hace aparte.
       </p>
-      <RuedaCancelledPayments registrations={cancelledPaid} />
+      <RuedaCancelledPayments registrations={cancelledPaid} tournamentId={id} clubId={tournament.club?.id ?? null} />
     </Card>
   );
   const cancelledFirst = tournament.status === "CANCELLED";

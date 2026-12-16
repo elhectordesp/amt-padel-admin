@@ -1,8 +1,9 @@
 /**
  * Dorados de lo que ofrece la fila de una inscripción para su dinero (R3, E1):
- * «Cobrar», «Corregir cobro» y «Traspasar», con los permisos de verdad de cada
- * rol (`club-permissions.ts`), en torneo y en rueda. Una cancelada no ofrece
- * nada. Lo que pinta la fila de A (E2) sale de aquí.
+ * «Cobrar» y «Corregir cobro», con los permisos de verdad de cada rol
+ * (`club-permissions.ts`), en torneo y en rueda. Una cancelada no se cobra,
+ * pero su cobro se corrige (con cobros, el torneo o la categoría no se borra:
+ * hay que quitarlos). Lo que pinta la fila de A (E2) sale de aquí.
  */
 import { describe, it, expect } from "vitest";
 import { canAccess, type AccessLevel, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
@@ -13,12 +14,12 @@ import {
 } from "./registration-money-rows";
 
 const canOf = (role: ClubStaffRole) => (area: ClubArea, level: AccessLevel = "read") => canAccess([role], area, level);
-const ORDER: RegistrationOffer[] = ["collect", "correct", "transfer"];
+const ORDER: RegistrationOffer[] = ["collect", "correct"];
 const PAID = { none: "sin cobros", titular: "cobró la titular", partner: "cobró la compañera", both: "cobraron las dos" };
 const label = ({ context: c }: PermissionRow) => `${c.role} · ${c.status} · ${PAID[c.paid]} · ${c.kind}`;
 
 function offersFor({ context: c }: Pick<PermissionRow, "context">): RegistrationOffer[] {
-  const actions = registrationPaymentActions(registrationFor(c), canOf(c.role), { kind: c.kind });
+  const actions = registrationPaymentActions(registrationFor(c), canOf(c.role));
   return ORDER.filter((offer) => actions[offer]);
 }
 
@@ -41,9 +42,22 @@ describe("registrationPaymentActions: lo que ofrece la fila para cobrar", () => 
     expect(rows.every((r) => r.offers.length === 0)).toBe(true);
   });
 
-  it("Recepción cobra y corrige, pero nunca traspasa: no cambia la pareja", () => {
+  it("Recepción cobra y corrige, también el cobro de una cancelada", () => {
     const rows = PERMISSION_ROWS.filter((r) => r.context.role === "RECEPTION");
     expect(rows.some((r) => r.offers.includes("collect"))).toBe(true);
-    expect(rows.some((r) => r.offers.includes("transfer"))).toBe(false);
+    expect(rows.some((r) => r.context.status === "CANCELLED" && r.offers.includes("correct"))).toBe(true);
+  });
+
+  it("una cancelada nunca se cobra, la lleve quien la lleve: solo se corrige su cobro", () => {
+    const rows = PERMISSION_ROWS.filter((r) => r.context.status === "CANCELLED");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.some((r) => r.offers.includes("collect"))).toBe(false);
+    expect(rows.some((r) => r.offers.includes("correct"))).toBe(true);
+  });
+
+  it("una cancelada sin cobros no ofrece nada", () => {
+    const rows = PERMISSION_ROWS.filter((r) => r.context.status === "CANCELLED" && r.context.paid === "none");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.offers.length === 0)).toBe(true);
   });
 });

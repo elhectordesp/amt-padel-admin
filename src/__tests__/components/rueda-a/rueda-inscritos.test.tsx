@@ -204,10 +204,46 @@ describe("RuedaInscritos", () => {
       expect(precedes(screen.getByRole("table", { name: "Inscripciones" }), cancelledHeading())).toBe(true);
     });
 
-    it("solo se leen: sin botones para cobrar ni cambiar nada", async () => {
+    const cancelledTable = () => within(screen.getByRole("table", { name: "Canceladas con cobro" }));
+    const cancelledMenu = () => cancelledTable().getByRole("button", { name: "Más acciones de Hugo Ríos y Inés Cano" });
+
+    it("no se cobran: ni «Cobrar» ni nada para cambiar la inscripción, solo corregir el cobro de cada uno", async () => {
+      const { user } = await renderInscritos({}, [CANCELLED_PAID]);
+      expect(cancelledTable().queryByRole("button", { name: /^Cobrar/ })).toBeNull();
+      await user.click(cancelledMenu());
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Corregir cobro de Hugo Ríos", "Corregir cobro de Inés Cano"]);
+    });
+
+    it("«Corregir cobro de Inés Cano» abre la ventana de su cobro y quitarlo lo manda con su lado y su id (así se puede borrar la rueda)", async () => {
+      registrations.updatePayment.mockResolvedValue({});
+      const { user, invalidate } = await renderInscritos({}, [...REGS, CANCELLED_PAID]);
+      await user.click(cancelledMenu());
+      await user.click(await screen.findByRole("menuitem", { name: "Corregir cobro de Inés Cano" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Corregir cobro" });
+      expect(dialog).toHaveAccessibleDescription(/^Inés Cano/);
+      await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+      await user.click(within(await screen.findByRole("alertdialog", { name: "Quitar el cobro de Inés Cano" })).getByRole("button", { name: "Quitar el cobro" }));
+
+      await waitFor(() => expect(registrations.updatePayment).toHaveBeenCalledWith("x2", expect.objectContaining({
+        paid: false, player: "partner", playerId: "u-ines",
+      })));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
+      expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
+    });
+
+    it("Recepción también las corrige (caja); Resultados las ve sin ninguna acción", async () => {
+      access.role = "RECEPTION";
+      const reception = await renderInscritos({}, [CANCELLED_PAID]);
+      expect(cancelledMenu()).toBeInTheDocument();
+      reception.unmount();
+
+      access.role = "RESULTS";
       await renderInscritos({}, [CANCELLED_PAID]);
-      const table = within(screen.getByRole("table", { name: "Canceladas con cobro" }));
-      expect(table.queryByRole("button")).toBeNull();
+      expect(cancelledTable().getByText("Hugo Ríos", { selector: "p" })).toBeInTheDocument();
+      expect(cancelledTable().queryByRole("button")).toBeNull();
+      expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
     });
   });
 

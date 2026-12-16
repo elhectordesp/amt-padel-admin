@@ -18,7 +18,7 @@ import { ApiError } from "@/lib/api";
 import type { ClubStaffRole } from "@/lib/club-permissions";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import type {
-  BizumReceivers, PaidNotice, PayPairBody, RegistrationKind, RegistrationPaymentErrorKind,
+  BizumReceivers, PaidNotice, PayPairBody, RegistrationPaymentErrorKind,
 } from "@/lib/utils/registration-payment";
 import type { PaymentPlayer } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration, RegistrationStatus } from "@/types";
@@ -32,6 +32,8 @@ export const PARTNER_ID = "u-bea";
 
 export const ROLES: ClubStaffRole[] = ["OWNER", "MANAGER", "TOURNAMENTS", "RECEPTION", "RESULTS", "COACH"];
 export const STATUSES: RegistrationStatus[] = ["CONFIRMED", "PENDING", "WAITLIST", "CANCELLED"];
+/** Una inscripción de torneo o de liga (la pareja) o de rueda (a veces un suelto, que paga solo). */
+export type RegistrationKind = "torneo" | "rueda";
 export const KINDS: RegistrationKind[] = ["torneo", "rueda"];
 
 /** Quién ha pagado: nadie, solo Ana (titular), solo Bea (compañera) o las dos. */
@@ -71,35 +73,38 @@ export function registrationFor({ status, paid, price = 30, solo = false }: Regi
 
 // ── Qué ofrece la fila ──────────────────────────────────────────────────────
 
-export type RegistrationOffer = "collect" | "correct" | "transfer";
-const ORDER: RegistrationOffer[] = ["collect", "correct", "transfer"];
+export type RegistrationOffer = "collect" | "correct";
+const ORDER: RegistrationOffer[] = ["collect", "correct"];
 
 export interface PermissionRow {
   context: RegistrationContext & { role: ClubStaffRole; kind: RegistrationKind };
-  /** Lo que ofrece, en el orden «Cobrar», «Corregir cobro», «Traspasar»; vacío, nada. */
+  /** Lo que ofrece, en el orden «Cobrar», «Corregir cobro»; vacío, nada. */
   offers:  RegistrationOffer[];
 }
 
 /**
- * Lo que ofrece la fila a quien puede cambiar la pareja (Propietario, Gestor,
- * Torneos), según quién ha pagado. Es igual en confirmada, por confirmar y en
- * espera: el estado solo cambia el aviso al cobrar. «Traspasar» pide que ya
- * haya pagado el compañero y no existe en una rueda (ahí una pareja se separa).
+ * Lo que ofrece la fila a quien puede cobrar, según quién ha pagado. Es igual
+ * en confirmada, por confirmar y en espera (el estado solo cambia el aviso al
+ * cobrar) y en torneo y en rueda. «Cobrar» sale mientras falte pagar a alguien;
+ * «Corregir cobro», mientras alguien haya pagado.
  */
-const EDITOR_OFFERS: Record<PaidState, Record<RegistrationKind, RegistrationOffer[]>> = {
-  none:    { torneo: ["collect"],                         rueda: ["collect"] },
-  titular: { torneo: ["collect", "correct"],              rueda: ["collect", "correct"] },
-  partner: { torneo: ["collect", "correct", "transfer"],  rueda: ["collect", "correct"] },
-  both:    { torneo: ["correct", "transfer"],             rueda: ["correct"] },
+const COLLECTOR_OFFERS: Record<PaidState, RegistrationOffer[]> = {
+  none:    ["collect"],
+  titular: ["collect", "correct"],
+  partner: ["collect", "correct"],
+  both:    ["correct"],
 };
 
-/** Recepción cobra y corrige (caja) pero no cambia la pareja: nunca «Traspasar». Resultados y Entrenador, nada. */
-function offersOf(role: ClubStaffRole, status: RegistrationStatus, paid: PaidState, kind: RegistrationKind): RegistrationOffer[] {
-  if (status === "CANCELLED") return [];
-  const editor = EDITOR_OFFERS[paid][kind];
-  if (role === "OWNER" || role === "MANAGER" || role === "TOURNAMENTS") return editor;
-  if (role === "RECEPTION") return editor.filter((offer) => offer !== "transfer");
-  return [];
+/**
+ * Cobran y corrigen cobros Propietario, Gestor, Torneos y Recepción (caja o
+ * torneos en escritura); Resultados y Entrenador, nada. Una cancelada ya no se
+ * cobra, pero su cobro se corrige: es lo que deja borrar el torneo o la
+ * categoría (409 `TOURNAMENT_HAS_PAYMENTS` / `CATEGORY_HAS_PAYMENTS`).
+ */
+function offersOf(role: ClubStaffRole, status: RegistrationStatus, paid: PaidState): RegistrationOffer[] {
+  if (role === "RESULTS" || role === "COACH") return [];
+  const offers = COLLECTOR_OFFERS[paid];
+  return status === "CANCELLED" ? offers.filter((offer) => offer !== "collect") : offers;
 }
 
 export const PERMISSION_ROWS: PermissionRow[] = ROLES.flatMap((role) =>
@@ -107,7 +112,7 @@ export const PERMISSION_ROWS: PermissionRow[] = ROLES.flatMap((role) =>
     PAID_STATES.flatMap((paid) =>
       KINDS.map((kind) => ({
         context: { role, status, paid, kind },
-        offers: ORDER.filter((offer) => offersOf(role, status, paid, kind).includes(offer)),
+        offers: ORDER.filter((offer) => offersOf(role, status, paid).includes(offer)),
       })),
     ),
   ),
@@ -130,7 +135,7 @@ export const EXTRA_PERMISSION_ROWS: ExtraPermissionRow[] = [
     context: { role: "OWNER", status: "CONFIRMED", paid: "titular", solo: true, kind: "rueda" }, offers: ["correct"],
   },
   {
-    name: "sin compañero en un torneo (invitación sin aceptar) y ya cobrado el titular: solo corregir, no hay quién traspasar",
+    name: "sin compañero en un torneo (invitación sin aceptar) y ya cobrado el titular: solo corregir",
     context: { role: "TOURNAMENTS", status: "PENDING", paid: "titular", solo: true, kind: "torneo" }, offers: ["correct"],
   },
   {
@@ -139,11 +144,27 @@ export const EXTRA_PERMISSION_ROWS: ExtraPermissionRow[] = [
   },
   {
     name: "a 0 € y cobrada: solo corregir",
-    context: { role: "OWNER", status: "CONFIRMED", paid: "both", price: 0, kind: "torneo" }, offers: ["correct", "transfer"],
+    context: { role: "OWNER", status: "CONFIRMED", paid: "both", price: 0, kind: "torneo" }, offers: ["correct"],
   },
   {
-    name: "una cancelada con cobro no ofrece nada, ni a quien lo puede todo (hoy deja corregirlo: lo cambia el contrato)",
-    context: { role: "OWNER", status: "CANCELLED", paid: "both", kind: "torneo" }, offers: [],
+    name: "una cancelada con cobro no se cobra pero se corrige (con el cobro, el torneo o la categoría no se borra: hay que quitarlo)",
+    context: { role: "OWNER", status: "CANCELLED", paid: "both", kind: "torneo" }, offers: ["correct"],
+  },
+  {
+    name: "una cancelada con el cobro de uno solo: se corrige ese, y al otro no se le cobra",
+    context: { role: "OWNER", status: "CANCELLED", paid: "titular", kind: "torneo" }, offers: ["correct"],
+  },
+  {
+    name: "una cancelada sin cobros no ofrece nada",
+    context: { role: "OWNER", status: "CANCELLED", paid: "none", kind: "torneo" }, offers: [],
+  },
+  {
+    name: "Recepción corrige el cobro de una cancelada de una rueda (caja)",
+    context: { role: "RECEPTION", status: "CANCELLED", paid: "both", kind: "rueda" }, offers: ["correct"],
+  },
+  {
+    name: "Resultados no corrige el cobro de una cancelada: leer no basta",
+    context: { role: "RESULTS", status: "CANCELLED", paid: "both", kind: "torneo" }, offers: [],
   },
 ];
 

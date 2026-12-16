@@ -12,14 +12,11 @@ import { ApiError } from "@/lib/api";
 import { REGISTRATION_PAYMENT_AREAS, type AccessLevel, type ClubArea } from "@/lib/club-permissions";
 import { cancelledPaymentsOf } from "@/lib/utils/cancelled-payment";
 import { playerShareCents, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
-import { pairPlayers, playerPayment, type PaymentPlayer } from "@/lib/utils/registration-pairs";
+import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration, RegistrationStatus } from "@/types";
 
 /** Lo que puede quien mira, en el club con el que trabaja (`useClubAccess().can`). */
 type Can = (area: ClubArea, level?: AccessLevel) => boolean;
-
-/** Una inscripción de torneo o de liga (la pareja) o de rueda (a veces un suelto, que paga solo). */
-export type RegistrationKind = "torneo" | "rueda";
 
 // ── Qué ofrece la fila ──────────────────────────────────────────────────────
 
@@ -29,17 +26,15 @@ export interface RegistrationPaymentActions {
   collect:  boolean;
   /** «Corregir cobro»: cambiar o quitar un cobro apuntado. */
   correct:  boolean;
-  /** «Traspasar» el cobro del compañero que se va al cambiar la pareja. */
-  transfer: boolean;
 }
-
-const NOTHING: RegistrationPaymentActions = { collect: false, correct: false, transfer: false };
 
 /**
  * Qué ofrece la fila de una inscripción para su dinero, según quién mira.
  *
- * - Una cancelada no ofrece nada: su cobro, si lo hay, se atiende desde
- *   «Canceladas con cobro» o traspasándolo a la inscripción nueva.
+ * - Una cancelada no se cobra, pero su cobro se puede corregir: un torneo o una
+ *   categoría con cobros, también en canceladas, no se borra (409
+ *   `TOURNAMENT_HAS_PAYMENTS` / `CATEGORY_HAS_PAYMENTS`) y la salida es quitar
+ *   esos cobros una vez devuelto el dinero.
  * - Cobrar y corregir el cobro piden escribir en la caja o en los torneos
  *   (`REGISTRATION_PAYMENT_AREAS`, como los dos endpoints del back): lo hace
  *   también Recepción, que no inscribe.
@@ -47,22 +42,13 @@ const NOTHING: RegistrationPaymentActions = { collect: false, correct: false, tr
  *   «exigir el pago para confirmar» el back no da por pagado un 0 € y cobrarlo
  *   es la única forma de confirmar la inscripción. Una en la lista de espera
  *   también se cobra (no se confirma).
- * - «Traspasar» es del que puede cambiar la pareja (área «tournaments»), si el
- *   compañero ya pagó. En una rueda no se cambia el compañero de una pareja
- *   (se separa y se junta con quien toque): ahí nunca.
  */
-export function registrationPaymentActions(
-  reg: AdminRegistration,
-  can: Can,
-  { kind }: { kind: RegistrationKind },
-): RegistrationPaymentActions {
-  if (reg.status === "CANCELLED") return NOTHING;
+export function registrationPaymentActions(reg: AdminRegistration, can: Can): RegistrationPaymentActions {
   const canPay = REGISTRATION_PAYMENT_AREAS.some((area) => can(area, "write"));
   const players = pairPlayers(reg);
   return {
-    collect:  canPay && players.some((p) => !p.payment.paid),
-    correct:  canPay && players.some((p) => p.payment.paid),
-    transfer: kind === "torneo" && can("tournaments", "write") && playerPayment(reg, "partner").paid,
+    collect: reg.status !== "CANCELLED" && canPay && players.some((p) => !p.payment.paid),
+    correct: canPay && players.some((p) => p.payment.paid),
   };
 }
 

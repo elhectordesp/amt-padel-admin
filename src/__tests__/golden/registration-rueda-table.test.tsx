@@ -2,8 +2,8 @@
  * Dorados del dinero por jugador en la tabla de inscripciones de una rueda
  * (R3 E5, contrato §E5): lo que `RegistrationTable` pinta para una rueda
  * (`perPlayer`) es lo que dicen las filas de `registration-money-rows.ts` para
- * `kind: "rueda"`: «Cobrar», «Corregir cobro» y nunca «Traspasar» (una pareja de
- * rueda se separa, no se traspasa), con los permisos de verdad de cada rol. Y el
+ * `kind: "rueda"`: «Cobrar» y «Corregir cobro», con los permisos de verdad de
+ * cada rol. Y el
  * suelto, que va sin compañero, se cobra solo: «Cobrar a Ana López», no «Cobrar
  * pareja», con el cobro de ella únicamente. La lógica común ya la fijan
  * `registration-payment-actions.test.ts` y `registration-states.test.ts`; esto
@@ -78,9 +78,8 @@ async function offeredOf(context: PermissionRow["context"]): Promise<Registratio
     const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent ?? "");
     if (items.some((t) => /^Cobrar /.test(t)) && !offered.includes("collect")) offered.push("collect");
     if (items.some((t) => /^Corregir cobro de /.test(t))) offered.push("correct");
-    if (items.some((t) => /^Traspasar/.test(t))) offered.push("transfer");
   }
-  return (["collect", "correct", "transfer"] as const).filter((offer) => offered.includes(offer));
+  return (["collect", "correct"] as const).filter((offer) => offered.includes(offer));
 }
 
 const PAID = { none: "sin cobros", titular: "cobró la titular", partner: "cobró la compañera", both: "cobraron las dos" };
