@@ -1,19 +1,29 @@
 /**
- * /mi-club/cuentas (módulo Cuentas): solo con el módulo encendido; «Socios del
- * club» (alta, renombrar, activar y desactivar) y «Precios especiales» (franjas
- * validadas, activar y desactivar, y borrar con el aviso de «ya usado»).
+ * /mi-club/cuentas en A (R4 E3a): solo con el módulo encendido; las pestañas según el rol y la
+ * tesorería, con `?tab=` (una que no existe o que el rol no ve cae en la primera); y, mientras
+ * R4 E3b no las porte, «Socios del club» (alta, renombrar, activar y desactivar) y «Precios
+ * especiales» (franjas validadas, activar y desactivar, y borrar con el aviso de «ya usado»), que
+ * son las secciones de siempre montadas en «Ajustes». Port de `cuentas-page.test.tsx`.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // La pestaña sale de ?tab=; los tests de socios y precios viven en «Ajustes»
-const nav = vi.hoisted(() => ({ tab: "ajustes" as string | null, replace: vi.fn() }));
+const nav = vi.hoisted(() => ({ tab: "ajustes" as string | null }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: nav.replace }),
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/mi-club/cuentas",
   useSearchParams: () => new URLSearchParams(nav.tab ? `tab=${nav.tab}` : ""),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 const ledger = vi.hoisted(() => ({
   categories: { list: vi.fn() },
@@ -37,26 +47,34 @@ vi.mock("@/lib/services/coaches", async (orig) => ({
 vi.mock("@/lib/use-club-time-zone", () => ({
   useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
 }));
-vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: string }) => <h1>{title}</h1> }));
 // La ocupación tiene sus propios tests: aquí solo importa que su pestaña la enseñe
-vi.mock("@/components/admin/accounts-occupancy-section", () => ({
-  AccountsOccupancySection: ({ clubId }: { clubId: string }) => (
-    <section aria-label="Ocupación de pistas">club {clubId}</section>
-  ),
+vi.mock("@/components/admin/cuentas-a/occupancy", () => ({
+  Occupancy: ({ clubId }: { clubId: string }) => <section aria-label="Ocupación de pistas">club {clubId}</section>,
 }));
 // El resumen tiene sus propios tests
-vi.mock("@/components/admin/accounts-summary-section", () => ({
-  AccountsSummarySection: ({ clubId }: { clubId: string }) => (
-    <section aria-label="Resumen de cuentas">club {clubId}</section>
-  ),
+vi.mock("@/components/admin/cuentas-a/summary", () => ({
+  Summary: ({ clubId }: { clubId: string }) => <section aria-label="Resumen de cuentas">club {clubId}</section>,
 }));
+const session = vi.hoisted(() => ({ role: "club" as string | null, clubId: "c1" as string | null }));
 vi.mock("@/lib/use-role", () => ({
-  useRole: () => ({ role: "club", clubId: "c1" }),
+  useRole: () => session,
   isClub: (r: string | null) => r === "club",
+}));
+const access = vi.hoisted(() => ({ roles: ["OWNER"] as string[] }));
+vi.mock("@/lib/use-club-access", () => ({
+  useClubAccess: () => ({
+    roles: access.roles,
+    can: (area: ClubArea, level: "read" | "write" = "read") => canAccess(access.roles as ClubStaffRole[], area, level),
+    known: true,
+  }),
 }));
 const clubState = vi.hoisted(() => ({ value: { on: true, known: true, isError: false, refetch: vi.fn() } }));
 const treasury = vi.hoisted(() => ({ on: false }));
-vi.mock("@/lib/use-accounts-enabled", () => ({ useClubAccounts: () => ({ ...clubState.value, treasuryOn: treasury.on }) }));
+vi.mock("@/lib/use-accounts-enabled", () => ({
+  useClubAccounts: () => ({ ...clubState.value, treasuryOn: treasury.on }),
+  // La cabecera (PageHeader) lee de aquí si el menú lleva «Cuentas»
+  useAccountsEnabled: () => clubState.value.on,
+}));
 // La tesorería tiene sus propios tests: aquí solo importa que su pestaña la enseñe
 vi.mock("@/components/admin/accounts-treasury-section", () => ({
   AccountsTreasurySection: ({ clubId }: { clubId: string }) => (
@@ -72,7 +90,7 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
   accountsService: accounts,
 }));
 
-import CuentasPage from "../../../app/(admin)/mi-club/cuentas/page";
+import CuentasPage from "@/app/(a)/mi-club/cuentas/page";
 import { toast } from "@/lib/toast";
 
 const PRICES = [
@@ -86,7 +104,7 @@ const PRICES = [
 ];
 
 function renderPage() {
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
       <CuentasPage />
     </QueryClientProvider>,
@@ -96,9 +114,19 @@ function renderPage() {
 describe("página Cuentas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Segmented mide la pantalla: en el PC, los segmentos
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     clubState.value = { on: true, known: true, isError: false, refetch: vi.fn() };
     treasury.on = false;
     nav.tab = "ajustes";
+    session.role = "club";
+    session.clubId = "c1";
+    access.roles = ["OWNER"];
     ledger.categories.list.mockResolvedValue([]);
     ledger.entries.list.mockResolvedValue({
       items: [], total: 0, page: 1, pageSize: 50,
@@ -123,13 +151,43 @@ describe("página Cuentas", () => {
     accounts.partPrices.update.mockResolvedValue({});
     accounts.partPrices.remove.mockResolvedValue(undefined);
   });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("cabecera «Cuentas» con su pestaña de lista", async () => {
+    nav.tab = null;
+    renderPage();
+    expect(screen.getByRole("heading", { level: 1, name: "Cuentas" })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Cuentas" })).toBeInTheDocument();
+  });
 
   it("con el módulo apagado, lo dice y no pide nada", async () => {
     clubState.value = { on: false, known: true, isError: false, refetch: vi.fn() };
     renderPage();
     expect(screen.getByText(/no está activado en tu club/)).toBeInTheDocument();
+    expect(screen.getByText(/pídeselo a AMT/)).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(accounts.partners.list).not.toHaveBeenCalled();
     expect(accounts.partPrices.list).not.toHaveBeenCalled();
+  });
+
+  it("si no llega el club, lo dice con «Reintentar»", () => {
+    const refetch = vi.fn();
+    clubState.value = { on: false, known: false, isError: true, refetch };
+    renderPage();
+    expect(screen.getByText("No se pudo cargar tu club")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Reintentar/ }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it("quien no es de un club (AMT) no ve las cuentas de nadie", () => {
+    session.role = "admin";
+    session.clubId = null;
+    renderPage();
+    expect(screen.getByText("Solo para el equipo del club")).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
   describe("pestañas (?tab=)", () => {
@@ -150,6 +208,13 @@ describe("página Cuentas", () => {
       renderPage();
       expect(screen.getByRole("tab", { name: "Gastos e ingresos" })).toHaveAttribute("aria-selected", "true");
       expect(await screen.findByRole("region", { name: "Gastos e ingresos" })).toBeInTheDocument();
+    });
+
+    it("?tab=entrenadores enseña «Entrenadores»", async () => {
+      nav.tab = "entrenadores";
+      renderPage();
+      expect(screen.getByRole("tab", { name: "Entrenadores" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByRole("region", { name: "Entrenadores" })).toBeInTheDocument();
     });
 
     it("?tab=ocupacion enseña la ocupación de pistas del club", () => {
@@ -182,20 +247,51 @@ describe("página Cuentas", () => {
       expect(screen.getByRole("tab", { name: "Resumen" })).toHaveAttribute("aria-selected", "true");
     });
 
-    it("pulsar una pestaña la pone en la URL sin recargar", () => {
-      nav.tab = "gastos";
+    it("quien no es propietario ni gestor (recepción) solo ve Deudas, Tienda y Ajustes, y ?tab=resumen cae en Deudas", async () => {
+      access.roles = ["RECEPTION"];
+      nav.tab = "resumen";
       renderPage();
-      fireEvent.click(screen.getByRole("tab", { name: "Deudas" }));
-      expect(nav.replace).toHaveBeenCalledWith("/mi-club/cuentas?tab=deudas", { scroll: false });
+      // «Deudas» trae sus propias pestañas dentro: se cuentan las de la página
+      expect(within(screen.getByRole("tablist", { name: "Cuentas" })).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+        "Deudas", "Tienda", "Ajustes",
+      ]);
+      expect(screen.getByRole("tab", { name: "Deudas" })).toHaveAttribute("aria-selected", "true");
+      // Sin cuentas abiertas ni categorías: son de propietario y gestor
+      expect(screen.queryByRole("region", { name: "Cuentas abiertas" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Resumen de cuentas" })).not.toBeInTheDocument();
+      cleanup();
+      nav.tab = "ajustes";
+      renderPage();
+      expect(await screen.findByText("Socios del club")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Categorías de gastos e ingresos" })).not.toBeInTheDocument();
     });
 
-    it("«Deudas» trae arriba las cuentas abiertas, y «Ajustes» las categorías", async () => {
-      nav.tab = "deudas";
-      const { unmount } = render(
+    it("pulsar una pestaña la pone en la URL sin recargar ni navegar", () => {
+      nav.tab = "gastos";
+      const replaceState = vi.spyOn(window.history, "replaceState");
+      renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Deudas" }));
+      expect(replaceState).toHaveBeenCalledWith(null, "", "/mi-club/cuentas?tab=deudas");
+      expect(screen.getByRole("tab", { name: "Deudas" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("un enlace de la propia página que cambia ?tab= (los avisos de «Requiere atención») cambia la pestaña", () => {
+      nav.tab = "resumen";
+      const { rerender } = renderPage();
+      fireEvent.click(screen.getByRole("tab", { name: "Ocupación" }));
+      expect(screen.getByRole("tab", { name: "Ocupación" })).toHaveAttribute("aria-selected", "true");
+      nav.tab = "gastos";
+      rerender(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
           <CuentasPage />
         </QueryClientProvider>,
       );
+      expect(screen.getByRole("tab", { name: "Gastos e ingresos" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("«Deudas» trae arriba las cuentas abiertas, y «Ajustes» las categorías", async () => {
+      nav.tab = "deudas";
+      const { unmount } = renderPage();
       expect(await screen.findByRole("region", { name: "Cuentas abiertas" })).toBeInTheDocument();
       unmount();
       nav.tab = "ajustes";
