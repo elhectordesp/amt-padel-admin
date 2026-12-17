@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, Loader2 } from "lucide-react";
+import { Building2 } from "lucide-react";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AuthFrame, AuthHeading } from "@/components/shell/auth-frame";
 import { toast } from "@/lib/toast";
 import { activateClub, logout } from "@/lib/auth";
 import { removeTokens } from "@/lib/api";
@@ -61,44 +65,32 @@ export function ChooseClub() {
   }, [enter, router]);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="w-full max-w-[420px] space-y-6">
-        <div className="text-center space-y-1">
-          <span className="font-heading text-3xl text-[#D4AF37] tracking-[6px]">AMT</span>
-          <h1 className="font-heading text-2xl text-foreground pt-3">¿Con qué club trabajas?</h1>
-          <p className="text-sm text-muted-foreground">
-            Podrás cambiar de club cuando quieras desde el menú.
-          </p>
-        </div>
+    <AuthFrame width="wide">
+      <div className="space-y-6">
+        <AuthHeading title="¿Con qué club trabajas?">Podrás cambiar de club cuando quieras desde el menú.</AuthHeading>
 
-        {error && (
-          <div className="px-3 py-2.5 rounded-md bg-destructive/10 border border-destructive/30" role="alert">
-            <span className="text-xs text-destructive">{error}</span>
-          </div>
-        )}
+        {error && <Banner tone="danger">{error}</Banner>}
 
         {clubs === null && !error ? (
-          <div className="flex justify-center py-6">
-            <Loader2 size={20} className="animate-spin text-muted-foreground" />
-          </div>
+          <Skeleton variant="table" rows={2} />
         ) : (
           <ul className="space-y-3">
             {(clubs ?? []).map((c) => (
               <li key={c.clubId}>
                 <button
+                  type="button"
                   onClick={() => enter(c.clubId)}
                   disabled={entering !== null}
-                  className="w-full min-h-16 flex items-center gap-4 px-5 py-3 rounded-lg bg-card border border-border text-left hover:border-[#D4AF37]/60 hover:bg-[rgba(212,175,55,0.06)] disabled:opacity-60 transition-colors"
+                  aria-busy={entering === c.clubId || undefined}
+                  className="flex min-h-16 w-full items-center gap-4 rounded-lg border border-control bg-surface px-4 py-3 text-left transition-colors pointer-fine:hover:bg-surface-muted disabled:cursor-not-allowed disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-foreground"
                 >
-                  <span className="p-2.5 rounded-md bg-[rgba(212,175,55,0.1)] border border-[rgba(212,175,55,0.2)]">
-                    {entering === c.clubId
-                      ? <Loader2 size={20} className="animate-spin text-[#D4AF37]" />
-                      : <Building2 size={20} className="text-[#D4AF37]" />}
+                  <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    <Building2 className="size-5 text-muted-foreground" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-base font-semibold text-foreground truncate">{c.clubName}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {c.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
+                    <span className="block truncate text-base font-semibold text-foreground">{c.clubName}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {entering === c.clubId ? "Entrando…" : c.roles.map((r) => ROLE_LABEL[r]).join(" · ")}
                     </span>
                   </span>
                 </button>
@@ -107,13 +99,10 @@ export function ChooseClub() {
           </ul>
         )}
 
-        <button
-          onClick={() => logout(() => qc.clear())}
-          className="w-full text-center text-xs text-muted-foreground hover:text-[#D4AF37] transition-colors min-h-11"
-        >
+        <Button type="button" variant="ghost" onClick={() => logout(() => qc.clear())} className="w-full">
           Cerrar sesión
-        </button>
+        </Button>
       </div>
-    </div>
+    </AuthFrame>
   );
 }

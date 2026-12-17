@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AuthFrame, AuthHeading } from "@/components/shell/auth-frame";
 import { toast } from "@/lib/toast";
 import { acceptStaffInvitation, INVITATION_WRONG_ACCOUNT_MESSAGE } from "@/lib/auth";
 import { getToken, removeTokens } from "@/lib/api";
@@ -55,14 +57,16 @@ export function AcceptStaffInvitation() {
   if (error) {
     return (
       <Shell title="No se pudo aceptar la invitación">
-        <p className="text-sm text-destructive" role="alert">{error}</p>
+        <p className="text-sm text-danger" role="alert">{error}</p>
         {error === INVITATION_WRONG_ACCOUNT_MESSAGE && (
-          <button
+          <Button
+            variant="primary"
+            size="lg"
             onClick={() => { removeTokens(); qc.clear(); window.location.href = loginUrl; }}
-            className="w-full h-11 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold hover:bg-[#C49F2A] transition-colors"
+            className="w-full"
           >
             Entrar con otra cuenta
-          </button>
+          </Button>
         )}
       </Shell>
     );
@@ -70,19 +74,18 @@ export function AcceptStaffInvitation() {
 
   return (
     <Shell title="Aceptando la invitación…">
-      <Loader2 size={20} className="animate-spin text-muted-foreground mx-auto" />
+      <Skeleton variant="line" />
     </Shell>
   );
 }
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="max-w-md w-full text-center space-y-4">
-        <span className="font-heading text-3xl text-[#D4AF37] tracking-[6px]">AMT</span>
-        <h1 className="font-heading text-2xl text-foreground">{title}</h1>
+    <AuthFrame>
+      <div className="space-y-4">
+        <AuthHeading title={title} />
         {children}
       </div>
-    </div>
+    </AuthFrame>
   );
 }

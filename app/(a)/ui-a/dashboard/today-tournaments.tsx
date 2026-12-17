@@ -21,11 +21,39 @@ import { StatGroup, STAT_ROW_ON_MOBILE } from "./stat-group";
 const LIST_LINK = "flex min-h-11 flex-col justify-center py-2 underline-offset-2 hover:underline";
 
 /**
- * Los torneos del club en Hoy, para quien los lee: las mismas cifras, alertas,
- * actividad y torneos activos y próximos que la portada del tema actual
- * (`dashboard/page.tsx`), con las mismas consultas.
+ * Quién lo mira: el equipo de un club ve sus torneos («Mis…»); AMT, los de toda
+ * la plataforma, con las mismas cifras y consultas (el back da a cada rol lo suyo).
  */
-export function TodayTournaments({ launchPending }: { launchPending: boolean }) {
+export type TournamentsScope = "club" | "amt";
+
+const COPY = {
+  club: {
+    active: "Mis torneos activos",
+    players: "Jugadores en mis torneos",
+    playersHint: (season: string | null) => ["Únicos", season].filter(Boolean).join(" · "),
+    table: "Mis torneos activos y próximos",
+  },
+  amt: {
+    active: "Torneos activos",
+    players: "Jugadores inscritos",
+    playersHint: (season: string | null) => (season ? `Con inscripción en la ${season}` : undefined),
+    table: "Torneos activos y próximos",
+  },
+} as const;
+
+/**
+ * Los torneos en la portada, para quien los lee: las mismas cifras, alertas,
+ * actividad y torneos activos y próximos que la portada del tema actual
+ * (`dashboard/page.tsx`), con las mismas consultas. En «Hoy» de un club, con
+ * su título «Torneos»; en la portada de AMT, sin él (la página es esto).
+ */
+export function TodayTournaments({
+  launchPending = false,
+  scope = "club",
+}: {
+  launchPending?: boolean;
+  scope?: TournamentsScope;
+}) {
   const { data: stats, isLoading, isError: statsError } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: adminService.stats,
@@ -52,12 +80,19 @@ export function TodayTournaments({ launchPending }: { launchPending: boolean }) 
 
   const active = activeAndUpcomingTournaments(tournamentsQ.data ?? []);
   const season = stats?.season ? `temporada ${stats.season}` : null;
+  const copy = COPY[scope];
 
   return (
-    <section aria-labelledby="hoy-torneos" className="space-y-4">
-      <h2 id="hoy-torneos" className="text-lg font-semibold">
-        Torneos
-      </h2>
+    <section
+      aria-labelledby={scope === "club" ? "hoy-torneos" : undefined}
+      aria-label={scope === "amt" ? "Resumen de la plataforma" : undefined}
+      className="space-y-4"
+    >
+      {scope === "club" && (
+        <h2 id="hoy-torneos" className="text-lg font-semibold">
+          Torneos
+        </h2>
+      )}
 
       {statsError ? (
         <Card>
@@ -66,15 +101,15 @@ export function TodayTournaments({ launchPending }: { launchPending: boolean }) 
       ) : (
         <StatGroup label="Cifras de los torneos">
           <Stat
-            label="Mis torneos activos"
+            label={copy.active}
             value={stats?.activeTournaments ?? "—"}
             loading={isLoading}
             className={STAT_ROW_ON_MOBILE}
           />
           <Stat
-            label="Jugadores en mis torneos"
+            label={copy.players}
             value={stats?.registeredPlayers ?? "—"}
-            hint={["Únicos", season].filter(Boolean).join(" · ")}
+            hint={copy.playersHint(season)}
             loading={isLoading}
             className={STAT_ROW_ON_MOBILE}
           />
@@ -147,21 +182,21 @@ export function TodayTournaments({ launchPending }: { launchPending: boolean }) 
 
         <div className="xl:col-span-2">
           {tournamentsQ.isError ? (
-            <Card title="Mis torneos activos y próximos">
+            <Card title={copy.table}>
               <ErrorState title="No se pudieron cargar los torneos" />
             </Card>
           ) : tournamentsQ.isPending ? (
-            <Card title="Mis torneos activos y próximos">
+            <Card title={copy.table}>
               <Skeleton variant="table" rows={3} />
             </Card>
           ) : active.length === 0 ? (
-            <Card title="Mis torneos activos y próximos">
+            <Card title={copy.table}>
               <p className="text-sm text-muted-foreground">No hay torneos activos</p>
             </Card>
           ) : (
             <Table
-              label="Mis torneos activos y próximos"
-              title="Mis torneos activos y próximos"
+              label={copy.table}
+              title={copy.table}
               actions={
                 <Link
                   href="/torneos"

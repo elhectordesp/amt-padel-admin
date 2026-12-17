@@ -344,9 +344,12 @@ describe("Hoy en A", () => {
     expect(screen.queryByText("No se pudo cargar el día del club")).not.toBeInTheDocument();
   });
 
-  it("AMT no tiene versión A de Hoy: vuelve a su portada", async () => {
+  it("AMT, en la misma URL, ve su portada y no «Hoy»: ni redirige ni pide lo del club (su test, en dashboard-a-page.test.tsx)", async () => {
     state.role = "admin";
     renderPage();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/dashboard"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "Hoy" })).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(bookings.bookings.list).not.toHaveBeenCalled();
   });
 });
