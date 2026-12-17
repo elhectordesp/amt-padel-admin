@@ -138,7 +138,7 @@ describe("AppShell", () => {
   });
 
   it("sin acceso a la sección, «Sin acceso» con su PageHeader en lugar de la página", () => {
-    state.pathname = "/ui-a/caja";
+    state.pathname = "/caja";
     state.can = (area) => area !== "cash";
     renderShell();
     expect(screen.getByRole("heading", { level: 1, name: "Sin acceso" })).toBeInTheDocument();

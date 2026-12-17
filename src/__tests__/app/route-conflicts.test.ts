@@ -3,7 +3,7 @@
  * compilar («Conflicting paths», route-groups.md), y sin `next build` no se ve
  * hasta el despliegue. Recorre `app/`, quita los segmentos `(grupo)` y falla si
  * dos `page.*` o `route.*` dan la misma URL: pasa, por ejemplo, si se deja la
- * página vieja de `(admin)/…` al mover una pantalla a `(a)/…`.
+ * página vieja de `(otro)/…` al mover una pantalla a `(a)/…`.
  */
 import { describe, it, expect } from "vitest";
 import { readdirSync } from "node:fs";
@@ -12,7 +12,7 @@ import { join, relative, sep } from "node:path";
 /** `page.tsx`, `page.ts`, `page.jsx`… y los `route.*`: lo que sirve una URL. */
 const ENTRY = /^(page|route)\.(tsx|ts|jsx|js|mdx)$/;
 
-/** `(admin)`, no `(.)x` ni `(..)x` (rutas interceptadas, que sí llevan URL). */
+/** `(grupo)`, no `(.)x` ni `(..)x` (rutas interceptadas, que sí llevan URL). */
 const isGroup = (segment: string) => /^\(.+\)$/.test(segment) && !/^\(\.+\)/.test(segment);
 const isSlot = (segment: string) => segment.startsWith("@");
 
@@ -43,11 +43,11 @@ function entriesOf(root: string, dir = root): string[] {
 
 describe("urlOf", () => {
   it("quita los grupos y las ranuras, y deja las carpetas dinámicas", () => {
-    expect(urlOf("(admin)/mi-club/reservas/page.tsx")).toBe("/mi-club/reservas");
+    expect(urlOf("(otro)/mi-club/reservas/page.tsx")).toBe("/mi-club/reservas");
     expect(urlOf("(a)/mi-club/reservas/bookings/[id]/page.tsx")).toBe("/mi-club/reservas/bookings/[id]");
     expect(urlOf("(a)/(x)/torneos/@modal/page.tsx")).toBe("/torneos");
     expect(urlOf("page.tsx")).toBe("/");
-    expect(urlOf("(admin)/page.tsx")).toBe("/");
+    expect(urlOf("(otro)/page.tsx")).toBe("/");
   });
 
   it("una carpeta interceptada es una URL, no un grupo", () => {
@@ -59,24 +59,24 @@ describe("findConflicts", () => {
   it("ve la misma URL en dos grupos: la página vieja junto a la nueva", () => {
     expect(
       findConflicts([
-        "(admin)/mi-club/reservas/calendario/page.tsx",
+        "(otro)/mi-club/reservas/calendario/page.tsx",
         "(a)/mi-club/reservas/calendario/page.tsx",
         "(a)/mi-club/reservas/bookings/page.tsx",
       ]),
     ).toEqual({
       "/mi-club/reservas/calendario": [
-        "(admin)/mi-club/reservas/calendario/page.tsx",
+        "(otro)/mi-club/reservas/calendario/page.tsx",
         "(a)/mi-club/reservas/calendario/page.tsx",
       ],
     });
   });
 
   it("una página y un `route` de la misma URL también chocan", () => {
-    expect(Object.keys(findConflicts(["(a)/x/page.tsx", "(admin)/x/route.ts"]))).toEqual(["/x"]);
+    expect(Object.keys(findConflicts(["(a)/x/page.tsx", "(otro)/x/route.ts"]))).toEqual(["/x"]);
   });
 
   it("URL distintas, aunque compartan carpeta de grupo, no chocan", () => {
-    expect(findConflicts(["(a)/x/page.tsx", "(a)/ui-a/x/page.tsx", "(admin)/y/page.tsx"])).toEqual({});
+    expect(findConflicts(["(a)/x/page.tsx", "(a)/otra/x/page.tsx", "(otro)/y/page.tsx"])).toEqual({});
   });
 });
 

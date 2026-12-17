@@ -118,8 +118,7 @@ function StepIndicator({ current, league }: { current: number; league: boolean }
 /**
  * «Nuevo torneo» y «Nueva liga» en el diseño nuevo (R3 E4): el asistente de
  * cinco pasos (información, categorías, configuración, horarios o días de
- * juego, y confirmación). Hace lo mismo que la pantalla de hoy
- * (`app/(admin)/torneos/nuevo`): las mismas peticiones, los esquemas y el
+ * juego, y confirmación). Usa las peticiones, los esquemas y el
  * cuerpo de `lib/tournament-form.ts`, los valores de partida del club y su
  * zona horaria, y la confirmación antes de reintentar cuando no se sabe si se
  * creó. El tipo lo da la ruta (`kind`). Los errores salen en su campo, con el

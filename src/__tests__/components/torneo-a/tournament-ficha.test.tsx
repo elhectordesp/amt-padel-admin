@@ -445,14 +445,14 @@ describe("Sin window.confirm en el código de A", () => {
   const usesBrowserConfirm = (f: string) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f));
 
   it("ni la ficha ni sus piezas ni sus rutas llaman a confirm()", () => {
-    const roots = ["components/admin/torneo-a", "app/(a)/ui-a/torneos", "app/(a)/ui-a/ligas"].map((p) => path.join(process.cwd(), p));
+    const roots = ["components/admin/torneo-a", "app/(a)/torneos", "app/(a)/ligas"].map((p) => path.join(process.cwd(), p));
     const files = roots.flatMap(sourcesIn);
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter(usesBrowserConfirm)).toEqual([]);
   });
 
   it("tampoco lo que esas piezas importan: los diálogos y hooks compartidos con las pantallas de hoy que la ficha monta", () => {
-    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)/ui-a"].map((p) => path.join(process.cwd(), p));
+    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)"].map((p) => path.join(process.cwd(), p));
     const reached = new Set(roots.flatMap(sourcesIn));
     const queue = [...reached];
     for (let file = queue.pop(); file; file = queue.pop()) {

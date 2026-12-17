@@ -63,8 +63,7 @@ function Loading() {
 /**
  * Las opciones de torneo del club en el diseño nuevo (R3 E4, T4 en una columna):
  * los valores con los que el asistente de «Nuevo torneo» empieza cada torneo
- * del club. Hace lo mismo que la pantalla de hoy (`app/(admin)/mi-club/torneos`):
- * las mismas peticiones (`clubTournamentConfig.get` y `.update`, que manda todos
+ * del club. Usa las peticiones (`clubTournamentConfig.get` y `.update`, que manda todos
  * los campos), las reglas y los límites de `tournament-options.ts` y los mismos
  * permisos: el back las lee con «tournaments» y las guarda con «settings». Sin
  * escribir «settings» se ven los valores, deshabilitados y sin «Guardar».

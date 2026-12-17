@@ -113,24 +113,6 @@ export function UiCatalog() {
           <IconButton label="Editar la reserva de Sergio Mora" icon={Pencil} size="md" />
           <IconButton label="Borrar la reserva de Sergio Mora" icon={Trash2} size="lg" variant="secondary" />
         </Row>
-        <p className="text-sm text-muted-foreground">
-          Alias del tema actual (hasta R5): <code>default</code>, <code>outline</code>, <code>destructive</code> y los
-          tamaños <code>icon-*</code>.
-        </p>
-        <Row>
-          <Button>default</Button>
-          <Button variant="outline">outline</Button>
-          <Button variant="destructive">destructive</Button>
-          <Button variant="outline" size="icon-sm" aria-label="icon-sm">
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon" aria-label="icon">
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon-lg" aria-label="icon-lg">
-            <Pencil />
-          </Button>
-        </Row>
       </Section>
 
       <Section title="Campos">

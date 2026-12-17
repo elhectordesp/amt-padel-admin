@@ -21,7 +21,7 @@ const state = vi.hoisted(() => ({
   known: true,
 }));
 const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ usePathname: () => "/ui-a/dashboard", useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ replace }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -87,7 +87,7 @@ vi.mock("@/lib/services/school", async (importOriginal) => ({
   schoolService: school,
 }));
 
-import TodayPage from "../../../app/(a)/ui-a/dashboard/page";
+import TodayPage from "../../../app/(a)/dashboard/page";
 import { buttonVariants } from "@/components/ui/button";
 import { shopService } from "@/lib/services/shop";
 import { reportsService } from "@/lib/services/club-reports";
@@ -154,7 +154,7 @@ describe("Hoy en A", () => {
   });
 
   it("la pestaña del navegador es «Hoy · AMT Pádel», por los metadatos de su layout (§7-10)", async () => {
-    const { metadata } = await import("@/app/(a)/ui-a/dashboard/layout");
+    const { metadata } = await import("@/app/(a)/dashboard/layout");
     expect(metadata.title).toBe("Hoy · AMT Pádel");
   });
 

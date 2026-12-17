@@ -70,7 +70,7 @@ describe("BottomNav", () => {
   });
 
   it("con la ruta de la versión A (/ui-a/dashboard), marca Hoy igual", () => {
-    nav.pathname = "/ui-a/dashboard";
+    nav.pathname = "/dashboard";
     expect(within(renderBar()).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
   });
 

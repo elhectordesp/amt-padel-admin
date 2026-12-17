@@ -153,8 +153,7 @@ function Loading() {
 /**
  * «Nueva rueda» (americana o pozo) en el diseño nuevo (R3 E4): un día de rondas
  * sobre las pistas del club, en un formulario de una sola página con el pie de
- * acciones fijo. Hace lo mismo que la pantalla de hoy (`app/(admin)/ruedas/nueva`):
- * las mismas peticiones, la validación y el alta de `rueda-form.ts`, el diálogo
+ * acciones fijo. Usa las peticiones, la validación y el alta de `rueda-form.ts`, el diálogo
  * de lo que ya ocupa las pistas (409) y la confirmación antes de reintentar
  * cuando no se sabe si se creó. Salir con cambios pregunta (`useLeaveGuard`).
  */

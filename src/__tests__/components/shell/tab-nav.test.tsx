@@ -45,7 +45,7 @@ describe("TabNav", () => {
   });
 
   it("con la reescritura (/ui-a/…), igual", () => {
-    nav.pathname = "/ui-a/mi-club/torneos";
+    nav.pathname = "/mi-club/torneos";
     render(<TabNav label="Secciones" items={ITEMS} />);
     expect(screen.getByRole("link", { name: "Opciones" })).toHaveAttribute("aria-current", "page");
   });

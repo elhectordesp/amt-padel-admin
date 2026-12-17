@@ -20,7 +20,7 @@ import type { Sponsor } from "@/types";
 
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ui-a/patrocinadores",
+  usePathname: () => "/patrocinadores",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
@@ -47,7 +47,7 @@ const admin = vi.hoisted(() => ({
 vi.mock("@/lib/services/admin", () => ({ adminService: admin }));
 
 import { toast } from "@/lib/toast";
-import PatrocinadoresAPage from "../../../../app/(a)/ui-a/patrocinadores/page";
+import PatrocinadoresAPage from "../../../../app/(a)/patrocinadores/page";
 
 const sponsor = (id: string, patch: Partial<Sponsor> = {}): Sponsor => ({
   id,

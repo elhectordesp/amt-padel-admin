@@ -38,7 +38,7 @@ export interface UiARoute {
 /**
  * Lo que se sirve en A al equipo de un club y a AMT (rol `admin`): Hoy (R1) y
  * Torneos, ligas, ruedas, patrocinadores e inscripciones (R3, con las ramas de AMT
- * de R5). Son URL que comparten las dos pantallas, ya sin copia en `app/(admin)/`.
+ * de R5). Son URL que comparten las dos pantallas.
  *
  * El orden importa: `uiARewrite` toma la primera que casa y `[id]` casa con
  * `nuevo` y `nueva`, así que cada ruta fija va antes que la ficha de su carpeta.

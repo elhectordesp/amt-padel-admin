@@ -108,7 +108,7 @@ describe("AccessGate (A) en Reservas", () => {
     expect(screen.getByText("Pantalla · reservas en solo lectura")).toBeInTheDocument();
   });
 
-  it.each(["/resultados", "/ui-a/resultados"])("Resultados entra en su sección (%s)", (path) => {
+  it.each(["/resultados", "/resultados"])("Resultados entra en su sección (%s)", (path) => {
     renderAt(path, ["RESULTS"]);
     expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
   });
