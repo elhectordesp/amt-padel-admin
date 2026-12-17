@@ -42,10 +42,17 @@ export async function createCustomerQuick(clubId: string, draft: QuickCreateDraf
   return customerOption(created);
 }
 
-/** Los clientes que podrían ser ya la persona que se da de alta. */
+/**
+ * Los clientes que podrían ser ya la persona que se da de alta. Uno de baja se
+ * enseña, para no darle de alta otra vez, pero no se elige: la búsqueda no los
+ * ofrece y una reserva fija lo rechaza; primero se reactiva en su ficha.
+ */
 export async function findCustomerDuplicates(clubId: string, draft: QuickCreateDraft): Promise<CustomerOption[]> {
   const found = await findPossibleDuplicates(clubId, draft);
-  return found.map(customerOption);
+  return found.map((customer) => {
+    const option = customerOption(customer);
+    return option.inactive ? { ...option, disabledReason: "Está de baja: reactívalo desde su ficha" } : option;
+  });
 }
 
 /** El `quickCreate` del selector para clientes del club: el alta y el aviso de duplicados. */
