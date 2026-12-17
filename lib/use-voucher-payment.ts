@@ -87,7 +87,7 @@ export function useVoucherPayment(clubId: string) {
    * Cobra un bono sin cobrar, entero, solo si sigue sin cobrar. El importe de
    * la ventana tiene que ser el precio del bono: el back cobra el del bono.
    */
-  const collect = async (voucher: ClubVoucher, values: PaymentValues): Promise<PaymentResult> => {
+  const collect = async (voucher: Pick<ClubVoucher, "id" | "priceCents">, values: PaymentValues): Promise<PaymentResult> => {
     assertChargedTotal(values, voucher.priceCents);
     const payment = counterPaymentOf(values);
     return once(`collect:${JSON.stringify([voucher.id, payment])}`, async () => {

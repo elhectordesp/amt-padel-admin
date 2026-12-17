@@ -14,6 +14,7 @@
  */
 import type { PaymentValues } from "@/components/admin/payment/use-payment-form";
 import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
+import type { DebtItem } from "@/lib/services/cash";
 import type { ClubDebt, ExpectedDebtPayment } from "@/lib/services/club-debts";
 import type { ClubVoucher } from "@/lib/services/club-vouchers";
 import { PAYMENT_METHOD_OPTIONS, type CounterPaymentMethod } from "@/lib/utils/payment-methods";
@@ -37,6 +38,25 @@ interface Clock {
 function paidToday(paidAt: string | null, { timeZone, now }: Clock): boolean {
   return !!paidAt && !isBeforeToday(paidAt, timeZone, now);
 }
+
+// ── Quién cobra cada origen ─────────────────────────────────────────────────
+
+/**
+ * El área que escribe cada cobro de «Sin cobrar» en el back: la reserva,
+ * «bookings»; la inscripción, la parte, el bono, la venta y la deuda del club,
+ * «cash»; la escuela, «school». Es lo que decide quién ve «Cobrar» en cada fila
+ * de la Caja.
+ */
+export const AREA_OF: Record<DebtItem["source"], "bookings" | "cash" | "school"> = {
+  BOOKING:       "bookings",
+  BOOKING_PART:  "cash",
+  REGISTRATION:  "cash",
+  VOUCHER:       "cash",
+  SALE:          "cash",
+  SCHOOL_FEE:    "school",
+  PRIVATE_CLASS: "school",
+  CLUB_DEBT:     "cash",
+};
 
 // ── Deudas ──────────────────────────────────────────────────────────────────
 

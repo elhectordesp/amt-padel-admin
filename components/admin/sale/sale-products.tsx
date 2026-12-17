@@ -72,7 +72,7 @@ export function notifySold(sold: SoldSale, message: string, bookingId: string | 
  * y nada más que decidir, tocar «Efectivo» cobra); dentro de una reserva, antes
  * se elige si se cobra ahora o con la reserva.
  *
- * Las reglas del dinero son las de hoy (`ShopSellDialog`):
+ * Las reglas del dinero son las de la venta de antes (`ShopSellDialog`, ya borrada):
  * - «Queda a deber» sin persona no se manda y lo dice, salvo en una reserva con
  *   cliente, donde la deuda cae en él;
  * - una venta es un solo cuerpo: o el cliente (`clubCustomerId`) o un nombre

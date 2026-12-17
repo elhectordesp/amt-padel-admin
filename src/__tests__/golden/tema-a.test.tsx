@@ -3,8 +3,8 @@
  * `booking-money-rows.ts` se hacen con los botones de A (la ficha A con su
  * sección «Cobro», la hoja de la reserva del calendario en las filas con
  * `hoja`, y su alta) y se compara lo mismo que en el tema actual, con lo que
- * cambia en A según la columna `a` de cada fila. La Caja no tiene versión A en
- * R2a. Después, lo que solo tiene A: el Bizum del alta con su móvil y el
+ * cambia en A según la columna `a` de cada fila. Las filas de la Caja las hace
+ * `caja.test.tsx` (R2b E7). Después, lo que solo tiene A: el Bizum del alta con su móvil y el
  * «Deshacer» del aviso, también cuando otro aparato ha cambiado el cobro; y los
  * permisos de cobro de la ficha, de la hoja y de sus partes, por rol.
  *
@@ -459,7 +459,7 @@ beforeEach(() => {
 });
 
 describe("Dorados del dinero de las reservas: tema A", () => {
-  const rows = ROWS.filter((row) => row.a !== null);
+  const rows = ROWS.filter((row) => row.screen !== "caja");
   it.each(cases(rows, (row) => row.a?.hoja === true))("%s", async (_name, where, row) => {
     serve(row.context);
     const tracked = await open(where, row.context);
@@ -472,7 +472,7 @@ describe("Dorados del dinero de las reservas: tema A", () => {
 });
 
 describe("Dorados de la guarda de cobro, el 409: tema A", () => {
-  const rows = CONFLICT_ROWS.filter((row) => row.a !== null);
+  const rows = CONFLICT_ROWS.filter((row) => row.screen !== "caja");
   it.each(cases(rows, (row) => row.a?.hoja === true))("%s", async (_name, where, row) => {
     serve(row.context);
     const rejects = row.a?.rejects ?? row.rejects;

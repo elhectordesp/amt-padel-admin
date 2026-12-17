@@ -1,6 +1,6 @@
 /**
  * Dorados de permisos de cobro, columna de la lógica común (R2a, E1): las
- * mismas filas que la ficha del tema actual (`tema-actual.test.tsx`), contra
+ * mismas filas que hizo la ficha del tema actual (`tema-actual.test.tsx`, ya borrado), contra
  * `bookingPaymentActions` y `partPaymentActions` con los permisos de verdad de
  * cada rol (`club-permissions.ts`). Lo que pinta cada tema sale de aquí.
  */

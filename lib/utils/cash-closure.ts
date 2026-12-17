@@ -22,11 +22,11 @@ export function diffResult(diffCents: number): DiffResult {
     : { kind: "over", label: `Sobran ${formatCents(diffCents)}` };
 }
 
-/** Colores del resultado: verde si cuadra, rojo si faltan, ámbar si sobran. */
+/** Colores del resultado: éxito si cuadra, peligro si faltan, aviso si sobran. */
 export const DIFF_TEXT_CLASS: Record<DiffKind, string> = {
-  ok:    "text-green-500",
-  short: "text-red-400",
-  over:  "text-amber-400",
+  ok:    "text-success",
+  short: "text-danger",
+  over:  "text-warning",
 };
 
 /** Las claves de un total por método, las de mayor importe primero. */

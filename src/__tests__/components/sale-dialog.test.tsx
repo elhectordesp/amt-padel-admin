@@ -3,9 +3,9 @@
  * productos activos en tarjetas, la cantidad, el aviso de stock, quién compra
  * (selector de persona, con nombre sin ficha) y cómo se cobra (la ventana de
  * cobro de R2a: un toque en «Efectivo» cobra; «Queda a deber» pide persona).
- * Mismos casos que `shop-sell-dialog.test.tsx`, con los controles de A, más el
- * aviso con «Deshacer», el doble toque, los estados y la venta dentro de una
- * reserva.
+ * Los mismos casos que tenía `shop-sell-dialog.test.tsx` (ya borrado), con los
+ * controles de A, más el aviso con «Deshacer», el doble toque, los estados y la
+ * venta dentro de una reserva.
  */
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";

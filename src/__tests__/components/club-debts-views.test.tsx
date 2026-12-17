@@ -1,22 +1,16 @@
 /**
- * Las deudas del club fuera de «Cuentas»: «Sin cobrar» de la caja
- * (píldora y «Cobrar todo») y «Deudas que avisan hoy» de la portada. Las de la
- * ficha del cliente tienen sus tests en `customer-debts.test.tsx` (R2b E6).
+ * Las deudas del club fuera de «Cuentas»: «Deudas que avisan hoy» de la portada.
+ * Las de «Sin cobrar» de la Caja están en `components/caja-a/caja-pending.test.tsx`
+ * y las de la ficha del cliente en `customer-debts.test.tsx` (R2b E6).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const access = vi.hoisted(() => ({ enabled: true, cash: true }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => access.enabled }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({ roles: ["OWNER"], can: () => access.cash }),
-}));
-const cashMock = vi.hoisted(() => ({ day: vi.fn(), debts: vi.fn() }));
-vi.mock("@/lib/services/cash", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/cash")>()),
-  cashService: cashMock,
 }));
 const debts = vi.hoisted(() => ({ list: vi.fn(), warnings: vi.fn(), pay: vi.fn() }));
 vi.mock("@/lib/services/club-debts", async (orig) => ({
@@ -30,7 +24,6 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markPaid: vi.fn() } } }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { registrations: { updatePayment: vi.fn() } } }));
 
-import { CajaDebts } from "@/components/admin/caja-debts";
 import { DebtWarningsNotice } from "@/components/admin/debt-warnings-notice";
 
 const wrap = (ui: React.ReactNode) =>
@@ -39,105 +32,6 @@ const wrap = (ui: React.ReactNode) =>
       {ui}
     </QueryClientProvider>,
   );
-
-const clubDebtItem = (extra: Record<string, unknown> = {}) => ({
-  source: "CLUB_DEBT", refId: "d1", concept: "Bolas", date: "2026-12-01T00:00:00.000Z", amountCents: 450,
-  dayNumber: 5, lastDay: false, expiryDays: 10, longTerm: false, ...extra,
-});
-
-describe("caja: deudas del club en «Sin cobrar»", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    access.enabled = true;
-    access.cash = true;
-  });
-
-  it("la línea lleva «Día n de N» y el último día se resalta", async () => {
-    cashMock.debts.mockResolvedValue({
-      people: [{
-        key: "customer:c1", name: "Ana", userId: null, customerId: "c1", totalCents: 900,
-        items: [clubDebtItem(), clubDebtItem({ refId: "d2", dayNumber: 10, lastDay: true })],
-      }],
-      totalCents: 900,
-    });
-    wrap(<CajaDebts clubId="c1" timeZone="Europe/Madrid" />);
-    expect(await screen.findByText("Día 5 de 10")).toBeInTheDocument();
-    expect(screen.getByText("Último día")).toBeInTheDocument();
-  });
-
-  it("el botón de la persona dice «Cobrar deudas (X €)» con lo que suman solo sus deudas del club", async () => {
-    cashMock.debts.mockResolvedValue({
-      people: [{
-        key: "customer:c1", name: "Ana", userId: null, customerId: "c1", totalCents: 6350,
-        items: [
-          clubDebtItem(),
-          clubDebtItem({ refId: "d2", amountCents: 900 }),
-          { source: "VOUCHER", refId: "v1", concept: "Bono", date: "2026-11-01T00:00:00.000Z", amountCents: 5000 },
-        ],
-      }],
-      totalCents: 6350,
-    });
-    wrap(<CajaDebts clubId="c1" timeZone="Europe/Madrid" />);
-    expect(await screen.findByRole("button", { name: /Cobrar deudas \(13,50/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Cobrar todo/ })).not.toBeInTheDocument();
-  });
-
-  it("cobrar las deudas de la persona cobra solo sus deudas del club", async () => {
-    cashMock.debts.mockResolvedValue({
-      people: [{
-        key: "customer:c1", name: "Ana", userId: null, customerId: "c1", totalCents: 6350,
-        items: [
-          clubDebtItem(),
-          clubDebtItem({ refId: "d2", amountCents: 900 }),
-          { source: "VOUCHER", refId: "v1", concept: "Bono", date: "2026-11-01T00:00:00.000Z", amountCents: 5000 },
-        ],
-      }],
-      totalCents: 6350,
-    });
-    debts.pay.mockResolvedValue({ paid: 2, totalCents: 1350, debts: [] });
-    wrap(<CajaDebts clubId="c1" timeZone="Europe/Madrid" />);
-    await userEvent.click(await screen.findByRole("button", { name: /Cobrar deudas/ }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Tarjeta" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Cobrar" }));
-    await waitFor(() =>
-      expect(debts.pay).toHaveBeenCalledWith("c1", { debtIds: ["d1", "d2"], method: "CARD" }),
-    );
-  });
-
-  it("«Cobrar» de una línea cobra solo esa deuda", async () => {
-    cashMock.debts.mockResolvedValue({
-      people: [{
-        key: "customer:c1", name: "Ana", userId: null, customerId: "c1", totalCents: 1350,
-        items: [clubDebtItem(), clubDebtItem({ refId: "d2", amountCents: 900 })],
-      }],
-      totalCents: 1350,
-    });
-    debts.pay.mockResolvedValue({ paid: 1, totalCents: 450, debts: [] });
-    wrap(<CajaDebts clubId="c1" timeZone="Europe/Madrid" />);
-    const buttons = await screen.findAllByRole("button", { name: "Cobrar" });
-    await userEvent.click(buttons[0]);
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Efectivo" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Cobrar" }));
-    await waitFor(() =>
-      expect(debts.pay).toHaveBeenCalledWith("c1", { debtIds: ["d1"], method: "CASH" }),
-    );
-  });
-
-  it("sin deudas del club, no hay «Cobrar todo»", async () => {
-    cashMock.debts.mockResolvedValue({
-      people: [{
-        key: "customer:c1", name: "Ana", userId: null, customerId: "c1", totalCents: 5000,
-        items: [{ source: "VOUCHER", refId: "v1", concept: "Bono", date: "2026-11-01T00:00:00.000Z", amountCents: 5000 }],
-      }],
-      totalCents: 5000,
-    });
-    wrap(<CajaDebts clubId="c1" timeZone="Europe/Madrid" />);
-    await screen.findByText("Bono");
-    expect(screen.queryByRole("button", { name: /Cobrar (todo|deudas)/ })).not.toBeInTheDocument();
-  });
-});
 
 describe("DebtWarningsNotice (portada)", () => {
   beforeEach(() => {

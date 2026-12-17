@@ -6,12 +6,15 @@
  * recarga después y lo que dice el aviso.
  *
  * Las filas no saben de botones: cada tema es una columna, un test que hace la
- * acción en sus pantallas y compara. La del tema actual es
- * `tema-actual.test.tsx`; E1b cambia las filas que tocan sus guardas, una a una
- * y con su porqué. La del tema A (E3) es `tema-a.test.tsx`: hace las mismas
- * filas en la ficha A, en la hoja del calendario las que marca `hoja` y en su
- * alta; lo que cambia en A va en la columna `a` de la fila, con su porqué, y lo
- * que solo tiene A, en `A_ROWS` y `A_CONFLICT_ROWS`.
+ * acción en sus pantallas y compara. La del tema actual fue
+ * `tema-actual.test.tsx` (se borró con la ficha, el alta y la Caja viejos): lo
+ * que mandaba HOY quedó en `calls`, `refresh` y `toasts` de cada fila; E1b
+ * cambió las filas que tocan sus guardas, una a una y con su porqué. La del tema
+ * A (E3) es `tema-a.test.tsx`: hace las mismas filas en la ficha A, en la hoja
+ * del calendario las que marca `hoja` y en su alta; lo que cambia en A va en la
+ * columna `a` de la fila, con su porqué, y lo que solo tiene A, en `A_ROWS` y
+ * `A_CONFLICT_ROWS`. Las filas de la Caja («Sin cobrar»), con su columna `a`,
+ * las hace `caja.test.tsx` (R2b E7).
  *
  * Hoy es el miércoles 28/10/2026 a las 11:00 de Madrid. La reserva es la del
  * lunes 2/11 de 18:00 a 19:30 en la Pista 1, de 20,00 €, a nombre de Carlos.
@@ -242,7 +245,7 @@ export interface ColumnA {
 
 export interface GoldenRow {
   name:    string;
-  /** Dónde se hace hoy: la ficha (con su hoja de partes), la Caja o el alta. La Caja no tiene versión A en R2a. */
+  /** Dónde se hace hoy: la ficha (con su hoja de partes), la Caja o el alta. La Caja se hace en `caja.test.tsx`. */
   screen:  "ficha" | "caja" | "alta";
   context: GoldenContext;
   action:  GoldenAction;
@@ -254,8 +257,8 @@ export interface GoldenRow {
   stored?: (readonly unknown[])[];
   /** Lo que dice el aviso en el tema actual. */
   toasts:  ToastCall[];
-  /** Lo que cambia en A; sin ella, A hace lo mismo. `null`: A no tiene esa pantalla (la Caja). */
-  a?:      ColumnA | null;
+  /** Lo que cambia en A; sin ella, A hace lo mismo. */
+  a?:      ColumnA;
 }
 
 const DETAIL = ["bookings", "detail", BOOKING_ID];
@@ -519,24 +522,27 @@ export const ROWS: GoldenRow[] = [
   ),
   partsWrite("volver a cobrar entera", WITH_PARTS, { kind: "partsWhole" }, ["parts.removeAll", CLUB_ID, BOOKING_ID]),
 
-  // ── Caja («Sin cobrar»), sin versión A en R2a ──
+  // ── Caja («Sin cobrar») ──
   {
     name: "Caja, en efectivo",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € en efectivo · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY] },
   },
   {
     name: "Caja con Cuentas, por Bizum a un socio",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "BIZUM", receiver: "Marta" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, bizumPartnerId: "s1", ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € por Bizum a Marta · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY] },
   },
   {
     name: "Caja sin Cuentas, por Bizum: no pregunta a qué móvil",
     screen: "caja", context: NO_ACCOUNTS, action: { kind: "collect", method: "BIZUM" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "BIZUM", amountCents: 2000, ...UNPAID }]],
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO, a: null,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: COBRADO,
+    a: { ...paidA("Cobrado: 20,00 € por Bizum · Reserva de Carlos"), refresh: [PARTS, ...BOOKING_MONEY] },
   },
 
   // ── Alta ──
@@ -615,7 +621,7 @@ export interface GoldenConflictRow extends GoldenRow {
   /** La escritura que responde 409. */
   rejects: Rejection;
   /** En A, también la escritura que responde 409, si es otra. */
-  a?:      (ColumnA & { rejects?: Rejection }) | null;
+  a?:      ColumnA & { rejects?: Rejection };
 }
 
 /** Lo que recarga un 409 en la ficha: la reserva, su hoja de partes, sus listas y la caja. */
@@ -746,14 +752,16 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
     screen: "caja", context: ctx(), action: { kind: "collect", method: "CASH" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CASH", amountCents: 2000, ...UNPAID }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]], a: null,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]],
+    a: { refresh: RELOADED },
   },
   {
     name: "Caja, con el precio cambiado entretanto",
     screen: "caja", context: ctx(), action: { kind: "collect", method: "CARD" },
     calls: [["bookings.markPaid", BOOKING_ID, { method: "CARD", amountCents: 2000, ...UNPAID }]],
     rejects: { service: "bookings.markPaid", ...CHANGED },
-    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]], a: null,
+    refresh: [CAJA, LISTS, REGISTRATIONS], toasts: [["error", CHANGED.message]],
+    a: { refresh: RELOADED },
   },
 ];
 

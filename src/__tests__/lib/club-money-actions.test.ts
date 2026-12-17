@@ -7,8 +7,9 @@ import { describe, it, expect } from "vitest";
 import { CLUB_STAFF_ROLES, canAccess, type ClubStaffRole } from "@/lib/club-permissions";
 import type { ClubDebt } from "@/lib/services/club-debts";
 import type { ClubVoucher, ClubVoucherUse } from "@/lib/services/club-vouchers";
+import type { DebtItem } from "@/lib/services/cash";
 import {
-  UNPAID_VOUCHER_EXPECTED, assertChargedTotal, counterPaymentOf, debtActions, debtPaymentExpected, lastManualUse,
+  AREA_OF, UNPAID_VOUCHER_EXPECTED, assertChargedTotal, counterPaymentOf, debtActions, debtPaymentExpected, lastManualUse,
   voucherActions, voucherPaymentExpected,
 } from "@/lib/utils/club-money-actions";
 
@@ -251,5 +252,35 @@ describe("counterPaymentOf y assertChargedTotal: de la ventana de cobro al back"
     expect(() => assertChargedTotal({ totalCents: 1800 }, 1800)).not.toThrow();
     expect(() => assertChargedTotal({ totalCents: 1500 }, 1800)).toThrow("no es el de lo que se cobra");
     expect(() => assertChargedTotal({ totalCents: 0 }, 1800)).toThrow();
+  });
+});
+
+describe("AREA_OF: quién cobra cada origen de «Sin cobrar» (como el back)", () => {
+  const sources = Object.keys(AREA_OF) as DebtItem["source"][];
+
+  it("cada origen se cobra con su área: la reserva con «bookings», la escuela con «school», lo demás con la caja", () => {
+    expect(AREA_OF).toEqual({
+      BOOKING: "bookings", BOOKING_PART: "cash", REGISTRATION: "cash", VOUCHER: "cash", SALE: "cash",
+      SCHOOL_FEE: "school", PRIVATE_CLASS: "school", CLUB_DEBT: "cash",
+    });
+  });
+
+  it("cubre todos los orígenes que puede traer el back", () => {
+    expect([...sources].sort()).toEqual(
+      ["BOOKING", "BOOKING_PART", "CLUB_DEBT", "PRIVATE_CLASS", "REGISTRATION", "SALE", "SCHOOL_FEE", "VOUCHER"],
+    );
+  });
+
+  // Propietario, gestor y recepción escriben en las tres áreas; el resto no escribe en ninguna
+  it.each([
+    ["OWNER", sources],
+    ["MANAGER", sources],
+    ["RECEPTION", sources],
+    ["TOURNAMENTS", []],
+    ["RESULTS", []],
+    ["COACH", []],
+  ] as [ClubStaffRole, DebtItem["source"][]][])("%s cobra: %j", (role, expected) => {
+    const collectable = sources.filter((source) => canAccess([role], AREA_OF[source], "write"));
+    expect(collectable).toEqual(expected);
   });
 });
