@@ -330,6 +330,32 @@ describe("Pestaña Inscripciones: textos de A", () => {
       "Dani Vera": "Cancelada",
     });
   });
+
+  describe("el email de los jugadores en el CSV", () => {
+    const exportedRows = async () => {
+      state.search = "tab=inscripciones";
+      state.registrations = [registrationFor({ status: "CONFIRMED", paid: "none" })];
+      const { user } = await show();
+      await user.click(await screen.findByRole("button", { name: "Exportar CSV" }, WAIT));
+      expect(state.csv).toHaveBeenCalledTimes(1);
+      return state.csv.mock.calls[0][1] as Array<Record<string, string>>;
+    };
+
+    it("sale para quien ve clientes", async () => {
+      state.role = "TOURNAMENTS";
+      const [row] = await exportedRows();
+      expect(row).toMatchObject({ "Email J1": "ana@x.es", "Email J2": "bea@x.es" });
+    });
+
+    it("no sale para quien no los ve, y el resto de columnas se queda igual", async () => {
+      state.role = "RESULTS";
+      const [row] = await exportedRows();
+      expect(Object.keys(row)).not.toContain("Email J1");
+      expect(Object.keys(row)).not.toContain("Email J2");
+      expect(Object.keys(row).slice(0, 7)).toEqual(["Jugador1", "Nivel J1", "SPA J1", "Jugador2", "Nivel J2", "SPA J2", "Categoría"]);
+      expect(row).toMatchObject({ Jugador1: "Ana López", Jugador2: "Bea Ruiz", Estado: "Confirmada" });
+    });
+  });
 });
 
 describe("Pestaña Inscripciones: cancelar en bloque", () => {

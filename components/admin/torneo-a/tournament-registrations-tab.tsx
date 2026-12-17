@@ -69,14 +69,16 @@ export function TournamentRegistrationsTab({
   const totals = paymentTotals(reg.pairs, { perPlayer: false });
   const selectedPairs = reg.pairs.filter((p) => reg.selectedKeys.has(p.pairKey));
 
+  // El email es un dato del cliente: sin ver clientes, el CSV no lo lleva
+  const withEmail = can("customers", "read");
   const exportCsv = () => {
     const rows = reg.filteredPairs.map((p) => ({
       Jugador1: p.primary.user.name,
-      "Email J1": p.primary.user.email ?? "",
+      ...(withEmail && { "Email J1": p.primary.user.email ?? "" }),
       "Nivel J1": p.primary.user.categoryLevel ?? "",
       "SPA J1": p.primary.user.spaPoints ?? "",
       Jugador2: p.primary.partner?.name ?? "",
-      "Email J2": p.primary.partner?.email ?? "",
+      ...(withEmail && { "Email J2": p.primary.partner?.email ?? "" }),
       "Nivel J2": p.primary.partner?.categoryLevel ?? "",
       "SPA J2": p.primary.partner?.spaPoints ?? "",
       Categoría: categoryLabel(p.primary.category),
