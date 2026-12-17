@@ -535,13 +535,13 @@ describe("Ficha de un cliente del club en A: un solo formulario", () => {
 });
 
 describe("Ficha de un cliente del club en A: la cabecera, vender y las secciones", () => {
-  it("el nombre y, con las mismas etiquetas que la lista, «De baja», «Sin app», «Menor» y «Socio», el teléfono y, si lo pidió, que no recibe mensajes", async () => {
+  it("el nombre y, con las mismas etiquetas que la lista, «De baja», «Sin app», «Menor de 14» y «Socio», el teléfono y, si lo pidió, que no recibe mensajes", async () => {
     service.detail.mockResolvedValue({ ...LEO, isMember: true, archivedAt: "2026-11-01T10:00:00.000Z", messagesOptOutAt: "2026-11-02T10:00:00.000Z" });
     await ready();
     const header = document.querySelector('[data-slot="page-header"]') as HTMLElement;
     expect(within(header).getByRole("heading", { level: 1, name: "Leo Pérez" })).toBeInTheDocument();
     const chips = [...header.querySelectorAll('[data-slot="status-chip"]')].map((c) => c.textContent);
-    expect(chips).toEqual(["De baja", "Sin app", "Menor", "Socio"]);
+    expect(chips).toEqual(["De baja", "Sin app", "Menor de 14", "Socio"]);
     expect(within(header).getByText("600 111 222")).toBeInTheDocument();
     expect(within(header).getByText("No recibe mensajes del club")).toBeInTheDocument();
     // Archivado: la salida es «Recuperar»

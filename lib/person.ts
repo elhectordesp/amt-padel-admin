@@ -19,7 +19,8 @@ export interface PersonOption extends PersonNameData {
 
 /**
  * Un cliente del club como opción: de baja si está archivado, con app si tiene
- * cuenta, menor o socio según su ficha. Sin nombre (no lo tiene un anonimizado),
+ * cuenta, menor o socio según su ficha; un menor de 14 sin el consentimiento del
+ * tutor lleva «Menor de 14» (como en `enrollOptions`, `lib/person-search.ts`). Sin nombre (no lo tiene un anonimizado),
  * «Sin nombre», como en el resto del panel.
  */
 export function customerPerson(c: ClubCustomer): PersonOption & { kind: "customer" } {
@@ -31,7 +32,8 @@ export function customerPerson(c: ClubCustomer): PersonOption & { kind: "custome
     email: c.email,
     inactive: c.archivedAt !== null,
     hasApp: c.hasAccount,
-    minor: c.isMinor ?? false,
+    minor: !!(c.isMinor || c.guardianConsentMissing),
+    guardianConsentMissing: !!c.guardianConsentMissing,
     member: c.isMember,
   };
 }

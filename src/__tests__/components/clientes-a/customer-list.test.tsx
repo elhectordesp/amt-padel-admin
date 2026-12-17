@@ -181,7 +181,7 @@ describe("Clientes del club en A", () => {
     });
     renderList();
     const leo = (await screen.findByText("Leo Pérez", {}, WAIT)).closest("tr")!;
-    expect(within(leo).getByText("Menor")).toBeInTheDocument();
+    expect(within(leo).getByText("Menor de 14")).toBeInTheDocument();
     expect(within(leo).getByText("Falta el consentimiento del tutor")).toBeInTheDocument();
 
     const nico = screen.getByText("Nico Gil").closest("tr")!;

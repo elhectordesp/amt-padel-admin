@@ -47,9 +47,16 @@ describe("customerOption", () => {
       inactive: false,
       hasApp: true,
       minor: true,
+      guardianConsentMissing: false,
       member: true,
       customer: c,
     });
+  });
+
+  it("un menor de 14 sin el consentimiento del tutor lleva guardianConsentMissing: el selector dice «Menor de 14»", () => {
+    const option = customerOption(customer({ isMinor: true, guardianConsentMissing: true }));
+    expect(option.minor).toBe(true);
+    expect(option.guardianConsentMissing).toBe(true);
   });
 
   it("un archivado es «de baja» y un cliente sin app, hasApp false", () => {
