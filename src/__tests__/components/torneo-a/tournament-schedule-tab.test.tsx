@@ -458,7 +458,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
     expect(state.deleteMatch.mock.calls[0].slice(0, 2)).toEqual(["m-2", true]);
   });
 
-  it("con el cuadro publicado el 409 ofrece ocultarlo o forzar, y «Forzar» repite el borrado una vez", async () => {
+  it("con el cuadro publicado el 409 ofrece ocultarlo o forzar, y «Cambiar sin avisar» repite el borrado una vez", async () => {
     state.deleteMatch
       .mockRejectedValueOnce(new ApiError("El cuadro está publicado", 409, "GROUPS_LOCKED"))
       .mockResolvedValueOnce({});
@@ -469,7 +469,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
 
     const locked = await screen.findByRole("dialog", { name: "Grupos bloqueados" });
     expect(toast.error).not.toHaveBeenCalled();
-    await user.click(within(locked).getByRole("button", { name: "Forzar" }));
+    await user.click(within(locked).getByRole("button", { name: "Cambiar sin avisar" }));
     await waitFor(() => expect(state.deleteMatch).toHaveBeenCalledTimes(2));
     expect(state.deleteMatch.mock.calls[1][2]).toEqual({ forceLocked: true });
   });

@@ -466,9 +466,6 @@ describe("Sin window.confirm en el código de A", () => {
     }
     // Se llega a bastante más que las carpetas de A: los diálogos compartidos están dentro
     expect(reached.has(path.join(process.cwd(), "components/admin/match-edit-pairs-dialog.tsx"))).toBe(true);
-    // `use-tournament-lifecycle` conserva el `confirm()` solo para quien no pasa `onNeedsForce` (la pantalla de hoy);
-    // la ficha de A lo pasa siempre («eliminar: si el back pide confirmar…», arriba)
-    const allowed = [path.join(process.cwd(), "lib/use-tournament-lifecycle.ts")];
-    expect([...reached].filter((f) => !allowed.includes(f) && usesBrowserConfirm(f)).map((f) => path.relative(process.cwd(), f))).toEqual([]);
+    expect([...reached].filter(usesBrowserConfirm).map((f) => path.relative(process.cwd(), f))).toEqual([]);
   });
 });

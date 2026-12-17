@@ -33,7 +33,7 @@ const hideDescription = (categoryLabel: string) =>
  * regenerar y cambiar, crear o borrar partidos de grupos (409
  * GROUPS_LOCKED). Para cambiarlos se oculta el cuadro (se avisa a los
  * inscritos), se edita y se vuelve a publicar desde Horarios o la
- * preparación. «Forzar» deja editar sin ocultarlo (las peticiones llevan
+ * preparación. «Cambiar sin avisar» deja editar sin ocultarlo (las peticiones llevan
  * forceLocked); no avisa a nadie.
  */
 export function GroupsLockBanner({
@@ -96,7 +96,7 @@ export function GroupsLockBanner({
           onClick={() => setConfirm("force")}
           className="text-xs font-medium rounded-md border border-border px-3 py-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary"
         >
-          Forzar
+          Cambiar sin avisar
         </button>
       </div>
 
@@ -112,9 +112,9 @@ export function GroupsLockBanner({
       />
       <ConfirmModal
         open={confirm === "force"}
-        title="Forzar la edición de los grupos"
+        title="¿Cambiar los grupos sin avisar?"
         description={`Podrás cambiar los grupos de ${categoryLabel} con el cuadro publicado, sin avisar a los inscritos: verán los cambios sin saber que los ha habido. Úsalo solo para corregir un error puntual.`}
-        confirmLabel="Forzar"
+        confirmLabel="Cambiar sin avisar"
         danger
         onClose={() => setConfirm(null)}
         onConfirm={() => { setConfirm(null); onForcedChange(true); }}
@@ -140,7 +140,7 @@ export function GroupsLockedPrompt({
   categoryId: string | null;
   categoryLabel: string;
   onClose: () => void;
-  /** Forzar: repetir el cambio con forceLocked o dejar la edición forzada. */
+  /** «Cambiar sin avisar»: repetir el cambio con forceLocked o dejar la edición forzada. */
   onForce: () => void;
 }) {
   const hideMut = useHideDraw(tournamentId, categoryLabel, onClose);
@@ -168,7 +168,7 @@ export function GroupsLockedPrompt({
             El cuadro de {categoryLabel} está publicado y los inscritos ya tienen sus partidos. {hideDescription(categoryLabel)}
           </p>
           <p className="text-xs text-muted-foreground mt-2">
-            «Forzar» hace el cambio sobre el cuadro publicado sin avisar a nadie: úsalo solo para corregir un error puntual.
+            «Cambiar sin avisar» hace el cambio sobre el cuadro publicado sin avisar a nadie: úsalo solo para corregir un error puntual.
           </p>
         </div>
         <div className="flex flex-wrap gap-3 pt-1">
@@ -179,7 +179,7 @@ export function GroupsLockedPrompt({
             onClick={onForce}
             className="flex-1 py-2 rounded-md border border-destructive/50 text-sm font-semibold text-destructive hover:bg-destructive/10 transition-colors"
           >
-            Forzar
+            Cambiar sin avisar
           </button>
           <button
             onClick={() => hideMut.mutate(categoryId)}

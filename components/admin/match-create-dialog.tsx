@@ -51,11 +51,11 @@ interface Props {
   /** Jornadas del torneo y duración de sus partidos: para avisar si la hora cae fuera de los tramos. */
   schedule?: ScheduleDayLike[] | null;
   durations?: MatchDurations | null;
-  /** «Forzar» el bloqueo del cuadro publicado (un partido de grupos). */
+  /** «Cambiar sin avisar» el bloqueo del cuadro publicado (un partido de grupos). */
   lock?: GroupsLockOptions;
   /**
    * El back lo ha rechazado por el cuadro publicado (409 GROUPS_LOCKED): la
-   * ficha ofrece ocultarlo o forzar, y su «Forzar» llama a `retryForced`, que
+   * ficha ofrece ocultarlo o forzar, y su «Cambiar sin avisar» llama a `retryForced`, que
    * repite esta petición una vez con forceLocked.
    */
   onGroupsLocked?: (retryForced: () => void) => void;
@@ -118,7 +118,7 @@ export function MatchCreateDialog({
     ? outsideScheduleIssue(schedule, when[1], startMin, phaseDuration(durations, target === "free" ? phase : "GROUPS"))
     : null;
 
-  // forceLocked: solo esta vez, desde el «Forzar» del diálogo de la ficha
+  // forceLocked: solo esta vez, desde el «Cambiar sin avisar» del diálogo de la ficha
   const save = async (forceLocked: boolean) => {
     if (sameTeam || invalidRound) return;
     setSaving(true);

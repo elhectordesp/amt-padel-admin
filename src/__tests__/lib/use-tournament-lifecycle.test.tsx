@@ -45,7 +45,7 @@ describe("useTournamentLifecycle: duplicar", () => {
     [true, "/ligas", "Liga duplicada"],
   ])("liga=%s: avisa, recarga el listado y abre la copia en %s", async (league, base, message) => {
     tournaments.duplicate.mockResolvedValue({ id: "t2" });
-    const { result, invalidated } = setup(() => useTournamentLifecycle("t1", league, base));
+    const { result, invalidated } = setup(() => useTournamentLifecycle("t1", league, base, { onNeedsForce: vi.fn() }));
 
     act(() => result.current.duplicate.mutate());
 
@@ -57,7 +57,7 @@ describe("useTournamentLifecycle: duplicar", () => {
 
   it("si falla, enseña el error y se queda en la ficha", async () => {
     tournaments.duplicate.mockRejectedValue(new Error("No se pudo"));
-    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos"));
+    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos", { onNeedsForce: vi.fn() }));
 
     act(() => result.current.duplicate.mutate());
 
@@ -71,7 +71,7 @@ describe("useTournamentLifecycle: borrar", () => {
     roleState.role = "admin";
     tournaments.delete.mockResolvedValue({});
     tournaments.restore.mockResolvedValue({ success: true, genderConflicts: [] });
-    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos"));
+    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos", { onNeedsForce: vi.fn() }));
     expect(result.current.canRestore).toBe(true);
 
     act(() => result.current.deleteTournament.mutate(undefined));
@@ -87,7 +87,7 @@ describe("useTournamentLifecycle: borrar", () => {
 
   it("un club borra sin «Deshacer»: solo AMT restaura", async () => {
     tournaments.delete.mockResolvedValue({});
-    const { result } = setup(() => useTournamentLifecycle("t1", true, "/ligas"));
+    const { result } = setup(() => useTournamentLifecycle("t1", true, "/ligas", { onNeedsForce: vi.fn() }));
     expect(result.current.canRestore).toBe(false);
 
     act(() => result.current.deleteTournament.mutate(undefined));
@@ -99,40 +99,20 @@ describe("useTournamentLifecycle: borrar", () => {
   it("con cobros no se borra ni forzándolo: cierra la ventana y deja el mensaje del back en un aviso", async () => {
     const msg = "Tiene 2 cobros por 40,00 €";
     tournaments.delete.mockRejectedValue(new ApiError(msg, 409, "TOURNAMENT_HAS_PAYMENTS"));
-    const confirmSpy = vi.spyOn(window, "confirm");
-    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos"));
+    const onNeedsForce = vi.fn();
+    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos", { onNeedsForce }));
     act(() => result.current.setShowDeleteModal(true));
 
     act(() => result.current.deleteTournament.mutate(undefined));
 
     await waitFor(() => expect(result.current.deleteBlocked).toBe(msg));
     expect(result.current.showDeleteModal).toBe(false);
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(onNeedsForce).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("«Confirma para…»: si se acepta, repite el borrado con force; si no, enseña el error", async () => {
-    tournaments.delete
-      .mockRejectedValueOnce(new Error("Confirma para borrar un torneo en curso"))
-      .mockResolvedValueOnce({});
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
-    const { result } = setup(() => useTournamentLifecycle("t1", false, "/torneos"));
-
-    act(() => result.current.deleteTournament.mutate(undefined));
-
-    await waitFor(() => expect(tournaments.delete).toHaveBeenCalledWith("t1", true));
-    expect(confirmSpy).toHaveBeenCalledWith("Confirma para borrar un torneo en curso\n\n¿Eliminarlo de todas formas?");
-
-    tournaments.delete.mockReset();
-    tournaments.delete.mockRejectedValue(new Error("Confirma para borrar un torneo en curso"));
-    confirmSpy.mockReturnValue(false);
-    act(() => result.current.deleteTournament.mutate(undefined));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Confirma para borrar un torneo en curso"));
-    expect(tournaments.delete).toHaveBeenCalledTimes(1);
-  });
-
-  it("con diálogo propio (A): el «Confirma para…» no abre el del navegador, cierra la ventana y entrega cómo repetir forzado", async () => {
+  it("con diálogo propio: el «Confirma para…» no abre el del navegador, cierra la ventana y entrega cómo repetir forzado", async () => {
     tournaments.delete
       .mockRejectedValueOnce(new Error("Confirma para borrar un torneo en curso"))
       .mockResolvedValueOnce({});

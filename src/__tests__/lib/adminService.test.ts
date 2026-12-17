@@ -576,7 +576,7 @@ describe('adminService', () => {
     });
   });
 
-  describe('grupos con el cuadro publicado: forceLocked solo con «Forzar»', () => {
+  describe('grupos con el cuadro publicado: forceLocked solo con «Cambiar sin avisar»', () => {
     const mockPut = api.put as ReturnType<typeof vi.fn>;
     const members = [{ userId: 'u1', partnerId: 'u2' }];
     const base = '/admin/tournaments/t1/categories/c1';
