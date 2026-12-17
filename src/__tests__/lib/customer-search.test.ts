@@ -117,6 +117,19 @@ describe("findCustomerDuplicates y customerQuickCreate", () => {
     expect(found[0]).toMatchObject({ kind: "customer", hasApp: false });
   });
 
+  it("el parecido que está de baja sale como opción «inactive» (el selector lo marca «De baja»)", async () => {
+    const baja = customer({ id: "c6", archivedAt: "2026-05-01T00:00:00.000Z" });
+    svc.list.mockImplementation(async (_club: string, params: { archived?: string }) => ({
+      items: params.archived === "true" ? [baja] : [],
+      total: params.archived === "true" ? 1 : 0,
+      page: 1,
+      pageSize: 20,
+    }));
+    const found = await findCustomerDuplicates("club1", { name: "Ana López" });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: "c6", inactive: true });
+  });
+
   it("el quickCreate del club pide el teléfono por defecto y enlaza el alta y el aviso", async () => {
     svc.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
     svc.create.mockResolvedValue(customer({ id: "nuevo" }));

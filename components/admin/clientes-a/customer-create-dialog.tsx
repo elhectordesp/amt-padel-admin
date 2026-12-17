@@ -345,6 +345,7 @@ export function CustomerCreateDialog({
                     {d.name ?? "Sin nombre"}
                     {d.phone ? ` · ${d.phone}` : ""}
                     {d.email ? ` · ${d.email}` : ""}
+                    {d.archivedAt ? " · De baja" : ""}
                   </span>
                   <Button type="button" variant="secondary" size="sm" onClick={() => onDone(d)}>
                     Abrir ficha
