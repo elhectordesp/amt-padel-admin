@@ -168,8 +168,9 @@ export function ClubDataPage() {
       };
       return adminService.clubs.update(clubId, payload);
     },
-    onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["my-club", clubId] });
+    onSuccess: async (updated) => {
+      // Se espera a lo guardado antes de soltar el borrador: no hay un parpadeo con lo viejo
+      await qc.invalidateQueries({ queryKey: ["my-club", clubId] });
       setDraft(null);
       // Si el club acaba de activarse (era stub → ahora real), celebramos.
       if (updated.active && club && !club.active) {
