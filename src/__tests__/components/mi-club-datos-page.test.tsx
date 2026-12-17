@@ -143,6 +143,20 @@ describe("Datos del club", () => {
     expect(clubs.update).not.toHaveBeenCalled();
   });
 
+  it("un club pendiente de configurar (sin ciudad) puede guardar solo el NIF: nombre y ciudad solo se exigen si se tocan los datos del club", async () => {
+    clubs.findOne.mockResolvedValue({ ...CLUB, name: "Mi club", city: "", active: false });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("NIF / CIF (opcional)"), { target: { value: "B999" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(clubs.updateFiscal).toHaveBeenCalledWith("c1", { legalName: "Centro SL", taxId: "B999", fiscalAddress: null }),
+    );
+    expect(clubs.update).not.toHaveBeenCalled();
+    expect(screen.queryByText("La ciudad es obligatoria")).not.toBeInTheDocument();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Datos fiscales guardados"));
+  });
+
   it("tras guardar no se ve el valor viejo: el borrador se suelta cuando llega el club ya guardado", async () => {
     renderPage();
     fireEvent.change(await screen.findByLabelText("Nombre del club"), { target: { value: "Club Sol" } });

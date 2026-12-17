@@ -141,9 +141,11 @@ export function ClubDataPage() {
   const changes = clubChanges + (canWrite ? fiscal.changes : 0);
   const dirty = canWrite && changes > 0;
   const leaveGuard = useLeaveGuard(dirty);
+  // Lo que falta solo se dice cuando se guardan los datos del club (con solo lo fiscal tocado no se exige)
+  const checkClub = attempts > 0 && clubChanges > 0;
   const issues = {
-    name: attempts > 0 && form && !form.name.trim() ? "El nombre es obligatorio" : undefined,
-    city: attempts > 0 && form && !form.city.trim() ? "La ciudad es obligatoria" : undefined,
+    name: checkClub && form && !form.name.trim() ? "El nombre es obligatorio" : undefined,
+    city: checkClub && form && !form.city.trim() ? "La ciudad es obligatoria" : undefined,
   };
 
   const save = useMutation({
@@ -247,7 +249,8 @@ export function ClubDataPage() {
     e.preventDefault();
     if (!dirty || save.isPending || fiscal.isSaving) return;
     setAttempts((n) => n + 1);
-    if (!form.name.trim() || !form.city.trim()) {
+    // Nombre y ciudad solo se exigen si se guardan los datos del club: con solo lo fiscal tocado no bloquean
+    if (clubChanges > 0 && (!form.name.trim() || !form.city.trim())) {
       focusFirstError.current = true;
       return;
     }
