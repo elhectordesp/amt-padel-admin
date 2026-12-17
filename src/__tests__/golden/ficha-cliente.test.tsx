@@ -427,7 +427,7 @@ describe("Dorados del dinero de la ficha del cliente: tema A", () => {
  * Vender «a deber» en «Productos» le apunta una deuda al cliente, y la ventana
  * es la misma para cualquier pestaña, así que se recarga siempre.
  */
-const AFTER_SALE_IN_FICHA = [["club-debts", CLUB_ID], ["club-cash"], ["ledger", CLUB_ID, "open-accounts"]];
+const AFTER_SALE_IN_FICHA = [["club-debts", CLUB_ID], ["club-cash"], ["ledger", CLUB_ID, "open-accounts"], ["cash-closure", CLUB_ID]];
 
 /** Las filas de la ficha entera: las de sus secciones y las tres ventas de un bono, que se hacen desde «Vender bono». */
 const WHOLE = [...FICHA, ...ROWS.filter(isVoucherSale)];

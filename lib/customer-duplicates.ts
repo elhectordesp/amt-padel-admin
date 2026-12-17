@@ -5,11 +5,26 @@
  * la única barrera contra los duplicados. Lo usan el alta del selector de
  * persona (`findPossibleDuplicates`) y el diálogo de «Nuevo cliente»
  * (`findDuplicateCustomers` y `findCustomersWithSameName`).
+ *
+ * Buscan también entre los clientes de baja (archivados): el servidor, sin
+ * `archived`, solo da los activos (`club-customers.service.ts:180-182`), y quien
+ * se dio de baja y vuelve es la misma persona. Se marcan «De baja» donde se pintan.
  */
 import { clubCustomersService, type ClubCustomer } from "@/lib/services/club-customers";
 import { foldText } from "@/lib/utils/search";
 
 const digits = (v: string | null | undefined) => (v ?? "").replace(/\D/g, "");
+
+/** Los clientes que casan con `q`, los activos y los de baja. Si falla una de las dos búsquedas, falla esta. */
+async function searchWithArchived(clubId: string, q: string): Promise<ClubCustomer[]> {
+  const [active, archived] = await Promise.all([
+    clubCustomersService.list(clubId, { q, pageSize: 20 }),
+    clubCustomersService.list(clubId, { q, pageSize: 20, archived: "true" }),
+  ]);
+  const found = new Map<string, ClubCustomer>();
+  for (const c of [...(active?.items ?? []), ...(archived?.items ?? [])]) found.set(c.id, c);
+  return [...found.values()];
+}
 
 /** Quien del club ya tiene ese teléfono o email (el servidor busca por texto; aquí se afina). */
 export async function findDuplicateCustomers(
@@ -20,8 +35,7 @@ export async function findDuplicateCustomers(
   const terms = [phone.trim(), email.trim()].filter((t) => t.length > 0);
   const found = new Map<string, ClubCustomer>();
   for (const q of terms) {
-    const page = await clubCustomersService.list(clubId, { q, pageSize: 20 });
-    for (const c of page?.items ?? []) {
+    for (const c of await searchWithArchived(clubId, q)) {
       const samePhone = digits(phone).length > 0 && digits(c.phone) === digits(phone);
       const sameEmail = email.trim() !== "" && (c.email ?? "").toLowerCase() === email.trim().toLowerCase();
       if (samePhone || sameEmail) found.set(c.id, c);
@@ -38,8 +52,7 @@ export async function findDuplicateCustomers(
 export async function findCustomersWithSameName(clubId: string, name: string): Promise<ClubCustomer[]> {
   const wanted = foldText(name);
   if (!wanted) return [];
-  const page = await clubCustomersService.list(clubId, { q: wanted, pageSize: 20 });
-  return (page?.items ?? []).filter((c) => foldText(c.name) === wanted);
+  return (await searchWithArchived(clubId, wanted)).filter((c) => foldText(c.name) === wanted);
 }
 
 /**

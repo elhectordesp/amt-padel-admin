@@ -26,11 +26,11 @@ import { ApiError } from "@/lib/api";
 const SARA = { id: "k1", name: "Sara Díaz", phone: "600 11 22 33", email: "sara@x.es" };
 const WAIT = { timeout: 5000 };
 
-async function renderDialog(onDone = vi.fn()) {
+async function renderDialog(onDone = vi.fn(), onClose = vi.fn()) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <CustomerCreateDialog clubId="c1" onClose={() => {}} onDone={onDone} />
+      <CustomerCreateDialog clubId="c1" onClose={onClose} onDone={onDone} />
     </QueryClientProvider>,
   );
   await screen.findByRole("dialog", { name: "Nuevo cliente" });
@@ -59,6 +59,23 @@ describe("Nuevo cliente: duplicados", () => {
     expect(svc.create).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Abrir ficha" }));
     expect(onDone).toHaveBeenCalledWith(SARA);
+  });
+
+  it("avisa también de quien está de baja, marcado «De baja», y deja abrir su ficha", async () => {
+    const baja = { ...SARA, archivedAt: "2026-05-01T00:00:00.000Z" };
+    svc.list.mockImplementation(async (_club: string, params: { archived?: string }) => ({
+      items: params.archived === "true" ? [baja] : [],
+      total: params.archived === "true" ? 1 : 0,
+      page: 1,
+      pageSize: 20,
+    }));
+    const onDone = await renderDialog();
+    fill("Sara Alumna", "600112233");
+    expect(await screen.findByText(/Ya hay un cliente con ese teléfono o email/)).toBeInTheDocument();
+    expect(screen.getByText(/Sara Díaz · 600 11 22 33 · sara@x\.es · De baja/)).toBeInTheDocument();
+    expect(svc.create).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir ficha" }));
+    expect(onDone).toHaveBeenCalledWith(baja);
   });
 
   it("«Crear de todos modos» sí lo crea", async () => {
@@ -127,7 +144,8 @@ describe("Nuevo cliente sin teléfono ni email: duplicados por nombre", () => {
     expect(screen.queryByText(/Ya hay un cliente/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Añadir cliente" }));
     await waitFor(() => expect(svc.create).toHaveBeenCalled());
-    expect(svc.list).toHaveBeenLastCalledWith("c1", { q: "sara diaz lopez", pageSize: 20 });
+    expect(svc.list).toHaveBeenCalledWith("c1", { q: "sara diaz lopez", pageSize: 20 });
+    expect(svc.list).toHaveBeenLastCalledWith("c1", { q: "sara diaz lopez", pageSize: 20, archived: "true" });
   });
 
   it("si la comprobación falla, no bloquea el alta", async () => {
@@ -143,6 +161,43 @@ describe("Nuevo cliente sin teléfono ni email: duplicados por nombre", () => {
     fill("Sara Díaz", "600112233");
     expect(await screen.findByText(/Ya hay un cliente con ese teléfono o email/)).toBeInTheDocument();
     expect(screen.queryByText("Ya hay un cliente con ese nombre:")).not.toBeInTheDocument();
+  });
+});
+
+describe("Nuevo cliente: cerrar con cambios sin guardar", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    players.search.mockResolvedValue([]);
+  });
+
+  it("sin escribir nada, Escape cierra sin preguntar; tampoco cuenta como cambio solo pasar a «Tiene la app»", async () => {
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.click(screen.getByRole("radio", { name: "Tiene la app" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("¿Descartar los cambios?")).not.toBeInTheDocument();
+  });
+
+  it("con algo escrito, Escape pregunta antes de descartar y no cierra", async () => {
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Luis" } });
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("en «Tiene la app», elegir a alguien sí es un cambio que preguntar", async () => {
+    players.search.mockResolvedValue([{ id: "u9", name: "Ana Jugadora", email: "ana@x.es", phone: "611222333" }]);
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.click(screen.getByRole("radio", { name: "Tiene la app" }));
+    await userEvent.type(screen.getByRole("combobox"), "ana");
+    fireEvent.click(await screen.findByRole("option", { name: /Ana Jugadora/ }, WAIT));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
@@ -172,7 +227,8 @@ describe("Nuevo cliente: validaciones y doble toque", () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
     await waitFor(() => expect(svc.create).toHaveBeenCalledTimes(1));
-    expect(svc.list).toHaveBeenCalledTimes(1);
+    // Una sola comprobación de duplicados: activos y de baja
+    expect(svc.list).toHaveBeenCalledTimes(2);
   });
 
   it("al dar de alta, el email del tutor de un menor se valida igual", async () => {

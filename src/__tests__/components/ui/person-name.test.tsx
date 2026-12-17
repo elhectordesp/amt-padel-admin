@@ -40,6 +40,28 @@ describe("PersonName", () => {
     expect(phone.className.split(" ")).toEqual(expect.arrayContaining(["text-xs", "text-muted-foreground"]));
   });
 
+  it("con secondary=\"contact\": el teléfono y, sin teléfono, el email; con \"phone\", el email no se pinta", () => {
+    const { rerender } = render(
+      <PersonName person={{ name: "Ana López", phone: "612345678", email: "ana@club.es" }} secondary="contact" />,
+    );
+    expect(screen.getByText("612 345 678")).toBeInTheDocument();
+    expect(screen.queryByText("ana@club.es")).not.toBeInTheDocument();
+
+    rerender(<PersonName person={{ name: "Ana López", phone: null, email: "ana@club.es" }} secondary="contact" />);
+    const email = screen.getByText("ana@club.es");
+    expect(email.className.split(" ")).toEqual(expect.arrayContaining(["text-xs", "text-muted-foreground"]));
+
+    rerender(<PersonName person={{ name: "Ana López", phone: null, email: "ana@club.es" }} secondary="phone" />);
+    expect(screen.queryByText("ana@club.es")).not.toBeInTheDocument();
+  });
+
+  it("con secondary=\"contact\" y ni teléfono ni email (o email en blanco), no hay segunda línea", () => {
+    const { container, rerender } = render(<PersonName person={{ name: "Ana López", phone: null, email: null }} secondary="contact" />);
+    expect(slot(container).children).toHaveLength(1);
+    rerender(<PersonName person={{ name: "Ana López", phone: " ", email: "  " }} secondary="contact" />);
+    expect(slot(container).children).toHaveLength(1);
+  });
+
   it("sin pedirlo, o sin teléfono, no hay segunda línea", () => {
     const { container, rerender } = render(<PersonName person={{ name: "Sergio Mora", phone: "612345678" }} />);
     expect(screen.queryByText("612 345 678")).not.toBeInTheDocument();

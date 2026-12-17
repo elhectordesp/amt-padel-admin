@@ -341,7 +341,7 @@ function SearchBox<T extends PickerPerson>({
                         return (
                           <Combobox.Item key={row.key} value={row} disabled={!!reason} className={ITEM_CLASS}>
                             <span className="flex min-w-0 flex-col gap-0.5">
-                              <PersonName person={row.person} secondary="phone" />
+                              <PersonName person={row.person} secondary="contact" />
                               {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
                             </span>
                           </Combobox.Item>
@@ -528,7 +528,7 @@ function QuickCreatePanel<T extends PickerPerson>({
                     onClick={() => onPickExisting(person)}
                     className="flex min-h-(--control-h) w-full flex-col items-start gap-0.5 rounded-lg border border-control bg-surface px-3 py-1.5 text-left pointer-fine:hover:bg-muted disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    <PersonName person={person} secondary="phone" />
+                    <PersonName person={person} secondary="contact" />
                     {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
                   </button>
                 </li>
@@ -589,7 +589,7 @@ function PickedPerson({
         className="flex items-center justify-between gap-3 rounded-lg border border-control bg-surface px-3 py-2"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <PersonName person={value} secondary="phone" />
+          <PersonName person={value} secondary="contact" />
           {free && <StatusChip tone="neutral">Sin ficha</StatusChip>}
         </span>
         <Button variant="secondary" size="sm" aria-label={`Cambiar ${label}`} autoFocus={autoFocus} onClick={onChange}>

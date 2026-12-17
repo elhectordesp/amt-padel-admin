@@ -148,7 +148,7 @@ export function StudentSheet({
           value={person}
           onChange={setPerson}
           search={(q) => searchClubCustomers(clubId, q)}
-          getDisabledReason={(p) => (inGroup.has(p.id) ? "Ya está en el grupo" : null)}
+          getDisabledReason={(p) => (inGroup.has(p.id) ? "Ya está en el grupo" : p.disabledReason ?? null)}
           quickCreate={customerQuickCreate(clubId, ["phone", "birthDate"])}
           placeholder="Busca por nombre o teléfono"
         />

@@ -108,14 +108,25 @@ describe("«Vender» según el rol, con Cuentas apagado", () => {
 });
 
 describe("«Vender en esta reserva» según el rol", () => {
+  it("con Cuentas apagado no pide las ventas ni siquiera quien lee la caja", async () => {
+    as("OWNER", false);
+    renderUi(<BookingSales clubId="c1" bookingId="b1" status="CONFIRMED" onChanged={vi.fn()} />);
+    await waitFor(() => expect(admin.clubs.findOne).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shop.sales.list).not.toHaveBeenCalled();
+    expect(screen.queryByText("Tienda")).not.toBeInTheDocument();
+  });
+
   it.each(ROLES)("%s", async (role) => {
     as(role, true);
     shop.sales.list.mockResolvedValue([]);
     const user = renderUi(<BookingSales clubId="c1" bookingId="b1" status="CONFIRMED" onChanged={vi.fn()} />);
     if (!SELLERS.includes(role)) {
-      // Sin permiso y sin nada vendido, la sección sobra: se ve cargar hasta que llega la lista vacía
-      await waitFor(() => expect(shop.sales.list).toHaveBeenCalled());
-      await waitFor(() => expect(screen.queryByText("Tienda")).not.toBeInTheDocument());
+      // Sin leer la caja las ventas no son suyas (el back da 403): ni se piden ni se ve la sección
+      await waitFor(() => expect(admin.clubs.findOne).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(shop.sales.list).not.toHaveBeenCalled();
+      expect(screen.queryByText("Tienda")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Vender en esta reserva" })).not.toBeInTheDocument();
       return;
     }

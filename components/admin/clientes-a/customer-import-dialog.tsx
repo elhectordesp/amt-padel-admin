@@ -13,6 +13,7 @@ import {
   clubCustomersService,
   type ClubCustomersImportReport,
 } from "@/lib/services/club-customers";
+import { formatCount } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
 const MAX_BYTES = 1024 * 1024;
@@ -42,14 +43,19 @@ export function CustomerImportDialog({ clubId, onClose }: { clubId: string; onCl
   const fileId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  // El fichero que vale ahora: la respuesta de la comprobación de otro (se cambió de fichero mientras tanto) se descarta
+  const currentFile = useRef<File | null>(null);
   const [preview, setPreview] = useState<ClubCustomersImportReport | null>(null);
   const [result, setResult] = useState<ClubCustomersImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const check = useMutation({
     mutationFn: (f: File) => clubCustomersService.importCsv(clubId, f, true),
-    onSuccess: setPreview,
-    onError: (e: Error) => {
+    onSuccess: (report, f) => {
+      if (f === currentFile.current) setPreview(report);
+    },
+    onError: (e: Error, f) => {
+      if (f !== currentFile.current) return;
       setPreview(null);
       setError(e.message);
     },
@@ -59,12 +65,13 @@ export function CustomerImportDialog({ clubId, onClose }: { clubId: string; onCl
     onSuccess: (report) => {
       setResult(report);
       void qc.invalidateQueries({ queryKey: clubCustomersQK.all(clubId) });
-      toast.success(`${report.created} clientes importados`);
+      toast.success(formatCount(report.created, "cliente importado", "clientes importados"));
     },
     onError: (e: Error) => setError(e.message),
   });
 
   const reset = () => {
+    currentFile.current = null;
     setFile(null);
     setPreview(null);
     setResult(null);
@@ -75,6 +82,8 @@ export function CustomerImportDialog({ clubId, onClose }: { clubId: string; onCl
   };
 
   const pick = (f: File | undefined) => {
+    currentFile.current = f ?? null;
+    check.reset();
     setPreview(null);
     setError(null);
     if (!f) return setFile(null);
@@ -121,7 +130,7 @@ export function CustomerImportDialog({ clubId, onClose }: { clubId: string; onCl
                   confirm.mutate();
                 }}
               >
-                Importar {preview?.toCreate ?? 0} clientes
+                Importar {formatCount(preview?.toCreate ?? 0, "cliente", "clientes")}
               </Button>
             ) : step === 3 ? (
               <Button size="md" onClick={onClose}>
@@ -166,7 +175,7 @@ export function CustomerImportDialog({ clubId, onClose }: { clubId: string; onCl
           <>
             <p className="font-medium">
               {step === 3
-                ? `Importación terminada: ${report.created} clientes añadidos.`
+                ? `Importación terminada: ${formatCount(report.created, "cliente añadido", "clientes añadidos")}.`
                 : `${report.toCreate} de ${report.total} filas entrarán.`}
             </p>
             <ul className="space-y-1 text-muted-foreground">

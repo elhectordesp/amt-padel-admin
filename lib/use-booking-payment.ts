@@ -58,12 +58,14 @@ export async function bookingUndoRequest(bookingId: string, seen: BookingPayment
 /**
  * Lo que cambia al mover el dinero de una reserva (cobrarla, deshacer su
  * cobro, sus partes, un bono o una venta en ella): su ficha, las listas (el
- * calendario y «Hoy» cuelgan de ellas) y la caja.
+ * calendario y «Hoy» cuelgan de ellas), la caja y el cierre de caja (lo esperado
+ * de cada día; sin el club, como la caja: solo hay montadas las del club activo).
  */
 export function refreshBookingMoney(qc: QueryClient, bookingId: string) {
   qc.invalidateQueries({ queryKey: bookingsQK.bookingDetail(bookingId) });
   qc.invalidateQueries({ queryKey: ["bookings", "list"] });
   qc.invalidateQueries({ queryKey: ["club-cash"] });
+  qc.invalidateQueries({ queryKey: ["cash-closure"] });
 }
 
 /** El mensaje del back, si lo hay; si no, el del error o, sin él, el de reserva. */

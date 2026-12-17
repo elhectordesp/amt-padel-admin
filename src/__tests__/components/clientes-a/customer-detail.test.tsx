@@ -90,7 +90,7 @@ vi.mock("@/lib/services/ledger", async (orig) => ({
   ledgerService: ledger,
 }));
 const service = vi.hoisted(() => ({
-  detail: vi.fn(), tags: vi.fn(), update: vi.fn(), archive: vi.fn(), unarchive: vi.fn(),
+  list: vi.fn(), detail: vi.fn(), tags: vi.fn(), update: vi.fn(), archive: vi.fn(), unarchive: vi.fn(),
   markGuardianConsent: vi.fn(), clearGuardianConsent: vi.fn(), anonymize: vi.fn(),
 }));
 vi.mock("@/lib/services/club-customers", async () => {
@@ -98,8 +98,21 @@ vi.mock("@/lib/services/club-customers", async () => {
   return { ...actual, clubCustomersService: service };
 });
 
+// El buscador (Ctrl K) de la prueba del aviso al salir: solo se ve qué pide y adónde lleva
+const search = vi.hoisted(() => ({ tournaments: vi.fn(), bookings: vi.fn() }));
+vi.mock("@/lib/services/admin", async (orig) => {
+  const actual = await orig<typeof import("@/lib/services/admin")>();
+  return { ...actual, adminService: { ...actual.adminService, tournaments: { ...actual.adminService.tournaments, listEveryKind: search.tournaments } } };
+});
+vi.mock("@/lib/services/bookings", async (orig) => {
+  const actual = await orig<typeof import("@/lib/services/bookings")>();
+  return { ...actual, bookingsService: { ...actual.bookingsService, bookings: { ...actual.bookingsService.bookings, list: search.bookings } } };
+});
+
 import { CustomerDetail } from "@/components/admin/clientes-a/customer-detail";
 import { AccessGate } from "@/components/shell/access-gate";
+import { ShellSearchModal } from "@/components/shell/search-modal";
+import { SearchProvider } from "@/components/admin/search-context";
 import { ApiError } from "@/lib/api";
 
 const ANA = {
@@ -127,8 +140,8 @@ function renderDetail(roles: string[] = ["RECEPTION"], ui: React.ReactElement = 
 }
 
 /** La ficha pintada con sus datos: el esqueleto ya tiene su título («Cliente»), así que se espera al nombre. */
-async function ready(roles?: string[]) {
-  const view = renderDetail(roles);
+async function ready(roles?: string[], ui?: React.ReactElement) {
+  const view = renderDetail(roles, ui);
   await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).not.toHaveTextContent(/^Cliente$/), WAIT);
   return view;
 }
@@ -434,6 +447,66 @@ describe("Ficha de un cliente del club en A: un solo formulario", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
+  describe("el buscador (Ctrl K) respeta el aviso al salir", () => {
+    function readyWithSearch() {
+      service.list.mockResolvedValue({
+        items: [{ id: "cc-2", name: "Berta Gil", phone: null, email: "berta@ejemplo.com" }],
+        total: 1, page: 1, pageSize: 4,
+      });
+      search.tournaments.mockResolvedValue([]);
+      search.bookings.mockResolvedValue({ items: [], total: 0 });
+      return ready(
+        ["RECEPTION"],
+        <SearchProvider>
+          <CustomerDetail id="cc-1" />
+          <ShellSearchModal />
+        </SearchProvider>,
+      );
+    }
+
+    /** Ctrl K, escribe «Be» y espera a Berta Gil. */
+    async function searchBerta() {
+      fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+      const dialog = await screen.findByRole("dialog", { name: "Buscar" });
+      fireEvent.change(within(dialog).getByRole("combobox", { name: "Buscar" }), { target: { value: "Be" } });
+      return { dialog, berta: await within(dialog).findByRole("option", { name: /Berta Gil/ }, WAIT) };
+    }
+
+    it("con una nota sin guardar, elegir a otro cliente (clic o Intro) pregunta antes de ir; «Seguir editando» conserva lo escrito y «Salir sin guardar» va a su ficha", async () => {
+      await readyWithSearch();
+      type("Notas (opcional)", "No se debe perder");
+
+      // Con el clic
+      const first = await searchBerta();
+      fireEvent.click(first.berta);
+      const alert = await screen.findByRole("alertdialog", { name: "Tienes cambios sin guardar. ¿Salir?" });
+      expect(router.push).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog", { name: "Buscar" })).not.toBeInTheDocument();
+      fireEvent.click(within(alert).getByRole("button", { name: "Seguir editando" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(field("Notas (opcional)")).toHaveValue("No se debe perder");
+      expect(router.push).not.toHaveBeenCalled();
+
+      // Con el teclado (Intro en el campo, con la fila elegida)
+      const second = await searchBerta();
+      fireEvent.keyDown(within(second.dialog).getByRole("combobox", { name: "Buscar" }), { key: "Enter" });
+      const again = await screen.findByRole("alertdialog", { name: "Tienes cambios sin guardar. ¿Salir?" });
+      expect(router.push).not.toHaveBeenCalled();
+
+      fireEvent.click(within(again).getByRole("button", { name: "Salir sin guardar" }));
+      await waitFor(() => expect(router.push).toHaveBeenCalledWith("/mi-club/clientes/cc-2"));
+      expect(router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it("sin cambios por guardar, el buscador lleva directo a la otra ficha, sin preguntar", async () => {
+      await readyWithSearch();
+      const { berta } = await searchBerta();
+      fireEvent.click(berta);
+      expect(router.push).toHaveBeenCalledWith("/mi-club/clientes/cc-2");
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("quien solo lee no tiene aviso al salir: no hay nada que perder", async () => {
     await ready(["TOURNAMENTS"]);
     let stopped = true;
@@ -462,13 +535,13 @@ describe("Ficha de un cliente del club en A: un solo formulario", () => {
 });
 
 describe("Ficha de un cliente del club en A: la cabecera, vender y las secciones", () => {
-  it("el nombre y, con las mismas etiquetas que la lista, «De baja», «Sin app», «Menor» y «Socio», el teléfono y, si lo pidió, que no recibe mensajes", async () => {
+  it("el nombre y, con las mismas etiquetas que la lista, «De baja», «Sin app», «Menor de 14» y «Socio», el teléfono y, si lo pidió, que no recibe mensajes", async () => {
     service.detail.mockResolvedValue({ ...LEO, isMember: true, archivedAt: "2026-11-01T10:00:00.000Z", messagesOptOutAt: "2026-11-02T10:00:00.000Z" });
     await ready();
     const header = document.querySelector('[data-slot="page-header"]') as HTMLElement;
     expect(within(header).getByRole("heading", { level: 1, name: "Leo Pérez" })).toBeInTheDocument();
     const chips = [...header.querySelectorAll('[data-slot="status-chip"]')].map((c) => c.textContent);
-    expect(chips).toEqual(["De baja", "Sin app", "Menor", "Socio"]);
+    expect(chips).toEqual(["De baja", "Sin app", "Menor de 14", "Socio"]);
     expect(within(header).getByText("600 111 222")).toBeInTheDocument();
     expect(within(header).getByText("No recibe mensajes del club")).toBeInTheDocument();
     // Archivado: la salida es «Recuperar»

@@ -6,12 +6,15 @@
  * que aún lo usan) lo cubre «Resultados entra en su sección».
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 const state = vi.hoisted(() => ({
   pathname: "/mi-club/reservas/calendario",
   roles: ["RESULTS"] as string[],
   role: "club" as "club" | "admin",
+  /** /auth/me aún no ha llegado (o ha fallado). */
+  meMissing: false,
+  meError: false,
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
@@ -31,12 +34,13 @@ vi.mock("@/lib/use-role", () => ({
 vi.mock("@/lib/use-me", () => ({
   useMe: () => ({
     // AMT no es del equipo de ningún club: su cuenta no trae clubes ni roles
-    data:
-      state.role === "admin"
+    data: state.meMissing
+      ? undefined
+      : state.role === "admin"
         ? { id: "u9", role: "admin" }
         : { id: "u1", activeClubId: "c1", clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: state.roles }] },
-    isLoading: false,
-    isError: false,
+    isLoading: state.meMissing && !state.meError,
+    isError: state.meError,
   }),
 }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
@@ -71,6 +75,8 @@ beforeEach(() => {
   state.pathname = "/mi-club/reservas/calendario";
   state.roles = ["RESULTS"];
   state.role = "club";
+  state.meMissing = false;
+  state.meError = false;
 });
 
 describe("AccessGate (A) en Reservas", () => {
@@ -105,6 +111,45 @@ describe("AccessGate (A) en Reservas", () => {
   it.each(["/resultados", "/ui-a/resultados"])("Resultados entra en su sección (%s)", (path) => {
     renderAt(path, ["RESULTS"]);
     expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
+  });
+});
+
+describe("AccessGate (A): mientras no se saben los roles (/auth/me sin llegar)", () => {
+  it("un esqueleto en lugar de la pantalla: sin ella no hay botones ni peticiones que el back niegue con 403", () => {
+    state.meMissing = true;
+    renderAt("/mi-club/reservas/calendario", []);
+    expect(screen.getByRole("status")).toHaveTextContent("Cargando…");
+    expect(screen.queryByText(/^Pantalla ·/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sin acceso" })).not.toBeInTheDocument();
+  });
+
+  it("cuando llegan los roles, la pantalla (o «Sin acceso», si no le toca)", () => {
+    state.meMissing = true;
+    renderAt("/mi-club/reservas/calendario", ["RESULTS"]);
+    expect(screen.queryByText(/^Pantalla ·/)).not.toBeInTheDocument();
+    cleanup();
+    state.meMissing = false;
+    renderAt("/mi-club/reservas/calendario", ["RECEPTION"]);
+    expect(screen.getByText("Pantalla · puede cambiar reservas")).toBeInTheDocument();
+    cleanup();
+    renderAt("/mi-club/reservas/calendario", ["RESULTS"]);
+    expect(screen.getByRole("heading", { level: 1, name: "Sin acceso" })).toBeInTheDocument();
+  });
+
+  it("si /auth/me falla, ni pantalla ni esqueleto eterno: el aviso del armazón lo dice y reintenta", () => {
+    state.meMissing = true;
+    state.meError = true;
+    renderAt("/mi-club/reservas/calendario", []);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Pantalla ·/)).not.toBeInTheDocument();
+  });
+
+  it("AMT no espera a ninguna cuenta de club: entra directo", () => {
+    state.role = "admin";
+    state.meMissing = true;
+    renderAt("/torneos", []);
+    expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

@@ -22,7 +22,7 @@ import { toast } from "@/lib/toast";
 import { useVoucherPayment } from "@/lib/use-voucher-payment";
 
 const PAID_AT = "2026-10-28T09:30:00.000Z";
-const REFRESHED = [["club-vouchers", "c1"], ["club-cash"]];
+const REFRESHED = [["club-vouchers", "c1"], ["club-cash"], ["cash-closure", "c1"]];
 const CHANGED = new ApiError("Este cobro ha cambiado desde que lo viste: revisa el bono", 409, "PAYMENT_CHANGED");
 const CANCELLED = new ApiError("El bono está cancelado", 409, "CLUB_VOUCHER_CANCELLED");
 const PENDING = { method: "PENDING" };

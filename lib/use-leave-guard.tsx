@@ -22,9 +22,10 @@ import { ConfirmModal } from "@/components/admin/confirm-modal";
  * «Seguir editando» (la opción segura, con el foco) o Escape la cierran; «Salir
  * sin guardar» deja salir adonde se iba.
  *
- * No cubre las navegaciones que hace el código (`router.push` de una acción): esas
- * las decide la pantalla. Queda una entrada de historia de más (la misma
- * dirección) si se guarda y se sigue en la página: «atrás» pide entonces dos pulsaciones.
+ * No cubre por sí solo las navegaciones que hace el código (`router.push` de una acción): esas
+ * las decide la pantalla, salvo las que pasan por `askBeforeLeaving` (el buscador). Queda una
+ * entrada de historia de más (la misma dirección) si se guarda y se sigue en la página: «atrás»
+ * pide entonces dos pulsaciones.
  *
  * (Es `.tsx` y no `.ts`: devolver la ventana con JSX es lo que acepta la regla de refs de
  * React Compiler para los manejadores que leen `leaving`.)
@@ -60,9 +61,17 @@ export function useLeaveGuard(dirty: boolean, message?: string): React.ReactElem
       e.stopPropagation();
       setPending({ kind: "link", href });
     };
+    // Lo que pregunta a esta pantalla cuando navega el código (`askBeforeLeaving`)
+    const ask = (href: string) => {
+      if (leaving.current) return false;
+      setPending({ kind: "link", href });
+      return true;
+    };
     document.addEventListener("click", onClick, true);
+    askers.add(ask);
     return () => {
       document.removeEventListener("click", onClick, true);
+      askers.delete(ask);
       setPending(null);
     };
   }, [dirty]);
@@ -118,6 +127,22 @@ export function useLeaveGuard(dirty: boolean, message?: string): React.ReactElem
 
 type Pending = { kind: "link"; href: string } | { kind: "back" };
 
+/** Las pantallas con cambios sin guardar ahora mismo, a las que preguntar cuando navega el código. */
+const askers = new Set<(href: string) => boolean>();
+
+/**
+ * Para quien navega con `router.push` en vez de con un enlace (el buscador, Ctrl K): si alguna
+ * pantalla tiene cambios sin guardar, abre su aviso en vez de ir y devuelve `true` (si se
+ * confirma, el aviso va solo a `href`; quien llama no navega). Si no hay nada que perder, o
+ * `href` es la pantalla en la que ya se está, devuelve `false` y navega quien llama.
+ */
+export function askBeforeLeaving(href: string): boolean {
+  if (askers.size === 0 || !leavingTo(new URL(href, window.location.href))) return false;
+  let asked = false;
+  for (const ask of askers) asked = ask(href) || asked;
+  return asked;
+}
+
 /** La marca de la entrada de historia que mete el aviso (la de `history.state`). */
 const SENTINEL = "amtLeaveGuard";
 
@@ -142,7 +167,11 @@ function leavingHref(e: MouseEvent): string | null {
   const anchor = e.target instanceof Element ? e.target.closest("a[href]") : null;
   if (!(anchor instanceof HTMLAnchorElement)) return null;
   if ((anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return null;
-  const url = new URL(anchor.href, window.location.href);
+  return leavingTo(new URL(anchor.href, window.location.href));
+}
+
+/** `ruta?consulta#ancla` si `url` es otra pantalla de la aplicación; `null` si es otro sitio o la misma pantalla. */
+function leavingTo(url: URL): string | null {
   if (url.origin !== window.location.origin) return null;
   if (url.pathname === window.location.pathname && url.search === window.location.search) return null;
   return `${url.pathname}${url.search}${url.hash}`;

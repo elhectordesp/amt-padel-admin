@@ -2,6 +2,7 @@
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { PaymentResult, PaymentValues } from "@/components/admin/payment/use-payment-form";
+import { closureQK } from "@/lib/services/cash-closure";
 import { clubDebtsQK, clubDebtsService, type ClubDebt } from "@/lib/services/club-debts";
 import { ledgerQK } from "@/lib/services/ledger";
 import { toast } from "@/lib/toast";
@@ -12,13 +13,14 @@ import { isMoneyConflict } from "@/lib/utils/money-conflict";
 
 /**
  * Lo que cambia al mover el dinero de las deudas (cobrarlas o deshacer su
- * cobro): sus listas, la Caja entera (cobros y «Sin cobrar») y las cuentas
- * abiertas.
+ * cobro): sus listas, la Caja entera (cobros y «Sin cobrar»), el cierre de caja
+ * (lo esperado de cada día) y las cuentas abiertas.
  */
 export function refreshDebtMoney(qc: QueryClient, clubId: string) {
   qc.invalidateQueries({ queryKey: clubDebtsQK.all(clubId) });
   qc.invalidateQueries({ queryKey: ["club-cash"] });
   qc.invalidateQueries({ queryKey: ledgerQK.openAccounts(clubId) });
+  qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
 }
 
 /** Lo que hace falta de una deuda para cobrarla: su id y su importe. */

@@ -35,7 +35,7 @@ export interface ClubDebt {
   lastDay:          boolean;
   paymentMethod:    string | null;
   /** El socio que recibió el Bizum; null si fue al móvil del club o no es Bizum. */
-  bizumPartnerId?:  string | null;
+  bizumPartnerId:   string | null;
   bizumPartnerName: string | null;
   paidAt:           string | null;
   paidByName:       string | null;
@@ -157,9 +157,6 @@ export const clubDebtsService = {
     api.get<ExpiryPreview>(`${base(clubId)}/expiry-preview`, { params: { days } }).then((r) => r.data),
   pay: (clubId: string, input: PayDebtsPayload) =>
     api.post<PaidDebts>(`${base(clubId)}/pay`, input).then((r) => r.data),
-  /** Una sola, sin guarda: lo que usa Cuentas hasta R4. */
-  undoPay: (clubId: string, id: string) =>
-    api.post<ClubDebt>(`${base(clubId)}/${id}/undo-pay`).then((r) => r.data),
   /**
    * Deshace el cobro de 1 a 200 deudas a la vez, todas o ninguna, cada una solo
    * si sigue cobrada como se veía (`expected`): si no, 409 PAYMENT_CHANGED y no

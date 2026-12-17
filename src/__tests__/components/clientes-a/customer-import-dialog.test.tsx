@@ -39,6 +39,17 @@ const pick = (name: string) =>
     target: { files: [new File(["nombre;email\nAna;a@b.es"], name, { type: "text/csv" })] },
   });
 
+/** Una respuesta del servidor que se resuelve cuando el test quiere (para cruzar dos comprobaciones). */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 beforeEach(() => vi.resetAllMocks());
 
 describe("CustomerImportDialog", () => {
@@ -60,6 +71,69 @@ describe("CustomerImportDialog", () => {
     expect(screen.getByText("Paso 3 de 3")).toBeInTheDocument();
     expect(service.importCsv.mock.calls[1][2]).toBe(false);
     expect(toast.success).toHaveBeenCalledWith("2 clientes importados");
+  });
+
+  it("con una sola fila se dice en singular: «1 cliente importado», «Importar 1 cliente», «1 cliente añadido»", async () => {
+    const ONE = { total: 1, toCreate: 1, created: 0, duplicates: [], errors: [] };
+    service.importCsv.mockResolvedValueOnce(ONE).mockResolvedValueOnce({ ...ONE, created: 1 });
+    await renderDialog();
+    pick("clientes.csv");
+    fireEvent.click(await screen.findByRole("button", { name: "Importar 1 cliente" }, WAIT));
+    await screen.findByText("Importación terminada: 1 cliente añadido.", {}, WAIT);
+    expect(toast.success).toHaveBeenCalledWith("1 cliente importado");
+  });
+
+  it("si se cambia de fichero con la comprobación del primero en marcha, vale la del segundo aunque la del primero llegue después", async () => {
+    const first = deferred<typeof PREVIEW>();
+    const second = deferred<typeof PREVIEW>();
+    service.importCsv.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockResolvedValueOnce({ ...PREVIEW, toCreate: 3, created: 3 });
+    await renderDialog();
+    pick("a.csv");
+    pick("b.csv");
+    await waitFor(() => expect(service.importCsv).toHaveBeenCalledTimes(2));
+
+    second.resolve({ ...PREVIEW, total: 5, toCreate: 3 });
+    await screen.findByText("3 de 5 filas entrarán.", {}, WAIT);
+    // La del primero llega tarde: no pisa la vista previa del segundo
+    first.resolve(PREVIEW);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText("3 de 5 filas entrarán.")).toBeInTheDocument();
+    expect(screen.queryByText("2 de 4 filas entrarán.")).not.toBeInTheDocument();
+
+    // Y lo que se importa es el fichero de la vista previa
+    fireEvent.click(screen.getByRole("button", { name: "Importar 3 clientes" }));
+    await screen.findByText("Importación terminada: 3 clientes añadidos.", {}, WAIT);
+    expect((service.importCsv.mock.calls[2][1] as File).name).toBe("b.csv");
+  });
+
+  it("el error de una comprobación vieja no tapa la vista previa del fichero nuevo", async () => {
+    const first = deferred<typeof PREVIEW>();
+    service.importCsv.mockReturnValueOnce(first.promise).mockResolvedValueOnce(PREVIEW);
+    await renderDialog();
+    pick("a.csv");
+    pick("b.csv");
+    await screen.findByText("2 de 4 filas entrarán.", {}, WAIT);
+    first.reject(new Error("Falta la columna «nombre» en la cabecera"));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByText("2 de 4 filas entrarán.")).toBeInTheDocument();
+  });
+
+  it("si se vuelve a «Elegir otro fichero» antes de que llegue la comprobación, esa respuesta se descarta", async () => {
+    const first = deferred<typeof PREVIEW>();
+    const second = deferred<typeof PREVIEW>();
+    service.importCsv.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await renderDialog();
+    pick("a.csv");
+    pick("b.csv");
+    second.resolve(PREVIEW);
+    await screen.findByText("2 de 4 filas entrarán.", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Elegir otro fichero" }));
+    expect(await screen.findByText("Paso 1 de 3")).toBeInTheDocument();
+    first.resolve({ ...PREVIEW, total: 9, toCreate: 9 });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText("Paso 1 de 3")).toBeInTheDocument();
+    expect(screen.queryByText(/filas entrarán/)).not.toBeInTheDocument();
   });
 
   it("un fichero que no es .csv ni llega al servidor", async () => {

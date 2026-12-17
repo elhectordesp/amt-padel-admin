@@ -8,26 +8,10 @@ import { notifyPaid } from "@/lib/notify-paid";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useDebtPayment } from "@/lib/use-debt-payment";
-import { accountsErrorText } from "@/lib/utils/booking-parts";
-import { isMoneyConflict } from "@/lib/utils/money-conflict";
+import { withPayFormError } from "@/lib/utils/money-conflict";
 
 /** Donde se ven las deudas: el aviso del cobro enlaza ahí para deshacerlo a mano si el «Deshacer» falla. */
 export const DEBTS_HREF = "/mi-club/cuentas?tab=deudas";
-
-/**
- * Un cobro desde la ventana de cobro: si el back dice que no, la ventana lo
- * enseña con el texto en llano de Cuentas. El 409 de las guardas del dinero
- * (la deuda ya no está abierta) pasa tal cual, con su código: lo atiende
- * `onSubmitError`, que recarga, avisa y cierra, y la ventana no lo pinta.
- */
-async function withDebtFormError<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (err) {
-    if (isMoneyConflict(err)) throw err;
-    throw new Error(accountsErrorText(err));
-  }
-}
 
 /**
  * Cobrar deudas del club (R4, E3b): la ventana de cobro de A (`PaymentDialog`)
@@ -86,7 +70,7 @@ export function DebtPayDialog({
       methods={counterMethods(!known || on, receivers)}
       bizumPartners={on ? receivers : undefined}
       subject={debts.length === 1 ? `Deuda de ${person}` : `${debts.length} deudas de ${person}`}
-      onSubmit={(values) => withDebtFormError(payment.pay(debts, values))}
+      onSubmit={(values) => withPayFormError(payment.pay(debts, values))}
       onSubmitError={(err) => {
         if (!payment.onConflict(err)) return false;
         onClose();

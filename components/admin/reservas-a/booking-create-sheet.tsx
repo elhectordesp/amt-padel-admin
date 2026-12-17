@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceCards, focusChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
-import { INPUT_CLASS, Input, MoneyInput, SearchInput } from "@/components/ui/input";
+import { Input, MoneyInput, SearchInput, Textarea } from "@/components/ui/input";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { SeriesPreviewPanel } from "@/components/admin/booking-series-preview";
@@ -614,13 +614,8 @@ export function BookingCreateSheet({
         {!repeatOn && <Checkbox label="No avisar al jugador" checked={skipPlayerNotices} onCheckedChange={setSkipPlayerNotices} />}
 
         <Field label="Notas" optional>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            maxLength={repeatOn ? 500 : undefined}
-            rows={2}
-            className={cn(INPUT_CLASS, "h-auto py-2")}
-          />
+          {/* 500 también en la reserva suelta: es el tope del back (`create-booking.dto.ts`) */}
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2} />
         </Field>
       </form>
     </Modal>

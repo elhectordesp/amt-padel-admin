@@ -5,7 +5,8 @@
  * - una doble llamada es una sola petición;
  * - el «Deshacer» del aviso deshace a los 9,9 s y a los 10,1 s ya no llama;
  * - un 409 al deshacer recarga y el aviso dice el mensaje del back;
- * - todo cobro y todo «Deshacer» recarga `["club-cash"]` (lección de R2a E1).
+ * - todo cobro y todo «Deshacer» recarga `["club-cash"]` (lección de R2a E1) y el cierre de caja
+ *   (`["cash-closure", club]`: lo esperado de cada día cambia con cada cobro).
  *
  * Las tres operaciones son las de los tres hooks: cobrar una deuda
  * (`useDebtPayment.pay`), cobrar un bono (`useVoucherPayment.collect`) y vender
@@ -176,7 +177,7 @@ describe.each(OPERATIONS)("Dorados de los hooks del dinero: $name", (op) => {
     expect(op.chargeWrite()).toHaveBeenCalledTimes(1);
   });
 
-  it("cobrar recarga la Caja entera (`[\"club-cash\"]`, sin el club) y el «Deshacer» también", async () => {
+  it("cobrar recarga la Caja entera (`[\"club-cash\"]`, sin el club) y el cierre de caja, y el «Deshacer» también", async () => {
     op.serve();
     const { hooks, reloaded, clearReloaded } = setup();
     let outcome!: Outcome;
@@ -184,11 +185,13 @@ describe.each(OPERATIONS)("Dorados de los hooks del dinero: $name", (op) => {
       outcome = await op.charge(hooks.result.current);
     });
     expect(reloaded()).toContainEqual(["club-cash"]);
+    expect(reloaded()).toContainEqual(["cash-closure", CLUB_ID]);
     expect(outcome.undo).toBeTypeOf("function");
 
     clearReloaded();
     await act(() => outcome.undo!() as Promise<void>);
     expect(reloaded()).toContainEqual(["club-cash"]);
+    expect(reloaded()).toContainEqual(["cash-closure", CLUB_ID]);
   });
 
   it("a los 9,9 s el aviso deshace con una sola petición, aunque se toque dos veces", async () => {

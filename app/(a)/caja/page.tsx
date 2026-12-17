@@ -102,13 +102,20 @@ function CajaBody({ clubId, timeZone }: { clubId: string; timeZone: string }) {
   const now = useNow();
   const todayKey = zonedDayKey(now, timeZone);
   const searchParams = useSearchParams();
+  // El día y la vista se eligen sin navegar (`replaceState`) y siguen a la URL si un enlace cambia `?dia=` o `?vista=`
   // null: hoy, y lo sigue siendo pasada la medianoche
-  const [pickedDay, setPickedDay] = useState<string | null>(() => {
-    const fromUrl = dayFromParam(searchParams.get("dia"));
+  const dayFromUrl = (value: string | null) => {
+    const fromUrl = dayFromParam(value);
     return fromUrl === todayKey ? null : fromUrl;
-  });
+  };
+  const askedDay = searchParams.get("dia");
+  const [seenAskedDay, setSeenAskedDay] = useState(askedDay);
+  const [pickedDay, setPickedDay] = useState<string | null>(() => dayFromUrl(askedDay));
+  if (seenAskedDay !== askedDay) {
+    setSeenAskedDay(askedDay);
+    setPickedDay(dayFromUrl(askedDay));
+  }
   const day = pickedDay ?? todayKey;
-  // La vista se elige sin navegar (`replaceState`) y sigue a la URL si un enlace cambia `?vista=`
   const asked = searchParams.get("vista");
   const [seenAsked, setSeenAsked] = useState(asked);
   const [view, setView] = useState<CajaView>(viewFromParam(asked));

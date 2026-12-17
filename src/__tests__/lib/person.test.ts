@@ -39,6 +39,7 @@ describe("customerPerson", () => {
       inactive: false,
       hasApp: false,
       minor: false,
+      guardianConsentMissing: false,
       member: false,
     });
   });
@@ -57,6 +58,18 @@ describe("customerPerson", () => {
     expect(customerPerson(customer({ isMinor: true })).minor).toBe(true);
     expect(customerPerson(customer({ isMinor: false })).minor).toBe(false);
     expect(customerPerson(customer()).minor).toBe(false);
+  });
+
+  it("un menor de 14 sin el consentimiento del tutor: «Menor de 14» (y cuenta como menor aunque el back no mande isMinor)", () => {
+    const leo = customerPerson(customer({ isMinor: true, guardianConsentMissing: true }));
+    expect(leo.minor).toBe(true);
+    expect(leo.guardianConsentMissing).toBe(true);
+    expect(customerPerson(customer({ guardianConsentMissing: true })).minor).toBe(true);
+    // Con el consentimiento apuntado, o de 14 a 17, es un «Menor» sin más
+    const nico = customerPerson(customer({ isMinor: true, guardianConsentMissing: false }));
+    expect(nico.minor).toBe(true);
+    expect(nico.guardianConsentMissing).toBe(false);
+    expect(customerPerson(customer({ isMinor: true })).guardianConsentMissing).toBe(false);
   });
 
   it("socio sale de isMember", () => {

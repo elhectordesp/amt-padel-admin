@@ -23,6 +23,7 @@ import { tournamentDatesText } from "@/lib/utils/rueda-ficha";
 import { matchesSearch } from "@/lib/utils/search";
 import { zonedDayKey } from "@/lib/utils/time-zone";
 import { useClubAccess } from "@/lib/use-club-access";
+import { askBeforeLeaving } from "@/lib/use-leave-guard";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { isClub, useRole } from "@/lib/use-role";
 import type { Player, Tournament } from "@/types";
@@ -272,8 +273,9 @@ export function ShellSearchModal() {
     reset();
   };
 
+  // Con cambios sin guardar en la pantalla, no se va: se cierra la búsqueda y pregunta su aviso
   const go = (href: string) => {
-    router.push(href);
+    if (!askBeforeLeaving(href)) router.push(href);
     closeSearch();
   };
 

@@ -270,8 +270,10 @@ const SERIES = ["booking-series", CLUB_ID];
 const CAJA = ["club-cash", CLUB_ID];
 const REGISTRATIONS = ["registrations"];
 
-/** Lo que recarga cobrar o deshacer en la ficha: la reserva, sus listas y la caja. */
-const BOOKING_MONEY = [DETAIL, LISTS, CASH];
+const CLOSURES = ["cash-closure"];
+
+/** Lo que recarga cobrar o deshacer en la ficha: la reserva, sus listas, la caja y el cierre de caja. */
+const BOOKING_MONEY = [DETAIL, LISTS, CASH, CLOSURES];
 const COBRADO: ToastCall[] = [["success", "Cobrado"]];
 
 /**

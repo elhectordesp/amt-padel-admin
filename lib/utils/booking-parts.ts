@@ -4,7 +4,7 @@
  * precio tiene elegido una parte y cuándo se avisa de que es un alumno.
  */
 import type {
-  BookingPart, BookingPartsView, PartPriceOption, UndoPartPayment, UpdatePartPayload,
+  BookingPart, BookingPartsView, PartPriceOption, UndoPartExpected, UndoPartPayment, UpdatePartPayload,
 } from "@/lib/services/booking-parts";
 import { formatCents } from "@/lib/utils/booking-price";
 import { LEDGER_BACK_MESSAGE_WINS, LEDGER_ERROR_MESSAGES } from "@/lib/utils/ledger";
@@ -212,6 +212,27 @@ export function paidPartsExpected(view: Pick<BookingPartsView, "parts">, partIds
     undo.push({ partId, expected: { method: part.paymentMethod, amountCents: part.priceCents, paidAt: part.paidAt } });
   }
   return undo.length > 0 ? undo : null;
+}
+
+/**
+ * Una parte resuelta tal como se ve, para deshacerla solo si sigue así
+ * (`POST …/parts/:id/undo`): «A deber» o «Invitada» con su estado y una cobrada
+ * con su método y su fecha (`null` si no consta). `null` si no hay nada que
+ * comparar: sin cobrar, o cobrada sin método (datos borrados a los 6 años) y,
+ * sin guarda, no se deshace.
+ */
+export function partUndoExpected(
+  part: Pick<BookingPart, "status" | "paymentMethod" | "paidAt">,
+): UndoPartExpected | null {
+  switch (part.status) {
+    case "DEBT":
+    case "INVITED":
+      return { status: part.status };
+    case "PAID":
+      return part.paymentMethod === null ? null : { status: "PAID", method: part.paymentMethod, paidAt: part.paidAt };
+    case "PENDING":
+      return null;
+  }
 }
 
 /**

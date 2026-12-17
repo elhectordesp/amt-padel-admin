@@ -193,7 +193,7 @@ describe("Ficha de la reserva (A)", () => {
     expect(screen.queryByRole("button", { name: "Más acciones" })).not.toBeInTheDocument();
   });
 
-  it("cobrar a un toque refresca la reserva, las listas y la caja, y avisa con «Deshacer»", async () => {
+  it("cobrar a un toque refresca la reserva, las listas, la caja y el cierre de caja, y avisa con «Deshacer»", async () => {
     const { user, invalidate } = await renderPage();
     await user.click(screen.getByRole("radio", { name: "Efectivo" }));
     // Sin Cuentas, con el importe (la forma de hoy de la ficha), y solo si sigue sin cobrar (guarda de E1b)
@@ -203,7 +203,7 @@ describe("Ficha de la reserva (A)", () => {
     await waitFor(() => expect(toast.undo).toHaveBeenCalledTimes(1));
     expect(vi.mocked(toast.undo).mock.calls[0][0].message).toBe("Cobrado: 20,00 € en efectivo · Reserva de Carlos Fernández");
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
-    expect(keys).toEqual(expect.arrayContaining([["bookings", "detail", "b1"], ["bookings", "list"], ["club-cash"]]));
+    expect(keys).toEqual(expect.arrayContaining([["bookings", "detail", "b1"], ["bookings", "list"], ["club-cash"], ["cash-closure"]]));
   });
 
   it("el resto, tal cual: lo vendido en ella, los participantes (con «Sin app») y los datos", async () => {

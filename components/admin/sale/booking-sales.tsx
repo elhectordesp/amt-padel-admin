@@ -4,14 +4,16 @@ import { SaleListView, useSaleList } from "@/components/admin/sale/sale-list"
 import { SellButton } from "@/components/admin/sale/sell-button"
 import { Card } from "@/components/ui/card"
 import { useAccountsEnabled } from "@/lib/use-accounts-enabled"
+import { useClubAccess } from "@/lib/use-club-access"
 import { useShopAccess } from "@/lib/use-shop-access"
 import type { BookingStatus } from "@/types/bookings"
 
 /**
  * «Tienda» en la ficha de una reserva (spec §4.19): lo vendido dentro de ella
  * (bolas, grips…), que se puede cobrar o anular, y «Vender en esta reserva».
- * Solo con el módulo Cuentas encendido; en una reserva cancelada solo se ve lo
- * que hubo, y sin permiso para vender y sin nada vendido, la sección sobra.
+ * Solo con el módulo Cuentas encendido y para quien lee la caja (las ventas son
+ * suyas: sin ella el back da 403 y ni se piden); en una reserva cancelada solo
+ * se ve lo que hubo, y sin permiso para vender y sin nada vendido, la sección sobra.
  */
 export function BookingSales({
   clubId,
@@ -30,8 +32,9 @@ export function BookingSales({
 }) {
   const accountsOn = useAccountsEnabled(clubId)
   const canSell = useShopAccess(clubId)
-  const query = useSaleList(clubId, { bookingId }, accountsOn)
-  if (!accountsOn) return null
+  const canReadCash = useClubAccess().can("cash", "read")
+  const query = useSaleList(clubId, { bookingId }, accountsOn && canReadCash)
+  if (!accountsOn || !canReadCash) return null
   // Sin permiso y sin nada vendido, la sección sobra
   if (!canSell && query.isSuccess && query.data.length === 0) return null
 

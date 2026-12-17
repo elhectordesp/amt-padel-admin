@@ -1,7 +1,7 @@
 /**
- * Módulo «Cuentas» (M1) fuera de la hoja de cobro: el interruptor de AMT, el
- * Bizum con receptor del cobro suelto y el menú «Cuentas». El bono y los puntos
- * de las partes del calendario se prueban en `reservas-a/`.
+ * Módulo «Cuentas» (M1) fuera de la hoja de cobro: el interruptor de AMT y el
+ * menú «Cuentas». El bono y los puntos de las partes del calendario se prueban
+ * en `reservas-a/`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -15,7 +15,6 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 
 import { ClubAccountsToggle, ClubTreasuryToggle } from "@/components/admin/amt-a/club-accounts-toggle";
-import CollectModal from "@/components/admin/collect-modal";
 import { navForRole } from "@/components/admin/sidebar";
 import { toast } from "@/lib/toast";
 
@@ -88,52 +87,6 @@ describe("interruptor de «Socios y tesorería» (AMT)", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Socios y tesorería" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("encender el módulo Cuentas")));
     expect(toast.success).not.toHaveBeenCalled();
-  });
-});
-
-describe("cobro de un importe con Bizum (CollectModal)", () => {
-  const partners = [{ id: "s1", name: "Marta", active: true }];
-  const open = (extra: object = {}) => {
-    const onSubmit = vi.fn().mockResolvedValue({});
-    render(
-      <CollectModal title="Cobrar" subtitle="AMT-1" defaultCents={1800} onSubmit={onSubmit} onDone={vi.fn()} onClose={vi.fn()} {...extra} />,
-      { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
-    );
-    return onSubmit;
-  };
-  const save = () => {
-    const buttons = screen.getByRole("dialog").querySelectorAll("button");
-    return buttons[buttons.length - 1];
-  };
-
-  it("sin el módulo, Bizum se cobra como siempre, sin preguntar el móvil", async () => {
-    const onSubmit = open();
-    fireEvent.click(screen.getByRole("button", { name: "Bizum" }));
-    expect(screen.queryByText(/¿A qué móvil llegó el Bizum\?/)).not.toBeInTheDocument();
-    fireEvent.click(save());
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("BIZUM", 1800));
-  });
-
-  it("con el módulo, Bizum no se guarda sin elegir móvil y manda el socio elegido", async () => {
-    const onSubmit = open({ bizumReceivers: partners });
-    fireEvent.click(screen.getByRole("button", { name: "Bizum" }));
-    expect(save()).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Marta" }));
-    fireEvent.click(save());
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("BIZUM", 1800, "s1"));
-  });
-
-  it("con el módulo, «Club» manda null; y otro método no manda receptor", async () => {
-    let onSubmit = open({ bizumReceivers: partners });
-    fireEvent.click(screen.getByRole("button", { name: "Bizum" }));
-    fireEvent.click(screen.getByRole("button", { name: "Club" }));
-    fireEvent.click(save());
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("BIZUM", 1800, null));
-    document.body.innerHTML = "";
-    onSubmit = open({ bizumReceivers: partners });
-    fireEvent.click(screen.getByRole("button", { name: "Efectivo" }));
-    fireEvent.click(save());
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith("CASH", 1800));
   });
 });
 
