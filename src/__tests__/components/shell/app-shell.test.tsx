@@ -1,17 +1,12 @@
 /**
  * El armazón del tema A (spec R1 §2.9 y §3): data-ui="a" y el ámbito A para el
- * Toaster mientras está montado, la copia del ajuste, «Saltar al contenido»,
- * la puerta de acceso con PageHeader y «Volver al diseño anterior» en el menú
- * de usuario (solo con una ruta en ventana y la cuenta en NEW: con la tabla de
- * verdad ya no hay ninguna, y los tests montan otra hasta que R5 borre el
- * interruptor).
+ * Toaster mientras está montado, «Saltar al contenido», la puerta de acceso con
+ * PageHeader y el menú de usuario.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import Cookies from "js-cookie";
-import type { UiARoute } from "@/lib/ui-routes";
 
 const state = vi.hoisted(() => ({
   pathname: "/dashboard",
@@ -42,21 +37,6 @@ vi.mock("@/lib/use-me", () => ({
   roleLabel: () => "Super Admin",
   ME_QUERY_KEY: ["admin-me"],
 }));
-const updatePanelDesign = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/account", () => ({ updatePanelDesign }));
-const toastMock = vi.hoisted(() => ({ error: vi.fn() }));
-vi.mock("@/lib/toast", () => ({ toast: toastMock }));
-// `table` monta otra tabla de rutas A para cada caso; sin ella, la de verdad
-const uiRoutes = vi.hoisted(() => ({ table: undefined as readonly UiARoute[] | undefined }));
-vi.mock("@/lib/ui-routes", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/ui-routes")>();
-  return {
-    ...real,
-    uiAWindowOpenFor: (role: Parameters<typeof real.uiAWindowOpenFor>[0]) =>
-      real.uiAWindowOpenFor(role, uiRoutes.table ?? real.UI_A_ROUTES),
-  };
-});
-vi.mock("@/components/ui-copy-sync", () => ({ UiCopySync: () => <span data-testid="ui-copy-sync" /> }));
 vi.mock("@/components/shell/notices-bell", () => ({ NoticesBell: () => null }));
 
 import { AppShell } from "@/components/shell/app-shell";
@@ -66,8 +46,6 @@ import { useUiScope } from "@/lib/ui-scope";
 function ScopeProbe() {
   return <output data-testid="scope">{useUiScope()}</output>;
 }
-
-const reload = vi.fn();
 
 function renderShellWithClient(children: React.ReactNode = <p>Contenido de la página</p>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -86,11 +64,8 @@ function renderShell(children?: React.ReactNode) {
   return renderShellWithClient(children);
 }
 
-const R1_WINDOW: readonly UiARoute[] = [{ path: "/dashboard", block: "R1", state: "window", roles: ["club"] }];
-
 beforeEach(() => {
   vi.clearAllMocks();
-  uiRoutes.table = undefined;
   state.pathname = "/dashboard";
   state.role = "club";
   state.can = () => true;
@@ -98,12 +73,9 @@ beforeEach(() => {
   state.me = {
     id: "u1",
     name: "Héctor Durá",
-    panelDesign: "NEW",
     activeClubId: "c1",
     clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: ["OWNER"] }],
   };
-  Cookies.set("amt_ui", "a");
-  Object.defineProperty(window, "location", { value: { href: "", reload }, writable: true });
 });
 
 describe("AppShell", () => {
@@ -112,7 +84,6 @@ describe("AppShell", () => {
     expect(container.querySelector('[data-slot="app-shell"]')).toHaveAttribute("data-ui", "a");
     expect(screen.getByText("Contenido de la página").closest('[data-ui="a"]')).not.toBeNull();
     expect(screen.getByTestId("scope")).toHaveTextContent("a");
-    expect(screen.getByTestId("ui-copy-sync")).toBeInTheDocument();
     unmount();
 
     render(<ScopeProbe />);
@@ -186,51 +157,5 @@ describe("AppShell — menú de usuario", () => {
     const menu = await openUserMenu();
     expect(within(menu).getByRole("menuitem", { name: "Mi perfil" })).toHaveAttribute("href", "/perfil");
     expect(within(menu).getByRole("menuitem", { name: "Cerrar sesión" })).toBeInTheDocument();
-  });
-
-  it("con la tabla de verdad (Hoy es de todos, sin ventana) no sale aunque la cuenta esté en NEW", async () => {
-    renderShell();
-    const menu = await openUserMenu();
-    expect(within(menu).getByRole("menuitem", { name: "Cerrar sesión" })).toBeInTheDocument();
-    expect(within(menu).queryByRole("menuitem", { name: "Volver al diseño anterior" })).not.toBeInTheDocument();
-  });
-
-  it("con una ruta en ventana y la cuenta en NEW: «Volver al diseño anterior» hace PATCH a CURRENT, borra la copia y recarga", async () => {
-    uiRoutes.table = R1_WINDOW;
-    updatePanelDesign.mockResolvedValueOnce(undefined);
-    renderShell();
-    const menu = await openUserMenu();
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Volver al diseño anterior" }));
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
-    expect(updatePanelDesign).toHaveBeenCalledWith("CURRENT");
-    expect(Cookies.get("amt_ui")).toBeUndefined();
-    expect(toastMock.error).not.toHaveBeenCalled();
-  });
-
-  it("si el back lo rechaza, avisa con su texto y no toca la copia ni recarga", async () => {
-    uiRoutes.table = R1_WINDOW;
-    updatePanelDesign.mockRejectedValueOnce(new Error("Tu cuenta no está en la prueba del diseño nuevo"));
-    renderShell();
-    const menu = await openUserMenu();
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Volver al diseño anterior" }));
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Tu cuenta no está en la prueba del diseño nuevo"));
-    expect(Cookies.get("amt_ui")).toBe("a");
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it.each([["CURRENT"], [null], [undefined]] as const)("con la cuenta en %s no sale", async (panelDesign) => {
-    uiRoutes.table = R1_WINDOW;
-    state.me = { ...(state.me as object), panelDesign };
-    renderShell();
-    const menu = await openUserMenu();
-    expect(within(menu).queryByRole("menuitem", { name: "Volver al diseño anterior" })).not.toBeInTheDocument();
-  });
-
-  it("sin ventana para su rol (AMT en R1), no sale aunque la cuenta esté en NEW", async () => {
-    uiRoutes.table = R1_WINDOW;
-    state.role = "admin";
-    renderShell();
-    const menu = await openUserMenu();
-    expect(within(menu).queryByRole("menuitem", { name: "Volver al diseño anterior" })).not.toBeInTheDocument();
   });
 });

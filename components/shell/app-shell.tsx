@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { UiCopySync } from "@/components/ui-copy-sync";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { AccessGate } from "@/components/shell/access-gate";
@@ -48,7 +47,7 @@ function AccountErrorBanner() {
  * Menú lateral desde 1024 px, cajón de 640 a 1023 y barra inferior en el móvil;
  * barra superior con la búsqueda, los avisos y el menú de usuario; «Saltar al
  * contenido» como primera parada del tabulador. Monta su propia ventana de
- * búsqueda y corrige la copia del ajuste del diseño (`UiCopySync`).
+ * búsqueda.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -73,7 +72,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div ref={rootRef} data-ui="a" data-slot="app-shell" className="flex min-h-dvh flex-col bg-background text-foreground">
-      <UiCopySync />
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-e2"
