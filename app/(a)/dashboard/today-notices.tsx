@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useAmtFeeOverdue } from "@/components/admin/club-amt-plan-card";
-import { useLaunchSteps } from "@/components/admin/club-today";
+import { useLaunchSteps } from "@/lib/use-launch-steps";
 import { formatAmountCents } from "@/lib/format";
 import { useAccountsAttention, useDebtWarnings, useLowStock, useUnclosedDays } from "@/lib/use-today-notices";
 import { debtPill } from "@/lib/utils/club-debts";

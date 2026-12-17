@@ -1,7 +1,6 @@
 /**
- * Los datos de los avisos de «Hoy», un solo origen para los dos temas (spec R1
- * §2.9, «Congelación»): qué se pide y quién ve cada aviso. Los pintan
- * `club-today.tsx` (tema actual) y `today-notices.tsx` (tema A).
+ * Los datos de los avisos de «Hoy» (spec R1 §2.9): qué se pide y quién ve cada
+ * aviso. Los pinta `today-notices.tsx`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";

@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Stat } from "@/components/ui/stat";
 import { Table } from "@/components/ui/table";
 import { ErrorState } from "@/components/admin/error-state";
-import { useLaunchSteps } from "@/components/admin/club-today";
+import { useLaunchSteps } from "@/lib/use-launch-steps";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader, type PageAction } from "@/components/shell/page-header";
 import { formatDateLong, formatPercent, formatTime } from "@/lib/format";
@@ -40,14 +40,12 @@ const hours1 = (minutes: number) => HOURS.format(minutes / 60);
 
 /**
  * El día del club: reservas de hoy, ocupación, lo que se debe de días ya
- * jugados y las próximas reservas. Los datos y las consultas son los de «Hoy en
- * el club» del tema actual (`useClubDay`, el mismo origen), salvo la cifra de lo
- * que se debe: antes juntaba las reservas futuras, que se cobran al jugar, con
- * las deudas de días pasados (revisión M5). Aquí es la de la pestaña «Histórico»
- * del listado (`unpaidToDate`).
+ * jugados y las próximas reservas (`useClubDay`). La cifra de lo que se debe es
+ * la de la pestaña «Histórico» del listado: las reservas futuras se cobran al
+ * jugar y no cuentan (revisión M5).
  */
 function ClubDay({ clubId }: { clubId: string }) {
-  const { timeZone, range, view, failed, loading, unpaid: unpaidQ, retry } = useClubDay(clubId, { unpaidToDate: true });
+  const { timeZone, range, view, failed, loading, unpaid: unpaidQ, retry } = useClubDay(clubId);
 
   if (failed) {
     return (

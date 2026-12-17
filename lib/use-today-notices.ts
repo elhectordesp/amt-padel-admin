@@ -9,10 +9,9 @@ import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
 import { useClubAccess } from "@/lib/use-club-access";
 
 /*
- * Los datos de los avisos de la portada «Hoy», en los dos temas: qué se pide y
- * quién lo ve. Cada tema solo pinta (spec R1 §2.9, «Congelación»: los arreglos
- * van aquí y llegan a los dos). La cuota con AMT vencida es `useAmtFeeOverdue`,
- * junto a `useAmtPlan` (`club-amt-plan-card.tsx`).
+ * Los datos de los avisos de la portada «Hoy»: qué se pide y quién lo ve; la
+ * pantalla solo pinta (spec R1 §2.9). La cuota con AMT vencida es
+ * `useAmtFeeOverdue`, junto a `useAmtPlan` (`club-amt-plan-card.tsx`).
  */
 
 const REFRESH_MS = 5 * 60_000;
