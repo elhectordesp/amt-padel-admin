@@ -19,6 +19,13 @@
  * «Deshacer» del aviso manda como visto. Hoy es el 28/10/2026 a las 11:00 de
  * Madrid (solo el reloj; los temporizadores son los de verdad, para React Query
  * y los `findBy`).
+ *
+ * R2b E8 añade la ficha ENTERA (`CustomerDetail`, con sus secciones y su
+ * `SaleDialog` de verdad): las mismas filas, hechas desde la ficha del cliente,
+ * más las tres ventas de un bono, que se hacen con «Vender bono» de la sección
+ * de bonos y abren la venta de E3 con este cliente ya elegido. Lo único que
+ * cambia frente a la fila es lo que la ficha recarga al vender (sus deudas:
+ * vender «a deber» en «Productos» le apunta una al cliente).
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
@@ -47,7 +54,8 @@ vi.mock("@/lib/services/club-debts", async (orig) => ({
   clubDebtsService: debts,
 }));
 const vouchers = vi.hoisted(() => ({
-  customer: { list: vi.fn() },
+  types: { list: vi.fn() },
+  customer: { list: vi.fn(), sell: vi.fn() },
   setPayment: vi.fn(),
   cancel: vi.fn(),
   manualUse: { add: vi.fn(), remove: vi.fn() },
@@ -61,13 +69,26 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/accounts")>()),
   accountsService: accounts,
 }));
+// Solo la ficha entera los usa: el cliente, sus etiquetas y lo que enseña la ventana de venta
+const customers = vi.hoisted(() => ({ detail: vi.fn(), tags: vi.fn(), list: vi.fn(), create: vi.fn() }));
+vi.mock("@/lib/services/club-customers", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/club-customers")>()),
+  clubCustomersService: customers,
+}));
+const shop = vi.hoisted(() => ({ products: { list: vi.fn() }, sales: { sell: vi.fn(), pay: vi.fn(), cancel: vi.fn() } }));
+vi.mock("@/lib/services/shop", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/shop")>()),
+  shopService: shop,
+}));
 
 import { CustomerDebts } from "@/components/admin/clientes-a/customer-debts";
+import { CustomerDetail } from "@/components/admin/clientes-a/customer-detail";
 import { CustomerVouchers } from "@/components/admin/clientes-a/customer-vouchers";
 import { ApiError } from "@/lib/api";
 import type { ClubStaffRole } from "@/lib/club-permissions";
 import {
-  CLUB_ID, CUSTOMER_DEBTS, NOW, PARTNERS, ROWS, paidCustomerDebtsOf, paidDebtsOf, paidVoucherOf, voucherOf, debtOf,
+  CLUB_ID, CUSTOMER_DEBTS, NOW, PARTNERS, PRODUCTS, ROWS, SALE_CUSTOMERS, VOUCHER_TYPES,
+  paidCustomerDebtsOf, paidDebtsOf, paidVoucherOf, voucherOf, debtOf,
   type MoneyContext, type MoneyRow, type MoneyState, type ToastA,
 } from "./club-money-rows";
 
@@ -75,6 +96,7 @@ import {
 const WRITES = {
   "debts.pay":            debts.pay,
   "debts.undoPayMany":    debts.undoPayMany,
+  "vouchers.sell":        vouchers.customer.sell,
   "vouchers.setPayment":  vouchers.setPayment,
   "vouchers.cancel":      vouchers.cancel,
   "vouchers.manualUse.add":    vouchers.manualUse.add,
@@ -160,6 +182,15 @@ const NOTICE: Record<string, string> = {
 
 // ── Los datos ───────────────────────────────────────────────────────────────
 
+/** El cliente de la ficha entera: Ana (sus deudas) o Carlos (sus bonos). */
+function customerOf(id: string) {
+  return {
+    id, clubId: CLUB_ID, userId: null, hasAccount: true, name: id === DEBTS_CUSTOMER ? "Ana" : "Carlos", phone: null, email: null,
+    isMember: false, memberNumber: null, memberSince: null, notes: null, tags: [], source: "MANUAL", archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z", bookings: [], registrations: [],
+  };
+}
+
 /** Los datos que da el back para esa entrada. */
 function serve(c: MoneyContext) {
   me.data = {
@@ -175,6 +206,13 @@ function serve(c: MoneyContext) {
     Promise.resolve(paidDebtsOf(input.debtIds, input.method, input.bizumPartnerId)));
   debts.undoPayMany.mockResolvedValue({ undone: 1, totalCents: 600, debts: [debtOf("d1", 600)] });
   vouchers.customer.list.mockResolvedValue([voucherOf(c.state)]);
+  // Solo la ficha entera: el cliente, la venta de un bono y lo que enseña la ventana de venta
+  customers.detail.mockImplementation((_club: string, id: string) => Promise.resolve(customerOf(id)));
+  customers.tags.mockResolvedValue([]);
+  customers.list.mockResolvedValue({ items: SALE_CUSTOMERS, total: SALE_CUSTOMERS.length, page: 1, pageSize: 6 });
+  shop.products.list.mockResolvedValue(PRODUCTS);
+  vouchers.types.list.mockResolvedValue(VOUCHER_TYPES);
+  vouchers.customer.sell.mockResolvedValue(paidVoucherOf("CASH"));
   vouchers.setPayment.mockImplementation((_club: string, _id: string, method: string) =>
     Promise.resolve(method === "PENDING" ? voucherOf("unpaid") : paidVoucherOf(method as never)));
   vouchers.cancel.mockResolvedValue({ ...voucherOf(c.state), status: "CANCELLED" });
@@ -192,6 +230,25 @@ async function open(where: Where) {
       : <CustomerVouchers clubId={CLUB_ID} customerId={VOUCHERS_CUSTOMER} timeZone="Europe/Madrid" onSell={vi.fn()} />;
   await act(async () => {
     render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  });
+  return {
+    waitForData: () => screen.findByText(where === "deudas" ? "Bolas" : "Bono 10"),
+    refreshed: () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey: readonly unknown[] }).queryKey),
+    clear: () => invalidate.mockClear(),
+  };
+}
+
+/** La ficha entera del cliente de la fila (Ana para sus deudas, Carlos para sus bonos), con su cliente de consultas. */
+async function openWhole(row: MoneyRow) {
+  const where = whereOf(row);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(qc, "invalidateQueries");
+  await act(async () => {
+    render(
+      <QueryClientProvider client={qc}>
+        <CustomerDetail id={where === "deudas" ? DEBTS_CUSTOMER : VOUCHERS_CUSTOMER} />
+      </QueryClientProvider>,
+    );
   });
   return {
     waitForData: () => screen.findByText(where === "deudas" ? "Bolas" : "Bono 10"),
@@ -254,15 +311,30 @@ async function perform(user: User, row: MoneyRow): Promise<void> {
       return;
     }
     case "absent": {
-      // Lo que no se ofrece no está ni a la vista ni en el «⋯»
-      const trigger = screen.queryByRole("button", { name: /^Más acciones/ });
+      // Lo que no se ofrece no está ni a la vista ni en el «⋯» de la fila (la ficha entera trae además el de la cabecera)
+      const section = within(screen.getByRole("region", { name: whereOf(row) === "deudas" ? "Deudas" : "Bonos" }));
+      const trigger = section.queryByRole("button", { name: /^Más acciones/ });
       if (trigger) {
         await user.click(trigger);
         const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
         expect(items).not.toContain(a.button);
         await user.keyboard("{Escape}");
       }
-      expect(screen.queryByRole("button", { name: a.button })).not.toBeInTheDocument();
+      expect(section.queryByRole("button", { name: a.button })).not.toBeInTheDocument();
+      return;
+    }
+    case "voucherSell": {
+      // Desde «Vender bono» de la sección de bonos: la venta se abre con este cliente y en «Bonos»
+      await user.click(within(screen.getByRole("region", { name: "Bonos" })).getByRole("button", { name: "Vender bono" }));
+      const dialog = await screen.findByRole("dialog");
+      await user.click(await within(dialog).findByRole("radio", { name: /Bono 10/ }));
+      if (a.pay) {
+        await user.click(await within(dialog).findByRole("radio", { name: METHOD_LABEL[a.pay.method] }));
+        if (a.pay.receiver) await user.click(await within(dialog).findByRole("radio", { name: RECEIVER_LABEL[a.pay.receiver] }));
+      } else {
+        await user.click(within(dialog).getByRole("radio", { name: /Cobrar más tarde/ }));
+        await user.click(within(dialog).getByRole("button", { name: "Vender sin cobrar" }));
+      }
       return;
     }
     default:
@@ -303,44 +375,75 @@ beforeEach(() => {
 
 // ── Las filas ───────────────────────────────────────────────────────────────
 
+/**
+ * Una fila, hecha con los botones de A y comparada con lo que dice: en las
+ * secciones sueltas o, con `whole`, en la ficha entera. Desde la ficha, vender
+ * un bono recarga además lo que recarga ella al vender (`AFTER_SALE_IN_FICHA`).
+ */
+async function runRow(row: MoneyRow, whole: boolean) {
+  serve(row.context);
+  if (row.rejects) {
+    WRITES[row.rejects.service as keyof typeof WRITES].mockRejectedValue(new ApiError(row.rejects.message, 409, row.rejects.code));
+  }
+  const tracked = whole ? await openWhole(row) : await open(whereOf(row));
+  await tracked.waitForData();
+  tracked.clear();
+  const user = userEvent.setup();
+
+  await perform(user, row);
+
+  const want = inA(row);
+  await expectOutcome(
+    tracked,
+    whole && isVoucherSale(row) ? { ...want, refresh: [...want.refresh, ...AFTER_SALE_IN_FICHA] } : want,
+  );
+
+  // Un 409 no deja ventana ni confirmación abierta: se recarga y se avisa
+  if (row.rejects) {
+    await waitFor(() => expect(screen.queryAllByRole("dialog")).toHaveLength(0));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  }
+
+  // El aviso de un cobro dice lo que se ha cobrado y, si el «Deshacer» falla, lleva a la ficha donde se hace a mano
+  if (want.toasts.some(([kind]) => kind === "undo")) {
+    const customer = whereOf(row) === "deudas" ? DEBTS_CUSTOMER : VOUCHERS_CUSTOMER;
+    expect(NOTICE[keyOf(row)], `falta el texto del aviso de «${keyOf(row)}»`).toBeDefined();
+    expect(vi.mocked(toast.undo).mock.calls.at(-1)![0]).toMatchObject({
+      message: NOTICE[keyOf(row)],
+      href: `/mi-club/clientes/${customer}`,
+      hrefLabel: "Abrir la ficha del cliente",
+      place: "la ficha del cliente",
+    });
+  }
+}
+
 describe("Dorados del dinero de la ficha del cliente: tema A", () => {
-  it.each(FICHA.map((row) => [keyOf(row), row] as const))("%s", async (_name, row) => {
-    serve(row.context);
-    if (row.rejects) {
-      WRITES[row.rejects.service as keyof typeof WRITES].mockRejectedValue(new ApiError(row.rejects.message, 409, row.rejects.code));
-    }
-    const tracked = await open(whereOf(row));
-    await tracked.waitForData();
-    tracked.clear();
-    const user = userEvent.setup();
+  it.each(FICHA.map((row) => [keyOf(row), row] as const))("%s", (_name, row) => runRow(row, false));
+});
 
-    await perform(user, row);
+/**
+ * Lo que recarga la ficha entera tras una venta, además de lo de la venta
+ * (`refreshDebtMoney`): las deudas, todas las cajas y las cuentas abiertas.
+ * Vender «a deber» en «Productos» le apunta una deuda al cliente, y la ventana
+ * es la misma para cualquier pestaña, así que se recarga siempre.
+ */
+const AFTER_SALE_IN_FICHA = [["club-debts", CLUB_ID], ["club-cash"], ["ledger", CLUB_ID, "open-accounts"]];
 
-    const want = inA(row);
-    await expectOutcome(tracked, want);
+/** Las filas de la ficha entera: las de sus secciones y las tres ventas de un bono, que se hacen desde «Vender bono». */
+const WHOLE = [...FICHA, ...ROWS.filter(isVoucherSale)];
 
-    // Un 409 no deja ventana ni confirmación abierta: se recarga y se avisa
-    if (row.rejects) {
-      await waitFor(() => expect(screen.queryAllByRole("dialog")).toHaveLength(0));
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    }
-
-    // El aviso de un cobro dice lo que se ha cobrado y, si el «Deshacer» falla, lleva a la ficha donde se hace a mano
-    if (want.toasts.some(([kind]) => kind === "undo")) {
-      const customer = whereOf(row) === "deudas" ? DEBTS_CUSTOMER : VOUCHERS_CUSTOMER;
-      expect(NOTICE[keyOf(row)], `falta el texto del aviso de «${keyOf(row)}»`).toBeDefined();
-      expect(vi.mocked(toast.undo).mock.calls.at(-1)![0]).toMatchObject({
-        message: NOTICE[keyOf(row)],
-        href: `/mi-club/clientes/${customer}`,
-        hrefLabel: "Abrir la ficha del cliente",
-        place: "la ficha del cliente",
-      });
-    }
+describe("Dorados del dinero de la ficha del cliente entera (R2b E8): las mismas filas desde la ficha", () => {
+  it("hace todas las filas de «Deudas» y «Bonos»: las de las secciones y las tres ventas de bono", () => {
+    expect(WHOLE.map(keyOf).sort()).toEqual(
+      ROWS.filter((row) => row.group === "Deudas" || row.group === "Bonos").map(keyOf).sort(),
+    );
   });
+
+  it.each(WHOLE.map((row) => [keyOf(row), row] as const))("%s", (_name, row) => runRow(row, true));
 });
 
 describe("Dorados del dinero de la ficha del cliente: lo que no se hace aquí y lo que cambia", () => {
-  it("lo único que de los grupos «Deudas» y «Bonos» no se hace en la ficha es vender un bono (es de la venta)", () => {
+  it("lo único que de los grupos «Deudas» y «Bonos» no se hace en sus secciones es vender un bono (es de la venta: se hace en la ficha entera, más abajo)", () => {
     const skipped = ROWS.filter((row) => (row.group === "Deudas" || row.group === "Bonos") && !FICHA.includes(row)).map(keyOf);
     expect(skipped).toEqual([
       "Bonos · vender cobrado en efectivo",

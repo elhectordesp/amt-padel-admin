@@ -1,7 +1,7 @@
 /**
  * Las deudas del club fuera de «Cuentas»: «Sin cobrar» de la caja
- * (píldora y «Cobrar todo»), «Deudas que avisan hoy» de la portada y la ficha
- * del cliente.
+ * (píldora y «Cobrar todo») y «Deudas que avisan hoy» de la portada. Las de la
+ * ficha del cliente tienen sus tests en `customer-debts.test.tsx` (R2b E6).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, waitFor } from "@testing-library/react";
@@ -31,7 +31,6 @@ vi.mock("@/lib/services/bookings", () => ({ bookingsService: { bookings: { markP
 vi.mock("@/lib/services/admin", () => ({ adminService: { registrations: { updatePayment: vi.fn() } } }));
 
 import { CajaDebts } from "@/components/admin/caja-debts";
-import { CustomerDebtsSection } from "@/components/admin/customer-debts-section";
 import { DebtWarningsNotice } from "@/components/admin/debt-warnings-notice";
 
 const wrap = (ui: React.ReactNode) =>
@@ -176,41 +175,5 @@ describe("DebtWarningsNotice (portada)", () => {
     access.cash = false;
     wrap(<DebtWarningsNotice clubId="c1" />);
     expect(debts.warnings).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("CustomerDebtsSection (ficha del cliente)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    access.enabled = true;
-    access.cash = true;
-  });
-
-  it("enseña sus deudas y lo que sigue abierto", async () => {
-    debts.list.mockResolvedValue([{
-      key: "customer:c1", name: "Ana", clubCustomerId: "c1", openCents: 450,
-      debts: [
-        { id: "d1", concept: "Bolas", amountCents: 450, debtDate: "2026-12-01", status: "OPEN", longTerm: false, dayNumber: 5, lastDay: false },
-        { id: "d2", concept: "Cañas", amountCents: 900, debtDate: "2026-11-01", status: "PAID", longTerm: false, dayNumber: 40, lastDay: false },
-      ],
-    }]);
-    wrap(<CustomerDebtsSection clubId="c1" customerId="cc1" />);
-    expect(await screen.findByText("Bolas")).toBeInTheDocument();
-    expect(debts.list).toHaveBeenCalledWith("c1", "ALL", "cc1");
-    expect(screen.getByText("4,50 €", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByText("Cobrada")).toBeInTheDocument();
-  });
-
-  it("si la petición falla, enseña el error y no un «no debe nada»", async () => {
-    debts.list.mockRejectedValue(new Error("caído"));
-    wrap(<CustomerDebtsSection clubId="c1" customerId="cc1" />);
-    expect(await screen.findByText("No se pudieron cargar las deudas del cliente")).toBeInTheDocument();
-  });
-
-  it("un cliente sin deudas no la enseña", async () => {
-    debts.list.mockResolvedValue([]);
-    wrap(<CustomerDebtsSection clubId="c1" customerId="cc1" />);
-    await waitFor(() => expect(debts.list).toHaveBeenCalled());
-    await waitFor(() => expect(screen.queryByLabelText("Deudas")).not.toBeInTheDocument());
   });
 });

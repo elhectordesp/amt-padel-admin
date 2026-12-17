@@ -282,6 +282,34 @@ describe("CustomerVouchers", () => {
       const labelled = dialog.getAllByRole("button").map((b) => b.textContent).filter(Boolean);
       expect(labelled).toEqual(["Cancelar", "Quitar el cobro"]);
     });
+
+    // Port de «al abrir "Quitar el cobro del bono", el foco va a "Cancelar"», que E6 dejó fuera: el
+    // menú «⋯» devolvía el foco a su botón y no a la ventana que abría (`ReturnFocus`, `components/ui/menu.tsx`)
+    it("el foco del «⋯»: Escape lo devuelve al botón y «Quitar el cobro del bono» lo deja en «Cancelar» (la opción segura), no en «Quitar el cobro» ni en el botón del menú; al cancelar, vuelve al botón", async () => {
+      svc.customer.list.mockResolvedValue([PAID]);
+      const { user } = renderSection();
+      await screen.findByText("Bono 10");
+      const trigger = await screen.findByRole("button", { name: "Más acciones del bono Bono 10" });
+      // Sin elegir nada, el menú devuelve el foco a su botón (`ReturnFocus`)
+      await user.click(trigger);
+      await screen.findByRole("menu");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      await waitFor(() => expect(trigger).toHaveFocus());
+      // Eligiendo «Quitar el cobro», el foco se queda en la ventana que abre (`finalFocus={false}` del menú)
+      await user.click(trigger);
+      await user.click(await screen.findByRole("menuitem", { name: "Quitar el cobro" }));
+      const dialog = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro del bono" }));
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(dialog.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
+      expect(trigger).not.toHaveFocus();
+
+      await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      await waitFor(() => expect(trigger).toHaveFocus());
+      expect(svc.setPayment).not.toHaveBeenCalled();
+    });
   });
 
   describe("la guarda del dinero: doble toque y 409", () => {
