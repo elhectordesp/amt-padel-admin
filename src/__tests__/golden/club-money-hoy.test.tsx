@@ -1,8 +1,9 @@
 /**
  * Dorados del dinero común de R2b, columna «hoy» (E2): cada fila de
  * `club-money-rows.ts` se hace con los botones de los componentes de hoy (la
- * Caja, la ficha del cliente con sus deudas y sus bonos, «Vender», la lista de
- * ventas y el cierre de caja) y se compara lo que sale hacia el back, lo que se
+ * Caja, «Vender», la lista de ventas y el cierre de caja; la ficha del cliente
+ * con sus deudas y sus bonos ya es de A: R2b E8 borró las de hoy y sus filas
+ * viven en `ficha-cliente.test.tsx`) y se compara lo que sale hacia el back, lo que se
  * recarga y lo que dice el aviso. Fija lo que se manda HOY, antes de que nadie
  * reescriba esas pantallas: E3, E6, E7 y E8 hacen las mismas filas en las
  * suyas y comparan con esto más las diferencias de la columna `a`.
@@ -36,17 +37,6 @@ vi.mock("@/lib/services/club-debts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-debts")>()),
   clubDebtsService: debts,
 }));
-const vouchers = vi.hoisted(() => ({
-  types: { list: vi.fn() },
-  customer: { list: vi.fn(), sell: vi.fn() },
-  setPayment: vi.fn(),
-  cancel: vi.fn(),
-  manualUse: { add: vi.fn(), remove: vi.fn() },
-}));
-vi.mock("@/lib/services/club-vouchers", async (orig) => ({
-  ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
-  clubVouchersService: vouchers,
-}));
 const accounts = vi.hoisted(() => ({ partners: { list: vi.fn() } }));
 vi.mock("@/lib/services/accounts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/accounts")>()),
@@ -75,14 +65,12 @@ vi.mock("@/lib/services/club-customers", async (orig) => ({
 
 import { CajaDebts } from "@/components/admin/caja-debts";
 import { CashClosurePanel } from "@/components/admin/cash-closure-panel";
-import { CustomerDebtsSection } from "@/components/admin/customer-debts-section";
-import { CustomerVouchersSection } from "@/components/admin/customer-vouchers-section";
 import { ShopSaleList } from "@/components/admin/shop-sale-list";
 import { ShopSellDialog } from "@/components/admin/shop-sell-dialog";
 import { ApiError } from "@/lib/api";
 import {
-  CAJA_DEBTS, CLOSURE_DATE, CLUB_ID, CUSTOMER_DEBTS, NOW, PARTNERS, PRODUCTS, ROWS, SALE_CUSTOMERS, VOUCHER_TYPES,
-  closureStateOf, paidDebtsOf, paidVoucherOf, saleOf, voucherOf,
+  CAJA_DEBTS, CLOSURE_DATE, CLUB_ID, NOW, PARTNERS, PRODUCTS, ROWS, SALE_CUSTOMERS,
+  closureStateOf, paidDebtsOf, saleOf,
   type MoneyAction, type MoneyContext, type MoneyRow, type Outcome, type Receiver,
 } from "./club-money-rows";
 
@@ -90,9 +78,6 @@ import {
 const WRITES = {
   "debts.pay":            debts.pay,
   "debts.undoPayMany":    debts.undoPayMany,
-  "vouchers.sell":        vouchers.customer.sell,
-  "vouchers.setPayment":  vouchers.setPayment,
-  "vouchers.cancel":      vouchers.cancel,
   "shop.sell":            shop.sales.sell,
   "shop.pay":             shop.sales.pay,
   "shop.cancel":          shop.sales.cancel,
@@ -133,15 +118,8 @@ function serve(row: MoneyRow) {
   });
   accounts.partners.list.mockResolvedValue(PARTNERS);
   cash.debts.mockResolvedValue(CAJA_DEBTS);
-  debts.list.mockResolvedValue(CUSTOMER_DEBTS);
   debts.pay.mockImplementation((_club: string, input: { debtIds: string[]; method: never; bizumPartnerId?: string | null }) =>
     Promise.resolve(paidDebtsOf(input.debtIds, input.method, input.bizumPartnerId)));
-  vouchers.types.list.mockResolvedValue(VOUCHER_TYPES);
-  vouchers.customer.list.mockResolvedValue([voucherOf(c.state)]);
-  vouchers.customer.sell.mockResolvedValue(paidVoucherOf("CASH"));
-  vouchers.setPayment.mockImplementation((_club: string, _id: string, method: string) =>
-    Promise.resolve(method === "PENDING" ? voucherOf("unpaid") : paidVoucherOf(method as never)));
-  vouchers.cancel.mockResolvedValue({ ...voucherOf(c.state), status: "CANCELLED" });
   shop.products.list.mockResolvedValue(PRODUCTS);
   shop.sales.sell.mockResolvedValue({ sale: saleOf("paidToday", { id: "s1" }), stockAfter: 47 });
   shop.sales.pay.mockResolvedValue(saleOf("paidToday"));
@@ -164,8 +142,6 @@ async function open(row: MoneyRow) {
   const inBooking = row.action.kind === "saleSell" ? row.action.inBooking : undefined;
   const ui =
     row.screen === "caja" ? <CajaDebts clubId={CLUB_ID} timeZone="Europe/Madrid" />
-    : row.screen === "ficha-deudas" ? <CustomerDebtsSection clubId={CLUB_ID} customerId="cc2" />
-    : row.screen === "ficha-bonos" ? <CustomerVouchersSection clubId={CLUB_ID} customerId="cc1" timeZone="Europe/Madrid" />
     : row.screen === "venta"
       ? <ShopSellDialog
           clubId={CLUB_ID} bookingId={inBooking ? "b1" : undefined} bookingHasCustomer={inBooking?.hasCustomer} onClose={vi.fn()}
@@ -177,8 +153,6 @@ async function open(row: MoneyRow) {
   });
   // Lista cuando se ve lo que la fila va a tocar
   if (row.screen === "caja") await screen.findByText("Ana");
-  else if (row.screen === "ficha-deudas") await screen.findByRole("heading", { name: /Deudas/ });
-  else if (row.screen === "ficha-bonos") await screen.findByText("Bono 10");
   else if (row.screen === "venta") await screen.findByRole("button", { name: /Bolas/ });
   else if (row.screen === "ventas") await screen.findByText(/Bolas/);
   else if (row.context.closure === "closed") await screen.findByText(/Día cerrado por/);
@@ -225,29 +199,6 @@ async function perform(row: MoneyRow) {
     case "debtPayAll":
       click(await screen.findByRole("button", { name: "Cobrar todo" }));
       return payInDialog("Cobrar deuda", a.method, undefined, "Cobrar");
-    case "voucherSell": {
-      click(screen.getByRole("button", { name: "Vender bono" }));
-      const dialog = await screen.findByRole("dialog", { name: "Vender bono" });
-      click(await within(dialog).findByRole("radio"));
-      if (a.pay) {
-        click(within(dialog).getByRole("checkbox", { name: "Cobrarlo ahora" }));
-        click(within(dialog).getByRole("button", { name: METHOD_LABEL[a.pay.method] }));
-        await pickReceiver(a.pay.receiver, dialog);
-      }
-      click(within(dialog).getByRole("button", { name: "Vender bono" }));
-      return;
-    }
-    case "voucherCollect":
-      click(screen.getByRole("button", { name: "Marcar cobrado" }));
-      return payInDialog("Cobrar bono", a.method, undefined, "Marcar cobrado");
-    case "voucherUncollect":
-      click(screen.getByRole("button", { name: "Quitar el cobro" }));
-      await confirm("Quitar el cobro del bono", "Quitar el cobro");
-      return;
-    case "voucherCancel":
-      click(screen.getByRole("button", { name: "Cancelar bono" }));
-      await confirm("Cancelar el bono «Bono 10»", "Cancelar bono");
-      return;
     case "saleSell": {
       click(screen.getByRole("button", { name: /Bolas/ }));
       if (a.who && "customer" in a.who) await pickCustomer(a.who.customer);
@@ -316,7 +267,9 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-const today = ROWS.filter((row): row is MoneyRow & { hoy: Outcome } => row.hoy !== null);
+/** Las de la ficha del cliente ya no se hacen con los componentes de hoy (se borraron en R2b E8): son de `ficha-cliente.test.tsx`. */
+const inFicha = (row: MoneyRow) => row.screen === "ficha-deudas" || row.screen === "ficha-bonos";
+const today = ROWS.filter((row): row is MoneyRow & { hoy: Outcome } => row.hoy !== null && !inFicha(row));
 
 describe("Dorados del dinero común: componentes de hoy", () => {
   it.each(today.map((row) => [`${row.group} · ${row.name}`, row] as const))("%s", async (_name, row) => {
