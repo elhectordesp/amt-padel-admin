@@ -56,7 +56,7 @@ import type { TournamentCategory } from "@/types";
 /** Lo que dice el aviso en AMT y no en un club. */
 const FROM_PLAYER_PAGE = "Puedes enviarla o compartirla desde su ficha.";
 
-type Session = { role: "admin" } | { role: "club"; staffRole: string };
+type Session = { role: "admin" } | { role: "club"; staffRole: string } | { role: null };
 
 const staff = (role: string) => ({
   id: "staff",
@@ -65,11 +65,9 @@ const staff = (role: string) => ({
   clubs: [{ clubId: "club-1", clubName: "Club Centro", roles: [role] }],
 });
 
-/** Pinta con la sesión de AMT o con el rol de equipo de un club (el que manda /auth/me). */
+/** Pinta con la sesión de AMT o con el rol de equipo de un club (el que manda /auth/me); `null`, el primer pintado sin rol leído. */
 function renderFor(session: Session, ui: React.ReactNode) {
-  useRoleMock.mockReturnValue(
-    session.role === "admin" ? { role: "admin", clubId: null } : { role: "club", clubId: "club-1" },
-  );
+  useRoleMock.mockReturnValue({ role: session.role, clubId: session.role === "club" ? "club-1" : null });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   if (session.role === "club") qc.setQueryData(ME_QUERY_KEY, staff(session.staffRole));
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -133,6 +131,26 @@ describe.each(SESSIONS)("a quién ofrece una categoría con regla, con $name", (
   it("una categoría sin regla (General) no dice nada", () => {
     renderFor(session, <Field categoryGender="G" />);
     expect(screen.queryByText(/solo salen/)).not.toBeInTheDocument();
+  });
+});
+
+describe("mientras no se sabe el rol (primer pintado), no se enseña lo de AMT", () => {
+  it("la categoría con regla no manda poner el género en la ficha", () => {
+    renderFor({ role: null }, <Field categoryGender="F" />);
+    expect(screen.getByText(/Femenina: solo salen jugadoras con el género puesto en su ficha\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Si falta alguien, ponle el género en su ficha\./)).not.toBeInTheDocument();
+  });
+
+  it("el aviso de la invitación que no salió no manda a la ficha del jugador", async () => {
+    const { user } = renderFor({ role: null }, <Field />);
+    await user.type(screen.getByRole("combobox", { name: /Jugador 1/ }), "Dani Ortiz");
+    await user.click(await screen.findByRole("option", { name: 'Dar de alta a "Dani Ortiz"' }, WAIT));
+    const panel = screen.getByRole("group", { name: /Dar de alta/ });
+    await user.selectOptions(within(panel).getByLabelText("Género"), "M");
+    await user.click(within(panel).getByRole("button", { name: "Dar de alta" }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1), WAIT);
+    expect(vi.mocked(toast.warning).mock.calls[0][0] as string).not.toContain(FROM_PLAYER_PAGE);
   });
 });
 
