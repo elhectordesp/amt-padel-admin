@@ -51,7 +51,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`dark ${inter.variable} ${playfair.variable} ${geist.variable} h-full`}>
+    <html lang="es" className={`${inter.variable} ${playfair.variable} ${geist.variable} h-full`}>
       <body className="min-h-full antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>

@@ -10,7 +10,7 @@ export function SchoolGuardianLine({ student }: { student: SchoolStudentMinor })
   const { guardianName, guardianPhone } = student;
   if (!guardianName && !guardianPhone) {
     return student.isMinor ? (
-      <p className="text-xs text-amber-600 dark:text-amber-400">
+      <p className="text-xs text-amber-600">
         Sin tutor apuntado: añádelo en su ficha de cliente.
       </p>
     ) : null;

@@ -13,7 +13,7 @@ import { isClub, useRole } from "@/lib/use-role";
 /**
  * /mi-club/mensajes en el diseño nuevo (R2b E4): el club escribe a un grupo de
  * sus clientes («cerramos el sábado por el torneo») y ve lo que ya ha enviado.
- * Es una pantalla solo de club: vive aquí, sin `ui-a`. Escribir es de quien
+ * Es una pantalla solo de club: Escribir es de quien
  * escribe el área de clientes; quien solo la lee ve el historial sin el
  * formulario. AMT ve el armazón y un aviso; sin permiso de leer clientes, la
  * puerta del armazón (`AccessGate`) ya lo ha parado. Quien se da de baja desde

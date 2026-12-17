@@ -100,7 +100,7 @@ describe("RescheduleBookingDialog", () => {
   });
 });
 
-// R2a E2, pieza 10: sobre `Modal`, con el mismo aspecto en el tema actual
+// R2a E2, pieza 10: sobre `Modal`
 describe("RescheduleBookingDialog — sobre la ventana base", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -108,21 +108,19 @@ describe("RescheduleBookingDialog — sobre la ventana base", () => {
 
   const classes = (el: Element) => el.className.split(" ");
 
-  it("en el tema actual, el aspecto de antes: un bloque con 12 px entre partes y los dos botones a todo el ancho", async () => {
+  it("es la ventana de todas: el título con su descripción y los dos botones a la derecha", async () => {
     renderDialog();
     const dialog = await screen.findByRole("dialog", { name: "Cambiar hora o pista" });
     expect(classes(dialog)).toEqual(
-      expect.arrayContaining(["relative", "w-full", "max-w-md", "space-y-3", "rounded-xl", "border", "border-border", "bg-card", "p-5", "shadow-2xl"]),
+      expect.arrayContaining(["relative", "w-full", "max-w-md", "rounded-xl", "border", "border-border", "bg-surface", "shadow-e3"]),
     );
-    expect(classes(within(dialog).getByRole("heading", { name: "Cambiar hora o pista" }))).toEqual(["font-heading", "text-lg", "text-foreground"]);
+    expect(classes(within(dialog).getByRole("heading", { name: "Cambiar hora o pista" }))).toEqual(
+      expect.arrayContaining(["text-lg", "font-semibold"]),
+    );
     expect(dialog).toHaveAccessibleDescription("Elige el nuevo hueco. Se avisará a los jugadores con cuenta.");
-    expect(classes(screen.getByText(/Elige el nuevo hueco/))).toEqual(["mt-0.5", "text-sm", "text-muted-foreground"]);
-    expect(classes(within(dialog).getByRole("button", { name: "Cerrar" }))).toEqual(
-      expect.arrayContaining(["rounded-md", "p-1.5", "text-muted-foreground", "hover:bg-secondary"]),
-    );
     const keep = within(dialog).getByRole("button", { name: "No cambiar" });
-    expect(keep).toHaveClass("flex-1");
-    expect(keep.parentElement).toHaveClass("flex", "gap-3", "pt-1");
+    expect(keep).not.toHaveClass("flex-1");
+    expect(keep.parentElement).toHaveClass("flex", "justify-end", "gap-2");
   });
 
   it("Escape la cierra (antes no), y el foco se queda dentro", async () => {

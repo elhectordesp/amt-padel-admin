@@ -119,7 +119,7 @@ export function BookingResultPanel({ booking: b, timeZone }: { booking: Booking;
           }}
         >
           {result?.processedLspaAt && (
-            <p role="note" className="rounded bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-400">
+            <p role="note" className="rounded bg-amber-500/10 p-2 text-xs text-amber-600">
               El SPA ya se calculó con el resultado anterior: corregirlo no lo cambia hasta un recálculo.
             </p>
           )}

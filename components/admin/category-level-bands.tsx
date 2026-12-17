@@ -30,7 +30,7 @@ function RangeBar({ s }: { s: CategoryLevelSummary }) {
     <div className="relative h-3 w-full rounded-full bg-secondary" aria-hidden>
       {s.band && (
         <div
-          className="absolute inset-y-0 rounded-full bg-[#D4AF37]/30 border border-[#D4AF37]/50"
+          className="absolute inset-y-0 rounded-full bg-primary/20 border border-border"
           style={{ left: pct(s.band.min), width: width(s.band.min, s.band.max ?? hi) }}
         />
       )}

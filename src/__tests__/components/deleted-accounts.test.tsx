@@ -106,7 +106,7 @@ describe("DeletedAccounts", () => {
     await screen.findByText("Ana López");
 
     fireEvent.click(screen.getAllByRole("button", { name: /Anonimizar/ })[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
 
     expect(screen.queryByText(/es definitivo/)).not.toBeInTheDocument();
     expect(playersMock.anonymize).not.toHaveBeenCalled();

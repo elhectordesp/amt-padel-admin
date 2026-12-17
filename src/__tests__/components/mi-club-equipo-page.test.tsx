@@ -248,12 +248,12 @@ describe("Equipo del club", () => {
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Invitación reenviada a nuevo@example.com"));
     });
 
-    it("anular una invitación: confirma y la anula; «Cancelar» no hace nada", async () => {
+    it("anular una invitación: confirma y la anula; «Volver» no hace nada", async () => {
       clubsMock.revokeStaffInvitation.mockResolvedValue(undefined);
       renderPage();
       fireEvent.click(await screen.findByRole("button", { name: "Anular la invitación a nuevo@example.com" }));
       let dialog = await screen.findByRole("alertdialog", { name: "¿Anular la invitación a nuevo@example.com?" });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       expect(clubsMock.revokeStaffInvitation).not.toHaveBeenCalled();
 

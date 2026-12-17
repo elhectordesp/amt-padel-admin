@@ -84,7 +84,7 @@ export function CancelManyBookingsDialog({ ids, refundable, refundLocked = 0, on
             type="checkbox"
             checked={refundPaid}
             onChange={(e) => setRefundPaid(e.target.checked)}
-            className="mt-0.5 accent-[#D4AF37]"
+            className="mt-0.5 accent-primary"
           />
           <span>
             Devolver lo cobrado ({refundable.count === 1 ? "1 reserva cobrada" : `${refundable.count} reservas cobradas`},{" "}

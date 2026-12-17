@@ -157,7 +157,7 @@ export function MatchCreateDialog({
       <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <Plus className="h-5 w-5 text-[#D4AF37]" />
+            <Plus className="h-5 w-5 text-foreground" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">Crear partido a mano</h2>
               <p className="text-xs text-muted-foreground">{categoryLabel}</p>

@@ -1,9 +1,9 @@
 /**
- * Marco de los diálogos de una reserva fija, reescrito sobre `Modal` (R2a E2,
- * pieza 10): misma API (`title`, `subtitle`, `onClose`, `busy`, `wide`,
- * `footer`), las mismas clases en el tema actual (cabecera con el icono de la
- * fija, cuerpo que se desplaza y pie fijo) y ahora foco atrapado, Escape y
- * pulsar fuera para cerrar salvo mientras trabaja. En A, la ventana de todas.
+ * Marco de los diálogos de una reserva fija, sobre `Modal` (R2a E2, pieza 10):
+ * `title`, `subtitle`, `onClose`, `busy`, `wide` y `footer`; la ventana de todas
+ * (cabecera con su cierre, cuerpo que se desplaza y pie fijo con los botones a
+ * la derecha), foco atrapado, Escape y pulsar fuera para cerrar salvo mientras
+ * trabaja.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useState } from "react";
@@ -44,9 +44,9 @@ function Harness({ busy = false, wide = false, onClose = vi.fn() }: { busy?: boo
   );
 }
 
-async function openHarness(props: Parameters<typeof Harness>[0] = {}, { inA = false } = {}) {
+async function openHarness(props: Parameters<typeof Harness>[0] = {}) {
   const user = userEvent.setup();
-  render(inA ? <div data-ui="a"><Harness {...props} /></div> : <Harness {...props} />);
+  render(<div data-ui="a"><Harness {...props} /></div>);
   await user.click(screen.getByRole("button", { name: "Ver" }));
   return { user, dialog: await screen.findByRole("dialog", { name: "Reserva fija" }) };
 }
@@ -57,11 +57,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("SeriesDialogShell — mismo aspecto en el tema actual", () => {
-  it("el marco: columna con alto máximo, sin relleno propio, y estrecho o, con wide, ancho", async () => {
+describe("SeriesDialogShell — el marco", () => {
+  it("columna con alto máximo y sin relleno propio, estrecha o, con wide, ancha", async () => {
     const { dialog } = await openHarness();
     expect(classes(dialog)).toEqual(
-      expect.arrayContaining(["relative", "flex", "max-h-[90vh]", "w-full", "flex-col", "rounded-xl", "border", "border-border", "bg-card", "shadow-2xl", "max-w-md"]),
+      expect.arrayContaining(["relative", "flex", "w-full", "flex-col", "rounded-xl", "border", "border-border", "bg-surface", "shadow-e3", "max-w-md"]),
     );
     expect(classes(dialog)).not.toContain("p-5");
   });
@@ -72,27 +72,24 @@ describe("SeriesDialogShell — mismo aspecto en el tema actual", () => {
     expect(classes(dialog)).not.toContain("max-w-md");
   });
 
-  it("la cabecera: borde abajo, el icono de la fija, el título en 14/600 con el subtítulo, y el cierre", async () => {
+  it("la cabecera: el título con el subtítulo como descripción, sin icono, y el cierre", async () => {
     const { dialog } = await openHarness();
     const title = within(dialog).getByRole("heading", { name: "Reserva fija" });
-    expect(classes(title)).toEqual(["text-sm", "font-semibold", "text-foreground"]);
+    expect(classes(title)).toEqual(expect.arrayContaining(["text-lg", "font-semibold"]));
     expect(dialog).toHaveAccessibleDescription("Hugo · martes 19:00");
-    expect(classes(screen.getByText("Hugo · martes 19:00"))).toEqual(["text-xs", "text-muted-foreground"]);
-
-    const close = within(dialog).getByRole("button", { name: "Cerrar" });
-    expect(classes(close)).toEqual(expect.arrayContaining(["rounded-md", "p-1.5", "hover:bg-secondary", "max-[1024px]:p-3"]));
-    const header = close.parentElement!;
-    expect(classes(header)).toEqual(expect.arrayContaining(["shrink-0", "border-b", "border-border", "px-5", "py-4"]));
-    expect(header.querySelector("svg.lucide-repeat")).toHaveClass("h-5", "w-5", "text-[#D4AF37]");
+    expect(dialog.querySelector("svg.lucide-repeat")).toBeNull();
+    const header = within(dialog).getByRole("button", { name: "Cerrar" }).parentElement!;
+    expect(classes(header)).toEqual(expect.arrayContaining(["px-5", "pt-4", "pb-2"]));
+    expect(classes(header)).not.toContain("border-b");
   });
 
   it("el cuerpo se desplaza y el pie, con sus botones a la derecha, queda fijo", async () => {
     const { dialog } = await openHarness();
     const body = screen.getByText("Las fechas").parentElement!;
-    expect(classes(body)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "space-y-3", "overflow-y-auto", "p-5"]));
+    expect(classes(body)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto", "px-5"]));
     const buttons = within(dialog).getByRole("button", { name: "Crear 2 reservas" }).parentElement!;
     expect(classes(buttons)).toEqual(["flex", "items-center", "justify-end", "gap-2"]);
-    expect(classes(buttons.parentElement!)).toEqual(["shrink-0", "border-t", "border-border", "px-5", "py-4"]);
+    expect(classes(buttons.parentElement!)).toEqual(expect.arrayContaining(["border-t", "border-border", "px-5", "py-3"]));
   });
 });
 
@@ -100,7 +97,7 @@ describe("SeriesDialogShell — comportamiento", () => {
   it("al abrir, el foco va a la ventana y el tabulador no sale", async () => {
     const { user, dialog } = await openHarness();
     expect(dialog).toHaveFocus();
-    const opener = screen.getByRole("button", { name: "Ver", hidden: true });
+    const opener = screen.getByText("Ver");
     for (let i = 0; i < 6; i++) {
       await tabAndStayInside(user, dialog.parentElement!);
       expect(document.activeElement).not.toBe(opener);
@@ -133,24 +130,5 @@ describe("SeriesDialogShell — comportamiento", () => {
     await user.click(screen.getByRole("presentation"));
     expect(within(dialog).getByRole("button", { name: "Cerrar" })).toBeDisabled();
     expect(onClose).not.toHaveBeenCalled();
-  });
-});
-
-describe("SeriesDialogShell — en el tema A", () => {
-  it("es la ventana de todas: sin el icono dorado ni el marco de antes, y el pie a la derecha", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(pointer: fine)",
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    const { dialog } = await openHarness({}, { inA: true });
-    expect(dialog.querySelector("svg.lucide-repeat")).toBeNull();
-    expect(classes(dialog)).toContain("ui-a:bg-surface");
-    const header = within(dialog).getByRole("button", { name: "Cerrar" }).parentElement!;
-    expect(classes(header)).toContain("ui-a:px-5");
-    expect(classes(header)).not.toContain("border-b");
-    const buttons = within(dialog).getByRole("button", { name: "Crear 2 reservas" }).parentElement!;
-    expect(classes(buttons)).toEqual(expect.arrayContaining(["flex", "justify-end", "gap-2"]));
   });
 });

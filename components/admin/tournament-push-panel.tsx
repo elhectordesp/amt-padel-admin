@@ -136,7 +136,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="push-form-title" className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Bell size={14} className="text-[#D4AF37]" /> Mensaje a los inscritos
+              <Bell size={14} className="text-foreground" /> Mensaje a los inscritos
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
               Llega como notificación al móvil y queda en su centro de avisos. Útil para lluvia, retrasos o cambios de pista.
@@ -161,7 +161,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Ej.: Retraso por lluvia"
-            className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:border-[#D4AF37]"
+            className="w-full h-9 px-3 rounded-md bg-background border border-border text-sm text-foreground focus:outline-none focus:border-ring"
           />
         </div>
 
@@ -176,7 +176,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
             onChange={(e) => setBody(e.target.value)}
             rows={3}
             placeholder="Ej.: Los partidos de la tarde empiezan una hora más tarde."
-            className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm text-foreground resize-none focus:outline-none focus:border-[#D4AF37]"
+            className="w-full px-3 py-2 rounded-md bg-background border border-border text-sm text-foreground resize-none focus:outline-none focus:border-ring"
           />
           <p className="text-[11px] text-muted-foreground">
             Con {MESSAGE_TITLE_MAX} caracteres de título y {MESSAGE_BODY_MAX} de texto se lee entero en iPhone y Android.
@@ -190,7 +190,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
               <button
                 type="button"
                 onClick={() => setSelected(allSelected ? [] : categories.map((c) => c.id))}
-                className="text-[11px] text-[#D4AF37] hover:underline"
+                className="text-[11px] text-foreground underline hover:decoration-2"
               >
                 {allSelected ? "Ninguna" : "Todas"}
               </button>
@@ -205,7 +205,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
                   key={c.id}
                   className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
                     selected.includes(c.id)
-                      ? "border-[#D4AF37] text-[#D4AF37] bg-[#D4AF37]/10"
+                      ? "border-primary text-foreground bg-primary-soft"
                       : "border-border text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -213,7 +213,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
                     type="checkbox"
                     checked={selected.includes(c.id)}
                     onChange={() => toggle(c.id)}
-                    className="accent-[#D4AF37]"
+                    className="accent-primary"
                   />
                   {categoryLabel(c)}
                 </label>
@@ -225,7 +225,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
               type="checkbox"
               checked={includeWaitlist}
               onChange={(e) => setIncludeWaitlist(e.target.checked)}
-              className="accent-[#D4AF37]"
+              className="accent-primary"
             />
             Incluir la lista de espera
           </label>
@@ -248,7 +248,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false,
             type="button"
             onClick={() => setConfirming(true)}
             disabled={!canSend}
-            className="flex items-center gap-1.5 h-9 px-4 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-xs font-semibold hover:bg-[#C49F2A] disabled:opacity-50 transition-colors"
+            className="flex items-center gap-1.5 h-9 px-4 rounded-md bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary-hover disabled:opacity-50 transition-colors"
           >
             {send.isPending ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
             Enviar

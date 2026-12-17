@@ -1,7 +1,7 @@
 /**
  * «Cuentas abiertas» (dentro de Deudas) en el tema A: lo que debe cada cuenta y
  * cuándo pagó por última vez, «Cobrar» (pide sus deudas abiertas y abre la
- * ventana de cobro con el total), cerrar la cuenta con el foco en «Cancelar»,
+ * ventana de cobro con el total), cerrar la cuenta con el foco en «Volver»,
  * abrir una cuenta eligiendo un cliente, y los permisos (cobrar es de la caja;
  * abrir y cerrar, del área «accounts»). Porte de la parte de cuentas abiertas
  * del test del tema anterior (`open-accounts-and-ledger-settings`, ya borrado).
@@ -188,14 +188,14 @@ describe("cobrar", () => {
 
 describe("cerrar y abrir una cuenta", () => {
   // Revisión de C6: cerrar la cuenta cambia el plazo de sus deudas nuevas, así que un Intro de más no debe cerrarla:
-  // el diálogo se abre desde el menú «⋯» y el foco tiene que quedarse en «Cancelar», dentro de él.
-  it("«¿Cerrar la cuenta abierta?» pide confirmar, con el foco en «Cancelar», y no cierra nada al abrirse", async () => {
+  // el diálogo se abre desde el menú «⋯» y el foco tiene que quedarse en «Volver», dentro de él.
+  it("«¿Cerrar la cuenta abierta?» pide confirmar, con el foco en «Volver», y no cierra nada al abrirse", async () => {
     const { user } = renderSection();
     await user.click(await within(await rowOf("Rodri")).findByRole("button", { name: "Más acciones de Rodri" }));
     await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta abierta" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Cerrar la cuenta abierta de Rodri?" });
     expect(dialog).toHaveAccessibleDescription(/Sus deudas actuales se quedan como están \(de largo plazo\)/);
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Cerrar cuenta" })).not.toHaveFocus();
     expect(ledger.openAccounts.set).not.toHaveBeenCalled();
   });
@@ -215,7 +215,7 @@ describe("cerrar y abrir una cuenta", () => {
     const { user } = renderSection();
     await user.click(await within(await rowOf("Rodri")).findByRole("button", { name: "Más acciones de Rodri" }));
     await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta abierta" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Volver" }));
     expect(ledger.openAccounts.set).not.toHaveBeenCalled();
   });
 

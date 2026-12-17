@@ -53,8 +53,8 @@ export function DeletedTournaments() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground truncate">
                     {t.name}
-                    {t.kind === "LEAGUE" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Liga</span>}
-                    {t.kind === "RUEDA" && <span className="ml-2 text-[10px] font-semibold uppercase text-[#D4AF37]">Rueda</span>}
+                    {t.kind === "LEAGUE" && <span className="ml-2 text-[10px] font-semibold uppercase text-foreground">Liga</span>}
+                    {t.kind === "RUEDA" && <span className="ml-2 text-[10px] font-semibold uppercase text-foreground">Rueda</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t.club.name} · {tournamentDatesText(t)} · {tournamentStatusLabel(t.status, t.kind)}

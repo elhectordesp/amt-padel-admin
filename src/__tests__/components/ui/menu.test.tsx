@@ -142,8 +142,8 @@ describe("Menu: el foco al cerrarse", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Cerrar la cuenta?" });
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    // Con «focusCancel», el foco inicial de la ventana es «Cancelar»
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    // Con «focusCancel», el foco inicial de la ventana es «Volver»
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(trigger).not.toHaveFocus();
   });
 
@@ -190,7 +190,7 @@ describe("Menu: el foco al cerrarse", () => {
     const trigger = screen.getByRole("button", { name: "Más acciones de Rodri" });
     await user.click(trigger);
     await user.click(await screen.findByRole("menuitem", { name: "Cerrar la cuenta" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await waitFor(() => expect(trigger).toHaveFocus());
   });

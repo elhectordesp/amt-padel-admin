@@ -365,7 +365,7 @@ describe("deshacer el cobro", () => {
     await openMenu(user);
     await user.click(await screen.findByRole("menuitem", { name: "Deshacer el cobro" }));
     const dialog = await screen.findByRole("alertdialog");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(debts.undoPayMany).not.toHaveBeenCalled();
   });

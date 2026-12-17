@@ -12,7 +12,7 @@ import { createdCount, occurrenceDayLabel, occurrenceStatusText, previewSummary 
 
 const TONE: Record<SeriesOccurrence["status"], string> = {
   FREE:        "text-foreground",
-  OTHER_COURT: "text-amber-700 dark:text-amber-400",
+  OTHER_COURT: "text-amber-700",
   UNAVAILABLE: "text-destructive",
 };
 

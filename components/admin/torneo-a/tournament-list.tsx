@@ -110,7 +110,7 @@ function queryOf(kind: TournamentKind) {
 /**
  * La lista de torneos, de ligas o de ruedas en el diseño nuevo (R3 E4, T2). Es
  * la misma pantalla para los tres tipos, que pasa `kind` (la ruta decide: las
- * páginas de `ui-a/torneos`, `ligas` y `ruedas`):
+ * páginas de `torneos`, `ligas` y `ruedas`):
  * - búsqueda por nombre, sede y ciudad, sin tildes, y filtro de estado con su número;
  * - la tabla, que en el móvil se lee como tarjetas; el nombre lleva a la ficha y
  *   «⋯» tiene Editar (la rueda se edita en su ficha) y Duplicar, solo para quien escribe «tournaments» (el resto

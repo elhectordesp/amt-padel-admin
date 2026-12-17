@@ -63,7 +63,7 @@ function CategoryPicker({
           onClick={() => onChange(c.id)}
           className={`text-xs font-medium rounded-md px-3 py-1.5 border transition-colors ${
             value === c.id
-              ? "border-[#D4AF37] text-[#D4AF37] bg-[#D4AF37]/10"
+              ? "border-primary text-foreground bg-primary-soft"
               : "border-border text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -117,7 +117,7 @@ export function LeagueRoundsTab({ startDate, categories, matches, standings, onE
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {groups.map((group) => (
             <section key={group.name} aria-label={group.name} className="bg-card border border-border rounded-lg overflow-hidden">
-              <h3 className="px-4 py-2.5 bg-secondary/60 border-b border-border text-sm font-semibold text-[#D4AF37]">
+              <h3 className="px-4 py-2.5 bg-secondary/60 border-b border-border text-sm font-semibold text-foreground">
                 {group.name}
               </h3>
               <div className="divide-y divide-border">
@@ -138,11 +138,11 @@ export function LeagueRoundsTab({ startDate, categories, matches, standings, onE
                       {round.matches.map((m) => (
                         <div key={m.id} className="bg-secondary/40 border border-border rounded-md px-3 py-2 space-y-1">
                           <div className="flex flex-col sm:grid text-xs sm:items-center gap-0.5 sm:gap-1" style={{ gridTemplateColumns: "1fr auto 1fr" }}>
-                            <span className={`truncate sm:text-left ${m.winner === "team1" ? "text-[#D4AF37] font-semibold" : "text-muted-foreground"}`}>
+                            <span className={`truncate sm:text-left ${m.winner === "team1" ? "text-foreground font-semibold" : "text-muted-foreground"}`}>
                               {m.team1.join(" / ") || "Por definir"}
                             </span>
                             <span className="text-[10px] font-mono text-foreground text-center whitespace-nowrap sm:px-1">{scoreText(m)}</span>
-                            <span className={`truncate sm:text-right ${m.winner === "team2" ? "text-[#D4AF37] font-semibold" : "text-muted-foreground"}`}>
+                            <span className={`truncate sm:text-right ${m.winner === "team2" ? "text-foreground font-semibold" : "text-muted-foreground"}`}>
                               {m.team2.join(" / ") || "Por definir"}
                             </span>
                           </div>
@@ -160,7 +160,7 @@ export function LeagueRoundsTab({ startDate, categories, matches, standings, onE
                               <button
                                 type="button"
                                 onClick={() => onEnterResult(m)}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-medium text-[#D4AF37] hover:bg-[#D4AF37]/20 hover:border-[#D4AF37] transition-colors"
+                                className="inline-flex items-center gap-1 rounded-md border border-border bg-primary-soft px-2 py-0.5 text-[10px] font-medium text-foreground hover:bg-muted hover:border-primary transition-colors"
                                 title="Introducir resultado"
                               >
                                 <CheckCircle size={10} /> Meter resultado
@@ -217,7 +217,7 @@ export function LeagueStandingsTab({ categories, standings }: StandingsProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {groups.map((group) => (
             <div key={group.id} className="bg-card border border-border rounded-lg overflow-hidden">
-              <h3 className="px-4 py-2.5 bg-secondary/60 border-b border-border text-sm font-semibold text-[#D4AF37]">
+              <h3 className="px-4 py-2.5 bg-secondary/60 border-b border-border text-sm font-semibold text-foreground">
                 {group.label}
               </h3>
               <div className="overflow-x-auto">

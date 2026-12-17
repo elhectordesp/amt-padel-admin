@@ -11,7 +11,7 @@ interface Props {
   title:       string;
   description: string;
   confirmLabel?: string;
-  /** Texto del botón que cierra sin hacer nada (por defecto, «Cancelar»; «Volver» en el tema A). */
+  /** Texto del botón que cierra sin hacer nada (por defecto, «Volver»). */
   cancelLabel?: string;
   danger?:     boolean;
   onClose:     () => void;
@@ -40,18 +40,17 @@ interface Props {
 const FIELD_SELECTOR =
   'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)';
 
-/** Lo de los dos botones del pie en el tema A: alto de control, a la derecha y sin estirarse. */
-const A_FOOTER_BUTTON =
-  "ui-a:h-(--control-h) ui-a:flex-none ui-a:rounded-lg ui-a:px-3 ui-a:py-0 ui-a:font-semibold";
+/** Lo de los dos botones del pie: alto de control, a la derecha y sin estirarse. */
+const FOOTER_BUTTON = "h-(--control-h) flex-none rounded-lg px-3 text-sm font-semibold transition-colors";
 const PRIMARY_BUTTON =
   "bg-primary text-primary-foreground hover:bg-primary-hover";
 
 /**
  * Confirmación con consecuencia (spec §4.15), sobre `@base-ui/react/alert-dialog`:
- * foco atrapado y fondo inerte, pulsar fuera no la cierra, Escape, «Cancelar» y
+ * foco atrapado y fondo inerte, pulsar fuera no la cierra, Escape, «Volver» y
  * la X sí (salvo mientras trabaja: van apagados) y el foco vuelve a lo que la abrió.
  *
- * Foco al abrir: en «Cancelar» con `danger` o `focusCancel` (Intro no confirma);
+ * Foco al abrir: en «Volver» con `danger` o `focusCancel` (Intro no confirma);
  * si no, en el primer campo que lleve dentro o, si no hay, en la acción principal.
  *
  * Es un `alertdialog` (el rol que le da base-ui): pide una respuesta antes de seguir.
@@ -61,12 +60,12 @@ export function ConfirmModal({
   danger = false, onClose, onConfirm, loading, confirmDisabled, hideConfirm = false, focusCancel = false,
   consequences, irreversible = false, children,
 }: Props) {
-  const { mark, container, inA, openerRef } = useUiPortal(open);
+  const { mark, container, openerRef } = useUiPortal(open);
   const bodyRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const exitLabel = cancelLabel ?? (inA ? "Volver" : "Cancelar");
-  // En A pasa a `md` con algo dentro o una lista larga; en el tema actual, la anchura de siempre
+  const exitLabel = cancelLabel ?? "Volver";
+  // Pasa a `md` con algo dentro o una lista larga
   const wide = !!children || (consequences?.length ?? 0) > 2;
 
   return (
@@ -80,7 +79,7 @@ export function ConfirmModal({
       >
         <AlertDialog.Portal container={container}>
           {/* forceRender: base-ui no pinta el fondo de un diálogo anidado (dentro de un SchoolDialog) sin él */}
-          <AlertDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none" />
+          <AlertDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-backdrop" />
           <AlertDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <AlertDialog.Popup
               aria-modal="true"
@@ -89,7 +88,7 @@ export function ConfirmModal({
                 const opener = openerRef.current;
                 return opener?.isConnected ? opener : true;
               }}
-              className={`relative w-full max-w-sm bg-card border border-border rounded-xl shadow-2xl p-6 space-y-4 outline-none ui-a:bg-surface ui-a:shadow-e3 ui-a:p-5 ${wide ? "ui-a:max-w-md" : ""}`}
+              className={`relative w-full ${wide ? "max-w-md" : "max-w-sm"} bg-surface border border-border rounded-xl shadow-e3 p-5 space-y-4 outline-none`}
             >
               <div className="flex items-center justify-between">
                 <div className={`p-2.5 rounded-full border ${danger ? "bg-destructive/10 border-destructive/20" : "bg-primary/10 border-primary/30"}`}>
@@ -100,14 +99,14 @@ export function ConfirmModal({
                   onClick={onClose}
                   disabled={loading}
                   aria-label="Cerrar"
-                  className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-40 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted"
+                  className="-mr-2 inline-flex size-11 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:opacity-40"
                 >
-                  <X size={15} className="ui-a:size-5" />
+                  <X className="size-5" />
                 </button>
               </div>
               <div ref={bodyRef} className="space-y-4">
                 <div>
-                  <AlertDialog.Title className="font-heading text-lg text-foreground ui-a:font-semibold">{title}</AlertDialog.Title>
+                  <AlertDialog.Title className="font-heading text-lg font-semibold text-foreground">{title}</AlertDialog.Title>
                   <AlertDialog.Description className="text-sm text-muted-foreground mt-1">{description}</AlertDialog.Description>
                 </div>
                 {consequences && consequences.length > 0 && (
@@ -118,15 +117,15 @@ export function ConfirmModal({
                 {children}
                 {irreversible && <p className="text-sm font-semibold text-foreground">No se puede deshacer.</p>}
               </div>
-              <div className="flex gap-3 pt-1 ui-a:justify-end ui-a:gap-2">
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   ref={cancelRef}
                   type="button"
                   onClick={onClose}
                   disabled={loading}
                   className={hideConfirm
-                    ? `flex-1 py-2 rounded-md text-sm font-semibold ${PRIMARY_BUTTON} transition-colors disabled:opacity-40 ${A_FOOTER_BUTTON}`
-                    : `flex-1 py-2 rounded-md border border-border text-sm text-muted-foreground hover:bg-secondary transition-colors disabled:opacity-40 ${A_FOOTER_BUTTON} ui-a:border-control ui-a:bg-surface ui-a:text-foreground ui-a:font-medium ui-a:hover:bg-surface-muted`}
+                    ? `${FOOTER_BUTTON} ${PRIMARY_BUTTON} disabled:opacity-40`
+                    : `${FOOTER_BUTTON} border border-control bg-surface font-medium text-foreground hover:bg-surface-muted disabled:opacity-40`}
                 >
                   {exitLabel}
                 </button>
@@ -136,8 +135,8 @@ export function ConfirmModal({
                     type="button"
                     onClick={onConfirm}
                     disabled={loading || confirmDisabled}
-                    className={`flex-1 py-2 rounded-md text-sm font-semibold disabled:opacity-60 transition-colors ${A_FOOTER_BUTTON} ${
-                      danger ? "bg-destructive text-white hover:bg-destructive/80 ui-a:hover:bg-danger-hover" : PRIMARY_BUTTON
+                    className={`${FOOTER_BUTTON} disabled:opacity-60 ${
+                      danger ? "bg-destructive text-white hover:bg-danger-hover" : PRIMARY_BUTTON
                     }`}
                   >
                     {loading ? "..." : confirmLabel}

@@ -106,7 +106,7 @@ describe("ajustes de cuentas: aviso al poner o acortar el plazo", () => {
     await user.click(save());
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog).toHaveTextContent("1 deuda abierta");
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Volver" }));
     expect(svc.update).not.toHaveBeenCalled();
   });
 

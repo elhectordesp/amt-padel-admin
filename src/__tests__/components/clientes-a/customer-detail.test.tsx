@@ -826,7 +826,7 @@ describe("Ficha de un cliente del club en A: anonimizar (RGPD)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
     let dialog = await screen.findByRole("alertdialog");
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Para confirmar/ }), { target: { value: "ANONIMIZAR" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(service.anonymize).not.toHaveBeenCalled();
 

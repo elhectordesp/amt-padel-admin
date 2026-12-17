@@ -83,12 +83,12 @@ describe("MatchEditPairsDialog: el «Confirma para…» del back", () => {
     expect(confirmSpy).not.toHaveBeenCalled();
   });
 
-  it("«Cancelar» en la pregunta no cambia nada", async () => {
+  it("«Volver» en la pregunta no cambia nada", async () => {
     editMatchPlayers.mockRejectedValueOnce(new ApiError(NEEDS_FORCE, 409));
     const { onClose, onSaved } = renderEdit();
     fireEvent.click(screen.getByRole("button", { name: /Guardar parejas/ }));
     const ask = await screen.findByRole("alertdialog", { name: "¿Cambiar las parejas igualmente?" });
-    fireEvent.click(within(ask).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Volver" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(editMatchPlayers).toHaveBeenCalledTimes(1);

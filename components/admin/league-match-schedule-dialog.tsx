@@ -72,7 +72,7 @@ export function LeagueMatchScheduleDialog({ match, timeZone, courts, onSave, onC
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2 min-w-0">
-            <CalendarClock className="h-5 w-5 text-[#D4AF37] shrink-0" />
+            <CalendarClock className="h-5 w-5 text-foreground shrink-0" />
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground">Programar partido</h2>
               <p className="text-xs text-muted-foreground truncate">{leagueMatchTitle(match)}</p>

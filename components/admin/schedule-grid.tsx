@@ -90,12 +90,12 @@ function MatchCardInner({
       className={`h-full w-full rounded border flex flex-col gap-0.5 px-2 py-1.5 overflow-hidden text-[10px] transition-colors ${
         isFinished
           ? "bg-green-500/5 border-green-500/20"
-          : "bg-[rgba(212,175,55,0.07)] border-[rgba(212,175,55,0.2)]"
+          : "bg-primary-soft border-border"
       } ${overlay ? "shadow-lg" : ""}`}
     >
       {/* Phase + category + acciones */}
       <div className="flex items-center gap-1 min-w-0">
-        <span className={`font-semibold shrink-0 ${isFinished ? "text-green-400" : "text-[#D4AF37]"}`}>
+        <span className={`font-semibold shrink-0 ${isFinished ? "text-green-400" : "text-foreground"}`}>
           {phaseLabel(m.phase)}
         </span>
         {catLbl && <span className="text-muted-foreground/60 truncate">{catLbl}</span>}
@@ -229,7 +229,7 @@ function DroppableCell({
     <div
       ref={setNodeRef}
       className={`group border-r border-border ${borderClass} ${
-        isOver ? "bg-[rgba(212,175,55,0.15)]" : canCreate ? "hover:bg-secondary/40" : ""
+        isOver ? "bg-primary-soft" : canCreate ? "hover:bg-secondary/40" : ""
       }`}
       style={{ gridColumn: colIdx + 2, gridRow: rowIdx + 2, backgroundImage: outside ? OUTSIDE_BG : undefined }}
       // Con el botón, el título es suyo (si no, se leería dos veces)
@@ -242,7 +242,7 @@ function DroppableCell({
           onClick={() => onCreate(slotMin, court)}
           title={title}
           aria-label={`Crear partido a las ${fmtHHMM(slotMin)} en ${court}${outside ? ` (${OUTSIDE_TITLE.toLowerCase()})` : ""}`}
-          className="flex h-full w-full cursor-pointer items-center justify-center text-[#D4AF37]/60 opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#D4AF37] group-hover:opacity-100 pointer-coarse:opacity-100"
+          className="flex h-full w-full cursor-pointer items-center justify-center text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus group-hover:opacity-100 pointer-coarse:opacity-100"
         >
           <Plus size={14} aria-hidden />
         </button>
@@ -442,8 +442,8 @@ export function ScheduleGrid({
               onClick={() => setSelectedDate(d)}
               className={`px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${
                 d === effectiveDate
-                  ? "bg-[rgba(212,175,55,0.15)] border-[rgba(212,175,55,0.4)] text-[#D4AF37]"
-                  : "border-border text-muted-foreground hover:text-foreground hover:border-[rgba(212,175,55,0.3)]"
+                  ? "bg-primary-soft border-primary text-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground hover:border-primary"
               }`}
             >
               {formatDayKey(d, {
@@ -642,7 +642,7 @@ export function ScheduleGrid({
                 onClick={() => onMatchClick(m)}
                 className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/20 cursor-pointer"
               >
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-[rgba(212,175,55,0.1)] text-[#D4AF37] border border-[rgba(212,175,55,0.2)] shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-primary-soft text-foreground border border-border shrink-0">
                   {phaseLabel(m.phase)}
                 </span>
                 <span className="text-xs text-muted-foreground shrink-0">

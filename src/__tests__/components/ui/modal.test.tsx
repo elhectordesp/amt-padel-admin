@@ -1,13 +1,13 @@
 /**
  * Ventana base (spec §4.14): diálogo modal con nombre, foco a la propia ventana
- * (en A y con ratón, al primer campo o a `initialFocus`), tabulador atrapado,
+ * (con ratón, al primer campo o a `initialFocus`), tabulador atrapado,
  * Escape, pulsar fuera solo sin cambios ni ocupada, «¿Descartar los cambios?»
- * con `dirty`, el foco vuelve a quien la abrió (o a `finalFocus`) y, dentro del
- * tema A, el portal va a su contenedor.
+ * con `dirty`, el foco vuelve a quien la abrió (o a `finalFocus`) y el portal
+ * va al contenedor del tema.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { useRef, useState } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -60,9 +60,9 @@ function Harness({
   );
 }
 
-async function openHarness(props: Parameters<typeof Harness>[0] = {}, { inA = false } = {}) {
+async function openHarness(props: Parameters<typeof Harness>[0] = {}) {
   const user = userEvent.setup();
-  render(inA ? <div data-ui="a"><Harness {...props} /></div> : <Harness {...props} />);
+  render(<div data-ui="a"><Harness {...props} /></div>);
   await user.click(screen.getByRole("button", { name: "Abrir" }));
   const dialog = await screen.findByRole("dialog", { name: "Nueva cuota" });
   return { user, dialog };
@@ -120,22 +120,9 @@ describe("Modal", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  // Cambio (revisión de E2): antes iba al primer campo, y en el móvil sacaba el
-  // teclado y tapaba media pantalla nada más abrir. En el tema actual, siempre a la ventana.
-  it("en el tema actual, al abrir el foco va a la propia ventana, no al primer campo", async () => {
-    const { dialog } = await openHarness();
-    expect(dialog).toHaveFocus();
-    expect(screen.getByLabelText("Importe")).not.toHaveFocus();
-  });
-
   it("sin campos, el foco va a la propia ventana", async () => {
     const { dialog } = await openHarness({ withField: false });
     expect(dialog).toHaveFocus();
-  });
-
-  it("en el tema actual, initialFocus tampoco saca el foco de la ventana", async () => {
-    render(<WithInitialFocus />);
-    expect(await screen.findByRole("dialog", { name: "Con foco" })).toHaveFocus();
   });
 
   it("el tabulador no sale de la ventana, ni hacia delante ni hacia atrás", async () => {
@@ -143,8 +130,8 @@ describe("Modal", () => {
     // La capa de la ventana: el diálogo y las guardas de base-ui que devuelven el foco dentro
     const layer = dialog.parentElement!;
     const outside = [
-      screen.getByRole("button", { name: "Abrir", hidden: true }),
-      screen.getByRole("button", { name: "Otro sitio", hidden: true }),
+      screen.getByText("Abrir"),
+      screen.getByText("Otro sitio"),
     ];
     const visited = new Set<Element | null>();
     for (const shift of [false, true]) {
@@ -163,7 +150,7 @@ describe("Modal", () => {
   it("lo de fuera queda inerte para los lectores de pantalla", async () => {
     await openHarness();
     expect(screen.queryByRole("button", { name: "Abrir" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Abrir", hidden: true })).toBeInTheDocument();
+    expect(screen.getByText("Abrir")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("Escape la cierra y el foco vuelve al botón que la abrió", async () => {
@@ -232,7 +219,7 @@ describe("Modal", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Otro sitio" })).toHaveFocus());
   });
 
-  it("dentro del tema A, la ventana se monta en su contenedor; fuera, en <body>", async () => {
+  it("la ventana se monta en el contenedor del tema", async () => {
     stubPointer("fine");
     render(
       <div data-ui="a" data-testid="tema-a">
@@ -245,7 +232,7 @@ describe("Modal", () => {
     expect(screen.getByTestId("tema-a").contains(dialog)).toBe(true);
   });
 
-  it("fuera del tema A se monta en <body>, fuera del árbol de la pantalla", async () => {
+  it("sin contenedor del tema (una pantalla sin armazón), se monta en <body>", async () => {
     const { container } = render(
       <Modal open onOpenChange={vi.fn()} title="Actual">
         <p>Hola</p>
@@ -262,12 +249,12 @@ describe("Modal", () => {
   });
 });
 
-// Revisión de E2: en el tema A, el foco va a un campo solo con ratón; con el
-// dedo se queda en la ventana para no sacar el teclado al abrir
-describe("Modal — foco al abrir en el tema A", () => {
+// Revisión de E2: el foco va a un campo solo con ratón; con el dedo se queda en
+// la ventana para no sacar el teclado al abrir
+describe("Modal — foco al abrir", () => {
   it("con ratón, el foco va al primer campo", async () => {
     stubPointer("fine");
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     const field = within(dialog).getByLabelText("Importe");
     expect(field).toHaveFocus();
   });
@@ -284,13 +271,13 @@ describe("Modal — foco al abrir en el tema A", () => {
 
   it("con ratón y sin campos, el foco va a la propia ventana", async () => {
     stubPointer("fine");
-    const { dialog } = await openHarness({ withField: false }, { inA: true });
+    const { dialog } = await openHarness({ withField: false });
     expect(dialog).toHaveFocus();
   });
 
   it("con el dedo, el foco va a la propia ventana, no al primer campo", async () => {
     stubPointer("coarse");
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     expect(dialog).toHaveFocus();
     expect(within(dialog).getByLabelText("Importe")).not.toHaveFocus();
   });
@@ -307,19 +294,19 @@ describe("Modal — foco al abrir en el tema A", () => {
 
   it("la búsqueda va a su campo también con el dedo (se abre para escribir)", async () => {
     stubPointer("coarse");
-    const { dialog } = await openHarness({ variant: "search" }, { inA: true });
+    const { dialog } = await openHarness({ variant: "search" });
     expect(within(dialog).getByLabelText("Importe")).toHaveFocus();
   });
 
   it("sin matchMedia (no se sabe el puntero) se trata como táctil: el foco va a la ventana", async () => {
     vi.stubGlobal("matchMedia", undefined);
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     expect(dialog).toHaveFocus();
   });
 
   it("con el dedo, el tabulador sigue sin salir de la ventana", async () => {
     stubPointer("coarse");
-    const { user, dialog } = await openHarness({}, { inA: true });
+    const { user, dialog } = await openHarness({});
     // En A el botón lleva él mismo aria-hidden (es hermano del portal) y se queda sin nombre accesible
     const outside = screen.getByText("Abrir");
     for (let i = 0; i < 6; i++) {
@@ -329,68 +316,13 @@ describe("Modal — foco al abrir en el tema A", () => {
   });
 });
 
-// R2a E2: las ventanas hechas a mano pasan a Modal sin cambiar de aspecto en el tema actual
-describe("Modal — currentTheme, el aspecto de antes en el tema actual", () => {
-  const OLD_LOOK = {
-    icon: <svg data-testid="icono-de-antes" />,
-    classNames: {
-      popup: "relative flex max-h-[90vh] flex-col rounded-xl bg-card",
-      header: "flex border-b px-5 py-4",
-      title: "text-sm font-semibold",
-      description: "text-xs text-muted-foreground",
-      close: "rounded-md p-1.5 max-[1024px]:p-3",
-      closeIcon: "h-4 w-4",
-      body: "min-h-0 flex-1 space-y-3 p-5",
-      footer: "shrink-0 border-t px-5 py-4",
-    },
-  };
-
-  function OldLook() {
-    return (
-      <Modal open onOpenChange={vi.fn()} title="Reserva fija" description="Revisa las fechas" currentTheme={OLD_LOOK} footer={<button>Crear</button>}>
-        <p>Cuerpo</p>
-      </Modal>
-    );
-  }
-
-  it("en el tema actual, sus clases sustituyen a las de cada parte (la anchura sigue siendo la de size) y el icono va delante del título", async () => {
-    render(<OldLook />);
-    const dialog = await screen.findByRole("dialog", { name: "Reserva fija" });
-    expect(dialog.className).toBe("relative flex max-h-[90vh] flex-col rounded-xl bg-card max-w-md");
-    expect(within(dialog).getByRole("heading").className).toBe("text-sm font-semibold");
-    expect(screen.getByText("Revisa las fechas").className).toBe("text-xs text-muted-foreground");
-    const close = within(dialog).getByRole("button", { name: "Cerrar" });
-    expect(close.className).toBe("rounded-md p-1.5 max-[1024px]:p-3");
-    expect(close.querySelector("svg")!.getAttribute("class")).toContain("h-4 w-4");
-    expect(screen.getByText("Cuerpo").parentElement!.className).toBe("min-h-0 flex-1 space-y-3 p-5");
-    expect(within(dialog).getByRole("button", { name: "Crear" }).parentElement!.className).toBe("shrink-0 border-t px-5 py-4");
-    const header = close.parentElement!;
-    expect(header.className).toBe("flex border-b px-5 py-4");
-    expect(within(header).getByTestId("icono-de-antes")).toBeInTheDocument();
-  });
-
-  it("en A no se usa: la ventana es la de todas, sin el icono", async () => {
-    stubPointer("fine");
-    render(
-      <div data-ui="a">
-        <OldLook />
-      </div>,
-    );
-    const dialog = await screen.findByRole("dialog", { name: "Reserva fija" });
-    expect(dialog.className).toContain("ui-a:bg-surface");
-    expect(dialog.className).not.toContain("max-h-[90vh] flex-col rounded-xl bg-card max-w-md");
-    expect(within(dialog).getByRole("heading").className).toContain("ui-a:text-lg");
-    expect(screen.queryByTestId("icono-de-antes")).not.toBeInTheDocument();
-  });
-});
-
-// R2a E2: en el móvil (<640 px) y solo en A, `dialog` y `panel` salen de abajo
-describe("Modal — hoja inferior en el móvil (tema A)", () => {
+// R2a E2: en el móvil (<640 px), `dialog` y `panel` salen de abajo
+describe("Modal — hoja inferior en el móvil", () => {
   const classes = (el: Element) => el.className.split(" ");
 
   it("a 390 px, `dialog` es hoja inferior: todo el ancho, arriba redondeada y como mucho el 90 % de lo que se ve", async () => {
     stubScreen({ pointer: "coarse", narrow: true });
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     expect(dialog).toHaveAttribute("data-variant", "dialog");
     expect(dialog).toHaveAttribute("data-sheet");
     expect(classes(dialog)).toEqual(
@@ -403,7 +335,7 @@ describe("Modal — hoja inferior en el móvil (tema A)", () => {
 
   it("el pie con la acción principal queda fuera de lo que se desplaza: se ve siempre", async () => {
     stubScreen({ pointer: "coarse", narrow: true });
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     const scrolling = screen.getByText("Texto de la ventana").parentElement!;
     expect(classes(scrolling)).toEqual(expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]));
     const save = within(dialog).getByRole("button", { name: "Guardar" });
@@ -412,7 +344,7 @@ describe("Modal — hoja inferior en el móvil (tema A)", () => {
 
   it("`panel` también es hoja inferior, de alto fijo del 90 % de lo que se ve", async () => {
     stubScreen({ pointer: "coarse", narrow: true });
-    const { dialog } = await openHarness({ variant: "panel" }, { inA: true });
+    const { dialog } = await openHarness({ variant: "panel" });
     expect(dialog).toHaveAttribute("data-variant", "panel");
     expect(dialog).toHaveAttribute("data-sheet");
     expect(classes(dialog)).toEqual(expect.arrayContaining(["rounded-t-xl", "h-[calc(var(--vv-height,100dvh)*0.9)]"]));
@@ -421,49 +353,29 @@ describe("Modal — hoja inferior en el móvil (tema A)", () => {
 
   it("`search` sigue a pantalla completa, sin hoja", async () => {
     stubScreen({ pointer: "coarse", narrow: true });
-    const { dialog } = await openHarness({ variant: "search" }, { inA: true });
+    const { dialog } = await openHarness({ variant: "search" });
     expect(dialog).not.toHaveAttribute("data-sheet");
     expect(classes(dialog)).toContain("max-sm:h-dvh");
   });
 
   it("en A con pantalla ancha, la ventana sigue centrada", async () => {
     stubScreen({ pointer: "fine" });
-    const { dialog } = await openHarness({}, { inA: true });
+    const { dialog } = await openHarness({});
     expect(dialog).not.toHaveAttribute("data-sheet");
     expect(classes(dialog)).toContain("max-w-md");
     expect(classes(dialog.parentElement!)).toContain("items-center");
-  });
-
-  it("en el tema actual, a 390 px nada cambia: las mismas clases que en una pantalla ancha", async () => {
-    stubScreen({ pointer: "coarse" });
-    const wide = await openHarness();
-    const wideClasses = { popup: wide.dialog.className, viewport: wide.dialog.parentElement!.className };
-    cleanup();
-
-    stubScreen({ pointer: "coarse", narrow: true });
-    const { dialog } = await openHarness();
-    expect(dialog).not.toHaveAttribute("data-sheet");
-    expect(dialog.className).toBe(wideClasses.popup);
-    expect(dialog.parentElement!.className).toBe(wideClasses.viewport);
   });
 
   it("abierta como hoja, sigue a lo que se ve (--vv-height); al cerrarse lo deja", async () => {
     stubScreen({ pointer: "coarse", narrow: true });
     vi.stubGlobal("innerHeight", 844);
     vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
-    const { user } = await openHarness({}, { inA: true });
+    const { user } = await openHarness({});
     expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("508px");
     expect(document.documentElement.style.getPropertyValue("--vv-bottom")).toBe("336px");
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("");
-  });
-
-  it("en el tema actual no toca --vv-height aunque sea un móvil", async () => {
-    stubScreen({ pointer: "coarse", narrow: true });
-    vi.stubGlobal("visualViewport", Object.assign(new EventTarget(), { height: 508, offsetTop: 0 }));
-    await openHarness();
     expect(document.documentElement.style.getPropertyValue("--vv-height")).toBe("");
   });
 });

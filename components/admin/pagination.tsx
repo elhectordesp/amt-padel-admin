@@ -83,7 +83,7 @@ export function Pagination({
               aria-label="Filas por página"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value) as PageSize)}
-              className="h-7 px-1.5 rounded-md bg-secondary border border-border text-xs text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
+              className="h-7 px-1.5 rounded-md bg-secondary border border-border text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
             >
               {PAGE_SIZE_OPTIONS.map((n) => (
                 <option key={n} value={n}>{n}</option>

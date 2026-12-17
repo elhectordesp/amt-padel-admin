@@ -217,7 +217,7 @@ describe("TournamentPushPanel", () => {
   });
 
   // Revisión de C6: llega al móvil de los jugadores y no se puede retirar, así que un Intro de más no debe enviarlo
-  it("al abrir la confirmación de envío, el foco está en «Cancelar»", async () => {
+  it("al abrir la confirmación de envío, el foco está en «Volver»", async () => {
     renderPanel();
     await screen.findByText("Lluvia");
     fireEvent.click(screen.getByLabelText("Masc. 3ª"));
@@ -226,7 +226,7 @@ describe("TournamentPushPanel", () => {
 
     fireEvent.click(sendButton());
     const dialog = screen.getByRole("alertdialog", { name: "¿Enviar el mensaje?" });
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
     expect(sendMock).not.toHaveBeenCalled();
   });

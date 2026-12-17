@@ -63,11 +63,11 @@ describe("GroupsLockBanner", () => {
   });
 
   // Revisión de C6: avisa a los inscritos y el aviso no se retira, así que un Intro de más no debe ocultarlo
-  it("al abrir «Ocultar cuadro», el foco está en «Cancelar»", () => {
+  it("al abrir «Ocultar cuadro», el foco está en «Volver»", () => {
     renderBanner();
     fireEvent.click(screen.getByRole("button", { name: "Ocultar cuadro" }));
     const dialog = screen.getByRole("alertdialog", { name: "Ocultar cuadro" });
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Ocultar y avisar" })).not.toHaveFocus();
     expect(unpublishMock).not.toHaveBeenCalled();
   });

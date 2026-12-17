@@ -7,9 +7,8 @@
  * aviso. Se monta solo mientras está abierto, así que parte siempre de la
  * reserva tal como está.
  *
- * Va sobre la ventana base (`Modal`): en el tema actual, con el mismo aspecto
- * que antes, y ahora con el foco atrapado y Escape para cerrar (salvo mientras
- * guarda).
+ * Va sobre la ventana base (`Modal`): con el foco atrapado y Escape para
+ * cerrar (salvo mientras guarda).
  */
 
 import { useMemo, useState } from "react";
@@ -17,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
-import { Modal, type ModalCurrentTheme } from "@/components/ui/modal";
+import { Modal } from "@/components/ui/modal";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { formatCents } from "@/lib/utils/booking-price";
 import { zonedDayKey } from "@/lib/utils/time-zone";
@@ -31,18 +30,6 @@ interface Props {
 }
 
 const FIELD = "mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground";
-
-/** La ventana que tenía, hecha a mano, en el tema actual: todo en un bloque con 12 px entre partes. */
-const CURRENT_THEME: ModalCurrentTheme = {
-  classNames: {
-    popup: "relative w-full space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xl outline-none",
-    header: "flex items-start justify-between gap-3",
-    title: "font-heading text-lg text-foreground",
-    description: "mt-0.5 text-sm text-muted-foreground",
-    closeIcon: "h-4 w-4",
-    body: "space-y-3",
-  },
-};
 
 /** «+3,00 €» / «−3,00 €» / «mismo precio» */
 function differenceText(cents: number): string {
@@ -120,14 +107,11 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
       title="Cambiar hora o pista"
       description="Elige el nuevo hueco. Se avisará a los jugadores con cuenta."
       busy={save.isPending}
-      currentTheme={CURRENT_THEME}
       footer={
-        // En el tema actual, los dos botones a todo el ancho; en A, a la derecha
-        <div className="flex gap-3 pt-1 ui-a:justify-end ui-a:gap-2 ui-a:pt-0">
+        <div className="flex justify-end gap-2">
           <Button
             type="button"
             variant="secondary"
-            className="flex-1 ui-a:flex-none"
             onClick={onClose}
             disabled={save.isPending}
           >
@@ -135,7 +119,6 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
           </Button>
           <Button
             type="button"
-            className="flex-1 ui-a:flex-none"
             onClick={() => save.mutate()}
             disabled={!chosen || unchanged || save.isPending}
           >
@@ -225,7 +208,7 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
             </span>
           </p>
           {options.data!.priceKept && chosen.differenceCents !== 0 && (
-            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+            <p className="mt-1 text-xs text-amber-600">
               Está cobrada: se queda en {formatCents(options.data!.currentPriceCents)} y la diferencia la arreglas con
               el cliente.
             </p>

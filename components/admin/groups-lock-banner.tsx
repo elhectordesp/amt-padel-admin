@@ -88,7 +88,7 @@ export function GroupsLockBanner({
       <div className="flex items-center gap-2 shrink-0">
         <button
           onClick={() => setConfirm("hide")}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-md bg-[#D4AF37] text-[#0C0C0C] px-3 py-1.5 hover:bg-[#C49F2A]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-md bg-primary text-primary-foreground px-3 py-1.5 hover:bg-primary-hover"
         >
           <EyeOff size={12} /> Ocultar cuadro
         </button>
@@ -184,7 +184,7 @@ export function GroupsLockedPrompt({
           <button
             onClick={() => hideMut.mutate(categoryId)}
             disabled={hideMut.isPending}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-md text-sm font-semibold bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A] disabled:opacity-60 transition-colors"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-md text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-60 transition-colors"
           >
             <EyeOff size={14} /> {hideMut.isPending ? "..." : "Ocultar cuadro"}
           </button>
