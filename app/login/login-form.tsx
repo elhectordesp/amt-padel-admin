@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { AuthFrame, AuthHeading, PasswordInput, type AuthAside } from "@/components/shell/auth-frame";
 import { toast } from "@/lib/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { CLUB_DEACTIVATED_MESSAGE, login } from "@/lib/auth";
@@ -19,6 +23,18 @@ const schema = z.object({
   password: z.string().min(1, "Introduce tu contraseña"),
 });
 type FormData = z.infer<typeof schema>;
+
+/** Lo que cuenta el lateral del acceso (desde 1024 px): qué hace el panel de gestión del club. */
+const ASIDE: AuthAside = {
+  heading: "Panel de administración",
+  items: [
+    "Reservas, calendario y reservas fijas",
+    "Caja, cobros y cuentas del club",
+    "Clientes, bonos y escuela",
+    "Torneos, ligas y ruedas",
+    "Un equipo con permisos para cada rol",
+  ],
+};
 
 export function LoginForm() {
   const router       = useRouter();
@@ -62,126 +78,47 @@ export function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex">
-      {/* Left panel — branding */}
-      <div className="hidden lg:flex flex-col justify-between w-[420px] border-r border-[var(--sidebar-border)] p-10 bg-[#111111]">
-        <div>
-          <div className="flex flex-col gap-1">
-            <span className="font-heading text-4xl text-[#D4AF37] tracking-[6px]">AMT</span>
-            <div className="w-16 h-[2px] bg-[#D4AF37]" />
-            <span className="text-xs tracking-[2px] text-muted-foreground mt-1">Be The Best</span>
-          </div>
-          <p className="mt-8 text-sm text-muted-foreground leading-relaxed">
-            PANEL DE ADMINISTRACIÓN
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {[
-            "Reservas, calendario y reservas fijas",
-            "Caja, cobros y cuentas del club",
-            "Clientes, bonos y escuela",
-            "Torneos, ligas y ruedas",
-            "Un equipo con permisos para cada rol",
-          ].map((item) => (
-            <div key={item} className="flex items-center gap-3 text-sm text-muted-foreground">
-              <div className="w-1.5 h-1.5 rounded-full bg-[#D4AF37]" />
-              {item}
-            </div>
-          ))}
-        </div>
-
-        <p className="text-xs text-muted-foreground">© AMT Be The Best 2026</p>
-      </div>
-
-      {/* Right panel — form */}
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-[380px] space-y-8">
-          {/* Mobile logo */}
-          <div className="lg:hidden text-center">
-            <span className="font-heading text-3xl text-[#D4AF37] tracking-[6px]">AMT</span>
-          </div>
-
-          {forgot ? (
-            <ForgotPasswordForm initialEmail={getValues("email") ?? ""} onBack={() => setForgot(false)} />
-          ) : (
-          <>
-          <div>
-            <h1 className="font-heading text-2xl text-foreground">Bienvenido de vuelta</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Inicia sesión para continuar</p>
-          </div>
+    <AuthFrame aside={ASIDE}>
+      {forgot ? (
+        <ForgotPasswordForm initialEmail={getValues("email") ?? ""} onBack={() => setForgot(false)} />
+      ) : (
+        <div className="space-y-6">
+          <AuthHeading title="Bienvenido de vuelta">Inicia sesión para continuar</AuthHeading>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {/* Email */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground tracking-wide uppercase">
-                Email
-              </label>
-              <input
-                {...register("email")}
-                type="email"
-                placeholder="tu@email.com"
-                autoComplete="email"
-                className="w-full h-10 px-3 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] transition-colors"
+            <Field label="Email" error={errors.email?.message}>
+              <Input {...register("email")} type="email" placeholder="tu@email.com" autoComplete="email" />
+            </Field>
+
+            <Field label="Contraseña" error={errors.password?.message}>
+              <PasswordInput
+                {...register("password")}
+                shown={showPass}
+                onToggle={() => setShowPass(!showPass)}
+                placeholder="••••••••••"
+                autoComplete="current-password"
               />
-              {errors.email && (
-                <p className="text-xs text-destructive">{errors.email.message}</p>
-              )}
-            </div>
+            </Field>
 
-            {/* Password */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground tracking-wide uppercase">
-                Contraseña
-              </label>
-              <div className="relative">
-                <input
-                  {...register("password")}
-                  type={showPass ? "text" : "password"}
-                  placeholder="••••••••••"
-                  autoComplete="current-password"
-                  className="w-full h-10 px-3 pr-10 rounded-md bg-input border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[#D4AF37] focus:border-[#D4AF37] transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              {errors.password && (
-                <p className="text-xs text-destructive">{errors.password.message}</p>
-              )}
-            </div>
+            {apiError && <Banner tone="danger">{apiError}</Banner>}
 
-            {apiError && (
-              <div className="flex items-center gap-2 px-3 py-2.5 rounded-md bg-destructive/10 border border-destructive/30">
-                <span className="text-xs text-destructive">{apiError}</span>
-              </div>
-            )}
-
-            <button
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full h-10 rounded-md bg-[#D4AF37] text-[#0C0C0C] text-sm font-semibold tracking-wide hover:bg-[#C49F2A] disabled:opacity-60 transition-colors flex items-center justify-center gap-2"
+              variant="primary"
+              size="lg"
+              loading={isSubmitting}
+              loadingLabel="Iniciando sesión..."
+              className="w-full"
             >
-              {isSubmitting && <Loader2 size={15} className="animate-spin" />}
-              {isSubmitting ? "Iniciando sesión..." : "Iniciar sesión"}
-            </button>
+              Iniciar sesión
+            </Button>
 
-            <button
-              type="button"
-              onClick={() => setForgot(true)}
-              className="w-full text-center text-xs text-muted-foreground hover:text-[#D4AF37] transition-colors"
-            >
+            <Button type="button" variant="link" onClick={() => setForgot(true)} className="w-full">
               ¿Olvidaste tu contraseña?
-            </button>
+            </Button>
           </form>
-          </>
-          )}
         </div>
-      </div>
-    </div>
+      )}
+    </AuthFrame>
   );
 }

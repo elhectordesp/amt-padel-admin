@@ -55,6 +55,13 @@ describe('LoginForm', () => {
     mockUseSearchParams.mockReturnValue({ get: () => null } as any);
   });
 
+  it('va en el marco A (data-ui="a", sin el dorado del tema actual) y su contraseña tiene «Mostrar contraseña»', () => {
+    const { container } = render(<LoginForm />);
+    expect(container.querySelector('[data-slot="auth-frame"]')).toHaveAttribute('data-ui', 'a');
+    expect(container.innerHTML).not.toMatch(/D4AF37/i);
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toBeInTheDocument();
+  });
+
   it('renderiza los campos de email y contraseña', () => {
     render(<LoginForm />);
     expect(screen.getByPlaceholderText('tu@email.com')).toBeInTheDocument();
