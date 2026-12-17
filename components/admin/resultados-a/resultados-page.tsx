@@ -33,10 +33,10 @@ import type { MatchResult, Tournament } from "@/types";
 
 const FORCE_CONFIRM = /Confirma para/i;
 
-/** QuÃ© partidos se ven: todos, los que aÃºn no tienen resultado o los que ya lo tienen. */
+/** Qué partidos se ven: todos, los que aún no tienen resultado o los que ya lo tienen. */
 type StateFilter = "all" | "open" | "done";
 
-/** QuÃ© se estÃ¡ haciendo con el resultado de un partido: meterlo o corregirlo. */
+/** Qué se está haciendo con el resultado de un partido: meterlo o corregirlo. */
 interface ResultTarget {
   match: MatchResult;
   correction: boolean;
@@ -48,29 +48,29 @@ function scoreText(m: MatchResult): string {
   return m.isWalkover ? `W.O. ${sets}`.trim() : sets;
 }
 
-/** La fase de un partido; en una liga, tambiÃ©n su jornada (Â«Grupos Â· Jornada 3Â»). */
+/** La fase de un partido; en una liga, también su jornada («Grupos · Jornada 3»). */
 function phaseText(m: MatchResult, isLeague: boolean): string {
-  return isLeague && m.phase === "GROUPS" && m.round ? `${phaseLabel(m.phase)} Â· Jornada ${m.round}` : phaseLabel(m.phase);
+  return isLeague && m.phase === "GROUPS" && m.round ? `${phaseLabel(m.phase)} · Jornada ${m.round}` : phaseLabel(m.phase);
 }
 
 /**
  * Resultados en A (R5 E3, plantilla T2): los partidos de un torneo o de una liga
  * en curso o abiertos, para meter o corregir su resultado sin entrar en su ficha.
- * Es la pantalla de AMT y de los roles de un club que escriben Â«resultsÂ»; quien
+ * Es la pantalla de AMT y de los roles de un club que escriben «results»; quien
  * solo lee ve los partidos y el marcador, sin botones.
  *
  * - **El torneo:** el selector lista los torneos y las ligas activos, cada grupo con
  *   su etiqueta; con uno solo, se abre ese.
  * - **La lista:** primero los que faltan por jugar, filtrable por estado y por
- *   jugador o pista (sin tildes), con Â«Exportar CSVÂ».
- * - **El resultado:** el mismo diÃ¡logo que la ficha. El Â«Confirma paraâ€¦Â» del back
- *   (torneo que no estÃ¡ en curso, siguiente ronda ya jugada) se pregunta con un
- *   diÃ¡logo del panel y se repite forzado.
+ *   jugador o pista (sin tildes), con «Exportar CSV».
+ * - **El resultado:** el mismo diálogo que la ficha. El «Confirma para…» del back
+ *   (torneo que no está en curso, siguiente ronda ya jugada) se pregunta con un
+ *   diálogo del panel y se repite forzado.
  */
 export function ResultadosPage() {
   const qc = useQueryClient();
   const force = useForceConfirm();
-  // Meter y corregir resultados es escribir Â«resultsÂ»; sin ese permiso solo se ven
+  // Meter y corregir resultados es escribir «results»; sin ese permiso solo se ven
   const canResults = useClubAccess().can("results", "write");
 
   const [pickedId, setPickedId] = useState("");
@@ -90,7 +90,7 @@ export function ResultadosPage() {
   const tournamentId = pickedId || (active.length === 1 ? active[0].id : "");
   const picked = all.find((t: Tournament) => t.id === tournamentId);
   const isLeague = picked?.kind === "LEAGUE";
-  // La Ãºltima final cierra el torneo mientras estÃ¡ abierto aquÃ­: se queda en el selector hasta que se elija otro
+  // La última final cierra el torneo mientras está abierto aquí: se queda en el selector hasta que se elija otro
   const options = picked && !active.includes(picked) ? [...active, picked] : active;
 
   const {
@@ -133,11 +133,11 @@ export function ResultadosPage() {
       for (const key of ["matches", "standings", "bracket", "tournament"]) {
         void qc.invalidateQueries({ queryKey: [key, tournamentId] });
       }
-      // La Ãºltima final cierra el torneo (FINISHED): el selector y la ficha tienen que enterarse
+      // La última final cierra el torneo (FINISHED): el selector y la ficha tienen que enterarse
       void qc.invalidateQueries({ queryKey: ["tournaments"] });
       toast.success(
         saved.spaRecalcScheduled
-          ? "Resultado corregido. El SPA se actualizarÃ¡ esta noche."
+          ? "Resultado corregido. El SPA se actualizará esta noche."
           : opts?.walkover
             ? "Walkover registrado"
             : "Resultado guardado",
@@ -145,10 +145,10 @@ export function ResultadosPage() {
       setResult(null);
     },
     onError: (err: Error, vars) => {
-      // Â«Confirma paraâ€¦Â»: el back deja forzar lo que el dueÃ±o del torneo puede hacer bajo su riesgo
+      // «Confirma para…»: el back deja forzar lo que el dueño del torneo puede hacer bajo su riesgo
       if (!vars.forced && FORCE_CONFIRM.test(err.message)) {
-        force.ask(`${err.message} RecalcularÃ¡ clasificaciÃ³n y avance.`, () => saveResult.mutate({ ...vars, forced: true }), {
-          title: "Â¿Registrar el resultado igualmente?",
+        force.ask(`${err.message} Recalculará clasificación y avance.`, () => saveResult.mutate({ ...vars, forced: true }), {
+          title: "¿Registrar el resultado igualmente?",
           confirmLabel: "Registrar igualmente",
         });
         return;
@@ -254,8 +254,8 @@ export function ResultadosPage() {
               title={active.length === 0 ? "No hay torneos ni ligas en curso o abiertos" : "Elige un torneo o una liga"}
               description={
                 active.length === 0
-                  ? "Cuando haya uno, sus partidos salen aquÃ­ para meter los resultados."
-                  : "AquÃ­ metes y corriges los resultados de sus partidos."
+                  ? "Cuando haya uno, sus partidos salen aquí para meter los resultados."
+                  : "Aquí metes y corriges los resultados de sus partidos."
               }
             />
           </Card>
@@ -274,7 +274,7 @@ export function ResultadosPage() {
             <EmptyState
               kind="no-results"
               title="No se encontraron partidos"
-              description={filtering ? "Prueba con otra bÃºsqueda o con otro estado." : undefined}
+              description={filtering ? "Prueba con otra búsqueda o con otro estado." : undefined}
               action={
                 filtering ? (
                   <Button variant="secondary" size="sm" onClick={clearFilters}>
@@ -363,7 +363,7 @@ function MatchRow({
       <Table.Cell>
         <span className="whitespace-nowrap">{phaseText(m, isLeague)}</span>
       </Table.Cell>
-      <Table.Cell>{m.court || "â€”"}</Table.Cell>
+      <Table.Cell>{m.court || "—"}</Table.Cell>
       <Table.Cell>
         {played ? (
           <span className="inline-flex items-center gap-2">
