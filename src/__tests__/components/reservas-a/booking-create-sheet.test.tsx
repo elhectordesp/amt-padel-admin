@@ -143,6 +143,17 @@ describe("BookingCreateSheet · lo que trae el hueco", () => {
     expect(toast.undo).not.toHaveBeenCalled();
   });
 
+  it("«Notas» tiene el tope de 500 del back y su contador, también en una reserva suelta", async () => {
+    const { user } = renderSheet();
+    await slotReady();
+    const notes = sheet().querySelector("textarea") as HTMLTextAreaElement;
+    expect(notes).toHaveAttribute("maxlength", "500");
+    expect(within(sheet()).getByText("0/500")).toBeInTheDocument();
+    await user.type(notes, "Trae sus palas");
+    expect(within(sheet()).getByText("14/500")).toBeInTheDocument();
+    expect(notes).toHaveAccessibleDescription("14/500");
+  });
+
   it("sin hora libre elegida, «Crear reserva» no manda nada y dice qué falta junto al campo", async () => {
     const { user } = renderSheet({ initial: { courtId: "p1", date: "2026-11-02" } });
     await waitFor(() => expect(within(sheet()).getByRole("combobox", { name: "Hora de inicio" })).toBeInTheDocument());
