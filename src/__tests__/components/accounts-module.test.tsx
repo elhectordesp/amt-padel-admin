@@ -1,7 +1,7 @@
 /**
- * Módulo «Cuentas» (M1) fuera de la hoja de cobro: el interruptor de AMT y el
- * menú «Cuentas». El bono y los puntos de las partes del calendario se prueban
- * en `reservas-a/`.
+ * Módulo «Cuentas» (M1) fuera de la hoja de cobro: el interruptor de AMT. El menú
+ * «Cuentas» se prueba en `lib/nav-config.test.ts`; el bono y los puntos de las
+ * partes del calendario, en `reservas-a/`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -15,7 +15,6 @@ vi.mock("@/lib/services/accounts", async (orig) => ({
 }));
 
 import { ClubAccountsToggle, ClubTreasuryToggle } from "@/components/admin/amt-a/club-accounts-toggle";
-import { navForRole } from "@/components/admin/sidebar";
 import { toast } from "@/lib/toast";
 
 function withQuery(ui: React.ReactNode) {
@@ -87,23 +86,5 @@ describe("interruptor de «Socios y tesorería» (AMT)", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Socios y tesorería" }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("encender el módulo Cuentas")));
     expect(toast.success).not.toHaveBeenCalled();
-  });
-});
-
-describe("menú «Cuentas»", () => {
-  const labels = (accountsEnabled?: boolean) =>
-    navForRole("club", { can: () => true }, accountsEnabled).map((i) => i.label);
-
-  it("sale solo con el módulo encendido", () => {
-    expect(labels(true)).toContain("Cuentas");
-    expect(labels(false)).not.toContain("Cuentas");
-    expect(labels()).not.toContain("Cuentas");
-  });
-
-  it("solo propietario y gestor lo ven", () => {
-    const only = (areas: string[]) => ({ can: (area: string) => areas.includes(area) });
-    // El área «accounts» la dan propietario y gestor (lib/club-permissions); recepción no
-    expect(navForRole("club", only(["accounts"]), true).map((i) => i.label)).toContain("Cuentas");
-    expect(navForRole("club", only(["cash", "bookings"]), true).map((i) => i.label)).not.toContain("Cuentas");
   });
 });

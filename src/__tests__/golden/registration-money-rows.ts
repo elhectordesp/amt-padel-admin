@@ -6,11 +6,6 @@
  * una sola columna, la lógica común (no hay dos temas, la pantalla A de torneos
  * se escribe sobre ella en E2).
  *
- * Se escribieron contra el comportamiento de hoy (`pay-pair-modal.tsx` y
- * `payment-modal.tsx`): `registration-payment-request.test.tsx` hace las filas
- * que marcan `today` también en esa ventana y compara lo que manda. Lo que
- * cambia a propósito (el contrato lo dice) lleva `today: false` con su porqué.
- *
  * Hoy es el jueves 17/12/2026. La inscripción es la pareja Ana López (titular)
  * y Bea Ruiz de Femenina 3.ª, a 30 € la pareja (15 € cada una).
  */
@@ -173,10 +168,6 @@ export const EXTRA_PERMISSION_ROWS: ExtraPermissionRow[] = [
 export interface PayPairRow {
   name:         string;
   registration: RegistrationContext;
-  /** En una rueda se cobra por jugador. */
-  perPlayer?:   boolean;
-  /** El club tiene el módulo Cuentas: un Bizum pregunta a qué móvil llegó. */
-  accounts:     boolean;
   action: {
     method:   CounterPaymentMethod;
     /** Los lados marcados para cobrar. */
@@ -192,14 +183,6 @@ export interface PayPairRow {
   };
   /** Lo que sale hacia `payPair`. */
   body: PayPairBody;
-  /**
-   * Cómo se hace hoy en `PayPairModal`: sin nada, igual que en la lógica común;
-   * `{ conflict }`, pasando por el aviso de un cobro en una cancelada (la
-   * primera llamada da 409 por esos lados y se elige traspasar o cobrar
-   * igualmente); `false`: hoy no se puede o sale distinto, con el porqué.
-   */
-  today?: { conflict: { sides: PaymentPlayer[]; choose: "transfer" | "anyway" } } | false;
-  why?:   string;
 }
 
 const BASE = { titularId: TITULAR_ID, partnerId: PARTNER_ID };
@@ -208,25 +191,25 @@ const BOTH: RegistrationContext = { status: "PENDING", paid: "none" };
 export const PAY_PAIR_ROWS: PayPairRow[] = [
   {
     name: "los dos en efectivo, con la mitad del precio cada uno",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: { method: "CASH", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1500 } },
     body: { players: ["titular", "partner"], paymentMethod: "CASH", paidAmountCents: 1500, ...BASE },
   },
   {
     name: "solo uno: el otro se desmarca y no se cobra",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: { method: "CARD", players: ["titular"], amounts: { titular: 1500 } },
     body: { players: ["titular"], paymentMethod: "CARD", paidAmountCents: 1500, ...BASE },
   },
   {
     name: "solo la compañera, porque Ana ya había pagado",
-    registration: { status: "CONFIRMED", paid: "titular" }, accounts: false,
+    registration: { status: "CONFIRMED", paid: "titular" },
     action: { method: "TRANSFER", players: ["partner"], amounts: { partner: 1500 } },
     body: { players: ["partner"], paymentMethod: "TRANSFER", paidAmountCents: 1500, ...BASE },
   },
   {
     name: "Bizum con Cuentas: un móvil por jugador, Marta para Ana y el del club para Bea",
-    registration: BOTH, accounts: true,
+    registration: BOTH,
     action: {
       method: "BIZUM", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1500 },
       receivers: { titular: "s1", partner: null },
@@ -238,65 +221,61 @@ export const PAY_PAIR_ROWS: PayPairRow[] = [
   },
   {
     name: "Bizum sin Cuentas: no pregunta a qué móvil llegó y no manda ninguno",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: { method: "BIZUM", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1500 } },
     body: { players: ["titular", "partner"], paymentMethod: "BIZUM", paidAmountCents: 1500, ...BASE },
   },
   {
     name: "Bizum con Cuentas solo a la compañera: manda su móvil y no el del titular",
-    registration: { status: "CONFIRMED", paid: "titular" }, accounts: true,
+    registration: { status: "CONFIRMED", paid: "titular" },
     action: { method: "BIZUM", players: ["partner"], amounts: { partner: 1500 }, receivers: { partner: "s1" } },
     body: { players: ["partner"], paymentMethod: "BIZUM", partnerBizumPartnerId: "s1", paidAmountCents: 1500, ...BASE },
   },
   {
     name: "el mismo importe editado para los dos (12,50): una sola cifra",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: { method: "CASH", players: ["titular", "partner"], amounts: { titular: 1250, partner: 1250 } },
     body: { players: ["titular", "partner"], paymentMethod: "CASH", paidAmountCents: 1250, ...BASE },
   },
   {
     name: "importe editado de uno solo cobrado (10,00 a la compañera)",
-    registration: { status: "CONFIRMED", paid: "titular" }, accounts: false,
+    registration: { status: "CONFIRMED", paid: "titular" },
     action: { method: "CASH", players: ["partner"], amounts: { partner: 1000 } },
     body: { players: ["partner"], paymentMethod: "CASH", paidAmountCents: 1000, ...BASE },
   },
   {
     name: "importes distintos a los dos (15,00 y 10,00): el del titular en `paidAmountCents` y el de la compañera en `partnerPaidAmountCents`, en una sola llamada",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: { method: "CASH", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1000 } },
     body: { players: ["titular", "partner"], paymentMethod: "CASH", paidAmountCents: 1500, partnerPaidAmountCents: 1000, ...BASE },
-    today: false,
-    why: "Hoy la ventana tiene un solo importe por jugador (D2 del contrato: `partnerPaidAmountCents`).",
   },
   {
     name: "suelto de una rueda: se cobra solo y con el precio por jugador (la mitad del de la pareja)",
-    registration: { status: "CONFIRMED", paid: "none", solo: true }, accounts: false, perPlayer: true,
+    registration: { status: "CONFIRMED", paid: "none", solo: true },
     action: { method: "CASH", players: ["titular"], amounts: { titular: 1500 } },
     body: { players: ["titular"], paymentMethod: "CASH", paidAmountCents: 1500, titularId: TITULAR_ID },
   },
   {
     name: "precio impar (25 €): 12,50 € cada jugador",
-    registration: { status: "PENDING", paid: "none", price: 25 }, accounts: false,
+    registration: { status: "PENDING", paid: "none", price: 25 },
     action: { method: "CASH", players: ["titular", "partner"], amounts: { titular: 1250, partner: 1250 } },
     body: { players: ["titular", "partner"], paymentMethod: "CASH", paidAmountCents: 1250, ...BASE },
   },
   {
     name: "«Cobrar igualmente» tras el aviso de un cobro en una cancelada: repite la misma llamada con `confirmNewPayment`",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: {
       method: "CASH", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1500 }, confirmNewPayment: true,
     },
     body: { players: ["titular", "partner"], paymentMethod: "CASH", paidAmountCents: 1500, ...BASE, confirmNewPayment: true },
-    today: { conflict: { sides: ["partner"], choose: "anyway" } },
   },
   {
     name: "traspasado el cobro de Bea: se cobra solo a Ana y sin `confirmNewPayment`",
-    registration: BOTH, accounts: false,
+    registration: BOTH,
     action: {
       method: "CASH", players: ["titular", "partner"], amounts: { titular: 1500, partner: 1500 }, skip: ["partner"],
     },
     body: { players: ["titular"], paymentMethod: "CASH", paidAmountCents: 1500, ...BASE },
-    today: { conflict: { sides: ["partner"], choose: "transfer" } },
   },
 ];
 
