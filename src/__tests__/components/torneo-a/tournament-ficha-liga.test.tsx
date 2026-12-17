@@ -96,6 +96,7 @@ vi.mock("@/lib/services/admin", async (orig) => {
       ],
       levelBands: async () => [],
       auditLog: async () => [],
+      availabilityHeatmap: async () => ({ days: [], totalPairs: 0, pairsWithRestrictions: 0, criticalCells: 0 }),
     },
     registrations: { list: async () => [] },
     matches: {

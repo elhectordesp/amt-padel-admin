@@ -155,9 +155,9 @@ describe("Hoy en A", () => {
     expect(screen.queryByText(/Bienvenid/)).not.toBeInTheDocument();
   });
 
-  it("la pestaña del navegador es «Hoy · AMT Pádel», por los metadatos de su layout (§7-10)", async () => {
+  it("la pestaña del navegador es «Inicio · AMT Pádel» para club y AMT, por los metadatos de su layout", async () => {
     const { metadata } = await import("@/app/(a)/dashboard/layout");
-    expect(metadata.title).toBe("Hoy · AMT Pádel");
+    expect(metadata.title).toBe("Inicio · AMT Pádel");
   });
 
   it("«Sin cobrar de días ya jugados»: hasta el inicio de hoy en la zona del club, con enlace a «Histórico»", async () => {

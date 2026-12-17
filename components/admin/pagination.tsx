@@ -6,6 +6,7 @@ import {
   DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, type PageSize,
   clampPage, pageCount, pageRange,
 } from "@/lib/utils/pagination";
+import { IconButton } from "@/components/ui/button";
 
 /**
  * Página (desde 1) y filas por página de un listado. Cambiar el número de
@@ -65,25 +66,24 @@ export function Pagination({
   const current = clampPage(page, total, pageSize);
   const pages   = pageCount(total, pageSize);
   const { from, to } = pageRange(current, pageSize, total);
-  const navBtn = "p-1.5 rounded-md hover:bg-secondary text-muted-foreground disabled:opacity-30 transition-colors";
 
   return (
     <nav
       aria-label="Paginación"
-      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-card border border-border"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2"
     >
-      <span className="text-xs text-muted-foreground">
+      <span className="text-sm text-muted-foreground">
         Mostrando {from}–{to} de {total} {itemLabel}
       </span>
       <div className="flex items-center gap-3">
         {total > PAGE_SIZE_OPTIONS[0] && (
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <span className="hidden sm:inline">Por página</span>
             <select
               aria-label="Filas por página"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value) as PageSize)}
-              className="h-7 px-1.5 rounded-md bg-secondary border border-border text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+              className="h-(--control-h-sm) rounded-lg border border-control bg-surface px-2 text-sm text-foreground"
             >
               {PAGE_SIZE_OPTIONS.map((n) => (
                 <option key={n} value={n}>{n}</option>
@@ -93,27 +93,23 @@ export function Pagination({
         )}
         {pages > 1 && (
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label="Página anterior"
+            <IconButton
+              size="sm"
+              icon={ChevronLeft}
+              label="Página anterior"
               onClick={() => onPageChange(current - 1)}
               disabled={current <= 1 || busy}
-              className={navBtn}
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <span className="text-xs text-muted-foreground tabular-nums">
+            />
+            <span className="text-sm text-muted-foreground tabular-nums">
               {current} / {pages}
             </span>
-            <button
-              type="button"
-              aria-label="Página siguiente"
+            <IconButton
+              size="sm"
+              icon={ChevronRight}
+              label="Página siguiente"
               onClick={() => onPageChange(current + 1)}
               disabled={current >= pages || busy}
-              className={navBtn}
-            >
-              <ChevronRight size={15} />
-            </button>
+            />
           </div>
         )}
       </div>
