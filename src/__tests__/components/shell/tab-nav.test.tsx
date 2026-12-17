@@ -1,7 +1,7 @@
 /**
  * Pestañas de sección del tema A (spec R1 §4.6): enlaces en una <nav> con
  * nombre; la activa, la del href más largo que cubre la ruta, con
- * aria-current="page", también con la ruta reescrita a /ui-a.
+ * aria-current="page".
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -44,7 +44,7 @@ describe("TabNav", () => {
     expect(screen.getByRole("link", { name: "Torneos" })).not.toHaveAttribute("aria-current");
   });
 
-  it("con la reescritura (/ui-a/…), igual", () => {
+  it("en /mi-club/torneos marca Opciones", () => {
     nav.pathname = "/mi-club/torneos";
     render(<TabNav label="Secciones" items={ITEMS} />);
     expect(screen.getByRole("link", { name: "Opciones" })).toHaveAttribute("aria-current", "page");

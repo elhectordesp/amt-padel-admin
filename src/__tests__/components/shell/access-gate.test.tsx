@@ -1,9 +1,7 @@
 /**
  * La puerta de las pantallas del tema A con las rutas de Reservas (R2a E3-10,
  * spec §2.9): con los roles de verdad (useClubAccess y la tabla de permisos) y
- * la ruta leída con useAppPathname. Reservas se sirve en su ruta, sin /ui-a; con el
- * prefijo (lo que da usePathname en el servidor tras la reescritura de las rutas
- * que aún lo usan) lo cubre «Resultados entra en su sección».
+ * la ruta leída con usePathname.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -108,8 +106,8 @@ describe("AccessGate (A) en Reservas", () => {
     expect(screen.getByText("Pantalla · reservas en solo lectura")).toBeInTheDocument();
   });
 
-  it.each(["/resultados", "/resultados"])("Resultados entra en su sección (%s)", (path) => {
-    renderAt(path, ["RESULTS"]);
+  it("Resultados entra en su sección (/resultados)", () => {
+    renderAt("/resultados", ["RESULTS"]);
     expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
   });
 });

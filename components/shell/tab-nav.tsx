@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { activeLink, type NavLink } from "@/lib/nav-config";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 
 /**
  * Pestañas de sección (spec §4.6): enlaces a rutas que ya existen, no pestañas
@@ -12,7 +12,7 @@ import { useAppPathname } from "@/lib/use-app-pathname";
  * la página.
  */
 export function TabNav({ label, items }: { label: string; items: readonly NavLink[] }) {
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const active = activeLink(items, pathname);
 
   return (

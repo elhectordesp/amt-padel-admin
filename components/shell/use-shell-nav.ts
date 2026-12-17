@@ -2,7 +2,7 @@
 
 import { activeNavEntry, navForRole } from "@/lib/nav-config";
 import { useAccountsEnabled } from "@/lib/use-accounts-enabled";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 import { useClubAccess } from "@/lib/use-club-access";
 import { isClub, useRole } from "@/lib/use-role";
 
@@ -21,7 +21,7 @@ export function useShellNav() {
   const { role, clubId } = useRole();
   const access = useClubAccess();
   const accountsEnabled = useAccountsEnabled(clubId, isClub(role));
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const groups = navForRole(role, access.known ? access : NOTHING_BY_AREA, accountsEnabled);
   return { role, groups, active: activeNavEntry(groups, pathname) };
 }

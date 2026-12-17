@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AvailabilityHeatmap } from "@/components/admin/availability-heatmap";
 import { AvailabilityModal } from "@/components/admin/availability-modal";
@@ -34,7 +34,6 @@ import { Tabs } from "@/components/ui/tabs";
 import { kindWord, tournamentsBase } from "@/lib/league";
 import { adminService } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
-import { useAppPathname } from "@/lib/use-app-pathname";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useTournamentLifecycle } from "@/lib/use-tournament-lifecycle";
 import { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
@@ -68,7 +67,7 @@ interface ResultTarget {
 export function TournamentFicha({ id }: { id: string }) {
   const router = useRouter();
   const qc = useQueryClient();
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { can } = useClubAccess();
   const force = useForceConfirm();

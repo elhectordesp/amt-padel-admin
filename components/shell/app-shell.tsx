@@ -11,7 +11,7 @@ import { ShellSearchModal } from "@/components/shell/search-modal";
 import { NavDrawer, Sidebar } from "@/components/shell/sidebar";
 import { SupportBanner } from "@/components/shell/support-banner";
 import { Topbar } from "@/components/shell/topbar";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
 import { enterUiScopeA } from "@/lib/ui-scope";
 
@@ -53,7 +53,7 @@ function AccountErrorBanner() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
 

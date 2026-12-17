@@ -69,7 +69,7 @@ describe("BottomNav", () => {
     expect(within(bar).getByRole("link", { name: "Hoy" })).not.toHaveAttribute("aria-current");
   });
 
-  it("con la ruta de la versión A (/ui-a/dashboard), marca Hoy igual", () => {
+  it("en /dashboard marca Hoy", () => {
     nav.pathname = "/dashboard";
     expect(within(renderBar()).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
   });

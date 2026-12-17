@@ -6,15 +6,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader } from "@/components/shell/page-header";
 import { areaForPath, NO_SECTION_ACCESS_MESSAGE } from "@/lib/club-permissions";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useMe } from "@/lib/use-me";
 
 /**
  * La puerta de cada pantalla del tema A (spec §2.9, revisión C4): si el rol del
  * equipo no puede ni leer la sección, un aviso en lugar de la página (que solo
- * traería errores 403). La misma regla que la del tema actual; lee la ruta con
- * `useAppPathname`, la misma en el servidor y en el navegador con la reescritura.
+ * traería errores 403). Lee la ruta con `usePathname`.
  *
  * Mientras no se saben los roles del equipo (`/auth/me` aún no ha llegado) `can`
  * lo concede todo, y la pantalla de detrás enseñaría botones y pediría datos que
@@ -23,7 +22,7 @@ import { useMe } from "@/lib/use-me";
  * esqueleto eterno diría «cargando» sin que se cargue nada.
  */
 export function AccessGate({ children }: { children: React.ReactNode }) {
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const { can, known } = useClubAccess();
   const { isError } = useMe();
   const area = areaForPath(pathname);
