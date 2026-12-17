@@ -147,6 +147,30 @@ describe("/caja", () => {
     expect(await screen.findByText(/^Lunes,? 2 de noviembre$/)).toBeInTheDocument();
   });
 
+  it("?dia= sigue a la dirección si un enlace lo cambia o lo quita, como ?vista=", async () => {
+    nav.search = "dia=2026-11-02";
+    const view = renderPage();
+    await waitFor(() => expect(cashMock.day).toHaveBeenCalledWith("c1", "2026-11-02"));
+    const again = () =>
+      view.rerender(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <CajaPage />
+        </QueryClientProvider>,
+      );
+
+    // Otro enlace a /caja con otro día (la portada, «Días sin cerrar», estando ya en la Caja)
+    nav.search = "dia=2026-11-05";
+    again();
+    await waitFor(() => expect(cashMock.day).toHaveBeenCalledWith("c1", "2026-11-05"));
+    expect(await screen.findByText(/^Jueves,? 5 de noviembre$/)).toBeInTheDocument();
+
+    // Y /caja sin día es hoy
+    nav.search = "";
+    again();
+    await waitFor(() => expect(cashMock.day).toHaveBeenLastCalledWith("c1", "2026-11-10"));
+    expect(await screen.findByText(/^Martes,? 10 de noviembre$/)).toBeInTheDocument();
+  });
+
   it("un ?dia= que no es un día cae en hoy", async () => {
     nav.search = "dia=pasado-manana";
     renderPage();
