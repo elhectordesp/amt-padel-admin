@@ -78,7 +78,8 @@ describe("useCancelRegistration", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(conflict));
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
-    expect(result.current.error).toBe("La rueda ya ha empezado");
+    // `onError` se llama antes de que el estado de la mutación llegue al hook
+    await vi.waitFor(() => expect(result.current.error).toBe("La rueda ya ha empezado"));
     expect(onDone).not.toHaveBeenCalled();
   });
 
