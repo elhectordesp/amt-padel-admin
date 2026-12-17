@@ -111,8 +111,8 @@ export function CustomerCreateDialog({
   // Solo el nombre es obligatorio: sin ningún contacto (ni suyo ni del tutor) se avisa, no se bloquea
   const hasGuardianContact = isMinor && (!!guardianPhone.trim() || !!guardianEmail.trim());
   const noContact = !!name.trim() && !phone.trim() && !email.trim() && !hasGuardianContact;
-  const dirty =
-    withAccount || !!(name || phone || email || birthDate || guardianName || guardianPhone || guardianEmail || consent || person);
+  // Cambiar de modo, sin escribir nada, no es un cambio que perder
+  const dirty = !!(name || phone || email || birthDate || guardianName || guardianPhone || guardianEmail || consent || person);
 
   const errorOf = (field: ErrorField) => (error?.field === field ? error.message : undefined);
 

@@ -26,11 +26,11 @@ import { ApiError } from "@/lib/api";
 const SARA = { id: "k1", name: "Sara Díaz", phone: "600 11 22 33", email: "sara@x.es" };
 const WAIT = { timeout: 5000 };
 
-async function renderDialog(onDone = vi.fn()) {
+async function renderDialog(onDone = vi.fn(), onClose = vi.fn()) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
-      <CustomerCreateDialog clubId="c1" onClose={() => {}} onDone={onDone} />
+      <CustomerCreateDialog clubId="c1" onClose={onClose} onDone={onDone} />
     </QueryClientProvider>,
   );
   await screen.findByRole("dialog", { name: "Nuevo cliente" });
@@ -143,6 +143,43 @@ describe("Nuevo cliente sin teléfono ni email: duplicados por nombre", () => {
     fill("Sara Díaz", "600112233");
     expect(await screen.findByText(/Ya hay un cliente con ese teléfono o email/)).toBeInTheDocument();
     expect(screen.queryByText("Ya hay un cliente con ese nombre:")).not.toBeInTheDocument();
+  });
+});
+
+describe("Nuevo cliente: cerrar con cambios sin guardar", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    players.search.mockResolvedValue([]);
+  });
+
+  it("sin escribir nada, Escape cierra sin preguntar; tampoco cuenta como cambio solo pasar a «Tiene la app»", async () => {
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.click(screen.getByRole("radio", { name: "Tiene la app" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("¿Descartar los cambios?")).not.toBeInTheDocument();
+  });
+
+  it("con algo escrito, Escape pregunta antes de descartar y no cierra", async () => {
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Luis" } });
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("en «Tiene la app», elegir a alguien sí es un cambio que preguntar", async () => {
+    players.search.mockResolvedValue([{ id: "u9", name: "Ana Jugadora", email: "ana@x.es", phone: "611222333" }]);
+    const onClose = vi.fn();
+    await renderDialog(vi.fn(), onClose);
+    fireEvent.click(screen.getByRole("radio", { name: "Tiene la app" }));
+    await userEvent.type(screen.getByRole("combobox"), "ana");
+    fireEvent.click(await screen.findByRole("option", { name: /Ana Jugadora/ }, WAIT));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText("¿Descartar los cambios?")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
