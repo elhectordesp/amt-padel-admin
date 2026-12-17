@@ -35,7 +35,7 @@ export interface ClubDebt {
   lastDay:          boolean;
   paymentMethod:    string | null;
   /** El socio que recibió el Bizum; null si fue al móvil del club o no es Bizum. */
-  bizumPartnerId?:  string | null;
+  bizumPartnerId:   string | null;
   bizumPartnerName: string | null;
   paidAt:           string | null;
   paidByName:       string | null;

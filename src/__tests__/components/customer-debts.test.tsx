@@ -52,7 +52,7 @@ import { toast } from "@/lib/toast";
 const debt = (extra: Record<string, unknown> = {}) => ({
   id: "d1", origin: "MANUAL", concept: "Bolas", amountCents: 450, debtDate: "2026-12-01", status: "OPEN",
   longTerm: false, notes: null, dayNumber: 5, expiresOn: "2026-12-10", warnToday: false, lastDay: false,
-  paymentMethod: null, bizumPartnerName: null, paidAt: null, paidByName: null, closedAt: null,
+  paymentMethod: null, bizumPartnerId: null, bizumPartnerName: null, paidAt: null, paidByName: null, closedAt: null,
   bookingId: null, saleId: null, createdByName: "Recepción", ...extra,
 });
 const ana = (ds: ReturnType<typeof debt>[]) => ({

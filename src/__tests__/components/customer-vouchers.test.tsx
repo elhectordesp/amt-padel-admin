@@ -50,7 +50,7 @@ import { toast } from "@/lib/toast";
 
 const VOUCHER = {
   id: "v1", clubId: "c1", typeId: "t1", clubCustomerId: "cc1", name: "Bono 10", kind: "COURT", sessions: 10, priceCents: 12000,
-  paymentMethod: null, paidAt: null, expiresAt: "2026-12-18T22:59:59.999Z", cancelledAt: null,
+  paymentMethod: null, paidAt: null, bizumPartnerId: null, expiresAt: "2026-12-18T22:59:59.999Z", cancelledAt: null,
   refundAmountCents: null, cancelNotes: null, soldById: "u1", createdAt: "2026-11-18T09:00:00.000Z",
   paid: false, archived: false, usedSessions: 3, remainingSessions: 7, status: "ACTIVE",
   uses: [{ id: "u-1", bookingId: "b1", usedAt: "2026-11-20T10:00:00.000Z", startsAt: "2026-11-25T17:00:00.000Z", courtName: "Pista 2" }],

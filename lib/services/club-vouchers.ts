@@ -84,7 +84,7 @@ export interface ClubVoucher {
   paymentMethod:     string | null;
   paidAt:            string | null;
   /** El socio que recibió el Bizum; null si fue al móvil del club o no es Bizum. */
-  bizumPartnerId?:   string | null;
+  bizumPartnerId:    string | null;
   /** Último instante de validez (fin del día local del club); null: no caduca. */
   expiresAt:         string | null;
   cancelledAt:       string | null;
@@ -156,7 +156,7 @@ export const clubVouchersService = {
 
   /**
    * Marca el bono como cobrado con un método del mostrador; PENDING le quita el cobro. Con Bizum y el
-   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Club»). Quitar o cambiar el
+   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Móvil del club»). Quitar o cambiar el
    * cobro de un bono cobrado otro día es del área «accounts»: 403 CLUB_ROLE_FORBIDDEN al resto.
    *
    * `expected` (R2b, guarda de cobro, opcional): el cobro tal como lo ve quien llama; si el bono ya no

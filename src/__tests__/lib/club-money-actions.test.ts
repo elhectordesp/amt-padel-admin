@@ -206,10 +206,6 @@ describe("debtPaymentExpected: el cobro de una deuda que se ve", () => {
     });
   });
 
-  it("un Bizum del que no se sabe el receptor (el back no lo mandó) no lo compara", () => {
-    expect(debtPaymentExpected({ status: "PAID", paymentMethod: "BIZUM", paidAt: PAID_AT })).toEqual({ method: "BIZUM", paidAt: PAID_AT });
-  });
-
   it("un cobro sin fecha va con paidAt null: el back la pide siempre", () => {
     expect(debtPaymentExpected({ status: "PAID", paymentMethod: "CARD", paidAt: null, bizumPartnerId: null })).toEqual({
       method: "CARD", paidAt: null,

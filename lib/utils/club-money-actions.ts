@@ -112,7 +112,7 @@ function counterMethodOf(method: string | null): CounterPaymentMethod | null {
 /**
  * El cobro de una deuda tal como se ve, para deshacerlo solo si sigue siendo
  * ése (la guarda del lote): el método, cuándo (`null` si no consta) y, si fue
- * Bizum y se sabe, a qué móvil llegó. `undefined` si no hay cobro que comparar:
+ * Bizum, a qué móvil llegó (`null`: el del club). `undefined` si no hay cobro que comparar:
  * la deuda no está cobrada, o sus datos de cobro se borraron por antigüedad y,
  * sin guarda, no se deshace.
  */
@@ -125,7 +125,7 @@ export function debtPaymentExpected(
   return {
     method,
     paidAt: d.paidAt,
-    ...(method === "BIZUM" && d.bizumPartnerId !== undefined ? { bizumPartnerId: d.bizumPartnerId } : {}),
+    ...(method === "BIZUM" ? { bizumPartnerId: d.bizumPartnerId } : {}),
   };
 }
 
@@ -192,8 +192,8 @@ export const UNPAID_VOUCHER_EXPECTED: ExpectedBookingPayment = { method: "PENDIN
 
 /**
  * El cobro de un bono tal como se ve, para quitarlo solo si sigue siendo ése:
- * el método, cuándo (`null` si no consta) y, si fue Bizum y se sabe, a qué móvil
- * llegó. `undefined` si no hay cobro que comparar: sin cobrar, o archivado.
+ * el método, cuándo (`null` si no consta) y, si fue Bizum, a qué móvil llegó
+ * (`null`: el del club). `undefined` si no hay cobro que comparar: sin cobrar, o archivado.
  */
 export function voucherPaymentExpected(
   v: Pick<ClubVoucher, "paymentMethod" | "paidAt" | "bizumPartnerId">,
@@ -203,7 +203,7 @@ export function voucherPaymentExpected(
   return {
     method,
     paidAt: v.paidAt,
-    ...(method === "BIZUM" && v.bizumPartnerId !== undefined ? { bizumPartnerId: v.bizumPartnerId } : {}),
+    ...(method === "BIZUM" ? { bizumPartnerId: v.bizumPartnerId } : {}),
   };
 }
 
