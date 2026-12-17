@@ -171,7 +171,7 @@ export function SchoolMemberDialog({
                     className={`${schoolInputCls} mt-1 w-full`}
                   />
                 </label>
-                <Button type="button" variant="outline" size="sm" disabled={save.isPending} onClick={() => set({ pausedUntil: today })}>
+                <Button type="button" variant="secondary" size="sm" disabled={save.isPending} onClick={() => set({ pausedUntil: today })}>
                   Reactivar hoy
                 </Button>
               </div>
@@ -184,7 +184,7 @@ export function SchoolMemberDialog({
         </fieldset>
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={close} disabled={save.isPending}>
+          <Button type="button" variant="secondary" size="sm" onClick={close} disabled={save.isPending}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" disabled={save.isPending}>

@@ -76,7 +76,7 @@ export function NoticesBell({ clubId }: { clubId: string }) {
         render={
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-md"
             aria-label={unread > 0 ? `Avisos, ${unread} sin leer` : "Avisos"}
             className="relative"
           />

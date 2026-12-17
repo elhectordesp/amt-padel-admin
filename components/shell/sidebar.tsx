@@ -288,7 +288,7 @@ export function NavDrawer({
             <Button
               ref={closeRef}
               variant="ghost"
-              size="icon"
+              size="icon-md"
               aria-label="Cerrar menú"
               onClick={() => onOpenChange(false)}
               className="-mr-2"

@@ -30,7 +30,7 @@ function Harness({ busy = false, wide = false, onClose = vi.fn() }: { busy?: boo
           }}
           footer={
             <>
-              <Button variant="outline" size="sm">
+              <Button variant="secondary" size="sm">
                 Atrás
               </Button>
               <Button size="sm">Crear 2 reservas</Button>

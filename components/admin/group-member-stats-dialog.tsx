@@ -118,7 +118,7 @@ export function GroupMemberStatsDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button size="sm" onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             Guardar

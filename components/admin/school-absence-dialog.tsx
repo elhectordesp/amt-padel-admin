@@ -108,7 +108,7 @@ export function SchoolAbsenceDialog({
         )}
 
         <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={register.isPending}>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={register.isPending}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" disabled={register.isPending}>

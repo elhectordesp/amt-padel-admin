@@ -137,7 +137,7 @@ export function LeagueMatchScheduleDialog({ match, timeZone, courts, onSave, onC
         <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-border">
           {match.date ? (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => void save({ date: null, court: null })}
               disabled={saving}
@@ -148,7 +148,7 @@ export function LeagueMatchScheduleDialog({ match, timeZone, courts, onSave, onC
             <span />
           )}
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
             <Button
               size="sm"
               onClick={() => void save({ date: isoWhen ?? null, court: court || null })}

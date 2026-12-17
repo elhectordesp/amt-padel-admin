@@ -57,7 +57,7 @@ export function SeriesDetailDialog({
       wide
       onClose={onClose}
       footer={
-        <Button variant="outline" size="sm" onClick={onClose}>
+        <Button variant="secondary" size="sm" onClick={onClose}>
           Cerrar
         </Button>
       }

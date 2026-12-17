@@ -207,7 +207,7 @@ export function ManualCrossDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button size="sm" onClick={submit} disabled={!!error || saving || groups.length === 0}>

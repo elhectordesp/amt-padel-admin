@@ -609,7 +609,7 @@ export function GenerateBracketDialog({
 
         {/* Footer */}
         <div className="sticky bottom-0 flex justify-end gap-2 p-4 bg-card border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={generateMutation.isPending}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={generateMutation.isPending}>
             Cancelar
           </Button>
           {!hasZeroPairs && !tooFewPairs && (

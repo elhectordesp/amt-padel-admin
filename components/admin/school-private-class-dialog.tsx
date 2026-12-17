@@ -274,7 +274,7 @@ export function SchoolPrivateClassDialog({
         </label>
 
         <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" size="sm" onClick={close} disabled={save.isPending}>
+          <Button type="button" variant="secondary" size="sm" onClick={close} disabled={save.isPending}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" disabled={save.isPending}>

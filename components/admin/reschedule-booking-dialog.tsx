@@ -126,7 +126,7 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
         <div className="flex gap-3 pt-1 ui-a:justify-end ui-a:gap-2 ui-a:pt-0">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             className="flex-1 ui-a:flex-none"
             onClick={onClose}
             disabled={save.isPending}
