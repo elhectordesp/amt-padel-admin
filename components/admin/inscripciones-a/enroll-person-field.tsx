@@ -12,7 +12,7 @@ import { searchPeopleForEnrollment, type EnrollOption } from "@/lib/person-searc
 import { searchGendersFor } from "@/lib/category-gender";
 import { playerGender } from "@/lib/constants";
 import { toast } from "@/lib/toast";
-import { isClub, useRole } from "@/lib/use-role";
+import { useRole } from "@/lib/use-role";
 import { enrollGenderHint, selectedPlayerNotice } from "@/lib/utils/registration-enroll";
 import type { Gender } from "@/types";
 
@@ -36,8 +36,8 @@ export function optionGender(option: EnrollOption | null): Gender | null {
  * - **Una de las dos búsquedas falló** (jugadores o clientes): se ve la otra con el aviso.
  * - **Alta rápida** dentro del selector: nombre y apellidos, género obligatorio y teléfono.
  * - **Un cliente sin app** se da de alta como jugador antes de inscribirlo (`CustomerAsPlayerForm`).
- * - **AMT, y no un club, puede abrir la ficha del jugador** (`canEditPlayer`, como `!isClub(role)` de las hojas
- *   de hoy): se le dice dónde ponerle el género a quien falte en la lista y que puede enviar desde su ficha la
+ * - **AMT, y no un club, puede abrir la ficha del jugador** (`canEditPlayer`: el rol `admin`; un club, o el primer
+ *   pintado sin el rol leído, no): se le dice dónde ponerle el género a quien falte en la lista y que puede enviar desde su ficha la
  *   invitación que no salió al dar de alta a alguien.
  * - **El género** (categoría con regla, y en la mixta el del otro de la pareja): el aviso de quien no puede jugarla, y si es porque
  *   no lo tiene en su ficha, el campo para ponérselo allí mismo.
@@ -79,8 +79,9 @@ export function EnrollPersonField({
   id?: string;
 }) {
   const qc = useQueryClient();
-  // Un club no ve la ficha del jugador ni la Configuración de AMT donde se apaga el envío
-  const canEditPlayer = !isClub(useRole().role);
+  // Solo AMT ve la ficha del jugador y la Configuración donde se apaga el envío: un club no, y mientras
+  // no se sabe el rol (`null`, el primer pintado) tampoco se le enseña lo de AMT
+  const canEditPlayer = useRole().role === "admin";
   const [partialFailure, setPartialFailure] = useState<string | null>(null);
 
   const genders = useMemo(

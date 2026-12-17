@@ -141,9 +141,11 @@ export function ClubDataPage() {
   const changes = clubChanges + (canWrite ? fiscal.changes : 0);
   const dirty = canWrite && changes > 0;
   const leaveGuard = useLeaveGuard(dirty);
+  // Lo que falta solo se dice cuando se guardan los datos del club (con solo lo fiscal tocado no se exige)
+  const checkClub = attempts > 0 && clubChanges > 0;
   const issues = {
-    name: attempts > 0 && form && !form.name.trim() ? "El nombre es obligatorio" : undefined,
-    city: attempts > 0 && form && !form.city.trim() ? "La ciudad es obligatoria" : undefined,
+    name: checkClub && form && !form.name.trim() ? "El nombre es obligatorio" : undefined,
+    city: checkClub && form && !form.city.trim() ? "La ciudad es obligatoria" : undefined,
   };
 
   const save = useMutation({
@@ -168,8 +170,9 @@ export function ClubDataPage() {
       };
       return adminService.clubs.update(clubId, payload);
     },
-    onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: ["my-club", clubId] });
+    onSuccess: async (updated) => {
+      // Se espera a lo guardado antes de soltar el borrador: no hay un parpadeo con lo viejo
+      await qc.invalidateQueries({ queryKey: ["my-club", clubId] });
       setDraft(null);
       // Si el club acaba de activarse (era stub → ahora real), celebramos.
       if (updated.active && club && !club.active) {
@@ -246,7 +249,8 @@ export function ClubDataPage() {
     e.preventDefault();
     if (!dirty || save.isPending || fiscal.isSaving) return;
     setAttempts((n) => n + 1);
-    if (!form.name.trim() || !form.city.trim()) {
+    // Nombre y ciudad solo se exigen si se guardan los datos del club: con solo lo fiscal tocado no bloquean
+    if (clubChanges > 0 && (!form.name.trim() || !form.city.trim())) {
       focusFirstError.current = true;
       return;
     }
@@ -289,7 +293,7 @@ export function ClubDataPage() {
                 </Field>
                 <Field
                   label="Zona horaria"
-                  hint="La de tus torneos nuevos: sus horas se interpretan en esta zona."
+                  hint="La de todo el club: reservas, caja, escuela y ligas, también lo ya creado. Los torneos nuevos la copian al crearse."
                 >
                   <Select
                     value={form.timezone}

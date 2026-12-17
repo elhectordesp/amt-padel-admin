@@ -126,7 +126,7 @@ export function AcceptInvitationForm() {
             variant="primary"
             size="lg"
             loading={isSubmitting}
-            loadingLabel="Activando..."
+            loadingLabel="Activando…"
             className="w-full"
           >
             Activar mi cuenta

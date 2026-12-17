@@ -143,6 +143,58 @@ describe("Datos del club", () => {
     expect(clubs.update).not.toHaveBeenCalled();
   });
 
+  it("la ayuda de «Zona horaria» dice que manda en todo el club, no solo en los torneos nuevos", async () => {
+    renderPage();
+    const select = await screen.findByLabelText("Zona horaria");
+    expect(select).toHaveAccessibleDescription(
+      "La de todo el club: reservas, caja, escuela y ligas, también lo ya creado. Los torneos nuevos la copian al crearse.",
+    );
+  });
+
+  it("un club pendiente de configurar (sin ciudad) puede guardar solo el NIF: nombre y ciudad solo se exigen si se tocan los datos del club", async () => {
+    clubs.findOne.mockResolvedValue({ ...CLUB, name: "Mi club", city: "", active: false });
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("NIF / CIF (opcional)"), { target: { value: "B999" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar" }));
+
+    await waitFor(() =>
+      expect(clubs.updateFiscal).toHaveBeenCalledWith("c1", { legalName: "Centro SL", taxId: "B999", fiscalAddress: null }),
+    );
+    expect(clubs.update).not.toHaveBeenCalled();
+    expect(screen.queryByText("La ciudad es obligatoria")).not.toBeInTheDocument();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Datos fiscales guardados"));
+  });
+
+  it("tras guardar no se ve el valor viejo: el borrador se suelta cuando llega el club ya guardado", async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Nombre del club"), { target: { value: "Club Sol" } });
+    // La lectura que sigue al guardado (la del refetch) queda en vilo hasta soltarla
+    let release!: (club: typeof CLUB) => void;
+    clubs.findOne.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(clubs.update).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(clubs.findOne).toHaveBeenCalledTimes(2));
+
+    // Con el refetch en camino sigue lo escrito (no «Club Centro») y aún no se da por guardado
+    expect(screen.getByLabelText("Nombre del club")).toHaveValue("Club Sol");
+    expect(toast.success).not.toHaveBeenCalled();
+
+    release({ ...CLUB, name: "Club Sol" });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Datos guardados"));
+    expect(screen.getByLabelText("Nombre del club")).toHaveValue("Club Sol");
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+  });
+
+  it("si el refetch de después de guardar falla, el guardado no se queda colgado: se avisa y el pie se va", async () => {
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Nombre del club"), { target: { value: "Club Sol" } });
+    clubs.findOne.mockRejectedValueOnce(new Error("500"));
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Datos guardados"));
+    expect(clubs.update).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+  });
+
   it("si el back rechaza el guardado, lo dice encima del pie y no pierde lo escrito", async () => {
     clubs.update.mockRejectedValue(new Error("Ese nombre ya existe"));
     renderPage();

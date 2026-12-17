@@ -107,7 +107,7 @@ export function LoginForm() {
               variant="primary"
               size="lg"
               loading={isSubmitting}
-              loadingLabel="Iniciando sesión..."
+              loadingLabel="Iniciando sesión…"
               className="w-full"
             >
               Iniciar sesión

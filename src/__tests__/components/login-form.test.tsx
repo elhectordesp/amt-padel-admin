@@ -179,7 +179,7 @@ describe('LoginForm', () => {
     expect(mockToastError).toHaveBeenCalledWith('Credenciales incorrectas');
   });
 
-  it('muestra "Iniciando sesión..." y spinner mientras el formulario se envía', async () => {
+  it('muestra "Iniciando sesión…" y spinner mientras el formulario se envía', async () => {
     let resolve!: () => void;
     mockLogin.mockImplementationOnce(() => new Promise((r) => { resolve = r as unknown as () => void; }));
     render(<LoginForm />);
@@ -187,7 +187,7 @@ describe('LoginForm', () => {
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
-      expect(screen.getByText('Iniciando sesión...')).toBeInTheDocument();
+      expect(screen.getByText('Iniciando sesión…')).toBeInTheDocument();
       expect(document.querySelector('.animate-spin')).toBeInTheDocument();
     });
     resolve();
