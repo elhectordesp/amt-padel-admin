@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
   PRICE_CUSTOM, PRICE_MEMBER, PRICE_NORMAL, accountsErrorText, canCollectWhole, namedPriceChoice,
-  partDots, partWho, partsDebtLabel, partsDescription, partsOpenDebtCents, priceChoiceOf, refundableOfPart, studentOption,
-  studentSuggestion, undoPartText, updateForChoice,
+  partDots, partUndoExpected, partWho, partsDebtLabel, partsDescription, partsOpenDebtCents, priceChoiceOf, refundableOfPart,
+  studentOption, studentSuggestion, undoPartText, updateForChoice,
 } from "@/lib/utils/booking-parts";
 import { paymentAction } from "@/lib/utils/booking-payment";
 import { daysText } from "@/lib/utils/accounts-config";
 import { methodLabel } from "@/lib/utils/payment-methods";
-import type { PartPriceOption } from "@/lib/services/booking-parts";
+import type { BookingPart, PartPriceOption } from "@/lib/services/booking-parts";
 
 const STUDENT_OPTION: PartPriceOption = { partPriceId: "pp-alumno", name: "Alumno", kind: "STUDENT", perCourt: false, priceCents: 500 };
 const FRIEND_OPTION: PartPriceOption = { partPriceId: "pp-amigo", name: "Amigo del club", kind: "SPECIAL", perCourt: false, priceCents: 400 };
@@ -128,6 +128,26 @@ describe("«Varios»", () => {
   it("se lee «Varios» y no ofrece ninguna acción entera: se deshace parte a parte", () => {
     expect(methodLabel("MIXED")).toBe("Varios");
     expect(paymentAction("MIXED")).toBeNull();
+  });
+});
+
+describe("partUndoExpected: lo que se manda al deshacer una parte resuelta, tal como se ve", () => {
+  const PAID_AT = "2026-12-11T10:15:30.250Z";
+  const part = (status: BookingPart["status"], paymentMethod: BookingPart["paymentMethod"], paidAt: string | null) => ({ status, paymentMethod, paidAt });
+
+  it("una cobrada: el estado, el método y la fecha tal como la dio el back, o null si no la tiene", () => {
+    expect(partUndoExpected(part("PAID", "CASH", PAID_AT))).toEqual({ status: "PAID", method: "CASH", paidAt: PAID_AT });
+    expect(partUndoExpected(part("PAID", "BIZUM", null))).toEqual({ status: "PAID", method: "BIZUM", paidAt: null });
+  });
+
+  it("a deber o invitada: solo el estado (el back no mira el método ni la fecha)", () => {
+    expect(partUndoExpected(part("DEBT", null, null))).toEqual({ status: "DEBT" });
+    expect(partUndoExpected(part("INVITED", null, null))).toEqual({ status: "INVITED" });
+  });
+
+  it("sin cobro que comparar no hay guarda: una sin cobrar, o cobrada sin método (datos borrados)", () => {
+    expect(partUndoExpected(part("PENDING", null, null))).toBeNull();
+    expect(partUndoExpected(part("PAID", null, PAID_AT))).toBeNull();
   });
 });
 

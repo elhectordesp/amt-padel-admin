@@ -116,11 +116,14 @@ export interface UndoPartPayment {
 /**
  * Una parte resuelta tal como se vio, para deshacerla: «A deber», «Invitada» o
  * «Cobrada». Si ya no está en ese estado (otro aparato la ha deshecho o
- * cambiado), el back responde 409 PAYMENT_CHANGED y no toca nada.
+ * cambiado), el back responde 409 PAYMENT_CHANGED y no toca nada. Una cobrada
+ * lleva además el método y la fecha del cobro que se ve (`paidAt` tal como la
+ * dio el back, o `null` si no la tiene): si el cobro es otro, también 409. Sin
+ * método no hay cobro que comparar (el back da 400 a `null`).
  */
-export interface UndoPartExpected {
-  status: Exclude<PartStatus, "PENDING">;
-}
+export type UndoPartExpected =
+  | { status: "DEBT" | "INVITED" }
+  | { status: "PAID"; method: CounterPaymentMethod; paidAt: string | null };
 
 export const bookingPartsQK = {
   view: (clubId: string, bookingId: string) => ["booking-parts", clubId, bookingId] as const,
@@ -144,7 +147,7 @@ export const bookingPartsService = {
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/invite`, { reason }).then((r) => r.data),
   debt: (clubId: string, bookingId: string, partId: string, who: { clubCustomerId?: string; personName?: string }) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/debt`, who).then((r) => r.data),
-  /** Siempre con el estado que se ve: si ya es otro, 409. Para un cobro, `undoPayments` compara además método, importe y fecha. */
+  /** Siempre con el estado que se ve: si ya es otro, 409. Un cobro lleva además su método y su fecha; `undoPayments` compara también el importe. */
   undo: (clubId: string, bookingId: string, partId: string, expected: UndoPartExpected) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/undo`, { expected }).then((r) => r.data),
   /** Deshace el cobro de varias partes de una vez: todas o ninguna. */

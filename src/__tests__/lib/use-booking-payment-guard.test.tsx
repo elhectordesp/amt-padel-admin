@@ -340,6 +340,30 @@ describe("useBookingParts: las partes", () => {
     expect(parts.undo).toHaveBeenLastCalledWith("c1", "b1", "p2", { status: "INVITED" });
   });
 
+  it("undo de una parte cobrada manda, con el estado, el método y la fecha del cobro que se ve (`null` si no consta)", async () => {
+    const after = view([part(1), part(2)]);
+    const { result } = await loaded([paid(1), paid(2)]);
+    parts.undo.mockResolvedValue(after);
+
+    act(() => result.current.undo(paid(1)));
+    await waitFor(() => expect(parts.undo).toHaveBeenCalledTimes(1));
+    expect(parts.undo).toHaveBeenLastCalledWith("c1", "b1", "p1", { status: "PAID", method: "CASH", paidAt: PAID_AT });
+
+    act(() => result.current.undo({ ...paid(2), paymentMethod: "BIZUM", paidAt: null }));
+    await waitFor(() => expect(parts.undo).toHaveBeenCalledTimes(2));
+    expect(parts.undo).toHaveBeenLastCalledWith("c1", "b1", "p2", { status: "PAID", method: "BIZUM", paidAt: null });
+  });
+
+  it("undo de una parte cobrada sin método (datos borrados a los 6 años): no se manda nada y lo dice", async () => {
+    const old = part(1, { status: "PAID", paymentMethod: null, paidAt: null });
+    const { result } = await loaded([old]);
+    act(() => result.current.undo(old));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Esta parte ya no tiene los datos de su cobro: no se puede deshacer."),
+    );
+    expect(parts.undo).not.toHaveBeenCalled();
+  });
+
   it("undo de una parte con un 409 (otro aparato ya la ha deshecho): recarga la hoja y la reserva y enseña el mensaje del back", async () => {
     const { result, reloaded } = await loaded([part(1, { status: "DEBT" })]);
     parts.undo.mockRejectedValueOnce(CHANGED);

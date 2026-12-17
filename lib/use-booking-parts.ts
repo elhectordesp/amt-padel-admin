@@ -7,8 +7,11 @@ import {
   type BookingPart, type BookingPartsView, type PayPartsPayload, type UndoPartPayment, type UpdatePartPayload,
 } from "@/lib/services/booking-parts";
 import { daysText } from "@/lib/utils/accounts-config";
-import { accountsErrorText, paidPartsExpected, pendingPartIds } from "@/lib/utils/booking-parts";
+import { accountsErrorText, paidPartsExpected, partUndoExpected, pendingPartIds } from "@/lib/utils/booking-parts";
 import { isPaymentConflict } from "@/lib/utils/booking-payment";
+
+/** Una parte cobrada cuyos datos de cobro se borraron (6 años): sin ellos no hay guarda con la que pedírselo al back. */
+const NO_PAYMENT_DATA = "Esta parte ya no tiene los datos de su cobro: no se puede deshacer.";
 
 /** Una escritura de la hoja. `quiet`: su error lo enseña quien llama (la ventana de cobro de A). */
 interface Write {
@@ -118,14 +121,17 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
       run(() => bookingPartsService.debt(clubId, bookingId, partId, who)),
     /**
      * Quitar la deuda o la invitación de una parte (o deshacer su cobro sin la
-     * guarda de importe y fecha), tal como se ve (`part`): solo si sigue en ese
-     * estado. Si otro aparato ya la ha deshecho o cambiado, 409: recarga y avisa
-     * como cualquier escritura. El cobro de una parte, en A, va por `undoPayment`.
+     * guarda de importe), tal como se ve (`part`): solo si sigue en ese estado y,
+     * si es un cobro, con ese método y esa fecha. Si otro aparato ya la ha
+     * deshecho o cambiado, 409: recarga y avisa como cualquier escritura. El
+     * cobro de una parte, en A, va por `undoPayment`.
      */
     undo: (part: BookingPart) =>
       run(() => {
         if (part.status === "PENDING") throw new Error("La parte ya está sin cobrar: no hay nada que deshacer.");
-        return bookingPartsService.undo(clubId, bookingId, part.id, { status: part.status });
+        const expected = partUndoExpected(part);
+        if (!expected) throw new Error(NO_PAYMENT_DATA);
+        return bookingPartsService.undo(clubId, bookingId, part.id, expected);
       }),
     /**
      * Deshacer el cobro de una parte cobrada, tal como se ve (`part`), desde
@@ -138,7 +144,7 @@ export function useBookingParts(clubId: string, bookingId: string, onChanged: ()
       run(() => {
         const seen = paidPartsExpected({ parts: [part] }, [part.id]);
         // Sin método (datos borrados a los 6 años) no hay cobro que comparar, y sin guarda no se deshace
-        if (!seen) throw new Error("Esta parte ya no tiene los datos de su cobro: no se puede deshacer.");
+        if (!seen) throw new Error(NO_PAYMENT_DATA);
         return bookingPartsService.undoPayments(clubId, bookingId, seen);
       }),
     refund: (partId: string, amountCents: number, reason: string) =>
