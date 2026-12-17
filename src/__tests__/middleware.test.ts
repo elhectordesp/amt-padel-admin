@@ -122,7 +122,7 @@ describe("middleware — auth gate", () => {
 
   it("ruta protegida con token válido ADMIN → pasa", () => {
     const token = makeToken({ exp: futureExp, role: "admin" });
-    middleware(makeRequest("/dashboard", token));
+    middleware(makeRequest("/jugadores", token));
     expect(nextMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
@@ -244,27 +244,29 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
     expect(nextMock).toHaveBeenCalled();
   });
 
-  it("ADMIN en las pantallas de R3 (también la ficha) → tal cual, sin reescribir: AMT sigue en app/(admin) hasta R5", () => {
-    for (const path of [
-      "/torneos",
-      "/torneos/nuevo",
-      "/torneos/abc",
-      "/torneos/abc/editar",
-      "/ligas",
-      "/ligas/abc",
-      "/ruedas",
-      "/ruedas/nueva",
-      "/ruedas/abc",
-      "/patrocinadores",
-      "/mi-club/torneos",
-      "/inscripciones",
+  it("ADMIN en las pantallas compartidas (R3 y /dashboard, también la ficha) → se reescriben a A, con o sin la copia", () => {
+    for (const [path, destino] of [
+      ["/dashboard", "/ui-a/dashboard"],
+      ["/torneos", "/ui-a/torneos"],
+      ["/torneos/nuevo", "/ui-a/torneos/nuevo"],
+      ["/torneos/abc", "/ui-a/torneos/abc"],
+      ["/torneos/abc/editar", "/ui-a/torneos/abc/editar"],
+      ["/ligas", "/ui-a/ligas"],
+      ["/ligas/abc", "/ui-a/ligas/abc"],
+      ["/ruedas", "/ui-a/ruedas"],
+      ["/ruedas/nueva", "/ui-a/ruedas/nueva"],
+      ["/ruedas/abc", "/ui-a/ruedas/abc"],
+      ["/patrocinadores", "/ui-a/patrocinadores"],
+      ["/mi-club/torneos", "/ui-a/mi-club/torneos"],
+      ["/inscripciones", "/ui-a/inscripciones"],
     ]) {
       for (const copy of [undefined, "a"]) {
         nextMock.mockClear();
         rewriteMock.mockClear();
         middleware(makeRequest(path, adminToken, copy));
-        expect(nextMock, `${path} (copia ${String(copy)})`).toHaveBeenCalledTimes(1);
-        expect(rewriteMock, `${path} (copia ${String(copy)})`).not.toHaveBeenCalled();
+        expect(rewriteMock, `${path} (copia ${String(copy)})`).toHaveBeenCalledTimes(1);
+        expect(rewriteMock.mock.calls[0][0].pathname, `${path} (copia ${String(copy)})`).toBe(destino);
+        expect(nextMock, `${path} (copia ${String(copy)})`).not.toHaveBeenCalled();
         expect(redirectMock).not.toHaveBeenCalled();
       }
     }
@@ -364,7 +366,7 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     expect(rewriteMock).not.toHaveBeenCalled();
   });
 
-  it("con la tabla de verdad (Hoy cerrado), un club ve /ui-a/dashboard con la copia «a» y sin ella; AMT, no", () => {
+  it("con la tabla de verdad, un club y AMT ven /ui-a/dashboard con la copia «a» y sin ella", () => {
     middleware(makeRequest("/dashboard", clubToken, "a"));
     expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
 
@@ -372,11 +374,20 @@ describe("middleware — diseño nuevo (tema A, spec R1 §2.9)", () => {
     middleware(makeRequest("/dashboard", clubToken));
     expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
 
+    // AMT también: /dashboard es la única URL con dos pantallas (la de AMT y «Hoy»), y decide la página por el rol
     rewriteMock.mockClear();
-    nextMock.mockClear();
     middleware(makeRequest("/dashboard", adminToken, "a"));
-    expect(rewriteMock).not.toHaveBeenCalled();
-    expect(nextMock).toHaveBeenCalled();
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+    rewriteMock.mockClear();
+    middleware(makeRequest("/dashboard", adminToken));
+    expect(rewriteMock.mock.calls[0][0].pathname).toBe("/ui-a/dashboard");
+    expect(nextMock).not.toHaveBeenCalled();
+  });
+
+  it("AMT con la ficha de un torneo recibe A, con la misma query", () => {
+    middleware(makeRequest("/torneos/abc?tab=inscripciones", adminToken));
+    expect(rewriteMock).toHaveBeenCalledTimes(1);
+    expect(rewriteMock.mock.calls[0][0].toString()).toBe("http://localhost/ui-a/torneos/abc?tab=inscripciones");
   });
 
   it("un club ve las pantallas de R3 en A también sin la copia, con la misma query (la ficha lee ?tab, ?cat, ?inscripcion)", () => {

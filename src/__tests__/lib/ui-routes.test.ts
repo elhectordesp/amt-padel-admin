@@ -64,11 +64,12 @@ describe("uiARewrite", () => {
     expect(uiARewrite("/dashboard", "admin", undefined, R1_ALL)).toBeNull();
   });
 
-  it("la tabla de verdad sirve Hoy en A a todo el equipo de un club, con o sin la copia, y a nadie más", () => {
-    expect(UI_A_ROUTES[0]).toEqual({ path: "/dashboard", block: "R1", state: "all", roles: ["club"] });
+  it("la tabla de verdad sirve /dashboard en A al equipo de un club y a AMT, con o sin la copia, y a nadie más", () => {
+    expect(UI_A_ROUTES[0]).toEqual({ path: "/dashboard", block: "R1", state: "all", roles: ["admin", "club"] });
     expect(uiARewrite("/dashboard", "club", "a")).toBe("/ui-a/dashboard");
     expect(uiARewrite("/dashboard", "club", undefined)).toBe("/ui-a/dashboard");
-    expect(uiARewrite("/dashboard", "admin", "a")).toBeNull();
+    expect(uiARewrite("/dashboard", "admin", "a")).toBe("/ui-a/dashboard");
+    expect(uiARewrite("/dashboard", "admin", undefined)).toBe("/ui-a/dashboard");
     expect(uiARewrite("/dashboard", "user", "a")).toBeNull();
     expect(uiARewrite("/caja", "club", "a")).toBeNull();
   });
@@ -184,12 +185,12 @@ const R3_PATHS = [
 const concrete = (path: string) => path.replace(/\[\w+\]/g, "cmq2x9");
 
 describe("las rutas de R3 en la tabla de verdad", () => {
-  it("están todas las de R3 y solo ellas, en `all` y para el rol club (sin ventana)", () => {
+  it("están todas las de R3 y solo ellas, en `all` y para el rol club y el rol admin (sin ventana)", () => {
     const r3 = UI_A_ROUTES.filter((r) => r.block === "R3");
     expect(r3.map((r) => r.path).sort()).toEqual([...R3_PATHS].sort());
     for (const r of r3) {
       expect(r.state).toBe("all");
-      expect(r.roles).toEqual(["club"]);
+      expect(r.roles).toEqual(["admin", "club"]);
     }
     expect(UI_A_ROUTES.filter((r) => r.block !== "R3").map((r) => r.path)).toEqual(["/dashboard"]);
   });
@@ -203,11 +204,11 @@ describe("las rutas de R3 en la tabla de verdad", () => {
     expect(uiARewrite("/torneos/abc123/editar", "club", undefined)).toBe("/ui-a/torneos/abc123/editar");
   });
 
-  it("AMT (rol admin) no se reescribe: sigue con la pantalla de hoy, tenga o no la copia", () => {
+  it("AMT (rol admin) también se reescribe a A, tenga o no la copia", () => {
     for (const path of R3_PATHS) {
       const url = concrete(path);
-      expect(uiARewrite(url, "admin", undefined), url).toBeNull();
-      expect(uiARewrite(url, "admin", "a"), url).toBeNull();
+      expect(uiARewrite(url, "admin", undefined), url).toBe(`/ui-a${url}`);
+      expect(uiARewrite(url, "admin", "a"), url).toBe(`/ui-a${url}`);
     }
   });
 

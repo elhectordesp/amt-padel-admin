@@ -36,9 +36,9 @@ export interface UiARoute {
 }
 
 /**
- * Lo que se sirve en A a todo el equipo de un club: Hoy (R1) y Torneos, ligas,
- * ruedas e inscripciones (R3). Son URL que comparte AMT (rol `admin`), que sigue
- * con las pantallas de `app/(admin)/` hasta R5.
+ * Lo que se sirve en A al equipo de un club y a AMT (rol `admin`): Hoy (R1) y
+ * Torneos, ligas, ruedas, patrocinadores e inscripciones (R3, con las ramas de AMT
+ * de R5). Son URL que comparten las dos pantallas, ya sin copia en `app/(admin)/`.
  *
  * El orden importa: `uiARewrite` toma la primera que casa y `[id]` casa con
  * `nuevo` y `nueva`, así que cada ruta fija va antes que la ficha de su carpeta.
@@ -46,21 +46,21 @@ export interface UiARoute {
  * entradas con estado o roles distintos se pisen.) Un test lo comprueba.
  */
 export const UI_A_ROUTES: readonly UiARoute[] = [
-  { path: "/dashboard", block: "R1", state: "all", roles: ["club"] },
-  { path: "/torneos", block: "R3", state: "all", roles: ["club"] },
-  { path: "/torneos/nuevo", block: "R3", state: "all", roles: ["club"] },
-  { path: "/torneos/[id]", block: "R3", state: "all", roles: ["club"] },
-  { path: "/torneos/[id]/editar", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ligas", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ligas/nuevo", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ligas/[id]", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ligas/[id]/editar", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ruedas", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ruedas/nueva", block: "R3", state: "all", roles: ["club"] },
-  { path: "/ruedas/[id]", block: "R3", state: "all", roles: ["club"] },
-  { path: "/patrocinadores", block: "R3", state: "all", roles: ["club"] },
-  { path: "/mi-club/torneos", block: "R3", state: "all", roles: ["club"] },
-  { path: "/inscripciones", block: "R3", state: "all", roles: ["club"] },
+  { path: "/dashboard", block: "R1", state: "all", roles: ["admin", "club"] },
+  { path: "/torneos", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/torneos/nuevo", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/torneos/[id]", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/torneos/[id]/editar", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ligas", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ligas/nuevo", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ligas/[id]", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ligas/[id]/editar", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ruedas", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ruedas/nueva", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/ruedas/[id]", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/patrocinadores", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/mi-club/torneos", block: "R3", state: "all", roles: ["admin", "club"] },
+  { path: "/inscripciones", block: "R3", state: "all", roles: ["admin", "club"] },
 ];
 
 function hasRole(route: UiARoute, role: string | null | undefined): boolean {
