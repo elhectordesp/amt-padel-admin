@@ -136,6 +136,56 @@ describe("ShellSearchModal", () => {
     expect(within(dialog).getByRole("combobox", { name: "Buscar" })).toHaveAttribute("placeholder", "Torneo, liga o jugador");
   });
 
+  it("AMT: sin escribir, la pista habla de torneos, ligas y jugadores (ni clientes ni reservas)", async () => {
+    state.role = "admin";
+    const amt = await openAndType("");
+    expect(within(amt.dialog).getByText("Escribe el nombre de un torneo, una liga o un jugador.")).toBeInTheDocument();
+  });
+
+  it("el club no ve a los jugadores de AMT ni los pide al servidor", async () => {
+    // Aunque el servidor tuviera jugadores, su rama no los pide ni los pinta
+    const club = await openAndType("Navidad");
+    await within(club.dialog).findByRole("option", { name: /Open Navidad Ribera/ });
+    expect(within(club.dialog).queryByRole("group", { name: "Jugadores" })).not.toBeInTheDocument();
+    expect(svc.players).not.toHaveBeenCalled();
+  });
+
+  it("AMT: los jugadores se piden con 2 letras y 4 como máximo, y Intro abre /jugadores/:id; nunca pide clientes ni reservas", async () => {
+    state.role = "admin";
+    const { user, dialog, input } = await openAndType("N");
+    // Con una sola letra ya se ven los torneos (se filtran aquí), pero al servidor no se le pregunta
+    await within(dialog).findByRole("option", { name: /Open Navidad Ribera/ });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(svc.players).not.toHaveBeenCalled();
+
+    await user.type(input, "a");
+    const player = await within(dialog).findByRole("option", { name: /Navidad Pérez/ });
+    expect(svc.players).toHaveBeenCalledWith({ q: "Na", pageSize: 4 });
+    expect(svc.customers).not.toHaveBeenCalled();
+    expect(svc.bookings).not.toHaveBeenCalled();
+
+    // Torneos primero, jugadores después: se llega al jugador con las flechas
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(player).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(push).toHaveBeenCalledWith("/jugadores/p1");
+  });
+
+  it.each([
+    ["Open Navidad Ribera", "/torneos/t1"],
+    ["Liga Navidad", "/ligas/l1"],
+    ["Rueda Navidad", "/ruedas/r1"],
+  ])("AMT: «%s» abre la ruta de su tipo (%s), no la de un club", async (name, href) => {
+    state.role = "admin";
+    svc.listEveryKind.mockResolvedValue([
+      ...TOURNAMENTS,
+      { id: "r1", kind: "RUEDA", name: "Rueda Navidad", startDate: "2026-12-20T00:00:00Z", endDate: "2026-12-20T00:00:00Z", club: { name: "Club Ribera" } },
+    ]);
+    const { user, dialog } = await openAndType("Navidad");
+    await user.click(await within(dialog).findByRole("option", { name: new RegExp(name) }));
+    expect(push).toHaveBeenCalledWith(href);
+  });
+
   it("las flechas recorren los resultados e Intro abre el elegido", async () => {
     // Solo torneos: así el orden no depende de cuándo llegan los clientes
     state.can = (area) => area !== "customers";

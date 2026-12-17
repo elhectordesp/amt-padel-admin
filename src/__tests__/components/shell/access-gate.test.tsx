@@ -8,7 +8,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const state = vi.hoisted(() => ({ pathname: "/mi-club/reservas/calendario", roles: ["RESULTS"] as string[] }));
+const state = vi.hoisted(() => ({
+  pathname: "/mi-club/reservas/calendario",
+  roles: ["RESULTS"] as string[],
+  role: "club" as "club" | "admin",
+}));
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -21,12 +25,16 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("@/lib/use-role", () => ({
-  useRole: () => ({ role: "club", clubId: "c1" }),
+  useRole: () => ({ role: state.role, clubId: state.role === "club" ? "c1" : null }),
   isClub: (role: string | null) => role === "club",
 }));
 vi.mock("@/lib/use-me", () => ({
   useMe: () => ({
-    data: { id: "u1", activeClubId: "c1", clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: state.roles }] },
+    // AMT no es del equipo de ningún club: su cuenta no trae clubes ni roles
+    data:
+      state.role === "admin"
+        ? { id: "u9", role: "admin" }
+        : { id: "u1", activeClubId: "c1", clubs: [{ clubId: "c1", clubName: "Helike Padel Club", roles: state.roles }] },
     isLoading: false,
     isError: false,
   }),
@@ -62,6 +70,7 @@ function renderAt(pathname: string, roles: string[]) {
 beforeEach(() => {
   state.pathname = "/mi-club/reservas/calendario";
   state.roles = ["RESULTS"];
+  state.role = "club";
 });
 
 describe("AccessGate (A) en Reservas", () => {
@@ -97,4 +106,45 @@ describe("AccessGate (A) en Reservas", () => {
     renderAt(path, ["RESULTS"]);
     expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
   });
+});
+
+/** Lo que AMT comparte con el club (mismas URL) y lo que solo es de AMT. */
+const DE_AMT = [
+  "/torneos",
+  "/torneos/t1",
+  "/ligas",
+  "/ruedas/r1",
+  "/inscripciones",
+  "/resultados",
+  "/patrocinadores",
+  "/historial",
+  "/jugadores",
+  "/clubes",
+  "/finanzas",
+];
+
+describe("AccessGate (A): rama de AMT", () => {
+  it.each(DE_AMT)("AMT entra en %s: no tiene roles de equipo que le recorten una sección", (path) => {
+    state.role = "admin";
+    renderAt(path, []);
+    expect(screen.getByText(/^Pantalla ·/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Sin acceso" })).not.toBeInTheDocument();
+  });
+
+  it("en Reservas, AMT lo puede todo (como la puerta, que no le recorta nada)", () => {
+    state.role = "admin";
+    renderAt("/mi-club/reservas/calendario", []);
+    expect(screen.getByText("Pantalla · puede cambiar reservas")).toBeInTheDocument();
+  });
+
+  it.each(["/historial", "/inscripciones", "/resultados"])(
+    "la misma URL %s: un rol del club sin esa sección ve «Sin acceso» y AMT, la pantalla",
+    (path) => {
+      // Recepción no lee «staff» (Historial); Entrenador no lee torneos ni resultados
+      const roles = path === "/historial" ? ["RECEPTION"] : ["COACH"];
+      renderAt(path, roles);
+      expect(screen.getByRole("heading", { level: 1, name: "Sin acceso" })).toBeInTheDocument();
+      expect(screen.queryByText(/^Pantalla ·/)).not.toBeInTheDocument();
+    },
+  );
 });

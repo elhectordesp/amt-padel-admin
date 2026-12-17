@@ -104,6 +104,14 @@ function UserMenu() {
 }
 
 /**
+ * Lo que dice el buscador de la barra: el equipo de un club busca clientes y
+ * torneos; AMT (rol `admin`), torneos y jugadores (no tiene clientes: es la
+ * misma búsqueda que abre `ShellSearchModal`). Mientras no se sabe el rol
+ * (servidor y primer pintado), el del club, que es lo que se ha pintado siempre.
+ */
+const SEARCH_PLACEHOLDER = { club: "Buscar cliente o torneo", admin: "Buscar torneo o jugador" } as const;
+
+/**
  * Barra superior del tema A (spec §3.3): 60 px (56 en el móvil), fija arriba.
  * Por debajo de 640 px, la marca corta y el club (el menú está en la barra
  * inferior); de 640 a 1023, «Menú» y el club; desde 1024 el menú es lateral.
@@ -149,7 +157,7 @@ export function Topbar({ menuOpen, onOpenMenu }: { menuOpen: boolean; onOpenMenu
         className="hidden h-(--control-h) max-w-[480px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-control bg-surface px-3 text-sm text-subtle-foreground pointer-fine:hover:border-muted-foreground sm:flex lg:min-w-[280px]"
       >
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-left">Buscar cliente o torneo</span>
+        <span className="min-w-0 flex-1 truncate text-left">{SEARCH_PLACEHOLDER[role === "admin" ? "admin" : "club"]}</span>
         <Kbd className="pointer-coarse:hidden">{shortcut}</Kbd>
       </button>
 
