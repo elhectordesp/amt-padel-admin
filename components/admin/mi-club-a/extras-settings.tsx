@@ -21,7 +21,7 @@ import { Table } from "@/components/ui/table";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useRole, isClub } from "@/lib/use-role";
-import { formatCents } from "@/lib/utils/booking-price";
+import { eurosToCents, formatCents } from "@/lib/utils/booking-price";
 import type { BookingExtra } from "@/types/bookings";
 
 const TITLE = "Extras";
@@ -86,21 +86,22 @@ export function ExtrasSettings() {
   // Lo que había al abrir: con otra cosa escrita, cerrar la ventana pregunta antes
   const [initial, setInitial] = useState<ExtraForm>(EMPTY_FORM);
   const [nameError, setNameError] = useState<string | undefined>();
+  const [priceError, setPriceError] = useState<string | undefined>();
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["bookings", "extras", clubId] });
-  const payload = () => ({
+  const payload = (priceCents: number) => ({
     name: form.name.trim(),
     description: form.description.trim() || undefined,
-    priceCents: Math.round(parseFloat(form.priceEur || "0") * 100),
+    priceCents,
     mandatory: form.mandatory,
     autoApplyAfterSunset: form.autoApplyAfterSunset,
   });
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (priceCents: number) =>
       editing === "new"
-        ? bookingsService.extras.create(clubId!, { ...payload(), displayOrder: 0 })
-        : bookingsService.extras.update(clubId!, editing!, { ...payload(), active: form.active }),
+        ? bookingsService.extras.create(clubId!, { ...payload(priceCents), displayOrder: 0 })
+        : bookingsService.extras.update(clubId!, editing!, { ...payload(priceCents), active: form.active }),
     onSuccess: () => {
       toast.success(editing === "new" ? "Extra creado" : "Extra actualizado");
       setEditing(null);
@@ -122,18 +123,23 @@ export function ExtrasSettings() {
     setForm(values);
     setInitial(values);
     setNameError(undefined);
+    setPriceError(undefined);
     setEditing(id);
   };
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (save.isPending) return;
-    if (!form.name.trim()) {
-      setNameError("El nombre es obligatorio");
-      document.getElementById("extra-nombre")?.focus();
+    const nameMissing = !form.name.trim();
+    const priceCents = eurosToCents(form.priceEur);
+    if (nameMissing || priceCents === null) {
+      if (nameMissing) setNameError("El nombre es obligatorio");
+      // Un precio vacío no es 0 €: el extra gratis se escribe como 0
+      if (priceCents === null) setPriceError("Pon el precio del extra (0 si es gratis).");
+      document.getElementById(nameMissing ? "extra-nombre" : "extra-precio")?.focus();
       return;
     }
-    save.mutate();
+    save.mutate(priceCents);
   };
 
   if (role === null) return <SettingsLoading title={TITLE} />;
@@ -279,14 +285,17 @@ export function ExtrasSettings() {
                   autoComplete="off"
                 />
               </Field>
-              <Field label="Precio (€)">
+              <Field label="Precio (€)" id="extra-precio" error={priceError}>
                 <Input
                   type="number"
                   step="0.5"
                   min={0}
                   inputMode="decimal"
                   value={form.priceEur}
-                  onChange={(e) => setForm({ ...form, priceEur: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, priceEur: e.target.value });
+                    setPriceError(undefined);
+                  }}
                 />
               </Field>
             </div>
