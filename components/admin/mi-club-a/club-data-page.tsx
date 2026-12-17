@@ -293,7 +293,7 @@ export function ClubDataPage() {
                 </Field>
                 <Field
                   label="Zona horaria"
-                  hint="La de tus torneos nuevos: sus horas se interpretan en esta zona."
+                  hint="La de todo el club: reservas, caja, escuela y ligas, también lo ya creado. Los torneos nuevos la copian al crearse."
                 >
                   <Select
                     value={form.timezone}

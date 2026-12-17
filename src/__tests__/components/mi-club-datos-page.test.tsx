@@ -143,6 +143,14 @@ describe("Datos del club", () => {
     expect(clubs.update).not.toHaveBeenCalled();
   });
 
+  it("la ayuda de «Zona horaria» dice que manda en todo el club, no solo en los torneos nuevos", async () => {
+    renderPage();
+    const select = await screen.findByLabelText("Zona horaria");
+    expect(select).toHaveAccessibleDescription(
+      "La de todo el club: reservas, caja, escuela y ligas, también lo ya creado. Los torneos nuevos la copian al crearse.",
+    );
+  });
+
   it("un club pendiente de configurar (sin ciudad) puede guardar solo el NIF: nombre y ciudad solo se exigen si se tocan los datos del club", async () => {
     clubs.findOne.mockResolvedValue({ ...CLUB, name: "Mi club", city: "", active: false });
     renderPage();
