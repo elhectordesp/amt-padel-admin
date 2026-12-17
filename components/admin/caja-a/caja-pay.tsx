@@ -26,7 +26,7 @@ import { useVoucherPayment } from "@/lib/use-voucher-payment";
 import { accountsErrorText } from "@/lib/utils/booking-parts";
 import { isPaymentConflict } from "@/lib/utils/booking-payment";
 import { counterPaymentOf } from "@/lib/utils/club-money-actions";
-import { isMoneyConflict } from "@/lib/utils/money-conflict";
+import { withPayFormError } from "@/lib/utils/money-conflict";
 import { registrationPaymentErrorKind } from "@/lib/utils/registration-payment";
 import {
   PENDING_HREF, bookingPath, feeOfItem, itemSubject, privateClassSubtitle, registrationCollectRequest, sumCents,
@@ -62,22 +62,7 @@ function usePaySetup(clubId: string) {
 }
 
 /**
- * Un cobro desde la ventana de cobro: si el back dice que no, la ventana lo
- * enseña con el texto en llano de Cuentas. El 409 de las guardas del dinero
- * (otro aparato ya movió lo que se veía) pasa tal cual, con su código: lo
- * atiende `onSubmitError`, que recarga, avisa y cierra, y la ventana no lo pinta.
- */
-async function withPayFormError<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (err) {
-    if (isMoneyConflict(err)) throw err;
-    throw new Error(accountsErrorText(err));
-  }
-}
-
-/**
- * Lo mismo para el cobro de una inscripción, salvo los errores que `attend` sabe
+ * Como `withPayFormError` para el cobro de una inscripción, salvo los errores que `attend` sabe
  * atender (ya pagó en una cancelada, ya cobrado, la pareja cambió): esos pasan
  * tal cual, con su código y sus datos, y la ventana no los pinta.
  */

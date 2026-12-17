@@ -229,12 +229,13 @@ describe("Cobro de una reserva sin partes", () => {
     await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "CASH", amountCents: 1500, ...UNPAID }));
   });
 
-  it("ya cobrada en otro aparato (409): lo dice dentro de la ventana y en el aviso, sin aviso de cobro, y recarga la reserva", async () => {
+  it("ya cobrada en otro aparato (409): el mensaje del back una sola vez, en el aviso y no en la ventana; sin aviso de cobro, y recarga la reserva", async () => {
     markPaid.mockRejectedValueOnce(CHANGED);
     const { user, onChanged } = renderSection();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
-    expect(await screen.findByText(CHANGED.message)).toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledWith(CHANGED.message);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(CHANGED.message)).not.toBeInTheDocument();
     expect(toast.undo).not.toHaveBeenCalled();
     expect(onChanged).toHaveBeenCalled();
   });
@@ -367,6 +368,31 @@ describe("Cobro de una reserva con partes", () => {
     expect(parts.undoPayments).toHaveBeenCalledWith("c1", "b1", ["p2", "p3", "p4"].map((partId) => ({
       partId, expected: { method: "CASH", amountCents: 500, paidAt: NOW },
     })));
+  });
+
+  it("«Cobrar lo que queda» con un 409 (otro aparato ha tocado una parte): el mensaje del back una sola vez, en el aviso y no en la ventana", async () => {
+    const locked = new ApiError("Alguna parte ya no está pendiente: no se ha cobrado ninguna", 409, "BOOKING_PARTS_LOCKED");
+    parts.pay.mockRejectedValue(locked);
+    const { user, onChanged } = renderSection(WITH_PARTS);
+    const rest = await screen.findByRole("region", { name: "Cobrar lo que queda" });
+    await user.click(within(rest).getByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(locked.message));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(within(rest).queryByText(locked.message)).not.toBeInTheDocument();
+    expect(toast.undo).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("«Cobrar lo que queda» con otro error: lo dice la ventana, en llano", async () => {
+    parts.pay.mockRejectedValue(new ApiError("Booking has parts", 409, "BOOKING_HAS_PARTS"));
+    const { user, onChanged } = renderSection(WITH_PARTS);
+    const rest = await screen.findByRole("region", { name: "Cobrar lo que queda" });
+    await user.click(within(rest).getByRole("radio", { name: "Efectivo" }));
+
+    expect(await within(rest).findByText(/Esta reserva se cobra por partes/)).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("sin nada pendiente, «Cobrar lo que queda» no ofrece métodos: lo dice", async () => {

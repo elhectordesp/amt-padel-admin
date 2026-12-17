@@ -155,6 +155,7 @@ export function BookingSheet({
             subject={bookingSubject(b)}
             payment={payment}
             onPaid={paid}
+            onConflict={onClose}
             onBusyChange={setBusy}
           />
         ) : (
@@ -169,6 +170,7 @@ export function BookingSheet({
             accountsOn={accounts.on}
             onBusyChange={setBusy}
             onPaid={paid}
+            onConflict={onClose}
             fichaHref={fichaHref}
           />
         ) : (
@@ -227,6 +229,7 @@ function PartsSection({
   accountsOn,
   onBusyChange,
   onPaid,
+  onConflict,
   fichaHref,
 }: {
   clubId: string;
@@ -234,6 +237,8 @@ function PartsSection({
   accountsOn: boolean;
   onBusyChange: (busy: boolean) => void;
   onPaid: (outcome: PaymentOutcome) => void;
+  /** Otro aparato ha tocado alguna parte (409): ya está recargado y avisado; se cierra la hoja. */
+  onConflict: () => void;
   fichaHref: string;
 }) {
   const qc = useQueryClient();
@@ -267,6 +272,7 @@ function PartsSection({
         partners={accountsOn ? receivers : undefined}
         subject={bookingSubject(b)}
         onPaid={onPaid}
+        onConflict={onConflict}
         onBusyChange={onBusyChange}
       />
       <Link href={fichaHref} className="inline-block text-sm font-medium underline underline-offset-2">

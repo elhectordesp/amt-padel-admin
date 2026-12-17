@@ -5,6 +5,7 @@
  * lo que enseña y dice el mensaje del back, que explica qué ha pasado; no
  * reintenta ni cobra otra vez sobre lo de antes.
  */
+import { accountsErrorText } from "@/lib/utils/booking-parts";
 import { isPaymentConflict } from "@/lib/utils/booking-payment";
 
 /**
@@ -29,4 +30,21 @@ const OTHER_MONEY_CONFLICTS: ReadonlySet<unknown> = new Set([
 export function isMoneyConflict(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   return isPaymentConflict(err) || OTHER_MONEY_CONFLICTS.has((err as { code?: unknown }).code);
+}
+
+/**
+ * Un cobro desde la ventana de cobro (`PaymentDialog` o `PaymentForm`): si el
+ * back dice que no, la ventana lo enseña con el texto en llano de Cuentas. El
+ * 409 de las guardas del dinero (otro aparato ya movió lo que se veía) pasa tal
+ * cual, con su código y sus datos: lo atiende `onSubmitError`, que recarga,
+ * avisa y cierra, y la ventana no lo pinta. Es la de la Caja, la ficha del
+ * cliente, Cuentas y las reservas: una sola, para que digan lo mismo.
+ */
+export async function withPayFormError<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (err) {
+    if (isMoneyConflict(err)) throw err;
+    throw new Error(accountsErrorText(err));
+  }
 }

@@ -1,11 +1,12 @@
 /**
  * `isMoneyConflict` (R2b E2): los 409 de las guardas del dinero. Engloba a
- * `isPaymentConflict` de R2a, que no cambia.
+ * `isPaymentConflict` de R2a, que no cambia. `withPayFormError`: lo que dice
+ * la ventana de cobro de un cobro rechazado (los 409 de las guardas pasan tal cual).
  */
 import { describe, it, expect } from "vitest";
 import { ApiError } from "@/lib/api";
 import { isPaymentConflict } from "@/lib/utils/booking-payment";
-import { isMoneyConflict } from "@/lib/utils/money-conflict";
+import { isMoneyConflict, withPayFormError } from "@/lib/utils/money-conflict";
 
 const conflict = (code: string) => new ApiError("Esto ha cambiado desde que lo viste", 409, code);
 
@@ -44,5 +45,33 @@ describe("isMoneyConflict", () => {
     ["undefined", undefined],
   ])("%s no lo es", (_name, err) => {
     expect(isMoneyConflict(err)).toBe(false);
+  });
+});
+
+describe("withPayFormError", () => {
+  it("lo que va bien, pasa", async () => {
+    await expect(withPayFormError(Promise.resolve({ undo: 1 }))).resolves.toEqual({ undo: 1 });
+  });
+
+  it.each(["PAYMENT_CHANGED", "BOOKING_PARTS_LOCKED", "CLUB_DEBT_STATE", "ACCOUNTS_SALE_LOCKED", "CLUB_VOUCHER_ARCHIVED"])(
+    "el 409 %s de una guarda pasa tal cual, con su código y su mensaje: lo atiende quien abre la ventana",
+    async (code) => {
+      const err = conflict(code);
+      const caught = await withPayFormError(Promise.reject(err)).catch((e: unknown) => e);
+      expect(caught).toBe(err);
+      expect((caught as ApiError).code).toBe(code);
+    },
+  );
+
+  it("otro error del back se dice en llano, con el texto de Cuentas si lo hay", async () => {
+    const caught = await withPayFormError(Promise.reject(new ApiError("Booking has parts", 409, "BOOKING_HAS_PARTS"))).catch((e: unknown) => e);
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught).not.toBeInstanceOf(ApiError);
+    expect((caught as Error).message).toMatch(/Esta reserva se cobra por partes/);
+  });
+
+  it("un código que no conocemos dice lo que manda el back", async () => {
+    const caught = await withPayFormError(Promise.reject(new ApiError("No tienes permiso", 403, "CLUB_ROLE_FORBIDDEN"))).catch((e: unknown) => e);
+    expect((caught as Error).message).toBe("No tienes permiso");
   });
 });

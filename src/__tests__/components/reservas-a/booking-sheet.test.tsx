@@ -195,16 +195,31 @@ describe("BookingSheet · sin cobrar", () => {
     expect(svc.bookings.markPaid).toHaveBeenLastCalledWith("b1", { method: "PENDING", expected: PAID_TODAY });
   });
 
-  it("ya cobrada en otro aparato (409): no avisa de cobro, sale el mensaje del back y la hoja pinta lo nuevo", async () => {
+  it("ya cobrada en otro aparato (409): el mensaje del back una sola vez (el aviso, no la ventana), sin aviso de cobro, y la hoja se cierra", async () => {
     svc.bookings.markPaid.mockRejectedValue(CHANGED);
     const { user, onClose } = renderSheet({ detail: booking("pending") });
     await screen.findByRole("dialog");
     svc.bookings.detail.mockResolvedValue(booking("paidToday"));
     await user.click(method("Efectivo"));
 
-    expect(await within(sheet()).findByText("Cobrada · 20,00 € · Efectivo · hoy, 10:30")).toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(toast.error).toHaveBeenCalledWith(CHANGED.message);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    // La ventana no lo pinta además: no se dice dos veces
+    expect(screen.queryByText(CHANGED.message)).not.toBeInTheDocument();
     expect(toast.undo).not.toHaveBeenCalled();
+    // Se ha recargado la reserva, para que lo nuevo se vea al volver a abrirla
+    await waitFor(() => expect(svc.bookings.detail.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("otro error al cobrar (no un 409 de la guarda): lo dice la ventana, en llano, y la hoja sigue abierta", async () => {
+    svc.bookings.markPaid.mockRejectedValue(new ApiError("Booking has parts", 409, "BOOKING_HAS_PARTS"));
+    const { user, onClose } = renderSheet({ detail: booking("pending") });
+    await screen.findByRole("dialog");
+    await user.click(method("Efectivo"));
+
+    expect(await within(sheet()).findByText(/Esta reserva se cobra por partes/)).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -328,7 +343,7 @@ describe("BookingSheet · con partes", () => {
     })));
   });
 
-  it("si otro aparato ha tocado alguna parte (409): sale el mensaje del back, sin aviso de cobro y sin cerrar", async () => {
+  it("si otro aparato ha tocado alguna parte (409): sale el mensaje del back una vez, sin aviso de cobro, y la hoja se cierra", async () => {
     parts.view.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "pending" }));
     parts.pay.mockRejectedValue(LOCKED);
     const { user, onClose } = renderSheet({ b: booking("pending", "pending") });
@@ -336,9 +351,10 @@ describe("BookingSheet · con partes", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(LOCKED.message));
     expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(LOCKED.message)).not.toBeInTheDocument();
     expect(toast.undo).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("«Cobrar lo que queda» deja desmarcar al que no paga ahora: solo se cobran las partes marcadas", async () => {

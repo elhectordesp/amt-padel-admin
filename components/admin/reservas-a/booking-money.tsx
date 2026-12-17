@@ -19,8 +19,9 @@ import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import type { useBookingParts } from "@/lib/use-booking-parts";
 import type { useBookingPayment } from "@/lib/use-booking-payment";
 import { bookingHolder } from "@/lib/utils/booking-labels";
-import { accountsErrorText, partWho, partsDebtLabel, partsDescription, partsOpenDebtCents } from "@/lib/utils/booking-parts";
-import { removeVoucherText, undoPaymentText } from "@/lib/utils/booking-payment";
+import { partWho, partsDebtLabel, partsDescription, partsOpenDebtCents } from "@/lib/utils/booking-parts";
+import { isPaymentConflict, removeVoucherText, undoPaymentText } from "@/lib/utils/booking-payment";
+import { withPayFormError } from "@/lib/utils/money-conflict";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import { expiryLabel, sessionsLabel } from "@/lib/utils/voucher";
 import type { Booking } from "@/types/bookings";
@@ -65,16 +66,18 @@ export function bookingSubject(b: Booking): string {
 }
 
 /**
- * Un cobro desde la ventana de cobro (`PaymentForm`): si el back dice que no,
- * la ventana lo enseña con el texto en llano de Cuentas o, sin él, el del back.
- * El 409 de la guarda, además, lo ha avisado y recargado el hook común.
+ * El `onSubmitError` de los cobros en línea de la reserva: el 409 de la guarda de
+ * cobro ya lo ha recargado y avisado el hook común (`useBookingPayment`,
+ * `useBookingParts`), así que la ventana no lo pinta (se diría dos veces) y quien
+ * la abre decide qué hacer con ella (`onConflict`: la hoja se cierra, la ficha
+ * sigue con lo recargado). Cualquier otro error, lo enseña la ventana.
  */
-export async function withFormError<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (err) {
-    throw new Error(accountsErrorText(err));
-  }
+function conflictAttended(onConflict: (() => void) | undefined) {
+  return (err: Error): boolean => {
+    if (!isPaymentConflict(err)) return false;
+    onConflict?.();
+    return true;
+  };
 }
 
 /** Cómo está el cobro, en una línea, cuando no hay nada que cobrar aquí. */
@@ -161,7 +164,7 @@ export function RemoveVoucherConfirm({
  * suele pagar lo suyo o usar bono.
  */
 export function WholeCollect({
-  clubId, booking: b, accountsOn, counter, voucher, timeZone, subject, payment, onPaid, onBusyChange,
+  clubId, booking: b, accountsOn, counter, voucher, timeZone, subject, payment, onPaid, onConflict, onBusyChange,
 }: {
   clubId:      string;
   booking:     Booking;
@@ -174,6 +177,8 @@ export function WholeCollect({
   subject:     string;
   payment:     Payment;
   onPaid:      (outcome: PaymentOutcome) => void;
+  /** Otro aparato ha cambiado el cobro (409): el hook ya ha recargado y avisado; la hoja se cierra. */
+  onConflict?: () => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const receivers = useBizumReceivers(clubId);
@@ -202,11 +207,11 @@ export function WholeCollect({
   const submit = async (v: PaymentValues): Promise<PaymentResult> => {
     if (v.method === "VOUCHER") {
       if (!v.voucherId) throw new Error("Elige el bono");
-      return withFormError(payment.payWithVoucherInForm(v.voucherId));
+      return withPayFormError(payment.payWithVoucherInForm(v.voucherId));
     }
     if (!isCounterMethod(v.method)) throw new Error("Este cobro no admite ese método");
     const [line] = v.lines;
-    return withFormError(
+    return withPayFormError(
       payment.collectWithUndo({
         method: v.method,
         priceCents: b.priceCents,
@@ -225,6 +230,7 @@ export function WholeCollect({
       vouchers={vouchers}
       subject={subject}
       onSubmit={submit}
+      onSubmitError={conflictAttended(onConflict)}
       onPaid={onPaid}
       onBusyChange={onBusyChange}
     />
@@ -236,10 +242,10 @@ export function WholeCollect({
  * puede desmarcar al que no paga ahora). Cobra por `payWithUndo` con las partes
  * marcadas (`partIds`, nunca «las que queden en el back») y da el «Deshacer» de
  * esos cobros. Un 409 (otro aparato ha tocado alguna parte) lo recarga y avisa
- * el hook; otro error lo enseña la ventana de cobro.
+ * el hook, y la ventana no lo pinta; otro error lo enseña la ventana de cobro.
  */
 export function PayRestSection({
-  parts, pending, methods, partners, subject, onPaid, onBusyChange,
+  parts, pending, methods, partners, subject, onPaid, onConflict, onBusyChange,
 }: {
   parts:      Pick<ReturnType<typeof useBookingParts>, "payWithUndo">;
   pending:    readonly BookingPart[];
@@ -248,13 +254,15 @@ export function PayRestSection({
   partners:   readonly ClubPartner[] | undefined;
   subject:    string;
   onPaid:     (outcome: PaymentOutcome) => void;
+  /** Otro aparato ha tocado alguna parte (409): el hook ya ha recargado y avisado; la hoja se cierra. */
+  onConflict?: () => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const headingId = useId();
 
   const payRest = async (v: PaymentValues): Promise<PaymentResult> => {
     if (!isCounterMethod(v.method)) throw new Error("Este cobro no admite ese método");
-    return withFormError(
+    return withPayFormError(
       parts.payWithUndo({
         partIds: v.lines.map((l) => l.payerId),
         method: v.method,
@@ -283,6 +291,7 @@ export function PayRestSection({
           bizumPartners={partners}
           subject={subject}
           onSubmit={payRest}
+          onSubmitError={conflictAttended(onConflict)}
           onPaid={onPaid}
           onBusyChange={onBusyChange}
         />

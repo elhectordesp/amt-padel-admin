@@ -6,23 +6,7 @@ import { counterMethods } from "@/components/admin/reservas-a/booking-money";
 import { notifyPaid } from "@/lib/notify-paid";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
-import { accountsErrorText } from "@/lib/utils/booking-parts";
-import { isMoneyConflict } from "@/lib/utils/money-conflict";
-
-/**
- * Un cobro desde la ventana de cobro: si el back dice que no, la ventana lo
- * enseña con el texto en llano de Cuentas. El 409 de las guardas del dinero
- * (otro aparato ya movió el cobro) pasa tal cual, con su código: lo atiende
- * `onSubmitError`, que recarga, avisa y cierra, y la ventana no lo pinta.
- */
-async function withPayFormError<T>(request: Promise<T>): Promise<T> {
-  try {
-    return await request;
-  } catch (err) {
-    if (isMoneyConflict(err)) throw err;
-    throw new Error(accountsErrorText(err));
-  }
-}
+import { withPayFormError } from "@/lib/utils/money-conflict";
 
 /**
  * Cobrar algo de un cliente desde su ficha (R2b, E6): un bono sin cobrar o sus
