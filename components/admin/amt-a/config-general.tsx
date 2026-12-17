@@ -74,7 +74,7 @@ export function ConfigGeneral() {
         </ComingSoon>
       </ConfigBlock>
 
-      <ConfigBlock title="Banner de anuncio" description="Aparecerá en la parte superior de la app para todos los jugadores.">
+      <ConfigBlock title="Anuncio destacado"description="Aparecerá en la parte superior de la app para todos los jugadores.">
         <ComingSoon note="La app todavía no lo muestra.">
           <Switch
             label="Activado"
