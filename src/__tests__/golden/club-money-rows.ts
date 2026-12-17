@@ -251,12 +251,12 @@ const CLOSURES = ["cash-closure", CLUB_ID];
 
 /** Lo que recarga hoy cobrar o deshacer una deuda desde la Caja o la ficha. */
 const DEBT_HOY: QueryKeys = [DEBTS, CASH_OF_CLUB];
-/** Lo que recarga `useDebtPayment`: las deudas, todas las cajas y las cuentas abiertas. */
-const DEBT_A: QueryKeys = [DEBTS, CASH, OPEN_ACCOUNTS];
+/** Lo que recarga `useDebtPayment`: las deudas, todas las cajas, las cuentas abiertas y el cierre de caja. */
+const DEBT_A: QueryKeys = [DEBTS, CASH, OPEN_ACCOUNTS, CLOSURES];
 const VOUCHER_HOY: QueryKeys = [CUSTOMER_VOUCHERS, CASH_OF_CLUB];
-const VOUCHER_A: QueryKeys = [VOUCHERS, CASH];
+const VOUCHER_A: QueryKeys = [VOUCHERS, CASH, CLOSURES];
 const SALE_HOY: QueryKeys = [SHOP, CASH_OF_CLUB];
-const SALE_A: QueryKeys = [SHOP, CASH];
+const SALE_A: QueryKeys = [SHOP, CASH, CLOSURES];
 
 const WHY_CASH = "Invalida `[\"club-cash\"]` (todas las cajas), no la de este club: lección de R2a E1.";
 const WHY_UNDO_NOTICE = "El cobro sale con aviso «Deshacer» (spec §4.18); hoy el aviso es un «Cobrado» sin deshacer.";

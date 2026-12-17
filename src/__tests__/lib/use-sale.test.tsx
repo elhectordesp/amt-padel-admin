@@ -22,7 +22,7 @@ import { toast } from "@/lib/toast";
 import { SALE_UNDO_REASON, useSale } from "@/lib/use-sale";
 
 const PAID_AT = "2026-10-28T09:30:00.000Z";
-const REFRESHED = [["club-shop", "c1"], ["club-cash"]];
+const REFRESHED = [["club-shop", "c1"], ["club-cash"], ["cash-closure", "c1"]];
 const LOCKED = new ApiError("La venta ya está anulada", 409, "ACCOUNTS_SALE_LOCKED");
 const CHANGED = new ApiError("Este cobro ha cambiado desde que lo viste: revisa la venta", 409, "PAYMENT_CHANGED");
 const PRODUCT = { name: "Bolas", minStock: 5, unitsPerBox: null };

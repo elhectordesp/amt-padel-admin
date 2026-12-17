@@ -21,7 +21,7 @@ import { toast } from "@/lib/toast";
 import { useDebtPayment } from "@/lib/use-debt-payment";
 
 const PAID_AT = "2026-10-28T09:30:00.000Z";
-const REFRESHED = [["club-debts", "c1"], ["club-cash"], ["ledger", "c1", "open-accounts"]];
+const REFRESHED = [["club-debts", "c1"], ["club-cash"], ["ledger", "c1", "open-accounts"], ["cash-closure", "c1"]];
 const CHANGED = new ApiError("Este cobro ha cambiado desde que lo viste: revisa las deudas", 409, "PAYMENT_CHANGED");
 const NOT_OPEN = new ApiError("Alguna deuda ya no está abierta: no se ha cobrado ninguna", 409, "CLUB_DEBT_STATE");
 

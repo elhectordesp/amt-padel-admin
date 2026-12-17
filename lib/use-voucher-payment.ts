@@ -2,6 +2,7 @@
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { PaymentResult, PaymentValues } from "@/components/admin/payment/use-payment-form";
+import { closureQK } from "@/lib/services/cash-closure";
 import {
   clubVouchersQK, clubVouchersService, type CancelVoucherPayload, type ClubVoucher,
 } from "@/lib/services/club-vouchers";
@@ -16,11 +17,13 @@ import { isMoneyConflict } from "@/lib/utils/money-conflict";
 /**
  * Lo que cambia al mover el dinero de un bono (venderlo, cobrarlo, quitarle el
  * cobro o cancelarlo): los bonos del club (la ficha del cliente, los que valen
- * para una reserva) y la Caja entera (la venta, su devolución y «Sin cobrar»).
+ * para una reserva), la Caja entera (la venta, su devolución y «Sin cobrar») y
+ * el cierre de caja (lo esperado de cada día).
  */
 export function refreshVoucherMoney(qc: QueryClient, clubId: string) {
   qc.invalidateQueries({ queryKey: clubVouchersQK.all(clubId) });
   qc.invalidateQueries({ queryKey: ["club-cash"] });
+  qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
 }
 
 const NO_PAYMENT_DATA = "Este bono ya no tiene los datos de su cobro: no se puede quitar.";

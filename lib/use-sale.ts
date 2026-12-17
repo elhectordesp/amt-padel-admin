@@ -2,6 +2,7 @@
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { PaymentResult, PaymentValues } from "@/components/admin/payment/use-payment-form";
+import { closureQK } from "@/lib/services/cash-closure";
 import {
   shopQK, shopService, type SellPayload, type SellResult, type ShopProduct, type ShopSale,
 } from "@/lib/services/shop";
@@ -22,12 +23,13 @@ export const SALE_UNDO_REASON = "Deshecha desde el aviso";
 
 /**
  * Lo que cambia al mover el dinero de una venta (venderla, cobrarla o
- * anularla): la tienda (productos, stock y ventas) y la Caja entera (la venta,
- * su devolución y «Sin cobrar»).
+ * anularla): la tienda (productos, stock y ventas), la Caja entera (la venta,
+ * su devolución y «Sin cobrar») y el cierre de caja (lo esperado de cada día).
  */
 export function refreshSaleMoney(qc: QueryClient, clubId: string) {
   qc.invalidateQueries({ queryKey: shopQK.all(clubId) });
   qc.invalidateQueries({ queryKey: ["club-cash"] });
+  qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
 }
 
 /** Una venta hecha, y el «Deshacer» de su aviso solo si cobrarla ha movido dinero. */
