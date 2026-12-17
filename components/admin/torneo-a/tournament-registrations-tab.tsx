@@ -18,6 +18,7 @@ import type { useTournamentRegistrations } from "@/lib/use-tournament-registrati
 import { downloadCsv } from "@/lib/utils/csv";
 import { printRegistrations } from "@/lib/utils/print";
 import { formatEuros, paymentTotals } from "@/lib/utils/registration-amounts";
+import { cancelConsequences } from "@/lib/utils/registration-cancel";
 import { registrationStatusChip } from "@/lib/utils/registration-chips";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { pairsSummary, paymentCsvColumns } from "@/lib/utils/registration-pairs";
@@ -36,7 +37,8 @@ const BULK_LABEL = { CONFIRMED: "Confirmada", WAITLIST: "En espera" } as const;
  *   del hook, con su aviso de «forzar» cuando la categoría está llena.
  * - **Acciones en bloque** de la selección (solo quien gestiona inscripciones):
  *   confirmar y mover a espera con `ConfirmModal`; cancelar, además, con la casilla
- *   «Avisar a los jugadores» como la cancelación de una sola pareja.
+ *   «Avisar a los jugadores» y el dinero a devolver de cada jugador cobrado, como la
+ *   cancelación de una sola pareja.
  * - **Exportar** a CSV e **imprimir** la lista.
  *
  * «Inscribir pareja» está en la cabecera de la ficha, no aquí.
@@ -67,14 +69,16 @@ export function TournamentRegistrationsTab({
   const totals = paymentTotals(reg.pairs, { perPlayer: false });
   const selectedPairs = reg.pairs.filter((p) => reg.selectedKeys.has(p.pairKey));
 
+  // El email es un dato del cliente: sin ver clientes, el CSV no lo lleva
+  const withEmail = can("customers", "read");
   const exportCsv = () => {
     const rows = reg.filteredPairs.map((p) => ({
       Jugador1: p.primary.user.name,
-      "Email J1": p.primary.user.email ?? "",
+      ...(withEmail && { "Email J1": p.primary.user.email ?? "" }),
       "Nivel J1": p.primary.user.categoryLevel ?? "",
       "SPA J1": p.primary.user.spaPoints ?? "",
       Jugador2: p.primary.partner?.name ?? "",
-      "Email J2": p.primary.partner?.email ?? "",
+      ...(withEmail && { "Email J2": p.primary.partner?.email ?? "" }),
       "Nivel J2": p.primary.partner?.categoryLevel ?? "",
       "SPA J2": p.primary.partner?.spaPoints ?? "",
       Categoría: categoryLabel(p.primary.category),
@@ -227,6 +231,8 @@ export function TournamentRegistrationsTab({
         danger
         title={`Cancelar ${selectedPairs.length} ${selectedPairs.length === 1 ? "inscripción" : "inscripciones"}`}
         description="Las parejas elegidas salen de la lista de inscritas y dejan libres sus plazas. Podrás reactivarlas desde su fila."
+        // Las que ya estaban canceladas no cambian: su cobro no es de esta cancelación
+        consequences={cancelConsequences(selectedPairs.filter((p) => p.status !== "CANCELLED").map((p) => p.primary))}
         confirmLabel="Cancelar inscripciones"
         cancelLabel="Volver"
         loading={cancel.pending}

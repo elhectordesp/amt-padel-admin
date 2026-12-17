@@ -5,7 +5,7 @@
  * («Confirma para…») en un diálogo del panel, no en el `confirm()` del navegador.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { screen, waitFor, within } from "@testing-library/react";
 
@@ -330,6 +330,83 @@ describe("Pestaña Inscripciones: textos de A", () => {
       "Dani Vera": "Cancelada",
     });
   });
+
+  describe("el email de los jugadores en el CSV", () => {
+    const exportedRows = async () => {
+      state.search = "tab=inscripciones";
+      state.registrations = [registrationFor({ status: "CONFIRMED", paid: "none" })];
+      const { user } = await show();
+      await user.click(await screen.findByRole("button", { name: "Exportar CSV" }, WAIT));
+      expect(state.csv).toHaveBeenCalledTimes(1);
+      return state.csv.mock.calls[0][1] as Array<Record<string, string>>;
+    };
+
+    it("sale para quien ve clientes", async () => {
+      state.role = "TOURNAMENTS";
+      const [row] = await exportedRows();
+      expect(row).toMatchObject({ "Email J1": "ana@x.es", "Email J2": "bea@x.es" });
+    });
+
+    it("no sale para quien no los ve, y el resto de columnas se queda igual", async () => {
+      state.role = "RESULTS";
+      const [row] = await exportedRows();
+      expect(Object.keys(row)).not.toContain("Email J1");
+      expect(Object.keys(row)).not.toContain("Email J2");
+      expect(Object.keys(row).slice(0, 7)).toEqual(["Jugador1", "Nivel J1", "SPA J1", "Jugador2", "Nivel J2", "SPA J2", "Categoría"]);
+      expect(row).toMatchObject({ Jugador1: "Ana López", Jugador2: "Bea Ruiz", Estado: "Confirmada" });
+    });
+  });
+});
+
+describe("Pestaña Inscripciones: cancelar en bloque", () => {
+  /** Una pareja distinta de la de los dorados (otros jugadores y otro id), para elegir varias a la vez. */
+  const pairOf = (n: string, names: [string, string], status: "CONFIRMED" | "CANCELLED", paid: "none" | "titular" | "both") => ({
+    ...registrationFor({ status, paid }),
+    id: `reg-${n}`, userId: `u-${n}1`, partnerId: `u-${n}2`,
+    user: { name: names[0], email: `${n}1@x.es` }, partner: { name: names[1], email: `${n}2@x.es` },
+  });
+
+  it("enseña el dinero a devolver de cada jugador cobrado de las parejas elegidas, como la cancelación de una sola", async () => {
+    state.search = "tab=inscripciones";
+    state.registrations = [
+      pairOf("a", ["Ana López", "Bea Ruiz"], "CONFIRMED", "both"),
+      pairOf("b", ["Carla Pons", "Dani Vera"], "CONFIRMED", "titular"),
+      pairOf("c", ["Elena Gil", "Fran Mora"], "CONFIRMED", "none"),
+      // Ya cancelada: su cobro no es de esta cancelación
+      pairOf("d", ["Gema Sanz", "Hugo Rey"], "CANCELLED", "both"),
+    ];
+    const { user } = await show();
+
+    for (const names of ["Ana López y Bea Ruiz", "Carla Pons y Dani Vera", "Elena Gil y Fran Mora", "Gema Sanz y Hugo Rey"]) {
+      await user.click(await screen.findByRole("checkbox", { name: `Elegir a ${names}` }, WAIT));
+    }
+    await user.click(screen.getByRole("button", { name: "Cancelar inscripciones" }));
+
+    const ask = await screen.findByRole("alertdialog", { name: "Cancelar 4 inscripciones" }, WAIT);
+    expect(within(ask).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Había cobrado 15,00 € a Ana López: devuélveselo.",
+      "Había cobrado 15,00 € a Bea Ruiz: devuélveselo.",
+      "Había cobrado 15,00 € a Carla Pons: devuélveselo.",
+      "El cobro no se devuelve solo: queda anotado en la inscripción cancelada.",
+    ]);
+    expect(within(ask).getByRole("checkbox", { name: "Avisar a los jugadores" })).toBeChecked();
+
+    await user.click(within(ask).getByRole("button", { name: "Cancelar inscripciones" }));
+    await waitFor(() => expect(state.bulkStatus).toHaveBeenCalledWith(["reg-a", "reg-b", "reg-c", "reg-d"], "CANCELLED", undefined, true), WAIT);
+  });
+
+  it("sin ninguna pareja cobrada no habla de devolver nada", async () => {
+    state.search = "tab=inscripciones";
+    state.registrations = [pairOf("c", ["Elena Gil", "Fran Mora"], "CONFIRMED", "none")];
+    const { user } = await show();
+
+    await user.click(await screen.findByRole("checkbox", { name: "Elegir a Elena Gil y Fran Mora" }, WAIT));
+    await user.click(screen.getByRole("button", { name: "Cancelar inscripciones" }));
+
+    const ask = await screen.findByRole("alertdialog", { name: "Cancelar 1 inscripción" }, WAIT);
+    expect(within(ask).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(ask).not.toHaveTextContent(/devuélveselo/);
+  });
 });
 
 describe("Sin window.confirm en el código de A", () => {
@@ -342,13 +419,42 @@ describe("Sin window.confirm en el código de A", () => {
     });
   }
 
+  /** El fichero al que apunta un import local (`@/…` o relativo); los paquetes, no. */
+  function resolveImport(from: string, spec: string): string | null {
+    const base = spec.startsWith("@/") ? path.join(process.cwd(), spec.slice(2)) : spec.startsWith(".") ? path.resolve(path.dirname(from), spec) : null;
+    if (!base) return null;
+    return [`${base}.tsx`, `${base}.ts`, path.join(base, "index.tsx"), path.join(base, "index.ts")].find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
+  }
+
+  /** Sin los comentarios: dicen «el `confirm()` del navegador» para explicar qué sustituyen. */
+  const code = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  const usesBrowserConfirm = (f: string) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f));
+
   it("ni la ficha ni sus piezas ni sus rutas llaman a confirm()", () => {
     const roots = ["components/admin/torneo-a", "app/(a)/ui-a/torneos", "app/(a)/ui-a/ligas"].map((p) => path.join(process.cwd(), p));
     const files = roots.flatMap(sourcesIn);
     expect(files.length).toBeGreaterThan(10);
-    // Sin los comentarios: dicen «el `confirm()` del navegador» para explicar qué sustituyen
-    const code = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    const offenders = files.filter((f) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f)));
-    expect(offenders).toEqual([]);
+    expect(files.filter(usesBrowserConfirm)).toEqual([]);
+  });
+
+  it("tampoco lo que esas piezas importan: los diálogos y hooks compartidos con las pantallas de hoy que la ficha monta", () => {
+    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)/ui-a"].map((p) => path.join(process.cwd(), p));
+    const reached = new Set(roots.flatMap(sourcesIn));
+    const queue = [...reached];
+    for (let file = queue.pop(); file; file = queue.pop()) {
+      for (const [, spec] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
+        const next = resolveImport(file, spec);
+        if (next && !reached.has(next)) {
+          reached.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    // Se llega a bastante más que las carpetas de A: los diálogos compartidos están dentro
+    expect(reached.has(path.join(process.cwd(), "components/admin/match-edit-pairs-dialog.tsx"))).toBe(true);
+    // `use-tournament-lifecycle` conserva el `confirm()` solo para quien no pasa `onNeedsForce` (la pantalla de hoy);
+    // la ficha de A lo pasa siempre («eliminar: si el back pide confirmar…», arriba)
+    const allowed = [path.join(process.cwd(), "lib/use-tournament-lifecycle.ts")];
+    expect([...reached].filter((f) => !allowed.includes(f) && usesBrowserConfirm(f)).map((f) => path.relative(process.cwd(), f))).toEqual([]);
   });
 });

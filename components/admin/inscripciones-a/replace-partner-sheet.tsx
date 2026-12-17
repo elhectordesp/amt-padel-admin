@@ -21,6 +21,12 @@ import { registrationPaymentErrorKind } from "@/lib/utils/registration-payment";
 import { tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { AdminRegistration, Gender, Tournament } from "@/types";
 
+/** La inscripción o el cobro del que se va ya no son lo que se veía al abrir la hoja. */
+const isStale = (err: unknown) => {
+  const kind = registrationPaymentErrorKind(err);
+  return kind === "changedMeanwhile" || kind === "paymentConflict";
+};
+
 /**
  * «Cambiar pareja» (o «Poner pareja», si la inscripción no tiene) en A (R3 E2,
  * contrato §E2): el selector de persona con el mismo adaptador que «Inscribir»,
@@ -34,9 +40,11 @@ import type { AdminRegistration, Gender, Tournament } from "@/types";
  * - **Traspasar el cobro del que se va**: si el compañero actual ya pagó, el back
  *   no cambia la pareja sin traspasar ese cobro (`transferPaymentFrom`) o quitarlo
  *   antes; se marca a propósito, con lo que pagó a la vista, y no se devuelve.
- * - Un 409 por el cobro del que se va (`REGISTRATION_PAYMENT_CONFLICT`) y los
- *   demás errores se dicen en la misma hoja; si la inscripción cambió
- *   entretanto, se recarga la lista y se cierra.
+ * - Si la inscripción cambió entretanto, o el cobro del que se va ya no es el
+ *   que se veía (409 `REGISTRATION_PAYMENT_CONFLICT`: otro aparato lo ha
+ *   cobrado o quitado), se recarga la lista, se dice el mensaje del back y se
+ *   cierra: con la foto de antes cada reintento fallaría igual. Los demás
+ *   errores se dicen en la misma hoja.
  *
  * Se monta al abrirse, con la inscripción de ese momento.
  */
@@ -118,7 +126,7 @@ export function ReplacePartnerSheet({
     },
     onError: (err: Error) => {
       // La inscripción ya no es la que se veía: con la de antes cada reintento fallaría igual
-      if (registrationPaymentErrorKind(err) === "changedMeanwhile") {
+      if (isStale(err)) {
         invalidateRegistrations(qc, tournament.id);
         toast.error(err instanceof Error && err.message ? err.message : "La inscripción ha cambiado. Vuelve a abrirla.");
         onClose();
@@ -127,7 +135,7 @@ export function ReplacePartnerSheet({
   });
   const busy = replace.isPending;
   const failure =
-    replace.error && registrationPaymentErrorKind(replace.error) !== "changedMeanwhile"
+    replace.error && !isStale(replace.error)
       ? replace.error.message || (isNew ? "No se ha podido poner la pareja." : "No se ha podido cambiar la pareja.")
       : null;
 

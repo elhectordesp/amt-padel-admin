@@ -5,7 +5,7 @@ import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { useCancelRegistration } from "@/lib/use-cancel-registration";
-import { pairNames, refundLines } from "@/lib/utils/registration-cancel";
+import { cancelConsequences, pairNames } from "@/lib/utils/registration-cancel";
 import type { PairRegistration } from "@/lib/utils/registration-pairs";
 
 /**
@@ -21,14 +21,16 @@ export function CancelRegistrationDialog({
   pair,
   tournamentId,
   onClose,
+  onError,
 }: {
   pair: Pick<PairRegistration, "ids" | "primary">;
   tournamentId: string;
   onClose: () => void;
+  /** El back ha rechazado la cancelación (además de decirlo aquí): la rueda recarga su vista con un 409. */
+  onError?: (err: Error) => void;
 }) {
   const [notify, setNotify] = useState(true);
-  const cancel = useCancelRegistration({ tournamentId, onDone: onClose });
-  const refunds = refundLines(pair.primary);
+  const cancel = useCancelRegistration({ tournamentId, onDone: onClose, onError });
   const names = pairNames(pair.primary);
 
   return (
@@ -39,7 +41,7 @@ export function CancelRegistrationDialog({
       description="La pareja sale de la lista de inscritas y deja libre su plaza. Podrás reactivarla desde su fila."
       confirmLabel="Cancelar inscripción"
       cancelLabel="Volver"
-      consequences={refunds.length > 0 ? [...refunds, "El cobro no se devuelve solo: queda anotado en la inscripción cancelada."] : undefined}
+      consequences={cancelConsequences([pair.primary])}
       loading={cancel.pending}
       onClose={onClose}
       onConfirm={() => cancel.cancel(pair.ids, notify)}

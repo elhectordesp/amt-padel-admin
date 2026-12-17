@@ -64,6 +64,7 @@ export interface RegistrationSelection {
  * - **Confirmar, mover a espera y reactivar** llaman a `onStatusChange` (en la
  *   ficha, `handlePairStatus` del hook de E0); `busyIds` apaga la fila mientras tanto.
  * - **Disponibilidad** llama a `onAvailability(registrationId)`.
+ * - **Cancelar** que el back rechaza avisa a `onCancelError` (además de decirlo en su diálogo).
  *
  * Lo que se ofrece depende del rol (`registrationRowPlan`): Recepción cobra y
  * corrige el cobro pero no ve las acciones de gestión ni las casillas; Resultados
@@ -84,6 +85,7 @@ export function RegistrationTable({
   href,
   onStatusChange,
   onAvailability,
+  onCancelError,
   extraItems,
 }: {
   tournament: RegistrationTournament;
@@ -105,6 +107,8 @@ export function RegistrationTable({
   href: string;
   onStatusChange: (pair: PairRegistration, status: "CONFIRMED" | "WAITLIST") => void;
   onAvailability: (registrationId: string) => void;
+  /** El back ha rechazado una cancelación desde la tabla (la rueda recarga su vista con un 409). */
+  onCancelError?: (err: Error) => void;
   extraItems?: (pair: PairRegistration) => readonly MenuItem[];
 }) {
   const { can } = useClubAccess();
@@ -244,6 +248,7 @@ export function RegistrationTable({
           pair={cancelling}
           tournamentId={tournament.id}
           onClose={() => setCancelling(null)}
+          onError={onCancelError}
         />
       )}
     </div>

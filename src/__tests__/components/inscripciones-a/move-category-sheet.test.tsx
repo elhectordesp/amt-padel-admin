@@ -1,6 +1,7 @@
 /**
- * «Cambiar categoría» en A (R3 E2): elige el destino (sin la actual), dice que la
- * pareja se mueve y que los horarios se borran, y mueve la inscripción.
+ * «Cambiar categoría» en A (R3 E2): elige el destino (sin la actual) viendo el
+ * precio de cada una, dice que la pareja se mueve y que los horarios se borran,
+ * avisa si lo ya pagado no coincide con el precio de destino, y mueve la inscripción.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -16,17 +17,19 @@ import { MoveCategorySheet } from "@/components/admin/inscripciones-a/move-categ
 import { toast } from "@/lib/toast";
 import type { PairRegistration } from "@/lib/utils/registration-pairs";
 import type { TournamentCategory } from "@/types";
-import { TOURNAMENT_ID, registrationFor } from "../../golden/registration-money-rows";
+import { TOURNAMENT_ID, registrationFor, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
+// La inscripción vale 30 € (la categoría cat-1); cat-2 cuesta 40 €, cat-3 lo mismo que la actual
 const CATEGORIES = [
-  { id: "cat-1", gender: "F", level: "3a", totalSpots: 8, occupiedCount: 3, waitlistCount: 0 },
-  { id: "cat-2", gender: "F", level: "2a", totalSpots: 8, occupiedCount: 8, waitlistCount: 2 },
-  { id: "cat-3", gender: "M", level: "3a", totalSpots: 6, occupiedCount: 1, waitlistCount: 0 },
+  { id: "cat-1", gender: "F", level: "3a", totalSpots: 8, occupiedCount: 3, waitlistCount: 0, price: 30 },
+  { id: "cat-2", gender: "F", level: "2a", totalSpots: 8, occupiedCount: 8, waitlistCount: 2, price: 40 },
+  { id: "cat-3", gender: "M", level: "3a", totalSpots: 6, occupiedCount: 1, waitlistCount: 0, price: 30 },
 ] as unknown as TournamentCategory[];
 
-function show() {
-  const primary = registrationFor({ status: "CONFIRMED", paid: "none" });
+function show(paid: PaidState = "none", paidAmountCents?: number) {
+  const base = registrationFor({ status: "CONFIRMED", paid });
+  const primary = paidAmountCents === undefined ? base : { ...base, paidAmountCents };
   const pair: PairRegistration = { pairKey: "k", ids: [primary.id], primary, status: "CONFIRMED" };
   const onClose = vi.fn();
   return { ...renderA(<MoveCategorySheet pair={pair} categories={CATEGORIES} tournamentId={TOURNAMENT_ID} onClose={onClose} />), onClose };
@@ -45,11 +48,51 @@ describe("MoveCategorySheet", () => {
     const options = within(within(d).getByRole("combobox", { name: "Categoría de destino" })).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual([
       "Elige una categoría",
-      "Femenina · 2ª (8/8 plazas, 2 en espera)",
-      "Masculina · 3ª (1/6 plazas)",
+      "Femenina · 2ª · 40,00 € (8/8 plazas, 2 en espera)",
+      "Masculina · 3ª · 30,00 € (1/6 plazas)",
     ]);
     expect(d).toHaveTextContent("La pareja (Bea Ruiz) también se mueve a la categoría de destino.");
     expect(d).toHaveTextContent("Los horarios de disponibilidad se borran");
+  });
+
+  describe("aviso del precio", () => {
+    const pick = async (user: ReturnType<typeof show>["user"], category: string) =>
+      user.selectOptions(within(await dialog()).getByRole("combobox", { name: "Categoría de destino" }), category);
+
+    it("con un cobro y otro precio de destino dice lo pagado y lo que cuesta ahora", async () => {
+      const { user } = show("titular");
+      await pick(user, "cat-2");
+      expect(await dialog()).toHaveTextContent("Ya ha pagado 15,00 €; en la nueva categoría la inscripción cuesta 40,00 €.");
+    });
+
+    it("suma lo pagado por los dos jugadores", async () => {
+      const { user } = show("both");
+      await pick(user, "cat-2");
+      expect(await dialog()).toHaveTextContent("Ya ha pagado 30,00 €; en la nueva categoría la inscripción cuesta 40,00 €.");
+    });
+
+    it("cuenta lo cobrado de verdad, no la mitad del precio, cuando el cobro lleva importe", async () => {
+      const { user } = show("titular", 1000);
+      await pick(user, "cat-2");
+      expect(await dialog()).toHaveTextContent("Ya ha pagado 10,00 €; en la nueva categoría");
+    });
+
+    it("sin elegir destino no avisa de nada", async () => {
+      show("both");
+      expect(await dialog()).not.toHaveTextContent("Ya ha pagado");
+    });
+
+    it("si el precio de destino es el mismo, no avisa", async () => {
+      const { user } = show("both");
+      await pick(user, "cat-3");
+      expect(await dialog()).not.toHaveTextContent("Ya ha pagado");
+    });
+
+    it("si nadie ha pagado, no avisa aunque el precio cambie", async () => {
+      const { user } = show("none");
+      await pick(user, "cat-2");
+      expect(await dialog()).not.toHaveTextContent("Ya ha pagado");
+    });
   });
 
   it("mover sin elegir destino lo dice y no llama al back", async () => {

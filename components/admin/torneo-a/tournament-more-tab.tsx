@@ -14,6 +14,7 @@ import { Stat } from "@/components/ui/stat";
 import { categoryLabel } from "@/lib/category-gender";
 import { phaseLabel } from "@/lib/constants";
 import { adminService } from "@/lib/services/admin";
+import { useClubAccess } from "@/lib/use-club-access";
 import { useTournamentStatus } from "@/lib/use-tournament-lifecycle";
 import { formatInTimeZone, tournamentTimeZone } from "@/lib/utils/time-zone";
 import type { AuditLogEntry, Tournament } from "@/types";
@@ -271,9 +272,11 @@ function HistoryView({ tournament }: { tournament: Tournament }) {
 /**
  * La pestaña Más de la ficha (R3 E3): el estado del torneo (cómo va cada
  * categoría), los mensajes a los inscritos y el historial de cambios. Cada vista
- * pide sus datos solo cuando se abre.
+ * pide sus datos solo cuando se abre. Mandar un mensaje pide escribir en los
+ * torneos; quien solo mira ve lo ya enviado.
  */
 export function TournamentMoreTab({ tournament }: { tournament: Tournament }) {
+  const { can } = useClubAccess();
   const [view, setView] = useState<MoreView>("estado");
   return (
     <div className="space-y-4">
@@ -289,7 +292,12 @@ export function TournamentMoreTab({ tournament }: { tournament: Tournament }) {
       />
       {view === "estado" && <StatusView tournament={tournament} />}
       {view === "mensajes" && (
-        <TournamentPushPanel tournamentId={tournament.id} categories={tournament.categories} isDraft={tournament.status === "DRAFT"} />
+        <TournamentPushPanel
+          tournamentId={tournament.id}
+          categories={tournament.categories}
+          isDraft={tournament.status === "DRAFT"}
+          canWrite={can("tournaments", "write")}
+        />
       )}
       {view === "historial" && <HistoryView tournament={tournament} />}
     </div>

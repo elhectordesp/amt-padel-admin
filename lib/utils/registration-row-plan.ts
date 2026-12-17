@@ -8,9 +8,11 @@
  * - **Principal:** «Cobrar a {nombre}» (o «Cobrar pareja») si hay algo por cobrar y
  *   no es gratuita; si no, «Confirmar» cuando está «Por confirmar» y ya no
  *   queda nada por cobrar (o es gratuita); si no, nada.
- * - **Cancelada:** solo «Reactivar…» (quien gestiona), «Disponibilidad» y lo
- *   que añada quien monta la tabla; no se cobra ni se corrige el cobro de una
- *   cancelada (`registrationPaymentActions`).
+ * - **Cancelada:** «Reactivar…» (quien gestiona), «Disponibilidad», lo que
+ *   añada quien monta la tabla y «Corregir cobro de {nombre}» si alguien pagó
+ *   (quien puede cobrar): no se cobra, pero sí se corrige o se quita el cobro
+ *   devuelto, que es lo que deja borrar el torneo o la categoría
+ *   (`registrationPaymentActions`).
  * - **Recepción y Resultados** no gestionan: no se pintan Confirmar, Mover a
  *   espera, Cambiar pareja ni categoría ni Cancelar. Recepción cobra y corrige
  *   el cobro; Resultados solo mira.
@@ -73,7 +75,7 @@ export function registrationRowPlan({
   severalCategories: boolean;
 }): RowPlan {
   const manage = canManageRegistrations(can) && !locked;
-  const pay = registrationPaymentActions(reg, can, { kind: perPlayer ? "rueda" : "torneo" });
+  const pay = registrationPaymentActions(reg, can);
   const players = pairPlayers(reg);
   const unpaid = players.filter((p) => !p.payment.paid);
   const free = isFreeRegistration(reg);

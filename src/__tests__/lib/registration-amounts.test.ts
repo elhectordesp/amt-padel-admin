@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect } from 'vitest';
-import { formatEuros, isFreeRegistration, isUnpaidPair, pairAmount, paymentTotals } from '../../../lib/utils/registration-amounts';
+import { formatEuros, isFreeRegistration, isUnpaidPair, paidCentsOf, pairAmount, paymentTotals } from '../../../lib/utils/registration-amounts';
 import { groupByPair } from '../../../lib/utils/registration-pairs';
 
 let seq = 0;
@@ -50,6 +50,26 @@ describe('pairAmount — precio por pareja, pago por jugador', () => {
       expect(pairAmount(solo(), { perPlayer: true })).toEqual({ paid: 0, total: 15 });
       expect(pairAmount(solo({ paid: true }), { perPlayer: true })).toEqual({ paid: 15, total: 15 });
     });
+  });
+});
+
+describe('paidCentsOf — lo ya cobrado de una inscripción, en céntimos', () => {
+  it('sin cobros, cero', () => {
+    expect(paidCentsOf(reg())).toBe(0);
+  });
+
+  it('sin importe apuntado, la mitad del precio por cada jugador que ha pagado', () => {
+    expect(paidCentsOf(reg({ paid: true }))).toBe(1500);
+    expect(paidCentsOf(reg({ paid: true, partnerPayment: { paid: true } }))).toBe(3000);
+  });
+
+  it('con importe apuntado, el cobrado de verdad en cada lado', () => {
+    expect(paidCentsOf(reg({ paid: true, paidAmountCents: 1000, partnerPayment: { paid: true, paidAmountCents: 2000 } }))).toBe(3000);
+    expect(paidCentsOf(reg({ partnerPayment: { paid: true, paidAmountCents: 1800 } }))).toBe(1800);
+  });
+
+  it('el compañero que no existe no suma', () => {
+    expect(paidCentsOf(reg({ partnerId: null, partner: null, paid: true, partnerPayment: { paid: true } }))).toBe(1500);
   });
 });
 

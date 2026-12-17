@@ -145,14 +145,33 @@ describe("PayRegistrationDialog", () => {
     expect(screen.getByRole("dialog", { name: "Cobrar pareja" })).toBeInTheDocument();
   });
 
-  it("«ya están pagados» (doble toque, otro aparato): recarga la lista y no cobra otra vez", async () => {
+  it("«ya están pagados» (doble toque, otro aparato): recarga la lista, avisa con el mensaje del back, cierra y no cobra otra vez", async () => {
     registrations.payPair.mockRejectedValue(new ApiError("Los jugadores indicados ya están pagados", 400, "PAYMENT_PLAYER_REQUIRED"));
-    const { user, invalidate } = show();
+    const { user, invalidate, onClose } = show();
     await dialog();
     await user.click(screen.getByRole("radio", { name: "Efectivo" }));
 
-    expect(await screen.findByText("Los jugadores indicados ya están pagados")).toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.error).toHaveBeenCalledWith("Los jugadores indicados ya están pagados");
+    expect(screen.queryByRole("dialog", { name: "Cobrar pareja" })).not.toBeInTheDocument();
+    // Con los datos de antes un segundo toque cobraría otra vez: no queda ventana donde darlo
     expect(registrations.payPair).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+  });
+
+  it.each([
+    ["REGISTRATION_INVALID_TRANSITION", 409, "La inscripción ya no está en ese estado"],
+    ["PARTNER_NOT_FOUND", 400, "Esta inscripción no tiene pareja asignada"],
+    ["REGISTRATION_NOT_FOUND", 404, "La inscripción no existe"],
+  ])("la inscripción cambió entretanto (%s): recarga, avisa con el mensaje del back y cierra", async (code, status, message) => {
+    registrations.payPair.mockRejectedValue(new ApiError(message, status, code));
+    const { user, invalidate, onClose } = show();
+    await dialog();
+    await user.click(screen.getByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(screen.queryByRole("dialog", { name: "Cobrar pareja" })).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
   });
 

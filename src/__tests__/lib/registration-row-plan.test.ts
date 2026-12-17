@@ -44,10 +44,22 @@ describe("la acción principal", () => {
     expect(p.primary).toBeNull();
     expect(labels(p)).toContain("Confirmar");
   });
-  it("una cancelada no ofrece cobrar ni corregir: su cobro se atiende aparte", () => {
+  it("una cancelada con cobro no se cobra (ni principal ni «⋯»), pero su cobro se corrige", () => {
     const p = plan("OWNER", "CANCELLED", "both");
     expect(p.primary).toBeNull();
-    expect(labels(p).some((l) => l.startsWith("Cobrar") || l.startsWith("Corregir"))).toBe(false);
+    expect(labels(p).some((l) => l.startsWith("Cobrar"))).toBe(false);
+    expect(labels(p)).toEqual(expect.arrayContaining(["Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz"]));
+  });
+  it("una cancelada con el cobro de uno solo: no se le cobra al otro y se corrige el de quien pagó", () => {
+    const p = plan("OWNER", "CANCELLED", "partner");
+    expect(p.primary).toBeNull();
+    expect(labels(p).some((l) => l.startsWith("Cobrar"))).toBe(false);
+    expect(labels(p)).toContain("Corregir cobro de Bea Ruiz");
+    expect(labels(p)).not.toContain("Corregir cobro de Ana López");
+  });
+  it("una cancelada con cobro: Recepción también lo corrige; Resultados, no", () => {
+    expect(labels(plan("RECEPTION", "CANCELLED", "both"))).toEqual(["Disponibilidad", "Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz"]);
+    expect(labels(plan("RESULTS", "CANCELLED", "both"))).toEqual(["Disponibilidad"]);
   });
   it("gratuita y por confirmar: «Confirmar» en vez de «Cobrar», y cobrar queda en «⋯»", () => {
     const p = plan("OWNER", "PENDING", "none", { price: 0 });

@@ -142,16 +142,32 @@ describe("ReplacePartnerSheet", () => {
       expect(within(d).queryByRole("checkbox")).not.toBeInTheDocument();
     });
 
-    it("el 409 del cobro se dice con el texto del back, en la hoja abierta", async () => {
+    it("el 409 del cobro (otro aparato cobró o quitó el cobro de Bea entretanto) recarga la lista, lo dice con el texto del back y cierra: con la foto de antes cada reintento fallaría igual", async () => {
       registrations.replacePartner.mockRejectedValue(new ApiError("Bea Ruiz ya pagó: traspasa su cobro o quítalo antes", 409, "REGISTRATION_PAYMENT_CONFLICT"));
-      const { user, onClose } = show(registration({ paid: "partner" }));
+      // La hoja se abrió cuando Bea aún no había pagado: no ofrece la casilla de traspasar
+      const { user, onClose, invalidate } = show(registration({ paid: "none" }));
       const d = await dialog();
+      expect(within(d).queryByRole("checkbox")).not.toBeInTheDocument();
       await pickCarla(user, d);
-      await user.click(within(d).getByRole("checkbox", { name: /Traspasar su cobro/ }));
       await user.click(within(d).getByRole("button", { name: "Confirmar cambio" }));
 
-      expect(await screen.findByText("Bea Ruiz ya pagó: traspasa su cobro o quítalo antes")).toBeInTheDocument();
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(toast.error).toHaveBeenCalledWith("Bea Ruiz ya pagó: traspasa su cobro o quítalo antes");
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+      expect(registrations.replacePartner).toHaveBeenCalledTimes(1);
+    });
+
+    it("otro error del back (sin ser que cambió lo que se veía) se queda en la hoja para reintentar", async () => {
+      registrations.replacePartner.mockRejectedValue(new ApiError("Carla Gil ya está inscrita en esta categoría", 409, "ALREADY_REGISTERED"));
+      const { user, onClose, invalidate } = show(registration({ paid: "none" }));
+      const d = await dialog();
+      await pickCarla(user, d);
+      await user.click(within(d).getByRole("button", { name: "Confirmar cambio" }));
+
+      expect(await screen.findByText("Carla Gil ya está inscrita en esta categoría")).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
     });
   });
 

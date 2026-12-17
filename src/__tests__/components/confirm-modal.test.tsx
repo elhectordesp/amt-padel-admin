@@ -127,6 +127,18 @@ describe('ConfirmModal', () => {
     expect(screen.getByText('No se puede deshacer.')).toBeInTheDocument();
   });
 
+  it('dos consecuencias con el mismo texto salen las dos, sin aviso de claves repetidas (cancelar en bloque: el mismo jugador cobrado en dos parejas)', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <ConfirmModal
+        {...baseProps({ consequences: ['Había cobrado 15,00 € a Pedro: devuélveselo.', 'Había cobrado 15,00 € a Pedro: devuélveselo.'] })}
+      />,
+    );
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('sin irreversible no dice «No se puede deshacer.»', () => {
     render(<ConfirmModal {...baseProps({ danger: true })} />);
     expect(screen.queryByText('No se puede deshacer.')).not.toBeInTheDocument();

@@ -183,11 +183,23 @@ describe("el menú «⋯»", () => {
     check(view);
   });
 
-  it("una cancelada se reactiva confirmada o en espera, y no se cobra ni se cancela", async () => {
-    const { user, onStatus, pair } = show({ status: "CANCELLED", paid: "both" });
-    expect(await openMenu(user)).toEqual(["Reactivar como confirmada", "Reactivar en espera", "Disponibilidad", "Separar pareja"]);
+  it("una cancelada se reactiva confirmada o en espera, no se cobra ni se cancela, y su cobro se corrige", async () => {
+    const { user, onStatus, onCorrect, pair, reg } = show({ status: "CANCELLED", paid: "both" });
+    expect(await openMenu(user)).toEqual([
+      "Reactivar como confirmada", "Reactivar en espera", "Disponibilidad",
+      "Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz", "Separar pareja",
+    ]);
     await user.click(screen.getByRole("menuitem", { name: "Reactivar en espera" }));
     expect(onStatus).toHaveBeenCalledWith(pair, "WAITLIST");
+    await user.click(menuButton());
+    await user.click(await screen.findByRole("menuitem", { name: "Corregir cobro de Bea Ruiz" }));
+    expect(onCorrect).toHaveBeenCalledWith(reg, "partner");
+  });
+
+  it("una cancelada sin cobros no ofrece corregir nada", async () => {
+    const { user } = show({ status: "CANCELLED", paid: "none" });
+    const items = await openMenu(user);
+    expect(items.some((t) => /^Corregir cobro/.test(t ?? ""))).toBe(false);
   });
 
   it("con una sola categoría no se ofrece «Cambiar categoría»; en una rueda tampoco cambiar pareja ni disponibilidad", async () => {

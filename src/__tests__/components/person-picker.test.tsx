@@ -119,6 +119,20 @@ describe("PersonPicker · búsqueda", () => {
     expect(within(option).queryByText("Sin app")).not.toBeInTheDocument();
   });
 
+  it("un menor de 14 sin el consentimiento del tutor lleva «Menor de 14»; uno de 14 a 17, «Menor»", async () => {
+    const people: PickerPerson[] = [
+      { id: "c4", kind: "customer", name: "Nico Ruiz", phone: null, hasApp: false, minor: true, guardianConsentMissing: true },
+      { id: "c5", kind: "customer", name: "Nora Ruiz", phone: null, hasApp: false, minor: true, guardianConsentMissing: false },
+    ];
+    render(<Harness search={vi.fn().mockResolvedValue(people)} />);
+    await typeInto("ru");
+    const nico = await screen.findByRole("option", { name: /Nico Ruiz/ });
+    const nora = await screen.findByRole("option", { name: /Nora Ruiz/ });
+    expect(within(nico).getByText("Menor de 14")).toBeInTheDocument();
+    expect(within(nora).getByText("Menor")).toBeInTheDocument();
+    expect(within(nora).queryByText("Menor de 14")).not.toBeInTheDocument();
+  });
+
   it("agrupa en «Clientes del club» y «Jugadores con app» solo si llegan los dos tipos", async () => {
     const { unmount } = render(<Harness search={vi.fn().mockResolvedValue([ANDRES, ANA])} />);
     await typeInto("an");

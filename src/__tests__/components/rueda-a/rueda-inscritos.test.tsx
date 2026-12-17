@@ -204,10 +204,46 @@ describe("RuedaInscritos", () => {
       expect(precedes(screen.getByRole("table", { name: "Inscripciones" }), cancelledHeading())).toBe(true);
     });
 
-    it("solo se leen: sin botones para cobrar ni cambiar nada", async () => {
+    const cancelledTable = () => within(screen.getByRole("table", { name: "Canceladas con cobro" }));
+    const cancelledMenu = () => cancelledTable().getByRole("button", { name: "Más acciones de Hugo Ríos y Inés Cano" });
+
+    it("no se cobran: ni «Cobrar» ni nada para cambiar la inscripción, solo corregir el cobro de cada uno", async () => {
+      const { user } = await renderInscritos({}, [CANCELLED_PAID]);
+      expect(cancelledTable().queryByRole("button", { name: /^Cobrar/ })).toBeNull();
+      await user.click(cancelledMenu());
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Corregir cobro de Hugo Ríos", "Corregir cobro de Inés Cano"]);
+    });
+
+    it("«Corregir cobro de Inés Cano» abre la ventana de su cobro y quitarlo lo manda con su lado y su id (así se puede borrar la rueda)", async () => {
+      registrations.updatePayment.mockResolvedValue({});
+      const { user, invalidate } = await renderInscritos({}, [...REGS, CANCELLED_PAID]);
+      await user.click(cancelledMenu());
+      await user.click(await screen.findByRole("menuitem", { name: "Corregir cobro de Inés Cano" }));
+
+      const dialog = await screen.findByRole("dialog", { name: "Corregir cobro" });
+      expect(dialog).toHaveAccessibleDescription(/^Inés Cano/);
+      await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+      await user.click(within(await screen.findByRole("alertdialog", { name: "Quitar el cobro de Inés Cano" })).getByRole("button", { name: "Quitar el cobro" }));
+
+      await waitFor(() => expect(registrations.updatePayment).toHaveBeenCalledWith("x2", expect.objectContaining({
+        paid: false, player: "partner", playerId: "u-ines",
+      })));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
+      expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
+    });
+
+    it("Recepción también las corrige (caja); Resultados las ve sin ninguna acción", async () => {
+      access.role = "RECEPTION";
+      const reception = await renderInscritos({}, [CANCELLED_PAID]);
+      expect(cancelledMenu()).toBeInTheDocument();
+      reception.unmount();
+
+      access.role = "RESULTS";
       await renderInscritos({}, [CANCELLED_PAID]);
-      const table = within(screen.getByRole("table", { name: "Canceladas con cobro" }));
-      expect(table.queryByRole("button")).toBeNull();
+      expect(cancelledTable().getByText("Hugo Ríos", { selector: "p" })).toBeInTheDocument();
+      expect(cancelledTable().queryByRole("button")).toBeNull();
+      expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
     });
   });
 
@@ -569,6 +605,30 @@ describe("RuedaInscritos", () => {
       await confirmDiana();
       await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
       expect(toast.error).toHaveBeenCalledWith("La rueda ya ha empezado");
+    });
+
+    const cancelElena = async () => {
+      await ctx.user.click(menuOf("Elena Mora"));
+      await ctx.user.click(await screen.findByRole("menuitem", { name: "Cancelar inscripción" }));
+      await ctx.user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar inscripción" }));
+    };
+
+    it("al cancelar desde la tabla: se vuelve a pedir la vista y la lista, y el motivo se queda en el diálogo", async () => {
+      registrations.bulkStatus.mockRejectedValue(conflict);
+      const { invalidate } = await renderInscritos();
+      await cancelElena();
+      await waitFor(() => expect(invalidate).toHaveBeenCalledWith(viewRefetch));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
+      expect(within(screen.getByRole("alertdialog")).getByText("La rueda ya ha empezado")).toBeInTheDocument();
+    });
+
+    it("al cancelar con un error que no es un 409 no se vuelve a pedir nada (el mensaje basta)", async () => {
+      registrations.bulkStatus.mockRejectedValue(new ApiError("No se pudo", 500));
+      const { invalidate } = await renderInscritos();
+      await cancelElena();
+      expect(await screen.findByText("No se pudo")).toBeInTheDocument();
+      expect(invalidate).not.toHaveBeenCalledWith(viewRefetch);
+      expect(invalidate).not.toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
     });
 
     it("si no es un 409 no se vuelve a pedir (el mensaje basta)", async () => {

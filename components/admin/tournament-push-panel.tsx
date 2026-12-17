@@ -26,6 +26,8 @@ interface Props {
   categories:   Category[];
   /** En borrador no se puede mandar (el back lo rechaza): solo se explica. */
   isDraft?:     boolean;
+  /** Quien no escribe en los torneos ve lo enviado, pero no el formulario para mandar. */
+  canWrite?:    boolean;
 }
 
 /** Por qué no se puede mandar en un borrador (también en la pestaña desactivada). */
@@ -57,9 +59,9 @@ function Counter({ value, max }: { value: string; max: number }) {
  * móvil y queda en su centro de avisos. A los jugadores de las parejas
  * pendientes y confirmadas de las categorías marcadas (y, si se marca, la
  * lista de espera), cada uno una vez. Con límite de envíos al día y el
- * historial de lo enviado.
+ * historial de lo enviado. Sin `canWrite`, solo el historial.
  */
-export function TournamentPushPanel({ tournamentId, categories, isDraft = false }: Props) {
+export function TournamentPushPanel({ tournamentId, categories, isDraft = false, canWrite = true }: Props) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -127,8 +129,9 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false 
     );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 py-2">
+    <div className={`grid grid-cols-1 ${canWrite ? "lg:grid-cols-2" : ""} gap-5 py-2`}>
       {/* ── Formulario ── */}
+      {canWrite && (
       <section className="bg-card border border-border rounded-xl p-5 space-y-4" aria-labelledby="push-form-title">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -252,6 +255,7 @@ export function TournamentPushPanel({ tournamentId, categories, isDraft = false 
           </button>
         </div>
       </section>
+      )}
 
       {/* ── Historial ── */}
       <section className="bg-card border border-border rounded-xl p-5 space-y-3" aria-labelledby="push-history-title">

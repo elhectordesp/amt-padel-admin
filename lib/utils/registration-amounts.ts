@@ -1,3 +1,4 @@
+import { playerShareCents } from "@/lib/utils/payment-methods";
 import { pairPlayers, type PairRegistration } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration } from "@/types";
 
@@ -38,6 +39,18 @@ export function pairAmount(reg: AdminRegistration, { perPlayer = false }: Amount
   const share = reg.category.price / 2;
   const paidPlayers = players.filter(({ payment }) => payment.paid).length;
   return { paid: share * paidPlayers, total: perPlayer ? share * players.length : reg.category.price };
+}
+
+/**
+ * Lo que ya han pagado los jugadores de la inscripción, en céntimos: el importe
+ * apuntado en cada cobro o, si no lo lleva, la mitad del precio de la categoría
+ * (como `pairAmount`).
+ */
+export function paidCentsOf(reg: AdminRegistration): number {
+  const share = playerShareCents(reg.category.price);
+  return pairPlayers(reg)
+    .filter(({ payment }) => payment.paid)
+    .reduce((sum, { payment }) => sum + (payment.paidAmountCents ?? share), 0);
 }
 
 /**

@@ -23,7 +23,7 @@ type EnrollOptionBase = Pick<PersonOption, "id" | "name" | "phone" | "email" | "
  */
 export type EnrollOption =
   | (EnrollOptionBase & { kind: "player"; hasApp: true; player: Player })
-  | (EnrollOptionBase & { kind: "customer"; hasApp: false; minor: boolean; customer: ClubCustomer });
+  | (EnrollOptionBase & { kind: "customer"; hasApp: false; minor: boolean; guardianConsentMissing: boolean; customer: ClubCustomer });
 
 /** El motivo de quien ya tiene una inscripción viva donde se inscribe. */
 export const alreadyEnrolledText = (isRueda: boolean) =>
@@ -102,7 +102,7 @@ export async function searchPeopleForEnrollment({
   const customerOptions: EnrollOption[] = (customers.status === "fulfilled" && customers.value ? customers.value.items : [])
     .map((c) => ({
       kind: "customer" as const, hasApp: false as const, id: c.id, name: c.name ?? "", phone: c.phone, email: c.email,
-      minor: !!(c.isMinor || c.guardianConsentMissing), customer: c,
+      minor: !!(c.isMinor || c.guardianConsentMissing), guardianConsentMissing: !!c.guardianConsentMissing, customer: c,
       ...(c.guardianConsentMissing ? { disabledReason: MINOR_CONSENT_TEXT } : {}),
     }));
   return [...playerOptions, ...customerOptions];

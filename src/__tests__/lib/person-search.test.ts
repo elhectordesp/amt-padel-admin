@@ -96,6 +96,8 @@ describe("searchPeopleForEnrollment", () => {
 
     expect(result.map((o) => o.disabledReason)).toEqual([MINOR_CONSENT_TEXT, undefined, undefined]);
     expect(result.map((o) => o.kind === "customer" && o.minor)).toEqual([true, true, false]);
+    // El chip de la fila dice «Menor de 14» solo al que no tiene el consentimiento
+    expect(result.map((o) => o.kind === "customer" && o.guardianConsentMissing)).toEqual([true, false, false]);
     expect(MINOR_CONSENT_TEXT).toBe("Menor: apunta el consentimiento del tutor");
   });
 

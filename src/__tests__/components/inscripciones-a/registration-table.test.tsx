@@ -234,6 +234,14 @@ describe("lo que se hace desde la fila", () => {
     expect(await screen.findByRole(role, { name: title })).toBeInTheDocument();
   });
 
+  it("una cancelada con cobro (en «Todas») ofrece «Corregir cobro» y abre su ventana: con cobros no se borra el torneo, hay que quitarlos", async () => {
+    const { user } = show({ pairs: [pairFor("CANCELLED", "both")] });
+    expect(screen.queryByRole("button", { name: /^Cobrar/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+    await user.click(await screen.findByRole("menuitem", { name: "Corregir cobro de Bea Ruiz" }));
+    expect(await screen.findByRole("dialog", { name: "Corregir cobro" })).toHaveAccessibleDescription(/^Bea Ruiz/);
+  });
+
   it("«Disponibilidad» pide ver la de esa inscripción", async () => {
     const { user, onAvailability } = show({ pairs: [pairFor("CONFIRMED", "both", "reg-9")] });
     await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));

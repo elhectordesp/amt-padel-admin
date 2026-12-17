@@ -3,8 +3,9 @@
  *
  * Elige las dos parejas (de las inscritas en la categoría) para un partido
  * existente y llama a editMatchPlayers. Si el partido ya está jugado, el backend
- * pide confirmación ("Confirma para…") y reintentamos con force (las stats no se
- * recalculan solas — se avisa).
+ * pide confirmación ("Confirma para…"): se pregunta en un diálogo del panel
+ * (`useForceConfirm`, no el `confirm()` del navegador) y, si se acepta, se
+ * reintenta con force (las stats no se recalculan solas — se avisa).
  */
 
 "use client";
@@ -13,6 +14,7 @@ import { useState } from "react";
 import { Loader2, Users, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { useForceConfirm } from "@/components/admin/torneo-a/force-confirm";
 import { adminService } from "@/lib/services/admin";
 import { isGroupsLocked } from "@/lib/utils/groups-lock";
 import type { GroupsLockOptions } from "@/types/preparation";
@@ -63,6 +65,7 @@ export function MatchEditPairsDialog({
   const [team1, setTeam1] = useState(() => findPair(team1UserIds));
   const [team2, setTeam2] = useState(() => findPair(team2UserIds));
   const [saving, setSaving] = useState(false);
+  const force = useForceConfirm();
 
   if (!open) return null;
 
@@ -91,28 +94,41 @@ export function MatchEditPairsDialog({
     return true;
   };
 
+  const done = () => {
+    toast.success("Parejas actualizadas");
+    onSaved?.();
+    onClose();
+  };
+
+  /** Repite el cambio con `force` tras aceptar el «Confirma para…» del back. */
+  const saveForced = async (forceLocked: boolean) => {
+    setSaving(true);
+    try {
+      await doSave(true, forceLocked);
+      done();
+    } catch (e: any) {
+      if (!lockedRetry(e, forceLocked)) toast.error(e?.response?.data?.message ?? e?.message ?? "Error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async (forceLocked: boolean) => {
     if (sameTeam || !bothSet) return;
     setSaving(true);
     try {
       await doSave(false, forceLocked);
-      toast.success("Parejas actualizadas");
-      onSaved?.();
-      onClose();
+      done();
     } catch (e: any) {
       if (lockedRetry(e, forceLocked)) return;
       const msg: string =
         e?.response?.data?.message ?? e?.message ?? "No se pudieron cambiar las parejas";
-      if (/Confirma para/i.test(msg) && typeof window !== "undefined" && window.confirm(`${msg}\n\n¿Continuar de todas formas?`)) {
-        try {
-          await doSave(true, forceLocked);
-          toast.success("Parejas actualizadas");
-          onSaved?.();
-          onClose();
-        } catch (e2: any) {
-          if (!lockedRetry(e2, forceLocked))
-            toast.error(e2?.response?.data?.message ?? e2?.message ?? "Error");
-        }
+      // El partido ya está jugado: se pregunta antes de pasarlo por encima
+      if (/Confirma para/i.test(msg)) {
+        force.ask(msg, () => void saveForced(forceLocked), {
+          title: "¿Cambiar las parejas igualmente?",
+          confirmLabel: "Cambiar igualmente",
+        });
       } else {
         toast.error(msg);
       }
@@ -174,6 +190,7 @@ export function MatchEditPairsDialog({
           </Button>
         </div>
       </div>
+      {force.dialog}
     </div>
   );
 }
