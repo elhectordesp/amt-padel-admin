@@ -106,6 +106,18 @@ describe("PersonPicker · búsqueda", () => {
     expect(within(option).getByText("Sin app")).toBeInTheDocument();
   });
 
+  it("dos homónimos sin teléfono se distinguen por el email, y con teléfono se ve el teléfono, no el email", async () => {
+    const lola = (id: string, email: string): PickerPerson => ({ id, kind: "customer", name: "Lola Pérez", phone: null, email, hasApp: true });
+    const withPhone: PickerPerson = { ...ANA, email: "ana@club.es" };
+    render(<Harness search={vi.fn().mockResolvedValue([lola("c8", "lola.perez@correo.es"), lola("c9", "lperez@otro.es"), withPhone])} />);
+    await typeInto("lo");
+    const options = await screen.findAllByRole("option");
+    expect(within(options[0]).getByText("lola.perez@correo.es")).toBeInTheDocument();
+    expect(within(options[1]).getByText("lperez@otro.es")).toBeInTheDocument();
+    expect(within(options[2]).getByText("600 123 456")).toBeInTheDocument();
+    expect(within(options[2]).queryByText("ana@club.es")).not.toBeInTheDocument();
+  });
+
   it("la fila lleva «De baja», «Menor» y «Socio» según la persona", async () => {
     const marta: PickerPerson = {
       id: "c3", kind: "customer", name: "Marta Ruiz", phone: null, hasApp: true, inactive: true, minor: true, member: true,
@@ -274,6 +286,14 @@ describe("PersonPicker · elegir", () => {
     expect(within(card).getByText("Ana López")).toBeInTheDocument();
     expect(within(card).getByText("600 123 456")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("la ficha de un cliente sin teléfono lleva su email", async () => {
+    const lola: PickerPerson = { id: "c8", kind: "customer", name: "Lola Pérez", phone: null, email: "lola.perez@correo.es", hasApp: true };
+    render(<Harness search={vi.fn().mockResolvedValue([lola])} />);
+    await typeInto("lo");
+    await userEvent.click(await screen.findByRole("option", { name: /Lola Pérez/ }));
+    expect(within(screen.getByRole("group", { name: "Cliente" })).getByText("lola.perez@correo.es")).toBeInTheDocument();
   });
 
   it("con el teclado: las flechas recorren la lista y Intro elige la resaltada", async () => {
@@ -629,6 +649,16 @@ describe("PersonPicker · aviso de duplicados", () => {
     expect(onChange).toHaveBeenCalledWith(ANA);
     expect(quickCreate.onCreate).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Cambiar Cliente" })).toBeInTheDocument();
+  });
+
+  it("los parecidos sin teléfono se distinguen por el email", async () => {
+    const lola = (id: string, email: string): PickerPerson => ({ id, kind: "customer", name: "Lola Pérez", phone: null, email, hasApp: true });
+    const quickCreate = create({ findDuplicates: vi.fn().mockResolvedValue([lola("c8", "lola.perez@correo.es"), lola("c9", "lperez@otro.es")]) });
+    render(<Harness quickCreate={quickCreate} search={vi.fn().mockResolvedValue([])} />);
+    const panel = await open(quickCreate, "Lola Pérez");
+    await userEvent.click(within(panel).getByRole("button", { name: "Dar de alta" }));
+    expect(await within(panel).findByRole("button", { name: /Lola Pérez.*lola\.perez@correo\.es/ })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /Lola Pérez.*lperez@otro\.es/ })).toBeInTheDocument();
   });
 
   it("con uno solo lo dice en singular", async () => {

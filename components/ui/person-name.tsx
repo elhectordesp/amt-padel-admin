@@ -8,6 +8,8 @@ import { StatusChip } from "@/components/ui/status-chip"
  * Lo que se sabe de una persona para nombrarla. Todo salvo el nombre es
  * opcional: sin el dato, no se dice nada.
  * - `hasApp: false`: cliente del club sin cuenta en la app («Sin app»).
+ * - `email`: para el aviso de «sin contacto» (quien tiene email no lo lleva aunque
+ *   no tenga teléfono) y, con `secondary="contact"`, como segunda línea si no hay teléfono.
  * - `inactive`: de baja (socio o receptor de Bizum desactivado, cliente archivado).
  * - `minor`: menor de edad.
  * - `guardianConsentMissing`: menor de 14 sin el consentimiento del tutor apuntado
@@ -17,6 +19,7 @@ import { StatusChip } from "@/components/ui/status-chip"
 export interface PersonNameData {
   name: string
   phone?: string | null
+  email?: string | null
   hasApp?: boolean
   inactive?: boolean
   minor?: boolean
@@ -33,6 +36,8 @@ const ALL_TAGS: readonly PersonTag[] = ["inactive", "hasApp", "minor", "member"]
  * Etiqueta de persona (spec §4.10): el nombre en 14/600, sus etiquetas («De
  * baja», «Sin app», «Menor» o «Menor de 14», «Socio», en chips `sm`; solo «De baja» lleva
  * icono) y, con `secondary="phone"`, el teléfono debajo en 12 («612 345 678»).
+ * Con `secondary="contact"`, el teléfono y, si no lo hay, el email: dos homónimos
+ * sin teléfono se distinguen por el correo (los selectores de persona).
  *
  * `show` elige qué etiquetas se pintan (por defecto, todas las que apliquen):
  * en una lista de socios, `["inactive"]`; en un selector, `["inactive", "hasApp",
@@ -46,11 +51,12 @@ export function PersonName({
 }: {
   person: PersonNameData
   show?: readonly PersonTag[]
-  /** La segunda línea: el teléfono, si lo hay. */
-  secondary?: "phone"
+  /** La segunda línea: el teléfono, si lo hay (`"phone"`), o el teléfono y, sin él, el email (`"contact"`). */
+  secondary?: "phone" | "contact"
   className?: string
 }) {
-  const phone = secondary === "phone" && person.phone ? formatPhone(person.phone) : null
+  const phone = secondary && person.phone ? formatPhone(person.phone) : null
+  const email = secondary === "contact" && !phone && person.email?.trim() ? person.email.trim() : null
   return (
     <span data-slot="person-name" className={cn("inline-flex min-w-0 flex-col", className)}>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -58,6 +64,7 @@ export function PersonName({
         <PersonTags person={person} show={show} />
       </span>
       {phone && <span className="text-xs text-muted-foreground tabular-nums">{phone}</span>}
+      {email && <span className="truncate text-xs text-muted-foreground">{email}</span>}
     </span>
   )
 }

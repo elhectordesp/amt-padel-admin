@@ -12,8 +12,6 @@ import type { ClubCustomer } from "@/lib/services/club-customers";
 export interface PersonOption extends PersonNameData {
   id: string;
   kind: "customer" | "player";
-  /** Para el aviso de «sin contacto»: quien tiene email no lo lleva aunque no tenga teléfono. */
-  email?: string | null;
   disabledReason?: string | null;
 }
 
