@@ -142,6 +142,13 @@ describe("el género de la categoría", () => {
   it("sin regla (General), nada", () => {
     expect(enrollGenderHint("G", null)).toBeNull();
     expect(enrollGenderHint(undefined, null)).toBeNull();
+    expect(enrollGenderHint("G", null, { canEditPlayer: true })).toBeNull();
+  });
+  it("a quien puede abrir la ficha del jugador (AMT) le dice además dónde ponerle el género a quien falte", () => {
+    expect(enrollGenderHint("F", null, { canEditPlayer: true })).toBe(
+      "Femenina: solo salen jugadoras con el género puesto en su ficha. Si falta alguien, ponle el género en su ficha.",
+    );
+    expect(enrollGenderHint("F", null, { canEditPlayer: false })).toBe("Femenina: solo salen jugadoras con el género puesto en su ficha.");
   });
   it("la mixta con una jugadora ya elegida ofrece solo jugadores", () => {
     expect(enrollGenderHint("MX", "F")).toContain("solo salen jugadores");

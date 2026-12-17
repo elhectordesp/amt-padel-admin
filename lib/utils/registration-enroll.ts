@@ -177,10 +177,16 @@ export function splitFullName(name: string): { firstName: string; lastName: stri
 
 /**
  * Debajo del buscador de una categoría con regla: a quién ofrece. Sin la
- * segunda frase de hoy («Si falta alguien, es que aún no tiene el género
- * puesto»): quien no lo tiene se da de alta o se completa en la misma hoja.
+ * segunda frase de hoy para un club («Si falta alguien, es que aún no tiene el
+ * género puesto»): quien no lo tiene se da de alta o se completa en la misma
+ * hoja. `canEditPlayer`: quien lo lee puede abrir la ficha del jugador (AMT; un
+ * club no la ve), y a él sí se le dice dónde ponerle el género a quien falte.
  */
-export function enrollGenderHint(categoryGender: string | undefined, otherGender: Gender | null): string | null {
+export function enrollGenderHint(
+  categoryGender: string | undefined,
+  otherGender: Gender | null,
+  { canEditPlayer = false }: { canEditPlayer?: boolean } = {},
+): string | null {
   if (!categoryGender) return null;
   const genders = searchGendersFor(categoryGender, otherGender);
   if (!genders) return null;
@@ -189,7 +195,8 @@ export function enrollGenderHint(categoryGender: string | undefined, otherGender
   }
   const rule = categoryGender === "MX" ? "Mixta, un jugador y una jugadora" : categoryGenderLabel(categoryGender);
   const who = genders.length > 1 ? "jugadores y jugadoras" : genders[0] === "F" ? "jugadoras" : "jugadores";
-  return `${rule}: solo salen ${who} con el género puesto en su ficha.`;
+  const hint = `${rule}: solo salen ${who} con el género puesto en su ficha.`;
+  return canEditPlayer ? `${hint} Si falta alguien, ponle el género en su ficha.` : hint;
 }
 
 /** El aviso de un jugador ya elegido que no puede jugar la categoría por su género, y por qué. */
