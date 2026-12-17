@@ -57,8 +57,8 @@ export interface PaymentFormOptions {
    * Un cobro rechazado que quien abre la ventana atiende por su cuenta (un 409
    * de la guarda del dinero que ya ha recargado y avisado, o el cobro en una
    * inscripción anulada, que abre otro diálogo): con `true`, la ventana no
-   * pinta el error. Recibe lo que se intentó cobrar. Es el mismo contrato que
-   * `CollectModal`. Con `false` o sin él, la ventana enseña el mensaje del error.
+   * pinta el error. Recibe lo que se intentó cobrar. Con `false` o sin él, la
+   * ventana enseña el mensaje del error.
    */
   onSubmitError?: (err: Error, values: PaymentValues) => boolean
   onPaid?: (outcome: PaymentOutcome) => void

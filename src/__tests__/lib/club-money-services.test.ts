@@ -39,12 +39,6 @@ describe("clubDebtsService.undoPayMany", () => {
     await expect(clubDebtsService.undoPayMany("c1", [{ debtId: "d1", expected: { method: "CASH", paidAt: null } }])).rejects.toBe(conflict);
   });
 
-  it("la ruta vieja de una sola deuda se queda como estaba, sin cuerpo, para Cuentas", async () => {
-    postMock.mockResolvedValue({ data: { id: "d1" } });
-    await clubDebtsService.undoPay("c1", "d1");
-    expect(postMock).toHaveBeenCalledWith("/admin/clubs/c1/accounts/debts/d1/undo-pay");
-  });
-
   it("cobrar sigue mandando solo lo de siempre", async () => {
     postMock.mockResolvedValue({ data: { paid: 1, totalCents: 600, debts: [] } });
     await clubDebtsService.pay("c1", { debtIds: ["d1"], method: "BIZUM", bizumPartnerId: "s1" });

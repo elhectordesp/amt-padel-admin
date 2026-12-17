@@ -2,10 +2,31 @@
 
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { DebtPill } from "@/components/admin/club-debt-pay";
 import { ErrorState } from "@/components/admin/error-state";
 import { useDebtWarnings } from "@/lib/use-today-notices";
 import { formatCents } from "@/lib/utils/booking-price";
+import { debtPill } from "@/lib/utils/club-debts";
+
+/** «Día 5 de 10», «Último día» (resaltada) o «Largo plazo». */
+function DebtPill({ dayNumber, expiryDays, lastDay, longTerm }: {
+  dayNumber:  number;
+  expiryDays: number | null;
+  lastDay:    boolean;
+  longTerm:   boolean;
+}) {
+  const pill = debtPill({ dayNumber, expiryDays, lastDay, longTerm });
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${
+        pill.urgent
+          ? "border-red-500/40 bg-red-500/15 text-red-500"
+          : "border-border bg-secondary text-muted-foreground"
+      }`}
+    >
+      {pill.label}
+    </span>
+  );
+}
 
 /**
  * «Deudas que avisan hoy» de la portada (F8, M2): las deudas abiertas que

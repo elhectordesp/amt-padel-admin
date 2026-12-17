@@ -1,6 +1,6 @@
 /**
  * La ventana de cobro deja que quien la abre atienda un error suyo
- * (`onSubmitError`, el mismo contrato que `CollectModal`): un 409 de la guarda
+ * (`onSubmitError`): un 409 de la guarda
  * del dinero que ya ha recargado y avisado, o el cobro en una inscripción
  * anulada, que abre otro diálogo. Atendido (`true`), la ventana no pinta el
  * error ni se cierra sola; sin atender, enseña el mensaje como siempre.
