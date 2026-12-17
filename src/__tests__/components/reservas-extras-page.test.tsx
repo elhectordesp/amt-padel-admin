@@ -112,6 +112,56 @@ describe("Extras de las reservas", () => {
     expect(dialog.queryByText("El nombre es obligatorio")).not.toBeInTheDocument();
   });
 
+  it("sin precio no se manda (no se guarda a 0 € sin avisar): se dice en el campo, con el foco, y se quita al escribirlo", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Nuevo extra/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Nuevo extra" }));
+    fireEvent.change(dialog.getByLabelText("Nombre"), { target: { value: "Luz" } });
+    fireEvent.change(dialog.getByLabelText("Precio (€)"), { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+
+    expect(await dialog.findByText("Pon el precio del extra (0 si es gratis).")).toBeInTheDocument();
+    expect(svc.extras.create).not.toHaveBeenCalled();
+    expect(dialog.getByLabelText("Precio (€)")).toHaveFocus();
+    expect(dialog.getByLabelText("Precio (€)")).toBeInvalid();
+
+    fireEvent.change(dialog.getByLabelText("Precio (€)"), { target: { value: "2" } });
+    expect(dialog.queryByText("Pon el precio del extra (0 si es gratis).")).not.toBeInTheDocument();
+  });
+
+  it("sin nombre y sin precio dice las dos cosas y lleva el foco al nombre", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Nuevo extra/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Nuevo extra" }));
+    fireEvent.change(dialog.getByLabelText("Precio (€)"), { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+
+    expect(await dialog.findByText("El nombre es obligatorio")).toBeInTheDocument();
+    expect(dialog.getByText("Pon el precio del extra (0 si es gratis).")).toBeInTheDocument();
+    expect(dialog.getByLabelText("Nombre")).toHaveFocus();
+    expect(svc.extras.create).not.toHaveBeenCalled();
+  });
+
+  it("el precio con decimales se manda en céntimos, y un 0 escrito a mano sigue siendo válido (gratis)", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Nuevo extra/ }));
+    let dialog = within(await screen.findByRole("dialog", { name: "Nuevo extra" }));
+    fireEvent.change(dialog.getByLabelText("Nombre"), { target: { value: "Palas" } });
+    fireEvent.change(dialog.getByLabelText("Precio (€)"), { target: { value: "1.50" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(svc.extras.create).toHaveBeenCalledTimes(1));
+    expect(svc.extras.create.mock.calls[0][1]).toMatchObject({ name: "Palas", priceCents: 150 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: /Nuevo extra/ }));
+    dialog = within(await screen.findByRole("dialog", { name: "Nuevo extra" }));
+    fireEvent.change(dialog.getByLabelText("Nombre"), { target: { value: "Agua" } });
+    fireEvent.change(dialog.getByLabelText("Precio (€)"), { target: { value: "0" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(svc.extras.create).toHaveBeenCalledTimes(2));
+    expect(svc.extras.create.mock.calls[1][1]).toMatchObject({ name: "Agua", priceCents: 0 });
+  });
+
   it("editar carga los valores del extra y manda el cambio a ese, con su «Activo»", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Editar Palas" }));
