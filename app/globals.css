@@ -258,12 +258,13 @@
   :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
 }
 
-/* Con una pantalla A montada, el fondo de la página también es el de A
-   (franja de la barra de estado del iPad en modo app y rebote al desplazar) */
-body:has([data-ui="a"]) { background-color: #F4F5F7; }
+/* Con una pantalla del panel o de acceso montada, el fondo de la página también es
+   el de A (franja de la barra de estado del iPad en modo app y rebote al desplazar).
+   No vale `[data-ui="a"]` a secas: el contenedor de avisos de Providers lo lleva siempre */
+body:has([data-slot="app-shell"], [data-slot="auth-frame"]) { background-color: #F4F5F7; }
 /* La barra de navegación (nprogress, color var(--primary)) cuelga de <body>, fuera
-   del tema A: con una pantalla A montada, en tinta (--a-gray-900) y no en dorado */
-body:has([data-ui="a"]) #nprogress { --primary: #151A21; }
+   del tema A: en una pantalla del panel o de acceso, en tinta (--a-gray-900) y no en dorado */
+body:has([data-slot="app-shell"], [data-slot="auth-frame"]) #nprogress { --primary: #151A21; }
 
 @layer base {
   * { @apply border-border outline-ring/50; }

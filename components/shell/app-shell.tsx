@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import { SupportBanner } from "@/components/shell/support-banner";
 import { Topbar } from "@/components/shell/topbar";
 import { usePathname } from "next/navigation";
 import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
-import { enterUiScopeA } from "@/lib/ui-scope";
 
 /**
  * Si /auth/me falla, no se sabe quién es: el menú se queda sin las entradas por
@@ -41,8 +40,7 @@ function AccountErrorBanner() {
 /**
  * El armazón del diseño nuevo (tema A, spec §2.9 y §3): lleva `data-ui="a"`, así
  * que todo lo que va dentro (también las ventanas, menús y el cajón, que se
- * montan en él) toma los tokens de A. Mientras está montado, el `<Toaster>` y la
- * barra de navegación de `Providers` también van en A (`enterUiScopeA`).
+ * montan en él) toma los tokens de A.
  *
  * Menú lateral desde 1024 px, cajón de 640 a 1023 y barra inferior en el móvil;
  * barra superior con la búsqueda, los avisos y el menú de usuario; «Saltar al
@@ -61,8 +59,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMenuPath(pathname);
     setMenuOpen(false);
   }
-
-  useEffect(() => enterUiScopeA(), []);
 
   const openMenu = () => {
     const focused = document.activeElement;

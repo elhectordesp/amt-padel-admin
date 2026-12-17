@@ -1,7 +1,6 @@
 /**
- * El armazón del tema A (spec R1 §2.9 y §3): data-ui="a" y el ámbito A para el
- * Toaster mientras está montado, «Saltar al contenido», la puerta de acceso con
- * PageHeader y el menú de usuario.
+ * El armazón del tema A (spec R1 §2.9 y §3): data-ui="a", «Saltar al contenido»,
+ * la puerta de acceso con PageHeader y el menú de usuario.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -41,18 +40,11 @@ vi.mock("@/components/shell/notices-bell", () => ({ NoticesBell: () => null }));
 
 import { AppShell } from "@/components/shell/app-shell";
 import { SearchProvider } from "@/components/admin/search-context";
-import { useUiScope } from "@/lib/ui-scope";
-
-function ScopeProbe() {
-  return <output data-testid="scope">{useUiScope()}</output>;
-}
-
 function renderShellWithClient(children: React.ReactNode = <p>Contenido de la página</p>) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(
     <QueryClientProvider client={qc}>
       <SearchProvider>
-        <ScopeProbe />
         <AppShell>{children}</AppShell>
       </SearchProvider>
     </QueryClientProvider>,
@@ -79,15 +71,10 @@ beforeEach(() => {
 });
 
 describe("AppShell", () => {
-  it("pinta el tema A y, mientras está montado, los avisos de Providers también van en A", () => {
-    const { unmount, container } = renderShell();
+  it("pinta el tema A: el armazón y lo que va dentro llevan data-ui=\"a\"", () => {
+    const { container } = renderShell();
     expect(container.querySelector('[data-slot="app-shell"]')).toHaveAttribute("data-ui", "a");
     expect(screen.getByText("Contenido de la página").closest('[data-ui="a"]')).not.toBeNull();
-    expect(screen.getByTestId("scope")).toHaveTextContent("a");
-    unmount();
-
-    render(<ScopeProbe />);
-    expect(screen.getByTestId("scope")).toHaveTextContent("current");
   });
 
   it("«Saltar al contenido» es la primera parada del tabulador y lleva a <main id=contenido>", async () => {

@@ -1,15 +1,12 @@
 /**
  * El marco de las páginas de acceso en A (R5 E3a, decisión D6): `data-ui="a"`,
- * fondo y tarjeta de A, sin el armazón del panel. Mientras está montado, el
- * ámbito A (Toaster y barra de navegación de `Providers`) lo toma; al
- * desmontarse, vuelve el tema actual.
+ * fondo y tarjeta de A, sin el armazón del panel.
  */
 import { describe, it, expect } from "vitest";
 import { useState } from "react";
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthFrame, AuthHeading, PasswordInput } from "@/components/shell/auth-frame";
-import { useUiScope } from "@/lib/ui-scope";
 
 describe("AuthFrame", () => {
   it("pinta el marco con el tema A y la tarjeta de A, sin menú ni barra superior", () => {
@@ -27,15 +24,6 @@ describe("AuthFrame", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     // Sin el dorado del tema actual
     expect(container.innerHTML).not.toMatch(/D4AF37|gold/i);
-  });
-
-  it("mientras está montado, el Toaster y la barra de navegación van en A; al desmontarse, vuelven", () => {
-    const scope = renderHook(() => useUiScope());
-    expect(scope.result.current).toBe("current");
-    const { unmount } = render(<AuthFrame>x</AuthFrame>);
-    expect(scope.result.current).toBe("a");
-    unmount();
-    expect(scope.result.current).toBe("current");
   });
 
   it("con lateral, cuenta para qué sirve el panel (desde 1024 px) y la marca de encima de la tarjeta se oculta en ese ancho", () => {
