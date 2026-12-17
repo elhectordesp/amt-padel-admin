@@ -22,7 +22,7 @@ describe("AuthFrame", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    // Sin el dorado del tema actual
+    // Sin dorado
     expect(container.innerHTML).not.toMatch(/D4AF37|gold/i);
   });
 

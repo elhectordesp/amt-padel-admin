@@ -34,7 +34,7 @@ export function calendarHref(period: DayPeriod, day: string | null, view: Calend
   return params.length === 0 ? CALENDAR_PATH : `${CALENDAR_PATH}?${params.join("&")}`;
 }
 
-/** A dónde vuelve la ficha de una reserva (`?volver`): este día, esta franja y esta vista, como en el tema actual. */
+/** A dónde vuelve la ficha de una reserva (`?volver`): este día, esta franja y esta vista. */
 export function calendarBackHref(day: string, period: DayPeriod, view: CalendarView = "day"): string {
   const franja = period === "todo" ? "" : `&franja=${period}`;
   const vista = view === "week" ? "&vista=semana" : "";

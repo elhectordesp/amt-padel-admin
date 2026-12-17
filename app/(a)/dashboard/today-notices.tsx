@@ -14,9 +14,8 @@ import { debtPill } from "@/lib/utils/club-debts";
 import { capitalizeFirst, formatDayKey } from "@/lib/utils/time-zone";
 
 /*
- * Los avisos de Hoy en el tema A, todos con el mismo `Banner` (R0-19). Los datos
- * y quién los ve salen de los mismos hooks que los avisos del tema actual
- * (`lib/use-today-notices.ts` y `useAmtFeeOverdue`); cambia solo cómo se pintan.
+ * Los avisos de Hoy, todos con el mismo `Banner` (R0-19). Los datos y quién los
+ * ve salen de `lib/use-today-notices.ts` y `useAmtFeeOverdue`.
  */
 
 const ROW_LINK = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 underline-offset-2 hover:underline";
@@ -142,7 +141,7 @@ function AccountsAttentionBanner({ clubId }: { clubId: string }) {
   );
 }
 
-/** Los avisos de Hoy, en el mismo orden que en el tema actual. */
+/** Los avisos de Hoy, en su orden. */
 export function TodayNotices({ clubId }: { clubId: string }) {
   return (
     <div data-slot="today-notices" className="space-y-3 empty:hidden">

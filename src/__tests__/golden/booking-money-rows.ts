@@ -5,15 +5,13 @@
  * pasar: lo que sale hacia el back (servicio y argumentos, en orden), lo que se
  * recarga después y lo que dice el aviso.
  *
- * Las filas no saben de botones: cada tema es una columna, un test que hace la
- * acción en sus pantallas y compara. La del tema actual fue
- * `tema-actual.test.tsx` (se borró con la ficha, el alta y la Caja viejos): lo
- * que mandaba HOY quedó en `calls`, `refresh` y `toasts` de cada fila; E1b
- * cambió las filas que tocan sus guardas, una a una y con su porqué. La del tema
- * A (E3) es `tema-a.test.tsx`: hace las mismas filas en la ficha A, en la hoja
- * del calendario las que marca `hoja` y en su alta; lo que cambia en A va en la
- * columna `a` de la fila, con su porqué, y lo que solo tiene A, en `A_ROWS` y
- * `A_CONFLICT_ROWS`. Las filas de la Caja («Sin cobrar»), con su columna `a`,
+ * Las filas no saben de botones: un test hace la acción en las pantallas y
+ * compara. Lo que mandaban las pantallas de antes de R2a quedó en `calls`,
+ * `refresh` y `toasts` de cada fila (E1b cambió las filas que tocan sus guardas,
+ * una a una y con su porqué). `dorados-dinero.test.tsx` (E3) hace las mismas
+ * filas en la ficha, en la hoja del calendario las que marca `hoja` y en su alta;
+ * lo que cambia va en la columna `a` de la fila, con su porqué, y lo que solo
+ * tiene el panel nuevo, en `A_ROWS` y `A_CONFLICT_ROWS`. Las filas de la Caja («Sin cobrar»), con su columna `a`,
  * las hace `caja.test.tsx` (R2b E7).
  *
  * Hoy es el miércoles 28/10/2026 a las 11:00 de Madrid. La reserva es la del
@@ -216,7 +214,7 @@ export type GoldenAction =
       kind: "create";
       customer?: string;
       open?: { minLspa: string };
-      /** `receiver`, solo en A: el alta del tema actual no pregunta a qué móvil llegó el Bizum. */
+      /** `receiver`, solo en A: el alta de antes no preguntaba a qué móvil llegó el Bizum. */
       payNow?: { method: CounterPaymentMethod; euros?: string; receiver?: Receiver };
     }
   /** Una fija: «Ver fechas» y, con `create`, también crearlas. */
@@ -230,7 +228,7 @@ export type ServiceCall = [service: string, ...args: unknown[]];
 export type ToastCall = ["success" | "error" | "info" | "undo", string];
 
 /**
- * La columna del tema A: lo que cambia frente al tema actual, con su porqué en
+ * La columna `a`: lo que cambia frente a los valores de la fila, con su porqué en
  * la fila. Lo que no dice es igual: la misma petición, la misma recarga y el
  * mismo aviso.
  */
@@ -255,7 +253,7 @@ export interface GoldenRow {
   refresh: (readonly unknown[])[];
   /** Las que se reescriben con lo que devuelve el back (la hoja de partes). */
   stored?: (readonly unknown[])[];
-  /** Lo que dice el aviso en el tema actual. */
+  /** Lo que dice el aviso. */
   toasts:  ToastCall[];
   /** Lo que cambia en A; sin ella, A hace lo mismo. */
   a?:      ColumnA;
@@ -301,7 +299,7 @@ const SEEN_PENDING = { partIds: ["p1", "p2", "p3", "p4"] };
 /**
  * El aviso de un cobro en A (`notifyPaid`, spec §4.18): con «Deshacer», y dice
  * cuánto, cómo y de quién en vez de «Cobrado». La petición y la recarga son las
- * del tema actual.
+ * de la fila.
  */
 const paidA = (message: string): ColumnA => ({ toasts: [["undo", message]] });
 
@@ -769,7 +767,7 @@ export const CONFLICT_ROWS: GoldenConflictRow[] = [
 
 // ── Solo en A ───────────────────────────────────────────────────────────────
 
-/** Lo que A tiene y el tema actual no: el «Deshacer» del aviso tras el cobro de `after`. */
+/** Lo que solo tiene el panel nuevo: el «Deshacer» del aviso tras el cobro de `after`. */
 export type GoldenAAction = GoldenAction | { kind: "toastUndo"; after: GoldenAction };
 
 export interface GoldenARow extends Omit<GoldenRow, "screen" | "action" | "a"> {

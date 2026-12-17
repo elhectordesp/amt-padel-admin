@@ -4,8 +4,8 @@
  * «Confirmada», «Por confirmar», «En espera · 1.ª» y «Cancelada»; y «Sergio ·
  * Cobrado (Bizum)», «Pedro · Sin cobrar», «Pedro · Cobrado en parte».
  *
- * No toca `REGISTRATION_STATUS_CONFIG` (`lib/constants.ts`): las pantallas de
- * hoy siguen con «Confirmado / Pendiente / Cancelado» hasta R5. El visor
+ * No toca `REGISTRATION_STATUS_CONFIG` (`lib/constants.ts`), que sigue con
+ * «Confirmado / Pendiente / Cancelado». El visor
  * público no lo usa (solo `TOURNAMENT_STATUS_LABEL`), así que cambiar los
  * textos aquí no le llega.
  */

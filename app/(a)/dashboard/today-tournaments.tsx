@@ -43,8 +43,8 @@ const COPY = {
 
 /**
  * Los torneos en la portada, para quien los lee: las mismas cifras, alertas,
- * actividad y torneos activos y próximos que la portada del tema actual
- * (`dashboard/page.tsx`), con las mismas consultas. En «Hoy» de un club, con
+ * actividad y torneos activos y próximos que tenía la portada anterior, con las
+ * mismas consultas. En «Hoy» de un club, con
  * su título «Torneos»; en la portada de AMT, sin él (la página es esto).
  */
 export function TodayTournaments({

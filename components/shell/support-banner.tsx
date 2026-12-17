@@ -12,8 +12,7 @@ import { useSupportClub } from "@/lib/use-support-club";
 /**
  * Modo soporte de AMT en el tema A (spec §3.3): un aviso `warning` a todo el
  * ancho, encima de la barra superior, con «Salir del modo soporte». Sale por el
- * mismo endpoint que el del tema actual (`/auth/active-club`); nada si no se
- * está en soporte.
+ * endpoint `/auth/active-club`; nada si no se está en soporte.
  */
 export function SupportBanner() {
   const { data: me } = useMe();

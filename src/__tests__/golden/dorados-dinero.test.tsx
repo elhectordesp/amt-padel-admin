@@ -1,9 +1,9 @@
 /**
- * Dorados del dinero de las reservas, columna del tema A (R2a, E3): las filas de
- * `booking-money-rows.ts` se hacen con los botones de A (la ficha A con su
+ * Dorados del dinero de las reservas (R2a, E3): las filas de
+ * `booking-money-rows.ts` se hacen con los botones del panel (la ficha con su
  * sección «Cobro», la hoja de la reserva del calendario en las filas con
- * `hoja`, y su alta) y se compara lo mismo que en el tema actual, con lo que
- * cambia en A según la columna `a` de cada fila. Las filas de la Caja las hace
+ * `hoja`, y su alta) y se compara lo que manda cada fila, con lo que
+ * cambia según la columna `a` de la fila. Las filas de la Caja las hace
  * `caja.test.tsx` (R2b E7). Después, lo que solo tiene A: el Bizum del alta con su móvil y el
  * «Deshacer» del aviso, también cuando otro aparato ha cambiado el cobro; y los
  * permisos de cobro de la ficha, de la hoja y de sus partes, por rol.
@@ -412,7 +412,7 @@ async function toastUndo(): Promise<() => Promise<unknown>> {
   return vi.mocked(toast.undo).mock.calls[0][0].onUndo;
 }
 
-/** Lo que espera A de una fila: lo de su columna `a` y, lo que no dice, lo del tema actual. */
+/** Lo que espera una fila: lo de su columna `a` y, lo que no dice, lo de la fila. */
 function inA(row: GoldenRow) {
   const a = row.a ?? {};
   return {
@@ -533,7 +533,7 @@ const label = (c: GoldenContext) =>
 /**
  * Lo que A ofrece para cobrar una reserva entera, tal y como se ve. A no
  * distingue la hoja de cobro de «Cobrar»: las dos son los métodos en línea
- * («sheet»); lo demás se llama como en el tema actual.
+ * («sheet»); lo demás se llama como la fila.
  */
 function visibleOffers(root: HTMLElement): PaymentOffer[] {
   const offers: PaymentOffer[] = [];

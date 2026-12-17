@@ -120,7 +120,7 @@ function ClubDay({ clubId }: { clubId: string }) {
 
 /**
  * «Hoy» en el diseño nuevo (spec §3.7): la portada del equipo del club, la
- * misma información que la del tema actual y sin el saludo. `page.tsx` la
+ * misma información que tenía la portada anterior y sin el saludo. `page.tsx` la
  * pinta solo para el rol `club`: AMT tiene su portada (`amt-portada.tsx`). Cabecera con la
  * fecha larga, «Nueva reserva» como acción principal y «Abrir calendario» y
  * «Caja del día» como secundarias (en el móvil, en «⋯»); la lista de puesta en

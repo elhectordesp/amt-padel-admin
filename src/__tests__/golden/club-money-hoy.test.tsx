@@ -1,7 +1,7 @@
 /**
  * Dorados del dinero común de R2b, columna «hoy» (E2): las filas de
- * `club-money-rows.ts` fijaron lo que mandaban las pantallas del tema actual
- * antes de reescribirlas. Ya no queda ninguna de esas pantallas: la Caja, el
+ * `club-money-rows.ts` fijaron lo que mandaban las pantallas de antes de R2b.
+ * Ya no queda ninguna de esas pantallas: la Caja, el
  * cierre, «Vender» y la lista de ventas (E3 y E7) y la ficha del cliente con sus
  * deudas y bonos (E8) son de A, y sus filas se hacen en `caja.test.tsx`,
  * `venta.test.tsx` y `ficha-cliente.test.tsx` comparando con la columna `hoy`.
