@@ -63,6 +63,7 @@ vi.mock("@/lib/services/admin", async (orig) => {
 });
 
 import { TournamentFicha } from "@/components/admin/torneo-a/tournament-ficha";
+import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { DEFAULT_SCORING_FORMAT } from "@/lib/scoring-format";
 import { renderA } from "../inscripciones-a/render-a";
@@ -137,5 +138,29 @@ describe.each([
     await waitFor(() => expect(state.remove).toHaveBeenCalledWith("t-1", undefined), WAIT);
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(done, undefined), WAIT);
     expect(state.restore).not.toHaveBeenCalled();
+  });
+});
+
+describe("eliminar con cobros", () => {
+  it("un torneo con cobros no se borra: el mensaje del back en un aviso que no se va solo, sin «¿Eliminar igualmente?»", async () => {
+    const message = "Este torneo tiene 2 cobros (30,00 €). Si no se va a jugar, cancélalo: los cobros siguen en la caja. Si devolviste el dinero, quita antes esos cobros.";
+    state.remove.mockRejectedValueOnce(new ApiError(message, 409, "TOURNAMENT_HAS_PAYMENTS"));
+    const confirmSpy = vi.spyOn(window, "confirm");
+    const { user, dialog } = await openDelete("TOURNAMENT");
+
+    await user.click(dialog.getByRole("button", { name: "Eliminar" }));
+
+    const notice = within(await screen.findByRole("alertdialog", { name: "No se puede eliminar" }, WAIT));
+    expect(notice.getByText(message)).toBeInTheDocument();
+    // No se ofrece forzarlo ni se avisa con un toast de unos segundos
+    expect(notice.queryByRole("button", { name: "Eliminar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog", { name: "¿Eliminar torneo igualmente?" })).not.toBeInTheDocument();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(state.remove).toHaveBeenCalledTimes(1);
+
+    await user.click(notice.getByRole("button", { name: "Entendido" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "No se puede eliminar" })).not.toBeInTheDocument(), WAIT);
+    confirmSpy.mockRestore();
   });
 });

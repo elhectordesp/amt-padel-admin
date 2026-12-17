@@ -245,6 +245,20 @@ describe("Pestañas de la ficha", () => {
   });
 });
 
+describe("La fase de la categoría, por su nombre", () => {
+  it("«Inscripciones» en Resumen y en la cabecera del Cuadro, nunca «REGISTRATION»", async () => {
+    const { user } = await show();
+
+    const categories = within(await screen.findByRole("table", { name: "Categorías" }, WAIT));
+    expect(categories.getByText("Inscripciones")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Cuadro/ }));
+    const draw = within(await screen.findByRole("tabpanel", { name: /^Cuadro/ }, WAIT));
+    expect(await draw.findByText("Inscripciones", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByText("REGISTRATION")).not.toBeInTheDocument();
+  });
+});
+
 describe("O3: un borrador no pide los grupos", () => {
   it("con el torneo en borrador no se llama a los grupos de ninguna categoría", async () => {
     await show("TOURNAMENT", "DRAFT");

@@ -393,6 +393,33 @@ describe("Inscripciones en A: el 400 del back, tal cual y sin «Forzar»", () =>
   });
 });
 
+describe("Inscripciones en A: reactivar una cancelada que no encaja por género (D2)", () => {
+  it("el 400 del back sale tal cual, sin «Forzar», y la fila sigue cancelada y sin cargar", async () => {
+    // El texto real del back (categoryGenderError, por su nombre)
+    const message = '"Dani Sanz" no puede jugarla: la categoría femenina es solo de jugadoras.';
+    state.bulkStatus.mockRejectedValueOnce(new ApiError(message, 400, "CATEGORY_GENDER_MISMATCH"));
+    state.search = "torneo=t1";
+    state.registrations = [reg("elena", "Elena Pons", { partnerName: "Dani Sanz", status: "CANCELLED" })];
+    const { user, invalidate } = renderA(<InscripcionesPage />);
+    await loaded();
+    invalidate.mockClear();
+
+    await user.click(moreOf("Elena Pons y Dani Sanz"));
+    await user.click(await screen.findByRole("menuitem", { name: "Reactivar como confirmada" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(state.bulkStatus).toHaveBeenCalledWith(["elena"], "CONFIRMED", undefined);
+    // No es de aforo: no pregunta si se fuerza
+    expect(screen.queryByText(/Forzar/)).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+    // El back no cambió nada: la fila sigue cancelada y se puede volver a intentar
+    await user.click(moreOf("Elena Pons y Dani Sanz"));
+    expect(await screen.findByRole("menuitem", { name: "Reactivar como confirmada" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "Reactivar en espera" })).toBeEnabled();
+  });
+});
+
 describe("Inscripciones en A: por rol (contrato §E2)", () => {
   const pending = () => [reg("ana", "Ana López", { partnerName: "Bea Ruiz", status: "PENDING" })];
   const NAMES = "Ana López y Bea Ruiz";
