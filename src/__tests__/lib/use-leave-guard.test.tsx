@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
-import { useLeaveGuard } from "@/lib/use-leave-guard";
+import { askBeforeLeaving, useLeaveGuard } from "@/lib/use-leave-guard";
 
 const SENTINEL = "amtLeaveGuard";
 
@@ -199,6 +199,56 @@ describe("useLeaveGuard · enlaces", () => {
     rerender(<Screen dirty={false} />);
     expect(modalTitle()).not.toBeInTheDocument();
     rerender(<Screen dirty />);
+    expect(modalTitle()).not.toBeInTheDocument();
+  });
+});
+
+describe("askBeforeLeaving · navegaciones del código", () => {
+  it("con cambios no navega: abre la ventana y dice que ya pregunta ella", () => {
+    render(<Screen dirty />);
+    let asked = false;
+    act(() => {
+      asked = askBeforeLeaving("/mi-club/clientes/k1");
+    });
+    expect(asked).toBe(true);
+    expect(modalTitle()).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("«Salir sin guardar» va adonde se iba; «Seguir editando» se queda", async () => {
+    render(<Screen dirty />);
+    act(() => {
+      askBeforeLeaving("/mi-club/clientes/k1?x=1");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Seguir editando" }));
+    expect(modalTitle()).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+
+    act(() => {
+      askBeforeLeaving("/mi-club/clientes/k1?x=1");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Salir sin guardar" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/mi-club/clientes/k1?x=1"));
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("sin cambios, al desmontar la pantalla o tras guardar, no pregunta: navega quien llama", () => {
+    expect(askBeforeLeaving("/mi-club/clientes/k1")).toBe(false);
+    const clean = render(<Screen dirty={false} />);
+    expect(askBeforeLeaving("/mi-club/clientes/k1")).toBe(false);
+    clean.rerender(<Screen dirty />);
+    clean.rerender(<Screen dirty={false} />);
+    expect(askBeforeLeaving("/mi-club/clientes/k1")).toBe(false);
+    clean.rerender(<Screen dirty />);
+    clean.unmount();
+    expect(askBeforeLeaving("/mi-club/clientes/k1")).toBe(false);
+    expect(modalTitle()).not.toBeInTheDocument();
+  });
+
+  it("la pantalla en la que ya se está, y otro sitio, no preguntan", () => {
+    render(<Screen dirty />);
+    expect(askBeforeLeaving("/mi-club/reservas")).toBe(false);
+    expect(askBeforeLeaving("https://ejemplo.com/fuera")).toBe(false);
     expect(modalTitle()).not.toBeInTheDocument();
   });
 });
