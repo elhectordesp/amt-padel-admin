@@ -64,7 +64,10 @@ export const AREA_OF: Record<DebtItem["source"], "bookings" | "cash" | "school">
 export interface DebtActions {
   /** «Cobrar»: está abierta. */
   pay:        boolean;
-  /** «Deshacer el cobro»: está cobrada, y es de hoy o quien mira lleva las cuentas. */
+  /**
+   * «Deshacer el cobro»: está cobrada, consta cómo se cobró (si no, no hay guarda con la que
+   * pedírselo al back) y es de hoy o quien mira lleva las cuentas.
+   */
   undo:       boolean;
   /** Se cobró otro día y quien mira no lleva las cuentas: lo dice en vez de ofrecerlo. */
   undoLocked: boolean;
@@ -82,19 +85,20 @@ const NO_DEBT_ACTIONS: DebtActions = { pay: false, undo: false, undoLocked: fals
  * back responde 403 ACCOUNTS_DISABLED).
  */
 export function debtActions(
-  d: Pick<ClubDebt, "status" | "paidAt">,
+  d: Pick<ClubDebt, "status" | "paidAt" | "paymentMethod" | "bizumPartnerId">,
   can: Can,
   { accountsOn, timeZone, now }: Clock & { accountsOn: boolean },
 ): DebtActions {
   if (!accountsOn) return NO_DEBT_ACTIONS;
   const canCash = can("cash", "write");
   const canAccounts = can("accounts", "write");
-  const paid = d.status === "PAID";
+  // Cobrada, pero sin método ni fecha (se borraron por antigüedad): nadie la deshace, ni se dice «de otro día»
+  const undoable = debtPaymentExpected(d) !== undefined;
   const sameDay = paidToday(d.paidAt, { timeZone, now });
   return {
     pay: canCash && d.status === "OPEN",
-    undo: canCash && paid && (canAccounts || sameDay),
-    undoLocked: canCash && paid && !canAccounts && !sameDay,
+    undo: canCash && undoable && (canAccounts || sameDay),
+    undoLocked: canCash && undoable && !canAccounts && !sameDay,
     forgive: canAccounts && d.status === "OPEN",
     reopen: canAccounts && (d.status === "FORGIVEN" || d.status === "LOST"),
   };
@@ -131,7 +135,7 @@ export function debtPaymentExpected(
 export interface VoucherActions {
   /** «Cobrar»: está sin cobrar. */
   collect:          boolean;
-  /** «Quitar el cobro»: está cobrado, y es de hoy o quien mira lleva las cuentas. */
+  /** «Quitar el cobro»: está cobrado, consta cómo se cobró y es de hoy o quien mira lleva las cuentas. */
   removeCollection: boolean;
   /** Se cobró otro día y quien mira no lleva las cuentas: lo dice en vez de ofrecerlo. */
   removeLocked:     boolean;
@@ -161,16 +165,21 @@ export function lastManualUse(v: Pick<ClubVoucher, "uses">): ClubVoucher["uses"]
  * fecha de cobro, el cobro cuenta como de otro día.
  */
 export function voucherActions(
-  v: Pick<ClubVoucher, "status" | "paid" | "archived" | "paidAt" | "kind" | "remainingSessions" | "uses">,
+  v: Pick<
+    ClubVoucher,
+    "status" | "paid" | "archived" | "paidAt" | "paymentMethod" | "bizumPartnerId" | "kind" | "remainingSessions" | "uses"
+  >,
   can: Can,
   clock: Clock,
 ): VoucherActions {
   if (!can("cash", "write") || !isVoucherOpen(v)) return NO_VOUCHER_ACTIONS;
   const canAccounts = can("accounts", "write");
-  const locked = !v.archived && v.paid && !canAccounts && !paidToday(v.paidAt, clock);
+  // Cobrado, pero sin método (sus datos de cobro ya no constan): sin guarda, el back no lo quita
+  const removable = !v.archived && v.paid && voucherPaymentExpected(v) !== undefined;
+  const locked = removable && !canAccounts && !paidToday(v.paidAt, clock);
   return {
     collect: !v.archived && !v.paid,
-    removeCollection: !v.archived && v.paid && !locked,
+    removeCollection: removable && !locked,
     removeLocked: locked,
     cancel: true,
     addClass: v.kind === "SCHOOL_CLASS" && v.remainingSessions > 0 && v.status === "ACTIVE",

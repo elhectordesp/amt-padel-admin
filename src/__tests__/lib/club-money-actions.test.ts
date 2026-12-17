@@ -29,7 +29,12 @@ const canOf = (role: ClubStaffRole) => (area: Parameters<typeof canAccess>[1], l
 const CASH: ClubStaffRole[] = ["OWNER", "MANAGER", "RECEPTION"];
 const ACCOUNTS: ClubStaffRole[] = ["OWNER", "MANAGER"];
 
-const debt = (patch: Partial<ClubDebt> = {}) => ({ status: "OPEN" as ClubDebt["status"], paidAt: null as string | null, ...patch });
+const debt = (patch: Partial<ClubDebt> = {}) => ({
+  status: "OPEN" as ClubDebt["status"], paidAt: null as string | null,
+  paymentMethod: null as string | null, bizumPartnerId: null as string | null, ...patch,
+});
+/** Una deuda cobrada con sus datos de cobro (método y fecha). */
+const paidDebt = (paidAt: string | null) => debt({ status: "PAID", paymentMethod: "CASH", paidAt });
 
 describe("debtActions: los 6 roles, con Cuentas, hoy y otro día", () => {
   const NONE = { pay: false, undo: false, undoLocked: false, forgive: false, reopen: false };
@@ -40,12 +45,12 @@ describe("debtActions: los 6 roles, con Cuentas, hoy y otro día", () => {
   });
 
   it.each(CLUB_STAFF_ROLES)("%s con una deuda cobrada hoy: quien escribe en la caja la deshace", (role) => {
-    const actions = debtActions(debt({ status: "PAID", paidAt: TODAY }), canOf(role), { ...CLOCK, accountsOn: true });
+    const actions = debtActions(paidDebt(TODAY), canOf(role), { ...CLOCK, accountsOn: true });
     expect(actions).toEqual({ ...NONE, undo: CASH.includes(role) });
   });
 
   it.each(CLUB_STAFF_ROLES)("%s con una deuda cobrada otro día: solo con «accounts»; recepción lo ve dicho", (role) => {
-    const actions = debtActions(debt({ status: "PAID", paidAt: YESTERDAY }), canOf(role), { ...CLOCK, accountsOn: true });
+    const actions = debtActions(paidDebt(YESTERDAY), canOf(role), { ...CLOCK, accountsOn: true });
     expect(actions).toEqual({
       ...NONE,
       undo: ACCOUNTS.includes(role),
@@ -54,21 +59,27 @@ describe("debtActions: los 6 roles, con Cuentas, hoy y otro día", () => {
   });
 
   it("un cobro sin fecha cuenta como de otro día: recepción no lo deshace", () => {
-    const paid = debt({ status: "PAID", paidAt: null });
+    const paid = paidDebt(null);
     expect(debtActions(paid, canOf("RECEPTION"), { ...CLOCK, accountsOn: true })).toMatchObject({ undo: false, undoLocked: true });
     expect(debtActions(paid, canOf("MANAGER"), { ...CLOCK, accountsOn: true })).toMatchObject({ undo: true, undoLocked: false });
   });
 
   it("hoy es el día en la hora del club, no en UTC: a las 00:30 de Madrid sigue siendo de hoy", () => {
-    const paid = debt({ status: "PAID", paidAt: JUST_AFTER_MIDNIGHT });
+    const paid = paidDebt(JUST_AFTER_MIDNIGHT);
     expect(debtActions(paid, canOf("RECEPTION"), { ...CLOCK, accountsOn: true })).toMatchObject({ undo: true, undoLocked: false });
   });
 
   it("sin saber la zona del club, lo estricto: recepción no deshace", () => {
-    const paid = debt({ status: "PAID", paidAt: TODAY });
+    const paid = paidDebt(TODAY);
     expect(debtActions(paid, canOf("RECEPTION"), { timeZone: null, now: NOW, accountsOn: true })).toMatchObject({
       undo: false, undoLocked: true,
     });
+  });
+
+  it.each(CLUB_STAFF_ROLES)("%s con una deuda cobrada sin datos de cobro (se borraron por antigüedad): no se ofrece deshacerla ni se dice «de otro día»", (role) => {
+    // Sin método ni fecha no hay guarda con la que pedírselo al back: ofrecerlo acabaría en un fallo
+    for (const paid of [debt({ status: "PAID" }), debt({ status: "PAID", paidAt: TODAY }), debt({ status: "PAID", paidAt: YESTERDAY })])
+      expect(debtActions(paid, canOf(role), { ...CLOCK, accountsOn: true })).toEqual(NONE);
   });
 
   it.each(["FORGIVEN", "LOST"] as const)("una deuda %s: solo se reabre con «accounts»", (status) => {
@@ -79,15 +90,18 @@ describe("debtActions: los 6 roles, con Cuentas, hoy y otro día", () => {
   });
 
   it.each(CLUB_STAFF_ROLES)("%s sin Cuentas: no hay deudas que tocar, de ningún estado", (role) => {
-    for (const d of [debt(), debt({ status: "PAID", paidAt: TODAY }), debt({ status: "LOST" })])
+    for (const d of [debt(), paidDebt(TODAY), debt({ status: "LOST" })])
       expect(debtActions(d, canOf(role), { ...CLOCK, accountsOn: false })).toEqual(NONE);
   });
 });
 
 const voucher = (patch: Partial<ClubVoucher> = {}) => ({
   status: "ACTIVE" as ClubVoucher["status"], paid: false, archived: false, paidAt: null as string | null,
+  paymentMethod: null as string | null, bizumPartnerId: null as string | null,
   kind: "COURT" as ClubVoucher["kind"], remainingSessions: 7, uses: [] as ClubVoucherUse[], ...patch,
 });
+/** Un bono cobrado con sus datos de cobro (método y fecha). */
+const paidVoucher = (paidAt: string | null) => voucher({ paid: true, paymentMethod: "CASH", paidAt });
 const manualUse = (id: string, usedAt: string): ClubVoucherUse => ({
   id, type: "MANUAL", bookingId: null, privateClassId: null, usedAt, startsAt: null, courtName: null, groupName: null,
   manualDate: "2026-10-20", note: null,
@@ -103,12 +117,12 @@ describe("voucherActions: los 6 roles, hoy y otro día (sin mirar Cuentas: un bo
   });
 
   it.each(CLUB_STAFF_ROLES)("%s con un bono cobrado hoy: quitar el cobro y cancelar", (role) => {
-    const actions = voucherActions(voucher({ paid: true, paidAt: TODAY }), canOf(role), CLOCK);
+    const actions = voucherActions(paidVoucher(TODAY), canOf(role), CLOCK);
     expect(actions).toEqual(CASH.includes(role) ? { ...NO_VOUCHER, removeCollection: true, cancel: true } : NO_VOUCHER);
   });
 
   it.each(CLUB_STAFF_ROLES)("%s con un bono cobrado ayer: solo con «accounts» se quita el cobro; recepción lo ve dicho", (role) => {
-    const actions = voucherActions(voucher({ paid: true, paidAt: YESTERDAY }), canOf(role), CLOCK);
+    const actions = voucherActions(paidVoucher(YESTERDAY), canOf(role), CLOCK);
     expect(actions).toEqual(
       !CASH.includes(role)
         ? NO_VOUCHER
@@ -117,9 +131,16 @@ describe("voucherActions: los 6 roles, hoy y otro día (sin mirar Cuentas: un bo
   });
 
   it("un bono cobrado sin fecha cuenta como de otro día", () => {
-    const paid = voucher({ paid: true, paidAt: null });
+    const paid = paidVoucher(null);
     expect(voucherActions(paid, canOf("RECEPTION"), CLOCK)).toMatchObject({ removeCollection: false, removeLocked: true });
     expect(voucherActions(paid, canOf("OWNER"), CLOCK)).toMatchObject({ removeCollection: true, removeLocked: false });
+  });
+
+  it.each(CASH)("%s con un bono cobrado sin método (datos de cobro borrados): ni se quita el cobro ni se dice «de otro día»; se cancela", (role) => {
+    for (const paidAt of [null, TODAY, YESTERDAY])
+      expect(voucherActions(voucher({ paid: true, paymentMethod: null, paidAt }), canOf(role), CLOCK)).toEqual({
+        ...NO_VOUCHER, cancel: true,
+      });
   });
 
   it.each(CASH)("%s con un bono archivado: ni se cobra ni se le quita el cobro, pero se cancela", (role) => {

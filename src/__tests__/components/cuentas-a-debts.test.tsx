@@ -463,15 +463,13 @@ describe("deshacer el cobro", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("una cobrada sin los datos de su cobro (más de 6 años) no se deshace a ciegas: lo dice y no llama", async () => {
+  it.each([false, true])("una cobrada sin los datos de su cobro (más de 6 años) no ofrece deshacerla, ni dice «de otro día» (con accounts: %s)", async (accountsWrite) => {
+    access.accountsWrite = accountsWrite;
     debts.list.mockResolvedValue([ana([paid({ paymentMethod: null, paidAt: null })])]);
-    const { user } = renderSection();
-    await openMenu(user);
-    await user.click(await screen.findByRole("menuitem", { name: "Deshacer el cobro" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Deshacer el cobro" }));
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Esta deuda ya no tiene los datos de su cobro: no se puede deshacer."),
-    );
+    renderSection();
+    await screen.findByText("Bolas");
+    expect(screen.queryByRole("button", { name: /Más acciones/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
     expect(debts.undoPayMany).not.toHaveBeenCalled();
   });
 
@@ -496,8 +494,8 @@ describe("deshacer el cobro", () => {
       expect(screen.queryByRole("button", { name: /Más acciones/ })).not.toBeInTheDocument();
     });
 
-    it("cobrada sin fecha: cuenta como de otro día", async () => {
-      debts.list.mockResolvedValue([ana([paid({ paymentMethod: null, paidAt: null })])]);
+    it("cobrada sin fecha (pero con método): cuenta como de otro día", async () => {
+      debts.list.mockResolvedValue([ana([paid({ paidAt: null })])]);
       renderSection();
       expect(await screen.findByText(LOCKED)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Más acciones/ })).not.toBeInTheDocument();
