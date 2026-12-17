@@ -1,8 +1,9 @@
 /**
- * Inscripciones y Resultados según el rol del equipo del club. Inscripciones
- * cambia con «tournaments» (altas, estados, categoría, pareja, disponibilidad)
- * y se cobra con «cash» o «tournaments»; Resultados se mete con «results». Quien solo lee lo ve
- * todo, sin los botones que cambian algo.
+ * Inscripciones según el rol del equipo del club. Cambia con «tournaments»
+ * (altas, estados, categoría, pareja, disponibilidad) y se cobra con «cash» o
+ * «tournaments». Quien solo lee lo ve todo, sin los botones que cambian algo.
+ * (Resultados, que se mete con «results», pasó a A en R5 E3 y tiene sus tests en
+ * `resultados-a/resultados-page.test.tsx`.)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
@@ -16,11 +17,11 @@ vi.mock("@/components/admin/header", () => ({ Header: ({ title }: { title: strin
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 // Qué áreas puede escribir quien tiene la sesión (leer, todas)
-const writable = vi.hoisted(() => ({ tournaments: true, results: true, cash: true }));
+const writable = vi.hoisted(() => ({ tournaments: true, cash: true }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({
     roles: null,
-    can: (area: "tournaments" | "results" | "cash", level: "read" | "write" = "read") =>
+    can: (area: "tournaments" | "cash", level: "read" | "write" = "read") =>
       level === "read" || writable[area],
   }),
 }));
@@ -41,11 +42,6 @@ const REGISTRATIONS = [
     status: "PENDING", paid: false, createdAt: "2026-11-01T10:00:00.000Z",
   },
 ];
-const MATCHES = [
-  { id: "m1", phase: "GROUPS", round: 1, date: null, court: null, team1: ["Ana"], team2: ["Beto"], isResult: false, status: "SCHEDULED", sets1: [], sets2: [] },
-  { id: "m2", phase: "GROUPS", round: 1, date: null, court: null, team1: ["Carla"], team2: ["Dora"], isResult: true, status: "FINISHED", sets1: [6, 6], sets2: [3, 2] },
-];
-
 vi.mock("@/lib/services/admin", () => ({
   adminService: {
     tournaments: {
@@ -53,14 +49,12 @@ vi.mock("@/lib/services/admin", () => ({
       adminDetail: vi.fn(async () => TOURNAMENT),
     },
     registrations: { list: vi.fn(async () => REGISTRATIONS), bulkStatus: vi.fn() },
-    matches: { list: vi.fn(async () => MATCHES), setResult: vi.fn() },
   },
   invalidateRegistrations: vi.fn(),
   registrationsQK: { list: (id: string) => ["registrations", id] },
 }));
 
 import InscripcionesPage from "../../../app/(admin)/inscripciones/page";
-import ResultadosPage from "../../../app/(admin)/resultados/page";
 
 function renderPage(ui: React.ReactElement) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -70,7 +64,6 @@ function renderPage(ui: React.ReactElement) {
 describe("Inscripciones según el rol", () => {
   beforeEach(() => {
     writable.tournaments = true;
-    writable.results = true;
     writable.cash = true;
   });
 
@@ -124,28 +117,5 @@ describe("Inscripciones según el rol", () => {
 
     expect(row.getAllByText("Sin cobrar").length).toBeGreaterThan(0);
     expect(row.queryAllByTitle(/^Pago de /)).toHaveLength(0);
-  });
-});
-
-describe("Resultados según el rol", () => {
-  beforeEach(() => {
-    writable.tournaments = true;
-    writable.results = true;
-    writable.cash = true;
-  });
-
-  it("con permiso de resultados: introduce y edita", async () => {
-    renderPage(<ResultadosPage />);
-    expect((await screen.findAllByRole("button", { name: "Introducir" })).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("button", { name: "Editar" }).length).toBeGreaterThan(0);
-  });
-
-  it("sin permiso de resultados: ve los partidos y el marcador, sin introducir ni editar", async () => {
-    writable.results = false;
-    renderPage(<ResultadosPage />);
-    expect((await screen.findAllByText("Pendiente")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("6-3, 6-2").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Introducir" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import { searchPeopleForEnrollment, type EnrollOption } from "@/lib/person-searc
 import { searchGendersFor } from "@/lib/category-gender";
 import { playerGender } from "@/lib/constants";
 import { toast } from "@/lib/toast";
+import { isClub, useRole } from "@/lib/use-role";
 import { enrollGenderHint, selectedPlayerNotice } from "@/lib/utils/registration-enroll";
 import type { Gender } from "@/types";
 
@@ -35,6 +36,9 @@ export function optionGender(option: EnrollOption | null): Gender | null {
  * - **Una de las dos búsquedas falló** (jugadores o clientes): se ve la otra con el aviso.
  * - **Alta rápida** dentro del selector: nombre y apellidos, género obligatorio y teléfono.
  * - **Un cliente sin app** se da de alta como jugador antes de inscribirlo (`CustomerAsPlayerForm`).
+ * - **AMT, y no un club, puede abrir la ficha del jugador** (`canEditPlayer`, como `!isClub(role)` de las hojas
+ *   de hoy): se le dice dónde ponerle el género a quien falte en la lista y que puede enviar desde su ficha la
+ *   invitación que no salió al dar de alta a alguien.
  * - **El género** (categoría con regla, y en la mixta el del otro de la pareja): el aviso de quien no puede jugarla, y si es porque
  *   no lo tiene en su ficha, el campo para ponérselo allí mismo.
  */
@@ -75,6 +79,8 @@ export function EnrollPersonField({
   id?: string;
 }) {
   const qc = useQueryClient();
+  // Un club no ve la ficha del jugador ni la Configuración de AMT donde se apaga el envío
+  const canEditPlayer = !isClub(useRole().role);
   const [partialFailure, setPartialFailure] = useState<string | null>(null);
 
   const genders = useMemo(
@@ -98,11 +104,11 @@ export function EnrollPersonField({
       onCreate: async (draft: Parameters<typeof createPlayerFromDraft>[0]) => {
         const created = await createPlayerFromDraft(draft);
         qc.invalidateQueries({ queryKey: ["admin", "players"] });
-        announceInvitation(created);
+        announceInvitation(created, canEditPlayer);
         return created.option;
       },
     }),
-    [qc],
+    [qc, canEditPlayer],
   );
 
   const pick = (next: PersonPickerValue<EnrollOption>) => {
@@ -111,7 +117,7 @@ export function EnrollPersonField({
     onChange(next && next.kind !== "free" ? next : null);
   };
 
-  const hint = value ? null : enrollGenderHint(categoryGender, otherGender);
+  const hint = value ? null : enrollGenderHint(categoryGender, otherGender, { canEditPlayer });
   const notice = value?.kind === "player" ? selectedPlayerNotice(value.player, categoryGender, otherGender, goal) : null;
 
   return (
@@ -137,7 +143,7 @@ export function EnrollPersonField({
         <CustomerAsPlayerForm
           customer={value.customer}
           onCreated={(created) => {
-            announceInvitation(created);
+            announceInvitation(created, canEditPlayer);
             onChange(created.option);
           }}
         />
@@ -155,7 +161,7 @@ export function EnrollPersonField({
 }
 
 /** Si no le ha llegado la invitación, decirlo: el club no ve el ajuste de AMT que la apaga. */
-function announceInvitation({ option, invitation }: CreatedPlayerOption): void {
-  const notice = invitationNotice(invitation, { fromPlayerPage: false });
+function announceInvitation({ option, invitation }: CreatedPlayerOption, canEditPlayer: boolean): void {
+  const notice = invitationNotice(invitation, { fromPlayerPage: canEditPlayer });
   if (notice?.kind === "warning") toast.warning(`${option.name}: ${notice.text}`);
 }
