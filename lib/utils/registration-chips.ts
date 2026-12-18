@@ -4,9 +4,8 @@
  * «Confirmada», «Por confirmar», «En espera · 1.ª» y «Cancelada»; y «Sergio ·
  * Cobrado (Bizum)», «Pedro · Sin cobrar», «Pedro · Cobrado en parte».
  *
- * No toca `REGISTRATION_STATUS_CONFIG` (`lib/constants.ts`), que sigue con
- * «Confirmado / Pendiente / Cancelado». El visor
- * público no lo usa (solo `TOURNAMENT_STATUS_LABEL`), así que cambiar los
+ * Los usa también la hoja imprimible de inscritos (`lib/utils/print.ts`). El
+ * visor público no (solo `TOURNAMENT_STATUS_LABEL`), así que cambiar los
  * textos aquí no le llega.
  */
 import type { StatusTone } from "@/lib/status";

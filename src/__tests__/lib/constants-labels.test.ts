@@ -9,18 +9,11 @@ import {
   phaseLabel,
   playerGender,
   playerGenderLabel,
-  registrationStatusLabel,
   trendLabel,
   tournamentStatusLabel,
 } from "@/lib/constants";
 
 describe("etiquetas de códigos del back", () => {
-  it("estado de una inscripción", () => {
-    expect(registrationStatusLabel("WAITLIST")).toBe("En espera");
-    expect(registrationStatusLabel("CONFIRMED")).toBe("Confirmado");
-    expect(registrationStatusLabel("RARO")).toBe("RARO");
-  });
-
   it("estado de un torneo o de una rueda: la rueda, en femenino y con sus palabras", () => {
     // Torneos y ligas, los de siempre (también sin tipo)
     expect(tournamentStatusLabel("OPEN")).toBe("Abierto");
