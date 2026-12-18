@@ -31,7 +31,7 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 - **Camino único:** rama → commits → push → PR → CI verde → `/code-review` si aplica → merge (lo decide el usuario) → Vercel despliega. Nunca commit directo a `main`.
 - **Ramas** desde `origin/main` actualizado: `feat/`, `fix/`, `chore/`, `refactor/`, `test/` o `docs/` + descripción en kebab-case.
 - **Commits:** Conventional Commits en español y minúsculas, `tipo(ámbito): descripción`. El cuerpo explica el porqué y acaba con la verificación (p. ej. `tsc limpio, build OK, 204 tests verdes`). PRs con secciones Qué / Por qué / Verificación; se mergean con squash.
-- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`middleware.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/admin/form`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
+- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`middleware.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/ui`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
 - **Antes de un cambio grande**, commit del estado actual en la rama para poder volver.
 - **Trabajo a medias de otra tarea:** no mezclarlo; usar `git worktree`.
 - Commit, push y PR solo dentro de una tarea autorizada por el usuario.
