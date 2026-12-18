@@ -1,5 +1,5 @@
 /**
- * Tests del middleware de Next.js. Cubre:
+ * Tests del proxy de Next.js (antes `middleware.ts`). Cubre:
  *  - Auth gate: rutas no-públicas sin token válido → redirect a /login.
  *  - Role gate: CLUB user que pide path bloqueado → redirect a /dashboard.
  *  - Passthrough: ADMIN, rutas públicas, paths permitidos para CLUB.
@@ -21,7 +21,7 @@ vi.mock("next/server", () => ({
   },
 }));
 
-import { middleware } from "../../middleware";
+import { proxy } from "../../proxy";
 
 // JWT payload helper: codifica payload base64url y produce token "header.payload.sig"
 function makeToken(payload: object): string {
@@ -51,14 +51,14 @@ function makeRequest(path: string, token?: string) {
 
 const futureExp = Math.floor(Date.now() / 1000) + 3600;
 
-describe("middleware — auth gate", () => {
+describe("proxy — auth gate", () => {
   beforeEach(() => {
     redirectMock.mockClear();
     nextMock.mockClear();
   });
 
   it("rutas públicas pasan sin token", () => {
-    middleware(makeRequest("/login"));
+    proxy(makeRequest("/login"));
     expect(nextMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
@@ -67,14 +67,14 @@ describe("middleware — auth gate", () => {
     for (const path of ["/torneo", "/torneo/x", "/torneo/x/live"]) {
       nextMock.mockClear();
       redirectMock.mockClear();
-      middleware(makeRequest(path));
+      proxy(makeRequest(path));
       expect(nextMock).toHaveBeenCalled();
       expect(redirectMock).not.toHaveBeenCalled();
     }
   });
 
   it("la página del enlace del email de la contraseña (/restablecer) pasa sin token", () => {
-    middleware(makeRequest("/restablecer"));
+    proxy(makeRequest("/restablecer"));
     expect(nextMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe("middleware — auth gate", () => {
     for (const path of ["/torneos", "/torneos/x", "/torneos/x/editar", "/loginx", "/restablecerx"]) {
       redirectMock.mockClear();
       nextMock.mockClear();
-      middleware(makeRequest(path));
+      proxy(makeRequest(path));
       expect(redirectMock).toHaveBeenCalled();
       expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
       expect(redirectMock.mock.calls[0][0].searchParams.get("from")).toBe(path);
@@ -92,7 +92,7 @@ describe("middleware — auth gate", () => {
   });
 
   it("ruta protegida sin token → redirige a /login", () => {
-    middleware(makeRequest("/dashboard"));
+    proxy(makeRequest("/dashboard"));
     expect(redirectMock).toHaveBeenCalled();
     const url = redirectMock.mock.calls[0][0];
     expect(url.pathname).toBe("/login");
@@ -101,20 +101,20 @@ describe("middleware — auth gate", () => {
 
   it("ruta protegida con token expirado → redirige a /login", () => {
     const token = makeToken({ exp: 1, role: "admin" });
-    middleware(makeRequest("/dashboard", token));
+    proxy(makeRequest("/dashboard", token));
     expect(redirectMock).toHaveBeenCalled();
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
   });
 
   it("ruta protegida con token válido ADMIN → pasa", () => {
     const token = makeToken({ exp: futureExp, role: "admin" });
-    middleware(makeRequest("/jugadores", token));
+    proxy(makeRequest("/jugadores", token));
     expect(nextMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 });
 
-describe("middleware — role gate (CLUB)", () => {
+describe("proxy — role gate (CLUB)", () => {
   beforeEach(() => {
     redirectMock.mockClear();
     nextMock.mockClear();
@@ -127,67 +127,67 @@ describe("middleware — role gate (CLUB)", () => {
   });
 
   it("CLUB en /dashboard → pasa", () => {
-    middleware(makeRequest("/dashboard", clubToken));
+    proxy(makeRequest("/dashboard", clubToken));
     expect(redirectMock).not.toHaveBeenCalled();
     expect(nextMock).toHaveBeenCalled();
   });
 
   it("CLUB en /torneos → pasa", () => {
-    middleware(makeRequest("/torneos", clubToken));
+    proxy(makeRequest("/torneos", clubToken));
     expect(redirectMock).not.toHaveBeenCalled();
     expect(nextMock).toHaveBeenCalled();
   });
 
   it("CLUB en /torneos/abc/editar → pasa (sub-path permitido)", () => {
-    middleware(makeRequest("/torneos/abc/editar", clubToken));
+    proxy(makeRequest("/torneos/abc/editar", clubToken));
     expect(redirectMock).not.toHaveBeenCalled();
     expect(nextMock).toHaveBeenCalled();
   });
 
   it("CLUB en /mi-club → pasa", () => {
-    middleware(makeRequest("/mi-club", clubToken));
+    proxy(makeRequest("/mi-club", clubToken));
     expect(nextMock).toHaveBeenCalled();
   });
 
   it("CLUB en /jugadores → redirige a /dashboard", () => {
-    middleware(makeRequest("/jugadores", clubToken));
+    proxy(makeRequest("/jugadores", clubToken));
     expect(redirectMock).toHaveBeenCalled();
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
   });
 
   it("CLUB en /jugadores/xyz (sub-path) → redirige a /dashboard", () => {
-    middleware(makeRequest("/jugadores/xyz", clubToken));
+    proxy(makeRequest("/jugadores/xyz", clubToken));
     expect(redirectMock).toHaveBeenCalled();
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
   });
 
   it("CLUB en /clubes → redirige a /dashboard", () => {
-    middleware(makeRequest("/clubes", clubToken));
+    proxy(makeRequest("/clubes", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
 
   it("CLUB en /finanzas → redirige a /dashboard", () => {
-    middleware(makeRequest("/finanzas", clubToken));
+    proxy(makeRequest("/finanzas", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
 
   it("CLUB en /estadisticas → redirige a /dashboard", () => {
-    middleware(makeRequest("/estadisticas", clubToken));
+    proxy(makeRequest("/estadisticas", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
 
   it("CLUB en /configuracion → redirige a /dashboard", () => {
-    middleware(makeRequest("/configuracion", clubToken));
+    proxy(makeRequest("/configuracion", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
 
   it("CLUB en /soporte → redirige a /dashboard", () => {
-    middleware(makeRequest("/soporte", clubToken));
+    proxy(makeRequest("/soporte", clubToken));
     expect(redirectMock).toHaveBeenCalled();
   });
 
   it("CLUB en /rankings → redirige a /dashboard", () => {
-    middleware(makeRequest("/rankings", clubToken));
+    proxy(makeRequest("/rankings", clubToken));
     expect(redirectMock).toHaveBeenCalled();
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/dashboard");
   });
@@ -199,7 +199,7 @@ describe("middleware — role gate (CLUB)", () => {
       for (const path of [base, `${base}/xyz`]) {
         nextMock.mockClear();
         redirectMock.mockClear();
-        middleware(makeRequest(path, clubToken));
+        proxy(makeRequest(path, clubToken));
         expect(redirectMock, path).toHaveBeenCalledTimes(1);
         expect(redirectMock.mock.calls[0][0].pathname, path).toBe("/dashboard");
         expect(nextMock, path).not.toHaveBeenCalled();
@@ -208,7 +208,7 @@ describe("middleware — role gate (CLUB)", () => {
   });
 });
 
-describe("middleware — ADMIN passthrough (no role gating)", () => {
+describe("proxy — ADMIN passthrough (no role gating)", () => {
   beforeEach(() => {
     redirectMock.mockClear();
     nextMock.mockClear();
@@ -217,18 +217,18 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
   const adminToken = makeToken({ exp: futureExp, role: "admin" });
 
   it("ADMIN en /jugadores → pasa (no es club)", () => {
-    middleware(makeRequest("/jugadores", adminToken));
+    proxy(makeRequest("/jugadores", adminToken));
     expect(nextMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it("ADMIN en /finanzas → pasa", () => {
-    middleware(makeRequest("/finanzas", adminToken));
+    proxy(makeRequest("/finanzas", adminToken));
     expect(nextMock).toHaveBeenCalled();
   });
 
   // Las URL que comparten AMT y un club (la ficha de un torneo, /dashboard…) llevan una sola
-  // pantalla, con ramas por rol: el middleware no reescribe nada, pasan tal cual
+  // pantalla, con ramas por rol: el proxy no reescribe nada, pasan tal cual
   it("ADMIN en las pantallas compartidas (R3 y /dashboard, también la ficha) → pasa tal cual, sin reescribir", () => {
     for (const path of [
       "/dashboard",
@@ -247,7 +247,7 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
     ]) {
       nextMock.mockClear();
       redirectMock.mockClear();
-      middleware(makeRequest(path, adminToken));
+      proxy(makeRequest(path, adminToken));
       expect(nextMock, path).toHaveBeenCalledTimes(1);
       expect(redirectMock, path).not.toHaveBeenCalled();
     }
@@ -258,7 +258,7 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
       for (const path of [base, `${base}/xyz`]) {
         nextMock.mockClear();
         redirectMock.mockClear();
-        middleware(makeRequest(path, adminToken));
+        proxy(makeRequest(path, adminToken));
         expect(nextMock, path).toHaveBeenCalledTimes(1);
         expect(redirectMock, path).not.toHaveBeenCalled();
       }
@@ -266,7 +266,7 @@ describe("middleware — ADMIN passthrough (no role gating)", () => {
   });
 });
 
-describe("middleware — solo entran admin y club (P2-16)", () => {
+describe("proxy — solo entran admin y club (P2-16)", () => {
   beforeEach(() => {
     redirectMock.mockClear();
     nextMock.mockClear();
@@ -275,7 +275,7 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
 
   it("token vigente de un jugador → /login?motivo=sin-acceso y fuera sus cookies", () => {
     const playerToken = makeToken({ exp: futureExp, role: "user" });
-    middleware(makeRequest("/finanzas", playerToken));
+    proxy(makeRequest("/finanzas", playerToken));
     expect(nextMock).not.toHaveBeenCalled();
     const url = redirectMock.mock.calls[0][0];
     expect(url.pathname).toBe("/login");
@@ -287,7 +287,7 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
   });
 
   it("token sin rol → tampoco entra", () => {
-    middleware(makeRequest("/dashboard", makeToken({ exp: futureExp })));
+    proxy(makeRequest("/dashboard", makeToken({ exp: futureExp })));
     expect(redirectMock.mock.calls[0][0].searchParams.get("motivo")).toBe("sin-acceso");
   });
 
@@ -296,7 +296,7 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
     for (const path of ["/torneo/x", "/restablecer", "/aceptar-invitacion"]) {
       nextMock.mockClear();
       redirectMock.mockClear();
-      middleware(makeRequest(path, playerToken));
+      proxy(makeRequest(path, playerToken));
       expect(nextMock).toHaveBeenCalled();
       expect(redirectMock).not.toHaveBeenCalled();
       expect(deleteCookieMock).not.toHaveBeenCalled();
@@ -308,7 +308,7 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
     for (const path of ["/elegir-club", "/invitacion-equipo"]) {
       nextMock.mockClear();
       redirectMock.mockClear();
-      middleware(makeRequest(path, playerToken));
+      proxy(makeRequest(path, playerToken));
       expect(nextMock).toHaveBeenCalled();
       expect(redirectMock).not.toHaveBeenCalled();
       expect(deleteCookieMock).not.toHaveBeenCalled();
@@ -316,15 +316,15 @@ describe("middleware — solo entran admin y club (P2-16)", () => {
   });
 
   it("sin sesión, /elegir-club lleva a /login; /invitacion-equipo se abre (la página manda al login con el enlace)", () => {
-    middleware(makeRequest("/elegir-club"));
+    proxy(makeRequest("/elegir-club"));
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
     nextMock.mockClear();
-    middleware(makeRequest("/invitacion-equipo"));
+    proxy(makeRequest("/invitacion-equipo"));
     expect(nextMock).toHaveBeenCalled();
   });
 });
 
-describe("middleware — sin reescritura por rol", () => {
+describe("proxy — sin reescritura por rol", () => {
   const clubToken = makeToken({ exp: futureExp, role: "club", clubId: "club-1" });
   const adminToken = makeToken({ exp: futureExp, role: "admin" });
 
@@ -337,7 +337,7 @@ describe("middleware — sin reescritura por rol", () => {
     for (const token of [clubToken, adminToken]) {
       for (const path of ["/dashboard", "/torneos/abc?tab=inscripciones&cat=c1&inscripcion=i9", "/inscripciones?q=ana"]) {
         nextMock.mockClear();
-        middleware(makeRequest(path, token));
+        proxy(makeRequest(path, token));
         expect(nextMock, path).toHaveBeenCalledTimes(1);
         expect(redirectMock, path).not.toHaveBeenCalled();
       }
@@ -345,7 +345,7 @@ describe("middleware — sin reescritura por rol", () => {
   });
 
   it("las puertas siguen primero: sin sesión, /torneos/abc va al login", () => {
-    middleware(makeRequest("/torneos/abc", undefined));
+    proxy(makeRequest("/torneos/abc", undefined));
     expect(redirectMock.mock.calls[0][0].pathname).toBe("/login");
     expect(nextMock).not.toHaveBeenCalled();
   });

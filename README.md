@@ -74,7 +74,7 @@ lib/
     admin.ts     Todos los metodos de la API del admin
   utils/
     csv.ts       Utilidad downloadCsv reutilizable
-middleware.ts    Proteccion de rutas: redirige a /login si no hay token
+proxy.ts         Proteccion de rutas: redirige a /login si no hay token
 types/
   index.ts       Tipos TypeScript compartidos
 ```

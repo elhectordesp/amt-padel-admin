@@ -48,7 +48,7 @@ function isExpValid(payload: JwtPayload | null): boolean {
 }
 
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = isPublicPath(pathname);
   const token = request.cookies.get(TOKEN_KEY)?.value;

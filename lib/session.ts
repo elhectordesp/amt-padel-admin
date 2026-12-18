@@ -1,7 +1,7 @@
 /**
- * Quién puede tener sesión en el panel, compartido por el middleware (al
+ * Quién puede tener sesión en el panel, compartido por el proxy (al
  * pedir una página) y por el cliente de la API (al renovar la sesión). Sin
- * dependencias de navegador: el middleware corre en el edge.
+ * dependencias de navegador ni de Node: lo importa el proxy.
  */
 
 /** Roles del token que entran al panel: AMT ('admin') y clubes ('club'). */
