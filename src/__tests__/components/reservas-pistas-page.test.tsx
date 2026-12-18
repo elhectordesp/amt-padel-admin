@@ -25,7 +25,8 @@ vi.mock("@/lib/use-role", () => ({
   isClub: (r: string | null) => r === "club",
 }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: ["OWNER"], can: () => true, known: true }) }));
+const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: ["OWNER"], can: accessMock.can, known: true }) }));
 const courtsMock = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { courts: courtsMock } }));
 
@@ -58,6 +59,7 @@ describe("Pistas + duraciones — pistas sin duraciones guardadas (UX-19)", () =
   beforeEach(() => {
     vi.clearAllMocks();
     session.role = "club";
+    accessMock.can.mockReturnValue(true);
     courtsMock.list.mockResolvedValue([COURT_1, COURT_2]);
     // La 1 con sus duraciones; la 2, de las de antes del alta con duraciones, sin ninguna
     svc.courtDurations.list.mockImplementation((_clubId: string, courtId: string) =>
@@ -134,6 +136,7 @@ describe("Pistas + duraciones — un solo «Guardar» para todas las pistas", ()
   beforeEach(() => {
     vi.clearAllMocks();
     session.role = "club";
+    accessMock.can.mockReturnValue(true);
     courtsMock.list.mockResolvedValue([COURT_1, COURT_2]);
     courtsMock.update.mockResolvedValue({});
     svc.courtDurations.list.mockResolvedValue(SAVED);
@@ -240,5 +243,78 @@ describe("Pistas + duraciones — un solo «Guardar» para todas las pistas", ()
     expect(await screen.findByText("No se pudieron cargar las pistas del club.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Reintentar/ }));
     expect(await screen.findByText("Pista 1")).toBeInTheDocument();
+  });
+});
+
+/**
+ * Quien solo lee la configuración (Recepción: `can("settings", "write")` es false) ve las pistas y
+ * sus duraciones guardadas sin ningún control para cambiarlas. Estos casos vienen de la antigua
+ * prueba conjunta de solo lectura de la configuración de reservas, que se borró con las pantallas viejas.
+ */
+describe("Pistas + duraciones — rol de solo lectura", () => {
+  const READ_ONLY = (_area: string, level = "read") => level === "read";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.role = "club";
+    accessMock.can.mockReturnValue(true);
+    courtsMock.list.mockResolvedValue([COURT_1]);
+    svc.courtDurations.list.mockResolvedValue([SAVED[1]]);
+  });
+
+  it("con escritura: se cambian los atributos y las duraciones, y sale el «Guardar» del pie", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
+    expect(await screen.findByRole("button", { name: "60 min" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "90 min por defecto" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Añadir" })).toBeEnabled();
+    expect(screen.queryByText(/tu rol no permite cambiarlas/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Guardar" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "SINGLES" } });
+    expect(await screen.findByRole("button", { name: "Guardar" })).toBeInTheDocument();
+  });
+
+  it("solo lectura: atributos fijos y duraciones guardadas en una lista, sin botones ni «Guardar»", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    renderPage();
+    expect(await screen.findByText("Puedes ver las pistas y sus duraciones, pero tu rol no permite cambiarlas.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
+
+    // Lo guardado (solo el de 90, el de por defecto), sin las sugeridas ni la lista de edición
+    expect(await screen.findByRole("rowheader", { name: "90 min" })).toBeInTheDocument();
+    expect(screen.getByText("Sí")).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "60 min" })).not.toBeInTheDocument();
+    const selects = screen.getAllByRole("combobox");
+    expect(selects.length).toBeGreaterThan(0);
+    for (const select of selects) expect(select).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Permitir partidos abiertos" })).toHaveAttribute("aria-disabled", "true");
+    for (const name of ["Guardar", "Descartar", "Añadir", "60 min", "Quitar 90 min"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Otra duración (entre 30 y 240 min)")).not.toBeInTheDocument();
+  });
+
+  it("solo lectura y sin duraciones guardadas: lo avisa, sin la sugerencia ni «Guardar ahora»", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    svc.courtDurations.list.mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Expandir Pista 1" }));
+
+    expect(await screen.findByText("Esta pista no tiene duraciones guardadas")).toBeInTheDocument();
+    expect(screen.queryByText(/solo una sugerencia/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Guardar ahora/ })).not.toBeInTheDocument();
+    // La sugerencia de 60 y 90 no se pinta como si estuviera guardada
+    expect(screen.queryByRole("rowheader")).not.toBeInTheDocument();
+    expect(svc.courtDurations.replace).not.toHaveBeenCalled();
+  });
+
+  it("solo lectura y sin pistas: lo dice, sin el enlace para crearlas", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    courtsMock.list.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText("Este club aún no tiene pistas.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Crea pistas primero" })).not.toBeInTheDocument();
   });
 });
