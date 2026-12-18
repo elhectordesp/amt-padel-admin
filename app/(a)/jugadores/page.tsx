@@ -2,7 +2,7 @@
 
 import { JugadoresList } from "@/components/admin/amt-a/jugadores-list";
 
-/** /jugadores en A (T2): solo AMT; con un rol de club la ruta la bloquea el middleware. */
+/** /jugadores en A (T2): solo AMT; con un rol de club la ruta la bloquea el proxy. */
 export default function JugadoresPage() {
   return <JugadoresList />;
 }

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { setupAuth, mockApiRoutes, EXPIRED_TOKEN, MALFORMED_TOKEN } from './helpers/fixtures';
 
-test.describe('Middleware — validación JWT', () => {
+test.describe('Proxy — validación JWT', () => {
   test('token expirado redirige a /login', async ({ context, page }) => {
     await context.addCookies([{
       name:   'amt_admin_token',

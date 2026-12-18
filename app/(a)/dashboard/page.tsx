@@ -22,7 +22,7 @@ function PortadaSkeleton() {
  * `/dashboard` en el diseño nuevo: la única URL con dos pantallas, la de «Hoy»
  * (el equipo de un club) y la portada de AMT. Las separa el rol del token
  * (`useRole`), que en el servidor y al hidratar es `null`: hasta saberlo, un
- * esqueleto. Así no hay reescritura por rol en el middleware ni la una se cuela
+ * esqueleto. Así no hay reescritura por rol en el proxy ni la una se cuela
  * en la otra.
  */
 export default function DashboardPage() {
