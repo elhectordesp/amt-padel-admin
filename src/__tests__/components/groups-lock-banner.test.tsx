@@ -63,20 +63,20 @@ describe("GroupsLockBanner", () => {
   });
 
   // Revisión de C6: avisa a los inscritos y el aviso no se retira, así que un Intro de más no debe ocultarlo
-  it("al abrir «Ocultar cuadro», el foco está en «Cancelar»", () => {
+  it("al abrir «Ocultar cuadro», el foco está en «Volver»", () => {
     renderBanner();
     fireEvent.click(screen.getByRole("button", { name: "Ocultar cuadro" }));
     const dialog = screen.getByRole("alertdialog", { name: "Ocultar cuadro" });
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Ocultar y avisar" })).not.toHaveFocus();
     expect(unpublishMock).not.toHaveBeenCalled();
   });
 
-  it("«Forzar» pide confirmación antes de desbloquear", () => {
+  it("«Cambiar sin avisar» pide confirmación antes de desbloquear", () => {
     const { onForcedChange } = renderBanner();
-    fireEvent.click(screen.getByRole("button", { name: "Forzar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar sin avisar" }));
     expect(onForcedChange).not.toHaveBeenCalled();
-    const buttons = screen.getAllByRole("button", { name: "Forzar" });
+    const buttons = screen.getAllByRole("button", { name: "Cambiar sin avisar" });
     fireEvent.click(buttons[buttons.length - 1]);
     expect(onForcedChange).toHaveBeenCalledWith(true);
   });
@@ -123,12 +123,12 @@ describe("GroupsLockedPrompt (un cambio rechazado con el cuadro publicado)", () 
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("explica el bloqueo y ofrece ocultar el cuadro o forzar", () => {
+  it("explica el bloqueo y ofrece ocultar el cuadro o cambiar sin avisar", () => {
     const { onForce } = renderPrompt();
     expect(screen.getByRole("dialog", { name: "Grupos bloqueados" })).toHaveTextContent(
       "se avisa a los inscritos",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Forzar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar sin avisar" }));
     expect(onForce).toHaveBeenCalled();
   });
 

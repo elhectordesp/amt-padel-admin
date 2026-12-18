@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * «Forzar» el bloqueo de los grupos de una categoría con el cuadro publicado:
+ * «Cambiar sin avisar» el bloqueo de los grupos de una categoría con el cuadro publicado:
  * mientras vale, las peticiones de grupos de esa categoría llevan
  * `forceLocked`. Vale solo para esa categoría y esa publicación: se pierde al
  * cambiar de categoría en el cuadro (cambia `viewKey`) y cuando el cuadro se

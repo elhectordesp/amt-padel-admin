@@ -1,6 +1,5 @@
 /**
- * El menú del diseño nuevo (spec R1 §3.1 y §7-9): lo que ve cada rol, qué
- * entrada se marca activa y que todo lo del menú de hoy siga a dos clics.
+ * El menú del panel (spec R1 §3.1): lo que ve cada rol y qué entrada se marca activa.
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -10,7 +9,6 @@ import {
   navForRole,
   type NavGroup,
 } from "@/lib/nav-config";
-import { navForRole as currentNavForRole } from "@/components/admin/sidebar";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 
 const accessOf = (roles: ClubStaffRole[]) => ({
@@ -93,31 +91,6 @@ describe("navForRole — resultado por rol (§3.1)", () => {
   it("sin rol todavía (primer pintado), o con el de un jugador, nada", () => {
     expect(navForRole(null)).toEqual([]);
     expect(navForRole("user")).toEqual([]);
-  });
-});
-
-describe("todo el menú de hoy, a dos clics como mucho (§7-9)", () => {
-  /** Lo que se alcanza con un clic (la entrada) o con dos (pestaña o navegación de sección). */
-  const reachable = (groups: NavGroup[]) =>
-    new Set(
-      groups.flatMap((g) =>
-        g.entries.flatMap((e) => [e.href, ...[...(e.sections ?? []), ...(e.sideNav ?? [])].map((link) => link.href)]),
-      ),
-    );
-
-  it("para cada rol del club, cada ruta del menú antiguo que puede ver", () => {
-    for (const role of ["OWNER", "MANAGER", "RECEPTION", "COACH", "TOURNAMENTS", "RESULTS"] as ClubStaffRole[]) {
-      const access = accessOf([role]);
-      const inA = reachable(navForRole("club", access, true));
-      for (const old of currentNavForRole("club", access, true)) {
-        expect(inA, `${role}: ${old.href}`).toContain(old.href);
-      }
-    }
-  });
-
-  it("para AMT, cada ruta de su menú de hoy", () => {
-    const inA = reachable(navForRole("admin"));
-    for (const old of currentNavForRole("admin")) expect(inA).toContain(old.href);
   });
 });
 

@@ -79,7 +79,7 @@ export function ShareViewerModal({
             />
             <button
               onClick={copy}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-[#D4AF37] text-[#0C0C0C] px-3 py-2 text-xs font-semibold hover:bg-[#C49F2A] transition-colors"
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-md bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold hover:bg-primary-hover transition-colors"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
               {copied ? "Copiado" : "Copiar"}
@@ -90,7 +90,7 @@ export function ShareViewerModal({
             href={url || "#"}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-[#D4AF37] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <ExternalLink size={13} /> Abrir en una pestaña nueva
           </a>

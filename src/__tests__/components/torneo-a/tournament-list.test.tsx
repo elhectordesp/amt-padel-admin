@@ -21,7 +21,7 @@ import type { TournamentKind } from "@/types";
 
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ui-a/torneos",
+  usePathname: () => "/torneos",
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
 }));
@@ -53,9 +53,9 @@ const admin = vi.hoisted(() => ({
 vi.mock("@/lib/services/admin", () => ({ adminService: admin }));
 
 import { toast } from "@/lib/toast";
-import TorneosAPage from "../../../../app/(a)/ui-a/torneos/page";
-import LigasAPage from "../../../../app/(a)/ui-a/ligas/page";
-import RuedasAPage from "../../../../app/(a)/ui-a/ruedas/page";
+import TorneosAPage from "../../../../app/(a)/torneos/page";
+import LigasAPage from "../../../../app/(a)/ligas/page";
+import RuedasAPage from "../../../../app/(a)/ruedas/page";
 
 const base = {
   tier: "BRONZE",

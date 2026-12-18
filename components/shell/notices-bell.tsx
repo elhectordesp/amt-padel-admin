@@ -47,8 +47,7 @@ function NoticeRow({ notice, onOpen }: { notice: ClubNotice; onOpen: (n: ClubNot
  * La campana del equipo de un club en el tema A (spec §3.3): lo que hacen los
  * jugadores (reservas e inscripciones nuevas y anuladas). El número son las no
  * leídas y se refresca cada minuto; al pulsar un aviso va a la reserva o al
- * torneo y lo marca leído. Los datos salen del mismo hook que la campana del
- * tema actual (`useClubNotices`).
+ * torneo y lo marca leído. Los datos salen de `useClubNotices`.
  */
 export function NoticesBell({ clubId }: { clubId: string }) {
   const [open, setOpen] = useState(false);
@@ -76,7 +75,7 @@ export function NoticesBell({ clubId }: { clubId: string }) {
         render={
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-md"
             aria-label={unread > 0 ? `Avisos, ${unread} sin leer` : "Avisos"}
             className="relative"
           />

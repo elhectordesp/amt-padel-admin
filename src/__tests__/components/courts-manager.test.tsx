@@ -121,8 +121,7 @@ describe("CourtsManager", () => {
     // Antes se escondían con el ratón y medían 20×20: ahora están siempre y miden lo de un botón de icono
     for (const button of [more, blocks]) {
       expect((button.parentElement as HTMLElement).className).not.toMatch(/opacity-0/);
-      expect(button.className).toContain("ui-a:size-(--control-h-sm)");
-      expect(button.className).toContain("max-[1024px]:size-11");
+      expect(button.className).toContain("size-(--control-h-sm)");
     }
   });
 

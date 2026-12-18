@@ -47,7 +47,7 @@ describe("/restablecer (P2-26)", () => {
     expect(window.location.pathname).toBe("/restablecer");
   });
 
-  it("va en el marco A (data-ui=\"a\", sin el dorado del tema actual), con el enlace y sin él", async () => {
+  it("va en el marco A (data-ui=\"a\", sin dorado), con el enlace y sin él", async () => {
     const { container, unmount } = await renderAt("#token=tok-123");
     await screen.findByRole("heading", { name: "Nueva contraseña" });
     expect(container.querySelector('[data-slot="auth-frame"]')).toHaveAttribute("data-ui", "a");

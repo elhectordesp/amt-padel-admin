@@ -222,4 +222,34 @@ describe("Más: estado, mensajes e historial", () => {
     // Una acción que no conocemos sale con su código, no en blanco
     expect(within(table).getByText("ACCION_NUEVA (TOURNAMENT)")).toBeInTheDocument();
   });
+
+  it("Historial: los pagos de una inscripción cancelada que se reutiliza salen con su etiqueta, no con el código", async () => {
+    state.audit = [{
+      id: "a3", adminName: "Ana Jugadora", action: "INSCRIPCION_REUTILIZADA_CON_PAGOS", resource: "registration",
+      resourceId: "reg-1", createdAt: "2026-11-03T10:00:00.000Z",
+      details: { tournamentId: "t-1", categoryId: "c-1", payments: [{ player: "titular", playerId: "u-1", method: "Efectivo", paidAt: null }] },
+    }];
+    const { user } = await open("mas");
+    await user.click(screen.getByRole("button", { name: "Historial" }));
+    expect(await screen.findByText("Pagos de una cancelada", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByText(/INSCRIPCION_REUTILIZADA_CON_PAGOS/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Cuadro: regenerar abre con el foco en «Volver»", () => {
+  it("«Regenerar todo el cuadro» y «Regenerar eliminatorias» no se deshacen: Intro no las confirma", async () => {
+    const { user } = await open("cuadro", "TOURNAMENT", "ONGOING");
+    await user.click(await screen.findByRole("button", { name: "Más acciones del cuadro" }, WAIT));
+    await user.click(await screen.findByRole("menuitem", { name: "Regenerar todo el cuadro" }, WAIT));
+    const full = within(await screen.findByRole("alertdialog", { name: "Regenerar el cuadro completo" }, WAIT));
+    expect(full.getByRole("button", { name: "Volver" })).toHaveFocus();
+    expect(full.getByRole("button", { name: "Regenerar cuadro" })).not.toHaveFocus();
+    await user.click(full.getByRole("button", { name: "Volver" }));
+
+    await user.click(await screen.findByRole("button", { name: "Más acciones del cuadro" }, WAIT));
+    await user.click(await screen.findByRole("menuitem", { name: "Regenerar eliminatorias" }, WAIT));
+    const elim = within(await screen.findByRole("alertdialog", { name: "Regenerar las eliminatorias" }, WAIT));
+    expect(elim.getByRole("button", { name: "Volver" })).toHaveFocus();
+    expect(elim.getByRole("button", { name: "Regenerar eliminatorias" })).not.toHaveFocus();
+  });
 });

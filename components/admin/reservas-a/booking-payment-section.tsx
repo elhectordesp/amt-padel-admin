@@ -46,7 +46,7 @@ type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;
 
 /**
  * La sección «Cobro» de la ficha A (R2a E3-5, spec §4.18). Lo que se puede
- * hacer lo dice `bookingPaymentActions`, igual que en el tema actual:
+ * hacer lo dice `bookingPaymentActions`:
  * - **sin partes y sin cobrar:** la ventana de cobro en línea, con el titular
  *   como pagador y el importe entero (se puede cambiar: «otro importe»), y
  *   «Bono» como método si su cliente tiene uno; con Cuentas, además,

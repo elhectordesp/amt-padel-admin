@@ -42,7 +42,6 @@ vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
     useSearchParams: () => useSyncExternalStore(url.subscribe, url.get),
-    // Servida en A por la reescritura: la ruta de destino lleva /ui-a
     usePathname: () => "/mi-club/reservas/calendario",
     useRouter: () => ({ push, replace: vi.fn() }),
   };

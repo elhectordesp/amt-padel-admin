@@ -157,13 +157,12 @@ describe("api: sin sesión en una página pública", () => {
 });
 
 describe("api: al salir", () => {
-  it("removeTokens borra el token, el de renovar y la copia del diseño nuevo (amt_ui)", () => {
+  it("removeTokens borra el token y el de renovar", () => {
     vi.mocked(Cookies.remove).mockClear();
 
     removeTokens();
 
     expect(Cookies.remove).toHaveBeenCalledWith("amt_admin_token");
     expect(Cookies.remove).toHaveBeenCalledWith("amt_admin_refresh");
-    expect(Cookies.remove).toHaveBeenCalledWith("amt_ui");
   });
 });

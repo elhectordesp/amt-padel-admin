@@ -5,8 +5,7 @@
  * terminar y qué hace cada error del back. Es el código de `pay-pair-modal.tsx`
  * y `payment-modal.tsx` movido sin cambiar su resultado, con lo que añade este
  * bloque aparte (el importe distinto por jugador, `partnerPaidAmountCents`).
- * Lo usan las pantallas de A de torneos y ruedas; las de hoy siguen con lo suyo
- * hasta R5.
+ * Lo usan las pantallas de torneos y ruedas.
  */
 import { ApiError } from "@/lib/api";
 import { REGISTRATION_PAYMENT_AREAS, type AccessLevel, type ClubArea } from "@/lib/club-permissions";

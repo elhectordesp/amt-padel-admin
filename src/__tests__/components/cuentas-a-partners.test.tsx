@@ -131,10 +131,10 @@ describe("dar de baja con la tesorería encendida", () => {
     expect(dialog).toHaveTextContent("Marta guarda 200,00 € del club. Podrás saldarlo después.");
     expect(accounts.partners.update).not.toHaveBeenCalled();
     // La opción segura lleva el foco
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
 
-    // Cancelar no toca nada
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    // Volver no toca nada
+    fireEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(accounts.partners.update).not.toHaveBeenCalled();
 
@@ -182,7 +182,7 @@ describe("dar de baja con la tesorería encendida", () => {
     await waitFor(() => expect(marta).toBeEnabled());
     fireEvent.click(marta);
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Marta tiene 120,00 € del club. Podrás saldarlo");
-    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     fireEvent.click(await leaveOf("Luis"));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("El club le debe 80,00 € a Luis. Podrás saldarlo");

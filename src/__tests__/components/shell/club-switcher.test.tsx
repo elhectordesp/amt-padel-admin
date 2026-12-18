@@ -1,6 +1,6 @@
 /**
- * Selector de club del tema A (spec R1 §3.2, marca): con varios clubes, cambia
- * la sesión por el mismo camino que el selector del tema actual (`switchClub`);
+ * Selector de club (spec R1 §3.2, marca): con varios clubes, cambia
+ * la sesión con `switchClub`;
  * si falla, lo avisa y deja elegir otra vez.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";

@@ -110,7 +110,7 @@ export function SchoolRecoveryDialog({
         )}
 
         <div className="flex justify-end pt-1">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={use.isPending}>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={use.isPending}>
             Cerrar
           </Button>
         </div>

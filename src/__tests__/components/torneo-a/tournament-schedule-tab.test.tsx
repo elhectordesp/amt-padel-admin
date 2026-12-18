@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   autoSchedule: vi.fn(),
   deleteMatch: vi.fn(),
   unfinishMatch: vi.fn(),
+  createManualMatch: vi.fn(),
+  registrations: [] as unknown[],
   csv: vi.fn(),
   printSchedule: vi.fn(),
   printReport: vi.fn(),
@@ -80,7 +82,7 @@ vi.mock("@/lib/services/admin", async (orig) => {
   const handlers: Record<string, Record<string, (...args: never[]) => unknown>> = {
     matches: { list: async () => state.matches },
     tournamentCourts: { list: async () => COURTS },
-    registrations: { list: async () => [] },
+    registrations: { list: async () => state.registrations },
     schedule: {
       patchMatch: (...args: never[]) => state.patchMatch(...(args as [])),
       publish: (...args: never[]) => state.publish(...(args as [])),
@@ -92,6 +94,7 @@ vi.mock("@/lib/services/admin", async (orig) => {
       autoSchedule: (...args: never[]) => state.autoSchedule(...(args as [])),
       deleteMatch: (...args: never[]) => state.deleteMatch(...(args as [])),
       unfinishMatch: (...args: never[]) => state.unfinishMatch(...(args as [])),
+      createManualMatch: (...args: never[]) => state.createManualMatch(...(args as [])),
     },
   };
   return {
@@ -203,6 +206,8 @@ beforeEach(() => {
   state.autoSchedule.mockReset().mockResolvedValue({ count: 3 });
   state.deleteMatch.mockReset().mockResolvedValue({});
   state.unfinishMatch.mockReset().mockResolvedValue({ success: true });
+  state.createManualMatch.mockReset().mockResolvedValue({ success: true, matchId: "m-9" });
+  state.registrations = [];
   state.csv.mockClear();
   state.printSchedule.mockClear();
   state.printReport.mockClear();
@@ -453,7 +458,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
     expect(state.deleteMatch.mock.calls[0].slice(0, 2)).toEqual(["m-2", true]);
   });
 
-  it("con el cuadro publicado el 409 ofrece ocultarlo o forzar, y «Forzar» repite el borrado una vez", async () => {
+  it("con el cuadro publicado el 409 ofrece ocultarlo o forzar, y «Cambiar sin avisar» repite el borrado una vez", async () => {
     state.deleteMatch
       .mockRejectedValueOnce(new ApiError("El cuadro está publicado", 409, "GROUPS_LOCKED"))
       .mockResolvedValueOnce({});
@@ -464,7 +469,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
 
     const locked = await screen.findByRole("dialog", { name: "Grupos bloqueados" });
     expect(toast.error).not.toHaveBeenCalled();
-    await user.click(within(locked).getByRole("button", { name: "Forzar" }));
+    await user.click(within(locked).getByRole("button", { name: "Cambiar sin avisar" }));
     await waitFor(() => expect(state.deleteMatch).toHaveBeenCalledTimes(2));
     expect(state.deleteMatch.mock.calls[1][2]).toEqual({ forceLocked: true });
   });
@@ -606,6 +611,41 @@ describe("Rejilla", () => {
     await view.user.click(await screen.findByRole("button", { name: "Crear en el hueco" }));
     expect(await screen.findByRole("heading", { name: "Crear partido a mano" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "¿Para qué categoría?" })).not.toBeInTheDocument();
+  });
+
+  it("desde un hueco ofrece las parejas sin pasar por Inscripciones, crea el partido en esa pista y sigue en la rejilla", async () => {
+    const registration = (id: string, userId: string, user: string, partnerId: string, partner: string) => ({
+      id, tournamentId: "t-1", categoryId: "c-1", category: { gender: "M", level: "4a", price: 20 },
+      userId, partnerId, user: { id: userId, name: user }, partner: { id: partnerId, name: partner }, status: "CONFIRMED",
+    });
+    state.registrations = [
+      registration("r-1", "u-ana", "Ana López", "u-bea", "Bea Ruiz"),
+      registration("r-2", "u-eva", "Eva Gil", "u-fe", "Fe Mora"),
+    ];
+    const view = show({ tournament: tournamentOf([CAT_M]) });
+    await view.user.click(await screen.findByRole("button", { name: "Rejilla" }, WAIT));
+    await view.user.click(await screen.findByRole("button", { name: "Crear en el hueco" }));
+
+    const dialog = within((await screen.findByRole("heading", { name: "Crear partido a mano" })).closest("div.relative") as HTMLElement);
+    const pair1 = dialog.getByLabelText("Pareja 1 (opcional)");
+    await waitFor(() => expect(within(pair1).getByRole("option", { name: "Ana López / Bea Ruiz" })).toBeInTheDocument(), WAIT);
+    await view.user.selectOptions(pair1, "u-ana");
+    await view.user.selectOptions(dialog.getByLabelText("Pareja 2 (opcional)"), "u-eva");
+    await view.user.click(dialog.getByRole("button", { name: /Crear partido/ }));
+
+    await waitFor(() => expect(state.createManualMatch).toHaveBeenCalledTimes(1), WAIT);
+    const [tournamentId, body] = state.createManualMatch.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(tournamentId).toBe("t-1");
+    expect(body).toMatchObject({
+      categoryId: "c-1",
+      team1: { userId: "u-ana", partnerId: "u-bea" },
+      team2: { userId: "u-eva", partnerId: "u-fe" },
+      court: "Pista 1",
+    });
+    // Sigue en Horarios, con la rejilla
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Crear partido a mano" })).not.toBeInTheDocument(), WAIT);
+    expect(screen.getByTestId("rejilla")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear en el hueco" })).toBeInTheDocument();
   });
 
   it("sin permiso de torneos la rejilla no mueve, no borra ni crea; con el de resultados, los abre", async () => {

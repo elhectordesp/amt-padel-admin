@@ -245,6 +245,20 @@ describe("Pestañas de la ficha", () => {
   });
 });
 
+describe("La fase de la categoría, por su nombre", () => {
+  it("«Inscripciones» en Resumen y en la cabecera del Cuadro, nunca «REGISTRATION»", async () => {
+    const { user } = await show();
+
+    const categories = within(await screen.findByRole("table", { name: "Categorías" }, WAIT));
+    expect(categories.getByText("Inscripciones")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /^Cuadro/ }));
+    const draw = within(await screen.findByRole("tabpanel", { name: /^Cuadro/ }, WAIT));
+    expect(await draw.findByText("Inscripciones", {}, WAIT)).toBeInTheDocument();
+    expect(screen.queryByText("REGISTRATION")).not.toBeInTheDocument();
+  });
+});
+
 describe("O3: un borrador no pide los grupos", () => {
   it("con el torneo en borrador no se llama a los grupos de ninguna categoría", async () => {
     await show("TOURNAMENT", "DRAFT");
@@ -431,14 +445,14 @@ describe("Sin window.confirm en el código de A", () => {
   const usesBrowserConfirm = (f: string) => /window\.confirm|(^|[^.\w])confirm\(/.test(code(f));
 
   it("ni la ficha ni sus piezas ni sus rutas llaman a confirm()", () => {
-    const roots = ["components/admin/torneo-a", "app/(a)/ui-a/torneos", "app/(a)/ui-a/ligas"].map((p) => path.join(process.cwd(), p));
+    const roots = ["components/admin/torneo-a", "app/(a)/torneos", "app/(a)/ligas"].map((p) => path.join(process.cwd(), p));
     const files = roots.flatMap(sourcesIn);
     expect(files.length).toBeGreaterThan(10);
     expect(files.filter(usesBrowserConfirm)).toEqual([]);
   });
 
   it("tampoco lo que esas piezas importan: los diálogos y hooks compartidos con las pantallas de hoy que la ficha monta", () => {
-    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)/ui-a"].map((p) => path.join(process.cwd(), p));
+    const roots = ["components/admin/torneo-a", "components/admin/inscripciones-a", "components/admin/rueda-a", "app/(a)"].map((p) => path.join(process.cwd(), p));
     const reached = new Set(roots.flatMap(sourcesIn));
     const queue = [...reached];
     for (let file = queue.pop(); file; file = queue.pop()) {
@@ -452,9 +466,6 @@ describe("Sin window.confirm en el código de A", () => {
     }
     // Se llega a bastante más que las carpetas de A: los diálogos compartidos están dentro
     expect(reached.has(path.join(process.cwd(), "components/admin/match-edit-pairs-dialog.tsx"))).toBe(true);
-    // `use-tournament-lifecycle` conserva el `confirm()` solo para quien no pasa `onNeedsForce` (la pantalla de hoy);
-    // la ficha de A lo pasa siempre («eliminar: si el back pide confirmar…», arriba)
-    const allowed = [path.join(process.cwd(), "lib/use-tournament-lifecycle.ts")];
-    expect([...reached].filter((f) => !allowed.includes(f) && usesBrowserConfirm(f)).map((f) => path.relative(process.cwd(), f))).toEqual([]);
+    expect([...reached].filter(usesBrowserConfirm).map((f) => path.relative(process.cwd(), f))).toEqual([]);
   });
 });

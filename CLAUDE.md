@@ -65,8 +65,8 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 - **Fechas:** nunca `toISOString().slice(0, 10)` para sacar el día local (cerca de medianoche da el día anterior en Madrid); usar `localDayKey()` de `lib/utils/date-keys.ts`. Quedan usos antiguos de ese patrón: no copiarlos. `formatDateRange` usa UTC a propósito (fechas de calendario guardadas). `Match.date` no tiene zona y se pinta con la hora del navegador.
 - **Roles:** ADMIN y CLUB usan el panel. `middleware.ts` solo redirige; la seguridad real está en el back. Trampa conocida: `PUBLIC_PATHS` compara con `startsWith`, y `"/torneo"` también deja pasar `/torneos`.
 - **Género:** el género de la persona y el de la categoría (abierta, femenina, mixta) son cosas distintas: no reutilizar un tipo para el otro.
-- **Fichero enorme:** `app/(admin)/torneos/[id]/page.tsx` (~4.400 líneas). Las piezas nuevas van en componentes propios dentro de `components/admin/`.
-- **UI:** todo el texto en español (no hay i18n), tema oscuro y dorado `#D4AF37`. Formularios nuevos con react-hook-form + zod.
+- **Estructura:** las pantallas del panel viven en `app/(a)/` y son delgadas; su contenido va en componentes propios dentro de `components/admin/<pantalla>-a/`. El armazón está en `components/shell/` y las piezas de interfaz en `components/ui/`.
+- **UI:** todo el texto en español (no hay i18n). El panel y las pantallas de acceso usan un único tema, el de `[data-ui="a"]` (tinta sobre gris claro; tokens en `app/globals.css`); las páginas públicas (`/torneo`, `/ranking`, `/player`, `/privacidad`, `/ayuda`) siguen oscuras y doradas con colores propios. Formularios nuevos con react-hook-form + zod.
 - **Tests:** en `src/__tests__/`, mockeando `lib/api`.
 
 ## 6. Datos sensibles

@@ -1,5 +1,5 @@
 /**
- * Clubes en A (R5 E2), portado de `(admin)/clubes`: la fila y la ficha distinguen
+ * Clubes en A (R5 E2), portado de la pantalla vieja de clubes: la fila y la ficha distinguen
  * «Desactivado» de «Por configurar» con el estado que calcula el back (`status`),
  * ofrecen desactivar también al club por configurar y reactivar al desactivado,
  * siempre con confirmación. Con un back anterior (sin `status`) se comporta

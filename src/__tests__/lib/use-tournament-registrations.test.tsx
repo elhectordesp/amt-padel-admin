@@ -1,7 +1,7 @@
 /**
  * Las inscripciones de la ficha del torneo (R3 E0, sacadas de la página): la
  * lista agrupada por pareja, filtros y página, el recuento, la selección y los
- * cambios de estado con el aviso de «Forzar». Es la lógica de siempre movida
+ * cambios de estado con el aviso de «Cambiar igualmente». Es la lógica de siempre movida
  * a un hook: estos casos fijan lo que la ficha hace con ella.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -236,7 +236,7 @@ describe("useTournamentRegistrations: cambiar el estado", () => {
     expect(invalidated()).toContainEqual(["tournament", "t1"]);
   });
 
-  it("categoría llena (CATEGORY_FULL): no es un error, ofrece «Forzar» con el mensaje del back y la misma petición", async () => {
+  it("categoría llena (CATEGORY_FULL): no es un error, ofrece «Cambiar igualmente» con el mensaje del back y la misma petición", async () => {
     const r = reg({ status: "WAITLIST" });
     registrations.list.mockResolvedValue([r]);
     registrations.bulkStatus.mockRejectedValue(new ApiError("La categoría está llena", 409, "CATEGORY_FULL"));
@@ -252,7 +252,7 @@ describe("useTournamentRegistrations: cambiar el estado", () => {
     expect(result.current.updatingIds.size).toBe(0);
   });
 
-  it("cualquier otro error se enseña tal cual y no abre «Forzar»", async () => {
+  it("cualquier otro error se enseña tal cual y no abre «Cambiar igualmente»", async () => {
     registrations.list.mockResolvedValue([reg()]);
     registrations.bulkStatus.mockRejectedValue(new ApiError("Transición no válida", 409, "REGISTRATION_INVALID_TRANSITION"));
     const { result } = setup();

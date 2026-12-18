@@ -1,7 +1,7 @@
 /**
- * Marco de los diálogos de la escuela, reescrito sobre `Modal` (E2): misma API
- * (`title`, `onClose`, `busy`, `wide`), mismas clases en el tema actual, y ahora
- * foco atrapado, Escape y pulsar fuera para cerrar salvo mientras guarda.
+ * Marco de los diálogos de la escuela, sobre `Modal` (E2): `title`, `onClose`,
+ * `busy` y `wide`, con foco atrapado, Escape y pulsar fuera para cerrar salvo
+ * mientras guarda.
  */
 import { describe, it, expect, vi } from "vitest";
 import { useState } from "react";
@@ -47,17 +47,15 @@ describe("SchoolDialog", () => {
     expect(within(dialog).getByRole("heading", { name: "Asistencia del martes" })).toBeInTheDocument();
   });
 
-  it("en el tema actual conserva las clases del marco de antes (estrecho y, con wide, ancho)", async () => {
+  it("el marco es el de todas las ventanas (estrecho y, con wide, ancho)", async () => {
     const { dialog } = await openHarness();
-    for (const cls of ["max-h-[90vh]", "max-w-md", "space-y-4", "overflow-y-auto", "rounded-xl", "border-border", "bg-card", "p-5", "shadow-2xl", "sm:p-6"]) {
+    for (const cls of ["max-w-md", "flex-col", "overflow-hidden", "rounded-xl", "border-border", "bg-surface", "shadow-e3"]) {
       expect(dialog.className.split(" ")).toContain(cls);
     }
     const title = within(dialog).getByRole("heading");
-    expect(title.className.split(" ")).toEqual(expect.arrayContaining(["font-heading", "text-base"]));
+    expect(title.className.split(" ")).toEqual(expect.arrayContaining(["text-lg", "font-semibold"]));
     const close = within(dialog).getByRole("button", { name: "Cerrar" });
-    expect(close.className.split(" ")).toEqual(
-      expect.arrayContaining(["rounded-md", "p-1.5", "text-muted-foreground", "hover:bg-secondary"]),
-    );
+    expect(close.className.split(" ")).toEqual(expect.arrayContaining(["size-11", "rounded-lg", "hover:bg-muted"]));
   });
 
   it("wide pasa a la anchura grande (max-w-2xl)", async () => {
@@ -66,8 +64,8 @@ describe("SchoolDialog", () => {
     expect(dialog.className.split(" ")).not.toContain("max-w-md");
   });
 
-  // Cambio (revisión de E2): antes el foco iba al primer campo, y en el móvil
-  // sacaba el teclado nada más abrir. En el tema actual va a la propia ventana.
+  // Revisión de E2: el foco al primer campo, en el móvil, sacaba el teclado nada
+  // más abrir. Sin saber el puntero (jsdom no trae matchMedia) va a la propia ventana.
   it("al abrir, el foco va a la propia ventana (no al campo) y el tabulador no sale", async () => {
     const { user, dialog } = await openHarness();
     expect(dialog).toHaveFocus();

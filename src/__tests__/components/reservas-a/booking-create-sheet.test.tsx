@@ -277,7 +277,7 @@ describe("BookingCreateSheet · fija", () => {
   });
 });
 
-// ── Lo que probaba el alta del tema actual (borrada en R2b E0) ───────────────
+// ── Lo que probaba el alta anterior (borrada en R2b E0) ───────────────
 
 /** Ayer a las 18:00 en Madrid: una hora ya jugada. */
 const PAST = "2026-10-27T17:00:00.000Z";

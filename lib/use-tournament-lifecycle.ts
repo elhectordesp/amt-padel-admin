@@ -27,10 +27,9 @@ export function useTournamentLifecycle(
   base: string,
   /**
    * El diálogo propio para el «Confirma para…» del back (torneo en curso o con
-   * inscripciones): recibe el mensaje y cómo repetir el borrado forzado. Sin
-   * él, la pregunta es la del navegador, como siempre (las pantallas de hoy).
+   * inscripciones): recibe el mensaje y cómo repetir el borrado forzado.
    */
-  { onNeedsForce }: { onNeedsForce?: (message: string, retryForced: () => void) => void } = {},
+  { onNeedsForce }: { onNeedsForce: (message: string, retryForced: () => void) => void },
 ) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -71,15 +70,9 @@ export function useTournamentLifecycle(
         return;
       }
       // "Confirma para…" → torneo en curso/finalizado o con inscripciones (soft-delete, recuperable).
-      if (!force && /Confirma para/i.test(msg) && onNeedsForce) {
+      if (!force && /Confirma para/i.test(msg)) {
         setShowDeleteModal(false);
         onNeedsForce(msg, () => deleteTournament.mutate(true));
-        return;
-      }
-      if (!force && /Confirma para/i.test(msg) &&
-          typeof window !== "undefined" &&
-          window.confirm(`${msg}\n\n¿Eliminarlo de todas formas?`)) {
-        deleteTournament.mutate(true);
         return;
       }
       toast.error(msg || "No se pudo eliminar el torneo");

@@ -14,7 +14,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({ role: null as "club" | "admin" | null }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/ui-a/dashboard",
+  usePathname: () => "/dashboard",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock("next/link", () => ({
@@ -31,7 +31,7 @@ vi.mock("@/lib/use-role", () => ({
 vi.mock("@/lib/use-me", () => ({ useMe: () => ({ data: { id: "u1", name: "Marta Gil" }, isLoading: false }) }));
 vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: () => true, known: true }) }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => false }));
-vi.mock("@/app/(a)/ui-a/dashboard/today-page", () => ({ TodayPage: () => <h1>Hoy (el equipo del club)</h1> }));
+vi.mock("@/app/(a)/dashboard/today-page", () => ({ TodayPage: () => <h1>Hoy (el equipo del club)</h1> }));
 
 const admin = vi.hoisted(() => ({
   stats: vi.fn(),
@@ -41,7 +41,7 @@ const admin = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/services/admin", () => ({ adminService: admin }));
 
-import DashboardPage from "../../../app/(a)/ui-a/dashboard/page";
+import DashboardPage from "../../../app/(a)/dashboard/page";
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });

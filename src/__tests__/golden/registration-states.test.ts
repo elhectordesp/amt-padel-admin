@@ -1,14 +1,12 @@
 /**
- * Dorados de los estados de una inscripción en las pantallas A (R3, E1): el chip
- * de su estado y el de cobro de cada jugador, con su texto y su tono. Lo de hoy
- * (`REGISTRATION_STATUS_CONFIG`) no se toca: es de las pantallas de siempre
- * hasta R5 y esto comprueba que sigue diciendo lo de siempre.
+ * Dorados de los estados de una inscripción (R3, E1): el chip de su estado y el
+ * de cobro de cada jugador, con su texto y su tono; y que el visor público no
+ * los lee.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
-import { REGISTRATION_STATUS_CONFIG } from "@/lib/constants";
 import { playerPaymentChip, registrationPaymentChips, registrationStatusChip } from "@/lib/utils/registration-chips";
 import { PLAYER_CHIP_ROWS, STATUS_CHIP_ROWS, registrationFor } from "./registration-money-rows";
 
@@ -47,16 +45,7 @@ describe("el chip de cobro de un jugador", () => {
   });
 });
 
-describe("lo que no cambia: las pantallas de hoy y el visor público", () => {
-  it("REGISTRATION_STATUS_CONFIG sigue con sus textos de siempre", () => {
-    expect(Object.fromEntries(Object.entries(REGISTRATION_STATUS_CONFIG).map(([status, cfg]) => [status, cfg.label]))).toEqual({
-      CONFIRMED: "Confirmado",
-      PENDING:   "Pendiente",
-      WAITLIST:  "En espera",
-      CANCELLED: "Cancelado",
-    });
-  });
-
+describe("lo que no cambia: el visor público", () => {
   it("el visor público solo lee de `lib/constants` los textos del estado del torneo (M4): los chips nuevos no le llegan", () => {
     const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [],

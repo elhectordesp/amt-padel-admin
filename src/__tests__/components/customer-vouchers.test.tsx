@@ -280,12 +280,12 @@ describe("CustomerVouchers", () => {
       await user.click(await screen.findByRole("menuitem", { name: "Quitar el cobro" }));
       const dialog = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro del bono" }));
       const labelled = dialog.getAllByRole("button").map((b) => b.textContent).filter(Boolean);
-      expect(labelled).toEqual(["Cancelar", "Quitar el cobro"]);
+      expect(labelled).toEqual(["Volver", "Quitar el cobro"]);
     });
 
     // Port de «al abrir "Quitar el cobro del bono", el foco va a "Cancelar"», que E6 dejó fuera: el
     // menú «⋯» devolvía el foco a su botón y no a la ventana que abría (`ReturnFocus`, `components/ui/menu.tsx`)
-    it("el foco del «⋯»: Escape lo devuelve al botón y «Quitar el cobro del bono» lo deja en «Cancelar» (la opción segura), no en «Quitar el cobro» ni en el botón del menú; al cancelar, vuelve al botón", async () => {
+    it("el foco del «⋯»: Escape lo devuelve al botón y «Quitar el cobro del bono» lo deja en «Volver» (la opción segura), no en «Quitar el cobro» ni en el botón del menú; al cancelar, vuelve al botón", async () => {
       svc.customer.list.mockResolvedValue([PAID]);
       const { user } = renderSection();
       await screen.findByText("Bono 10");
@@ -301,11 +301,11 @@ describe("CustomerVouchers", () => {
       await user.click(await screen.findByRole("menuitem", { name: "Quitar el cobro" }));
       const dialog = within(await screen.findByRole("alertdialog", { name: "Quitar el cobro del bono" }));
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-      expect(dialog.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+      expect(dialog.getByRole("button", { name: "Volver" })).toHaveFocus();
       expect(dialog.getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
       expect(trigger).not.toHaveFocus();
 
-      await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+      await user.click(dialog.getByRole("button", { name: "Volver" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
       await waitFor(() => expect(trigger).toHaveFocus());
       expect(svc.setPayment).not.toHaveBeenCalled();

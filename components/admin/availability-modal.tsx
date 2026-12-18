@@ -92,7 +92,7 @@ export function AvailabilityModal({ registrationId, onClose, editMode = false, c
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div className="flex items-center gap-2">
-            <CalendarDays size={16} className="text-[#D4AF37]" />
+            <CalendarDays size={16} className="text-foreground" />
             <h3 className="font-heading text-sm text-foreground">Disponibilidad</h3>
             {data && (
               <span className="text-xs text-muted-foreground">
@@ -140,7 +140,7 @@ export function AvailabilityModal({ registrationId, onClose, editMode = false, c
                       className={`flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-full border transition-colors ${
                         day.fullAvailability
                           ? "bg-green-400/10 border-green-400/30 text-green-400"
-                          : "bg-secondary border-border text-muted-foreground hover:border-[#D4AF37] hover:text-[#D4AF37]"
+                          : "bg-secondary border-border text-muted-foreground hover:border-primary hover:text-foreground"
                       }`}
                     >
                       {day.fullAvailability && <Check size={10} />}
@@ -234,7 +234,7 @@ export function AvailabilityModal({ registrationId, onClose, editMode = false, c
               {canEdit && (
                 <button
                   onClick={() => { setEditing(true); setDays(baseline); }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#D4AF37]/10 border border-[#D4AF37]/30 text-xs font-medium text-[#D4AF37] hover:bg-[#D4AF37]/20 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary-soft border border-border text-xs font-medium text-foreground hover:bg-muted transition-colors"
                 >
                   <CalendarDays size={12} />
                   Editar disponibilidad
@@ -255,7 +255,7 @@ export function AvailabilityModal({ registrationId, onClose, editMode = false, c
               <button
                 onClick={() => saveMut.mutate()}
                 disabled={saveMut.isPending || !hasUnsavedChanges}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-[#D4AF37] hover:bg-[#c09b2a] disabled:opacity-50 text-black text-xs font-semibold transition-colors"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-primary hover:bg-primary-hover disabled:opacity-50 text-primary-foreground text-xs font-semibold transition-colors"
               >
                 {saveMut.isPending ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
                 Guardar

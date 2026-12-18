@@ -259,7 +259,7 @@ describe("Cobro de una reserva sin partes", () => {
 
     await waitFor(() => expect(vouchers.booking.use).toHaveBeenCalledWith("c1", "b1", "v1"));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado con bono · Reserva de Carlos Fernández"));
-    // Un solo aviso: el de A, sin el «Reserva cobrada con bono» del tema actual
+    // Un solo aviso: el de A, sin el «Reserva cobrada con bono» de la ficha anterior
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(toast.undo).not.toHaveBeenCalled();
     expect(markPaid).not.toHaveBeenCalled();
@@ -562,7 +562,7 @@ describe("Cobro de una reserva con partes", () => {
   });
 });
 
-// ── Las reglas de cada acción de una parte (las que probaba el cobro del tema actual) ──
+// ── Las reglas de cada acción de una parte (las que probaba el cobro anterior) ──
 
 describe("Partes: precio, deuda, invitación y devolución", () => {
   const PRICE_OPTIONS = [{ partPriceId: "pp-alumno", name: "Alumno", kind: "STUDENT" as const, perCourt: false, priceCents: 350 }];

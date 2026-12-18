@@ -8,8 +8,7 @@ import type { AdminRegistration, MatchResult, TournamentCategory } from "@/types
 /**
  * La lógica de la pestaña Horarios de un torneo en A (R3 E3b): cómo se agrupan
  * los partidos para la lista, el CSV del horario y las parejas que se ofrecen
- * al crear o cambiar un partido. Sin pantalla. La ficha de hoy (`torneos/[id]`)
- * tiene su copia hasta R5.
+ * al crear o cambiar un partido. Sin pantalla.
  */
 
 /** La clave de «sin fecha» en los días de la lista. */

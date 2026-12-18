@@ -141,7 +141,7 @@ describe("Mensajes del club en A", () => {
   });
 
   // Revisión de C6: avisa a terceros y no se puede retirar, así que un Intro de más no debe enviarlo
-  it("al abrir la confirmación de envío, el foco está en «Cancelar»", async () => {
+  it("al abrir la confirmación de envío, el foco está en «Volver»", async () => {
     renderPage();
     await screen.findByText("Cerramos el sábado", {}, WAIT);
     fill();
@@ -151,7 +151,7 @@ describe("Mensajes del club en A", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Enviar a 30 clientes" }, WAIT);
     expect(within(dialog).getByText(/No se puede retirar/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Enviar" })).not.toHaveFocus();
   });
 
@@ -349,7 +349,7 @@ describe("Mensajes del club en A", () => {
       const dialog = await screen.findByRole("alertdialog", { name: "Enviar a 30 clientes" }, WAIT);
       fireEvent.click(within(dialog).getByRole("button", { name: "Enviar" }));
       await within(dialog).findByText("Fallo del back", {}, WAIT);
-      fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Volver" }));
       await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(), WAIT);
 
       fireEvent.click(screen.getByRole("button", { name: "Enviar" }));

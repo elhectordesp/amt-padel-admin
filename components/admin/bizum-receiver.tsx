@@ -42,8 +42,8 @@ export function BizumReceiverPicker({
             onClick={() => onChange(o.id)}
             className={`${CHOICE} ${
               value === o.id
-                ? "bg-[rgba(212,175,55,0.15)] text-[#D4AF37] border-[rgba(212,175,55,0.4)]"
-                : "bg-secondary text-muted-foreground border-border hover:border-[rgba(212,175,55,0.3)] hover:text-foreground"
+                ? "bg-primary-soft text-foreground border-primary"
+                : "bg-secondary text-muted-foreground border-border hover:border-primary hover:text-foreground"
             }`}
           >
             {o.name}

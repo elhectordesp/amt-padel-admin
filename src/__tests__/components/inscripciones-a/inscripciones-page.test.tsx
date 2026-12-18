@@ -2,7 +2,7 @@
  * Inscripciones en A (R3 E5), trasladado de `inscripciones-page.test.tsx` y
  * `inscripciones-resultados-roles.test.tsx` con sus mismos casos: el torneo o la
  * liga elegidos en la URL (`?torneo=`), la lista con sus cobros, los filtros, la
- * búsqueda por la categoría, el 400 del back sin «Forzar» y lo que cada rol del
+ * búsqueda por la categoría, el 400 del back sin «Cambiar igualmente» y lo que cada rol del
  * club ve y puede hacer (contrato §E2). Las filas y los diálogos de cada acción
  * tienen sus propios tests (`registration-*`); aquí se comprueba que la página los
  * monta con lo que recibe.
@@ -346,7 +346,7 @@ describe("Inscripciones en A: la lista, los cobros y la búsqueda", () => {
   });
 });
 
-describe("Inscripciones en A: el 400 del back, tal cual y sin «Forzar»", () => {
+describe("Inscripciones en A: el 400 del back, tal cual y sin «Cambiar igualmente»", () => {
   const rows = () => [
     reg("carla", "Carla Gil", { partnerName: "Dora Sanz", status: "PENDING", paid: true, partnerPayment: { paid: false } }),
     reg("elena", "Elena Pons", { status: "WAITLIST" }),
@@ -367,11 +367,11 @@ describe("Inscripciones en A: el 400 del back, tal cual y sin «Forzar»", () =>
     expect(state.bulkStatus).toHaveBeenCalledWith(["carla"], "CONFIRMED", undefined);
     // El aforo se puede forzar; el pago no
     expect(state.bulkStatus).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Forzar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("en lote: el 400 nombra a quién falta, no se confirma ninguna y no ofrece «Forzar»", async () => {
+  it("en lote: el 400 nombra a quién falta, no se confirma ninguna y no ofrece «Cambiar igualmente»", async () => {
     const message = "El torneo exige el pago para confirmar. Falta por pagar: Dora Sanz; Elena Pons. No se ha confirmado ninguna.";
     state.bulkStatus.mockRejectedValueOnce(new ApiError(message, 400, "PAYMENT_REQUIRED_TO_CONFIRM"));
     state.search = "torneo=t1";
@@ -389,7 +389,34 @@ describe("Inscripciones en A: el 400 del back, tal cual y sin «Forzar»", () =>
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
     expect(state.bulkStatus).toHaveBeenCalledWith(["carla", "elena"], "CONFIRMED", undefined);
     expect(state.bulkStatus).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Forzar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Inscripciones en A: reactivar una cancelada que no encaja por género (D2)", () => {
+  it("el 400 del back sale tal cual, sin «Cambiar igualmente», y la fila sigue cancelada y sin cargar", async () => {
+    // El texto real del back (categoryGenderError, por su nombre)
+    const message = '"Dani Sanz" no puede jugarla: la categoría femenina es solo de jugadoras.';
+    state.bulkStatus.mockRejectedValueOnce(new ApiError(message, 400, "CATEGORY_GENDER_MISMATCH"));
+    state.search = "torneo=t1";
+    state.registrations = [reg("elena", "Elena Pons", { partnerName: "Dani Sanz", status: "CANCELLED" })];
+    const { user, invalidate } = renderA(<InscripcionesPage />);
+    await loaded();
+    invalidate.mockClear();
+
+    await user.click(moreOf("Elena Pons y Dani Sanz"));
+    await user.click(await screen.findByRole("menuitem", { name: "Reactivar como confirmada" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(state.bulkStatus).toHaveBeenCalledWith(["elena"], "CONFIRMED", undefined);
+    // No es de aforo: no pregunta si se fuerza
+    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+    // El back no cambió nada: la fila sigue cancelada y se puede volver a intentar
+    await user.click(moreOf("Elena Pons y Dani Sanz"));
+    expect(await screen.findByRole("menuitem", { name: "Reactivar como confirmada" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "Reactivar en espera" })).toBeEnabled();
   });
 });
 

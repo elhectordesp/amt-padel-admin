@@ -69,11 +69,11 @@ interface Props {
    * ni ronda inicial.
    */
   league?: boolean;
-  /** «Forzar» el bloqueo de los grupos del cuadro publicado al regenerar. */
+  /** «Cambiar sin avisar» el bloqueo de los grupos del cuadro publicado al regenerar. */
   lock?: GroupsLockOptions;
   /**
    * El back lo ha rechazado por el cuadro publicado (409 GROUPS_LOCKED): la
-   * ficha ofrece ocultarlo o forzar, y su «Forzar» llama a `retryForced`, que
+   * ficha ofrece ocultarlo o forzar, y su «Cambiar sin avisar» llama a `retryForced`, que
    * repite esta petición una vez con forceLocked.
    */
   onGroupsLocked?: (retryForced: () => void) => void;
@@ -178,7 +178,7 @@ export function GenerateBracketDialog({
   });
 
   const generateMutation = useMutation({
-    // forceLocked: solo esta vez, desde el «Forzar» del diálogo de la ficha
+    // forceLocked: solo esta vez, desde el «Cambiar sin avisar» del diálogo de la ficha
     mutationFn: (forceLocked?: boolean) => {
       const lockNow = forceLocked ? { forceLocked: true } : lock;
       // Bloque 3: modo manual → crea grupos vacíos y deja al admin asignar
@@ -609,7 +609,7 @@ export function GenerateBracketDialog({
 
         {/* Footer */}
         <div className="sticky bottom-0 flex justify-end gap-2 p-4 bg-card border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={generateMutation.isPending}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={generateMutation.isPending}>
             Cancelar
           </Button>
           {!hasZeroPairs && !tooFewPairs && (

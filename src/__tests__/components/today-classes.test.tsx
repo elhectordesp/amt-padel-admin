@@ -43,7 +43,7 @@ vi.mock("@/lib/services/school", async (importOriginal) => ({
   schoolService: school,
 }));
 
-import { TodayClasses, attendanceText, classHref } from "../../../app/(a)/ui-a/dashboard/today-classes";
+import { TodayClasses, attendanceText, classHref } from "../../../app/(a)/dashboard/today-classes";
 import { buttonVariants } from "@/components/ui/button";
 import type { SchoolSessionListItem } from "@/types/school";
 

@@ -28,7 +28,7 @@ const WAIT = { timeout: 5000 };
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: nav.replace }),
-  usePathname: () => "/ui-a/mi-club/torneos",
+  usePathname: () => "/mi-club/torneos",
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (

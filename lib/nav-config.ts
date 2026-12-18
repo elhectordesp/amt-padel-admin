@@ -1,11 +1,8 @@
 /**
- * El menú del panel en el diseño nuevo (tema A, spec R1 §3.1): grupos, entradas,
+ * El menú del panel (tema A, spec R1 §3.1): grupos, entradas,
  * pestañas de sección y qué entrada se marca activa. Puro, sin dependencias de
  * navegador: lo usan el armazón (menú lateral, cajón, barra inferior y
  * `PageHeader`) y los tests.
- *
- * El menú del tema actual (`components/admin/sidebar.tsx`) no cambia y se borra
- * con él en R5.
  */
 import {
   BarChart3, Building2, Calendar, CalendarDays, Contact, DollarSign, GraduationCap,

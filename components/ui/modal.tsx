@@ -22,23 +22,17 @@ interface ModalStyles {
 }
 
 /*
- * `dialog` es lo que ya se ve en el tema actual (el marco de SchoolDialog en
- * e371b1e): sus clases sin prefijo no cambian y lo de A va con `ui-a:`. `panel`
- * y `search` son nuevas y solo salen en A; por debajo de 640 px, en A, `dialog`
- * y `panel` son hoja inferior (SHEET) y `search` ocupa la pantalla entera
- * (spec §4.14).
+ * `dialog`, `panel` y `search` (spec §4.14). Por debajo de 640 px, `dialog` y
+ * `panel` son hoja inferior (SHEET) y `search` ocupa la pantalla entera.
  */
 const STYLES: Record<ModalVariant, ModalStyles> = {
   dialog: {
     viewport: "fixed inset-0 z-50 flex items-center justify-center p-4",
-    popup: cn(
-      "relative max-h-[90vh] w-full space-y-4 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-6",
-      "ui-a:flex ui-a:max-h-[calc(100dvh-2rem)] ui-a:flex-col ui-a:space-y-0 ui-a:overflow-hidden ui-a:bg-surface ui-a:p-0 ui-a:shadow-e3",
-      "ui-a:transition-[opacity,translate] ui-a:duration-(--motion-slow) ui-a:ease-(--ease-standard) ui-a:data-starting-style:translate-y-2 ui-a:data-starting-style:opacity-0 ui-a:data-ending-style:opacity-0 ui-a:data-ending-style:duration-180 ui-a:data-ending-style:ease-(--ease-exit)"
-    ),
-    header: "flex items-center justify-between gap-3 ui-a:items-start ui-a:px-5 ui-a:pt-4 ui-a:pb-2",
-    body: "space-y-4 ui-a:min-h-0 ui-a:flex-1 ui-a:overflow-y-auto ui-a:px-5 ui-a:pt-1 ui-a:pb-5",
-    footer: "ui-a:border-t ui-a:border-border ui-a:px-5 ui-a:py-3",
+    popup:
+      "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-e3 outline-none transition-[opacity,translate] duration-(--motion-slow) ease-(--ease-standard) data-starting-style:translate-y-2 data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:ease-(--ease-exit)",
+    header: "flex items-start justify-between gap-3 px-5 pt-4 pb-2",
+    body: "min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-1 pb-5",
+    footer: "border-t border-border px-5 py-3",
   },
   panel: {
     viewport: "fixed inset-0 z-50 flex justify-end",
@@ -59,7 +53,7 @@ const STYLES: Record<ModalVariant, ModalStyles> = {
 }
 
 /**
- * La hoja inferior del móvil, solo en A (spec §4.14): todo el ancho, arriba
+ * La hoja inferior del móvil (spec §4.14): todo el ancho, arriba
  * redondeada, y como mucho el 90 % de lo que se ve (`panel`, siempre ese alto).
  * El cuerpo se desplaza y el pie con la acción principal queda a la vista. Con el
  * teclado abierto, se apoya encima de él y su alto sigue a lo que se ve
@@ -85,9 +79,8 @@ const SHEET_HEIGHT: Record<Exclude<ModalVariant, "search">, string> = {
 const NARROW_QUERY = "(max-width: 639px)"
 
 /**
- * Si la pantalla es de móvil. Solo se pregunta con `enabled` (en A): en el tema
- * actual las ventanas no cambian. Sin `matchMedia` no se sabe: ventana centrada,
- * como hasta ahora.
+ * Si la pantalla es de móvil. Solo se pregunta con `enabled` (no en la búsqueda,
+ * que va a pantalla completa). Sin `matchMedia` no se sabe: ventana centrada.
  */
 function useNarrowScreen(enabled: boolean) {
   const subscribe = useCallback(
@@ -104,7 +97,7 @@ function useNarrowScreen(enabled: boolean) {
   return useSyncExternalStore(subscribe, getSnapshot, () => false)
 }
 
-/** Anchura de `dialog` (las de hoy: ConfirmModal `max-w-sm`, SchoolDialog `max-w-md` o `max-w-2xl`) y de `panel`. */
+/** Anchura de `dialog` y de `panel`. */
 const WIDTH: Record<ModalVariant, Record<ModalSize, string>> = {
   dialog: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" },
   panel: { sm: "sm:max-w-[480px]", md: "sm:max-w-[480px]", lg: "sm:max-w-[640px]", xl: "sm:max-w-[640px]" },
@@ -112,28 +105,12 @@ const WIDTH: Record<ModalVariant, Record<ModalSize, string>> = {
 }
 
 const BACKDROP =
-  "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none ui-a:transition-opacity ui-a:duration-(--motion-slow) ui-a:data-starting-style:opacity-0 ui-a:data-ending-style:opacity-0"
+  "fixed inset-0 z-50 bg-backdrop transition-opacity duration-(--motion-slow) data-starting-style:opacity-0 data-ending-style:opacity-0"
 
-const TITLE_CLASS = "font-heading text-base ui-a:text-lg ui-a:leading-7 ui-a:font-semibold"
+const TITLE_CLASS = "font-heading text-lg leading-7 font-semibold"
 const DESCRIPTION_CLASS = "mt-1 text-sm text-muted-foreground"
 const CLOSE_CLASS =
-  "rounded-md p-1.5 text-muted-foreground hover:bg-secondary ui-a:-mt-1 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:shrink-0 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted ui-a:disabled:text-disabled-foreground"
-const CLOSE_ICON_CLASS = "ui-a:size-5"
-
-/** Las partes de una ventana que pueden llevar su aspecto de antes en el tema actual. */
-type ModalPart = "popup" | "header" | "title" | "description" | "close" | "closeIcon" | "body" | "footer"
-
-/**
- * El aspecto que tenía en el tema actual una ventana hecha a mano antes de pasar
- * a `Modal`, para que ahí se vea igual que hoy (spec §4.0, «Pantallas
- * antiguas»). Cada clase sustituye a la de esa parte (la anchura sigue siendo
- * la de `size`), y `icon` va delante del título. En A no se usa: ahí todas las
- * ventanas son iguales.
- */
-export interface ModalCurrentTheme {
-  classNames?: Partial<Record<ModalPart, string>>
-  icon?: React.ReactNode
-}
+  "-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-disabled-foreground"
 
 const FIELD_SELECTOR =
   'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'
@@ -175,16 +152,14 @@ interface ModalProps {
   /** Con cambios sin guardar: pulsar fuera no la cierra, y Escape o «Cerrar» preguntan antes. */
   dirty?: boolean
   /**
-   * Dónde va el foco al abrir en el tema A con ratón; sin él, al primer campo y,
-   * si no hay, a la propia ventana. En el tema actual y con el dedo, el foco va
-   * siempre a la propia ventana. La búsqueda (`search`) es la excepción: se abre
-   * para escribir, así que va siempre a su campo, también con el dedo.
+   * Dónde va el foco al abrir con ratón; sin él, al primer campo y, si no hay, a
+   * la propia ventana. Con el dedo, el foco va siempre a la propia ventana. La
+   * búsqueda (`search`) es la excepción: se abre para escribir, así que va
+   * siempre a su campo, también con el dedo.
    */
   initialFocus?: React.RefObject<HTMLElement | null>
   /** Dónde va el foco al cerrar si lo que la abrió ya no existe. */
   finalFocus?: React.RefObject<HTMLElement | null>
-  /** Solo para las ventanas que se pasan a `Modal` sin cambiar de aspecto en el tema actual. */
-  currentTheme?: ModalCurrentTheme
   footer?: React.ReactNode
   children?: React.ReactNode
 }
@@ -204,32 +179,28 @@ export function Modal({
   dirty = false,
   initialFocus,
   finalFocus,
-  currentTheme,
   footer,
   children,
 }: ModalProps) {
-  const { mark, container, inA, openerRef } = useUiPortal(open)
+  const { mark, container, openerRef } = useUiPortal(open)
   const [askingDiscard, setAskingDiscard] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   /** Lo que tenía el foco al preguntar «¿Descartar los cambios?»: vuelve ahí con «Volver». */
   const beforeDiscardRef = useRef<HTMLElement | null>(null)
-  const sheetable = inA && variant !== "search"
+  const sheetable = variant !== "search"
   const narrow = useNarrowScreen(sheetable)
   const sheet = sheetable && narrow
   useVisualViewport(open && sheet)
   const styles = sheet ? SHEET_STYLES : STYLES[variant]
-  // El aspecto de antes, solo en el tema actual
-  const current = inA ? undefined : currentTheme
-  const cls = (part: ModalPart, standard: string) => current?.classNames?.[part] ?? standard
   const popupClass =
     variant !== "search" && sheet
       ? cn(styles.popup, SHEET_HEIGHT[variant])
-      : cn(cls("popup", styles.popup), WIDTH[variant][size])
+      : cn(styles.popup, WIDTH[variant][size])
   const heading = (
     <>
-      <Dialog.Title className={cls("title", TITLE_CLASS)}>{title}</Dialog.Title>
-      {description && <Dialog.Description className={cls("description", DESCRIPTION_CLASS)}>{description}</Dialog.Description>}
+      <Dialog.Title className={TITLE_CLASS}>{title}</Dialog.Title>
+      {description && <Dialog.Description className={DESCRIPTION_CLASS}>{description}</Dialog.Description>}
     </>
   )
 
@@ -272,29 +243,22 @@ export function Modal({
               }}
               className={popupClass}
             >
-              <div className={cls("header", styles.header)}>
-                {current?.icon ? (
-                  <div className="flex items-center gap-2">
-                    {current.icon}
-                    <div>{heading}</div>
-                  </div>
-                ) : (
-                  <div className="ui-a:min-w-0">{heading}</div>
-                )}
+              <div className={styles.header}>
+                <div className="min-w-0">{heading}</div>
                 <button
                   type="button"
                   onClick={requestClose}
                   disabled={busy}
                   aria-label="Cerrar"
-                  className={cls("close", CLOSE_CLASS)}
+                  className={CLOSE_CLASS}
                 >
-                  <X size={15} className={cls("closeIcon", CLOSE_ICON_CLASS)} />
+                  <X className="size-5" />
                 </button>
               </div>
-              <div ref={bodyRef} className={cls("body", styles.body)}>
+              <div ref={bodyRef} className={styles.body}>
                 {children}
               </div>
-              {footer && <div className={cls("footer", styles.footer)}>{footer}</div>}
+              {footer && <div className={styles.footer}>{footer}</div>}
 
               <AlertDialog.Root
                 open={askingDiscard}
@@ -357,8 +321,8 @@ export function Modal({
                   // La búsqueda se abre para escribir: a su campo, también con el dedo
                   if (variant === "search") return field() ?? popup
                   // En el móvil, el aparato principal de los socios, un campo con el foco saca el
-                  // teclado nada más abrir: al primer campo solo en A y con ratón
-                  if (!inA || !hasFinePointer()) return popup
+                  // teclado nada más abrir: al primer campo solo con ratón
+                  if (!hasFinePointer()) return popup
                   return field() ?? popup
                 }}
               />

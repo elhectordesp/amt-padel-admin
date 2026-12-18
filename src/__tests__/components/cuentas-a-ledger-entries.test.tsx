@@ -187,7 +187,7 @@ describe("justificantes", () => {
     await user.click(await screen.findByRole("button", { name: "Borrar justificante ticket.jpg" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Borrar este justificante?" });
     expect(ledger.attachments.remove).not.toHaveBeenCalled();
-    await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(confirm).getByRole("button", { name: "Volver" }));
     expect(ledger.attachments.remove).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Borrar justificante ticket.jpg" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Borrar justificante" }));

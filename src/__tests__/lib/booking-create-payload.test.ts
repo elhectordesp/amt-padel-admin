@@ -1,7 +1,6 @@
 /**
  * Lo que manda «Crear reserva» al cobrarla ahora por Bizum: el receptor solo
- * va si se preguntó (A, con Cuentas), y solo con Bizum. El tema actual no lo
- * pregunta y su petición no cambia (dorados de E1, «no pregunta a qué móvil»).
+ * va si se preguntó (con Cuentas), y solo con Bizum.
  * Y las reglas del formulario: el rango de nivel de una abierta y la hora que ya
  * ha empezado.
  */
@@ -25,7 +24,7 @@ describe("buildBookingCreatePayload · receptor del Bizum al crear", () => {
     expect(payload.payNow).toEqual({ method: "BIZUM", amountCents: 2000, bizumPartnerId: null });
   });
 
-  it("sin preguntarlo (tema actual o sin Cuentas), no lo manda", () => {
+  it("sin preguntarlo (sin Cuentas), no lo manda", () => {
     const payload = buildBookingCreatePayload({ ...FORM, payNow: { method: "BIZUM", amountCents: 2000 } });
     expect(payload.payNow).toEqual({ method: "BIZUM", amountCents: 2000 });
   });

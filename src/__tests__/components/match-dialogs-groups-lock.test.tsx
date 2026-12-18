@@ -1,8 +1,8 @@
 /**
  * Crear un partido y cambiar sus parejas con el cuadro publicado: mandan el
- * «Forzar» del aviso (forceLocked) y, si el back lo rechaza (409
+ * «Cambiar sin avisar» del aviso (forceLocked) y, si el back lo rechaza (409
  * GROUPS_LOCKED), no lo enseñan como un error más: avisan a la ficha, que
- * ofrece ocultar o forzar. Ese «Forzar» repite la petición UNA vez.
+ * ofrece ocultar o forzar. Ese «Cambiar sin avisar» repite la petición UNA vez.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
@@ -53,7 +53,7 @@ describe("MatchCreateDialog con el cuadro publicado", () => {
     return { onClose };
   };
 
-  it("manda el «Forzar» que le pasa la ficha", async () => {
+  it("manda el «Cambiar sin avisar» que le pasa la ficha", async () => {
     createManualMatch.mockResolvedValue({ success: true });
     renderCreate({ lock: { forceLocked: true } });
     fireEvent.click(screen.getByRole("button", { name: /Crear partido/ }));
@@ -66,7 +66,7 @@ describe("MatchCreateDialog con el cuadro publicado", () => {
     );
   });
 
-  it("el 409 GROUPS_LOCKED avisa a la ficha, sin error genérico ni cerrar; su «Forzar» lo repite forzado una vez", async () => {
+  it("el 409 GROUPS_LOCKED avisa a la ficha, sin error genérico ni cerrar; su «Cambiar sin avisar» lo repite forzado una vez", async () => {
     createManualMatch.mockRejectedValueOnce(locked).mockResolvedValueOnce({ success: true });
     const onGroupsLocked = vi.fn();
     const { onClose } = renderCreate({ onGroupsLocked });
@@ -77,7 +77,7 @@ describe("MatchCreateDialog con el cuadro publicado", () => {
     // Sin forzar la primera vez
     expect(createManualMatch.mock.calls[0][2]).toBeUndefined();
 
-    // «Forzar» en el diálogo de la ficha
+    // «Cambiar sin avisar» en el diálogo de la ficha
     await act(async () => onGroupsLocked.mock.calls[0][0]());
     expect(createManualMatch).toHaveBeenCalledTimes(2);
     expect(createManualMatch.mock.calls[1][2]).toEqual({ forceLocked: true });
@@ -102,7 +102,7 @@ describe("MatchEditPairsDialog con el cuadro publicado", () => {
       />,
     );
 
-  it("manda el «Forzar» del aviso; el 409 avisa a la ficha y su «Forzar» vale para esa petición", async () => {
+  it("manda el «Cambiar sin avisar» del aviso; el 409 avisa a la ficha y su «Cambiar sin avisar» vale para esa petición", async () => {
     editMatchPlayers
       .mockRejectedValueOnce(locked)
       .mockResolvedValueOnce({ success: true })
@@ -120,7 +120,7 @@ describe("MatchEditPairsDialog con el cuadro publicado", () => {
     );
     expect(toastError).not.toHaveBeenCalled();
 
-    // «Forzar»: esa petición, otra vez, forzada
+    // «Cambiar sin avisar»: esa petición, otra vez, forzada
     await act(async () => onGroupsLocked.mock.calls[0][0]());
     expect(editMatchPlayers).toHaveBeenLastCalledWith(
       "m1",

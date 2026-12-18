@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { LogOut, Menu as MenuIcon, Search, Undo2, UserRound } from "lucide-react";
+import { LogOut, Menu as MenuIcon, Search, UserRound } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Kbd } from "@/components/ui/kbd";
@@ -10,11 +10,7 @@ import { LogoutModal } from "@/components/admin/logout-modal";
 import { useSearch } from "@/components/admin/search-context";
 import { NoticesBell } from "@/components/shell/notices-bell";
 import { useActiveClubName } from "@/components/shell/club-switcher";
-import { updatePanelDesign } from "@/lib/account";
 import { ROLE_LABEL } from "@/lib/club-permissions";
-import { toast } from "@/lib/toast";
-import { clearUiCopy } from "@/lib/ui-copy";
-import { uiAWindowOpenFor } from "@/lib/ui-routes";
 import { roleLabel, useMe } from "@/lib/use-me";
 import { isClub, useRole } from "@/lib/use-role";
 
@@ -47,32 +43,15 @@ function useAccountLabels() {
 }
 
 /**
- * Menú de usuario (spec §3.3): «Mi perfil», «Volver al diseño anterior» (solo
- * con un bloque en ventana y la cuenta con el diseño nuevo encendido, §2.9) y
- * «Cerrar sesión», que pregunta antes con la ventana de siempre.
+ * Menú de usuario (spec §3.3): «Mi perfil» y «Cerrar sesión», que pregunta antes
+ * con la ventana de siempre.
  */
 function UserMenu() {
-  const { role } = useRole();
-  const { data: me } = useMe();
   const { name, role: roleText } = useAccountLabels();
   const [showLogout, setShowLogout] = useState(false);
 
-  const offerCurrentDesign = me?.panelDesign === "NEW" && uiAWindowOpenFor(role);
-
-  // Se recarga la página entera para no mezclar versiones en la caché del router
-  const backToCurrentDesign = async () => {
-    try {
-      await updatePanelDesign("CURRENT");
-      clearUiCopy();
-      window.location.reload();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo volver al diseño anterior");
-    }
-  };
-
   const items: MenuItem[] = [
     { label: "Mi perfil", icon: UserRound, href: "/perfil" },
-    ...(offerCurrentDesign ? [{ label: "Volver al diseño anterior", icon: Undo2, onSelect: backToCurrentDesign }] : []),
     { label: "Cerrar sesión", icon: LogOut, onSelect: () => setShowLogout(true) },
   ];
 

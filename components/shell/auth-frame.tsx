@@ -1,12 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IconButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { enterUiScopeA } from "@/lib/ui-scope";
 
 /** «AMT» en Playfair y tinta, con la raya dorada de 24×2 px (decorativa): la marca del menú lateral. */
 function Brand({ className }: { className?: string }) {
@@ -30,9 +28,7 @@ export interface AuthAside {
  * El marco de las páginas de acceso (`/login`, `/restablecer`,
  * `/aceptar-invitacion`, `/invitacion-equipo` y `/elegir-club`) en el tema A:
  * `data-ui="a"`, el fondo de A y el contenido en una tarjeta de A, sin el
- * armazón del panel (no hay sesión, ni menú, ni barra superior). Mientras está
- * montado, el `<Toaster>` y la barra de navegación de `Providers` también van en
- * A (`enterUiScopeA`), y la ventana de búsqueda del tema actual no se monta.
+ * armazón del panel (no hay sesión, ni menú, ni barra superior).
  *
  * Con `aside`, desde 1024 px un lateral cuenta para qué sirve el panel; por
  * debajo, la marca va sobre la tarjeta.
@@ -47,8 +43,6 @@ export function AuthFrame({
   width?: "form" | "wide";
   children: React.ReactNode;
 }) {
-  useEffect(() => enterUiScopeA(), []);
-
   return (
     <div data-ui="a" data-slot="auth-frame" className="flex min-h-dvh bg-background text-foreground">
       {aside && (

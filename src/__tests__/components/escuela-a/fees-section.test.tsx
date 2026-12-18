@@ -438,7 +438,7 @@ describe("Generar las cuotas del mes", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Generar las cuotas de diciembre de 2026" });
     expect(dialog).toHaveAccessibleDescription(/de los grupos con cuota mensual/);
     // Genera cuotas para todo el mes: un Intro de más no debe confirmar
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Generar cuotas" })).not.toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Generar cuotas" }));
 
@@ -541,8 +541,8 @@ describe("Recalcular y anular", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Recalcular" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Recalcular la cuota" });
     expect(dialog).toHaveAccessibleDescription(/La cuota de Marta se vuelve a calcular/);
-    // Viene de «⋯»: el foco tiene que quedarse en «Cancelar», dentro de la ventana
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    // Viene de «⋯»: el foco tiene que quedarse en «Volver», dentro de la ventana
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Recalcular" })).not.toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Recalcular" }));
 
@@ -600,8 +600,8 @@ describe("Quitar un cobro y ver los pagos", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Quitar cobro" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Quitar el cobro de la cuota?" });
     expect(within(dialog).getByText("Se resta 20,00 € a Rodri.")).toBeInTheDocument();
-    // Viene de «⋯»: el foco tiene que quedarse en «Cancelar», dentro de la ventana
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    // Viene de «⋯»: el foco tiene que quedarse en «Volver», dentro de la ventana
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
 
@@ -652,7 +652,7 @@ describe("Quitar un cobro y ver los pagos", () => {
     await user.click(within(dialog).getByRole("button", { name: "Deshacer el cobro de 20,00 € de Luis" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Deshacer este cobro?" });
     expect(within(confirm).getByText("Se resta 20,00 € a Rodri.")).toBeInTheDocument();
-    expect(within(confirm).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(within(confirm).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(confirm).getByRole("button", { name: "Deshacer el cobro" })).not.toHaveFocus();
     await user.click(within(confirm).getByRole("button", { name: "Deshacer el cobro" }));
 

@@ -26,7 +26,6 @@ vi.mock("@/lib/use-me", () => ({
   roleLabel: () => "",
   ME_QUERY_KEY: ["admin-me"],
 }));
-vi.mock("@/components/ui-copy-sync", () => ({ UiCopySync: () => null }));
 vi.mock("@/components/shell/notices-bell", () => ({ NoticesBell: () => null }));
 
 import ALayout from "../../../app/(a)/layout";

@@ -303,12 +303,12 @@ describe("Repartir", () => {
     }));
   });
 
-  it("al abrir «¿Apuntar el reparto?», el foco va a «Cancelar», no a «Sí, apuntar»", async () => {
+  it("al abrir «¿Apuntar el reparto?», el foco va a «Volver», no a «Sí, apuntar»", async () => {
     const dialog = await open();
     fireEvent.click(within(dialog).getByRole("button", { name: "Revisar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Apuntar reparto" }));
     const confirm = within(await screen.findByRole("alertdialog", { name: "¿Apuntar el reparto?" }));
-    expect(confirm.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    expect(confirm.getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(confirm.getByRole("button", { name: "Sí, apuntar" })).not.toHaveFocus();
   });
 

@@ -19,31 +19,31 @@ export const OCCUPATION_KINDS: OccupationKindInfo[] = [
   {
     value: "MAINTENANCE",
     label: "Mantenimiento",
-    className: "bg-zinc-500/25 text-zinc-700 dark:text-zinc-300",
+    className: "bg-zinc-500/25 text-zinc-700",
     swatch: "border-zinc-500/50 bg-zinc-500/25",
   },
   {
     value: "CLASS",
     label: "Clase",
-    className: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
+    className: "bg-emerald-500/20 text-emerald-700",
     swatch: "border-emerald-500/50 bg-emerald-500/20",
   },
   {
     value: "TOURNAMENT",
     label: "Torneo",
-    className: "bg-violet-500/20 text-violet-700 dark:text-violet-300",
+    className: "bg-violet-500/20 text-violet-700",
     swatch: "border-violet-500/50 bg-violet-500/20",
   },
   {
     value: "LEAGUE",
     label: "Liga",
-    className: "bg-teal-500/20 text-teal-700 dark:text-teal-300",
+    className: "bg-teal-500/20 text-teal-700",
     swatch: "border-teal-500/50 bg-teal-500/20",
   },
   {
     value: "EVENT",
     label: "Evento",
-    className: "bg-pink-500/20 text-pink-700 dark:text-pink-300",
+    className: "bg-pink-500/20 text-pink-700",
     swatch: "border-pink-500/50 bg-pink-500/20",
   },
   {
@@ -62,7 +62,7 @@ export const OCCUPATION_KINDS: OccupationKindInfo[] = [
 const RUEDA_KIND: OccupationKindInfo<"RUEDA"> = {
   value: "RUEDA",
   label: "Rueda",
-  className: "bg-lime-500/20 text-lime-700 dark:text-lime-300",
+  className: "bg-lime-500/20 text-lime-700",
   swatch: "border-lime-500/50 bg-lime-500/20",
 };
 

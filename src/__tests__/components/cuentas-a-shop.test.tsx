@@ -272,7 +272,7 @@ describe("activar, desactivar y borrar", () => {
   it("cancelar no borra nada", async () => {
     const { user } = renderShop();
     await pick(user, "Bolas", "Borrar el producto");
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Volver" }));
     expect(shop.products.remove).not.toHaveBeenCalled();
   });
 

@@ -2,9 +2,7 @@
 
 /**
  * Los campos que comparten el asistente de «Nuevo torneo» / «Nueva liga»,
- * «Editar» y las opciones de torneo del club, en el tema A (R3 E4). Los de
- * hoy (`tournament-options-fields.tsx`, `form/index.tsx`) quedan para la
- * pantalla actual hasta R5.
+ * «Editar» y las opciones de torneo del club (R3 E4).
  */
 
 import { useId, useRef, useState } from "react";

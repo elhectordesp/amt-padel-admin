@@ -36,7 +36,7 @@ function Frame({ subtitle, children }: { subtitle?: string; children: React.Reac
  * /caja en el diseño nuevo (R2b E7): la caja del club al cerrar el día y lo que
  * se debe, en dos pestañas («Caja del día» y «Sin cobrar · N», `?vista=`), con
  * el día en `?dia=` («Días sin cerrar» de la portada llega así), «Imprimir» y
- * «Vender». Es una pantalla solo de club: vive aquí, sin `ui-a`. AMT ve el
+ * «Vender». Es una pantalla solo de club: AMT ve el
  * armazón y un aviso; sin permiso de leer la caja, la puerta del armazón
  * (`AccessGate`) ya lo ha parado.
  */

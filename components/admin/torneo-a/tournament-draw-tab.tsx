@@ -136,7 +136,7 @@ export function TournamentDrawTab({
   };
 
   // Grupos bloqueados con el cuadro publicado (horario publicado y con partidos).
-  // «Forzar» vale para esa categoría y esa publicación, y se pierde al cambiar de categoría
+  // «Cambiar sin avisar» vale para esa categoría y esa publicación, y se pierde al cambiar de categoría
   const publishedAtOf = (id2: string) => tournament.categories.find((c) => c.id === id2)?.schedulePublishedAt ?? null;
   const forcedLock = useForcedGroupsLock(publishedAtOf, catId);
   const lockOpts = (id2: string) => ({ forceLocked: forcedLock.isForced(id2) });
@@ -403,7 +403,7 @@ export function TournamentDrawTab({
           icon: RefreshCw,
           danger: true,
           onSelect: () =>
-            // Con el cuadro publicado, primero se explica cómo desbloquearlo; «Forzar» va a la confirmación, forzado solo esa vez
+            // Con el cuadro publicado, primero se explica cómo desbloquearlo; «Cambiar sin avisar» va a la confirmación, forzado solo esa vez
             locked
               ? lockedPrompt.open(catId, () => {
                   setRegenForceLocked(true);

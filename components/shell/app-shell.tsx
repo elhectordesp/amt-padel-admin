@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { UiCopySync } from "@/components/ui-copy-sync";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { AccessGate } from "@/components/shell/access-gate";
@@ -11,9 +10,8 @@ import { ShellSearchModal } from "@/components/shell/search-modal";
 import { NavDrawer, Sidebar } from "@/components/shell/sidebar";
 import { SupportBanner } from "@/components/shell/support-banner";
 import { Topbar } from "@/components/shell/topbar";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 import { ME_QUERY_KEY, useMe } from "@/lib/use-me";
-import { enterUiScopeA } from "@/lib/ui-scope";
 
 /**
  * Si /auth/me falla, no se sabe quién es: el menú se queda sin las entradas por
@@ -42,18 +40,17 @@ function AccountErrorBanner() {
 /**
  * El armazón del diseño nuevo (tema A, spec §2.9 y §3): lleva `data-ui="a"`, así
  * que todo lo que va dentro (también las ventanas, menús y el cajón, que se
- * montan en él) toma los tokens de A. Mientras está montado, el `<Toaster>` y la
- * barra de navegación de `Providers` también van en A (`enterUiScopeA`).
+ * montan en él) toma los tokens de A.
  *
  * Menú lateral desde 1024 px, cajón de 640 a 1023 y barra inferior en el móvil;
  * barra superior con la búsqueda, los avisos y el menú de usuario; «Saltar al
  * contenido» como primera parada del tabulador. Monta su propia ventana de
- * búsqueda y corrige la copia del ajuste del diseño (`UiCopySync`).
+ * búsqueda.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
 
@@ -63,8 +60,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMenuOpen(false);
   }
 
-  useEffect(() => enterUiScopeA(), []);
-
   const openMenu = () => {
     const focused = document.activeElement;
     openerRef.current = focused instanceof HTMLElement && focused !== document.body ? focused : null;
@@ -73,7 +68,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div ref={rootRef} data-ui="a" data-slot="app-shell" className="flex min-h-dvh flex-col bg-background text-foreground">
-      <UiCopySync />
       <a
         href="#contenido"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-60 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:shadow-e2"

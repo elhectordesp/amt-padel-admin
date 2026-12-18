@@ -125,8 +125,7 @@ function scheduleEditorDays(tournament: Tournament) {
 
 /**
  * «Editar torneo» y «Editar liga» en el diseño nuevo (R3 E4): el tipo sale del
- * propio torneo. Hace lo mismo que la pantalla de hoy
- * (`app/(admin)/torneos/[id]/editar`): las mismas peticiones, el esquema de
+ * propio torneo. Usa las peticiones, el esquema de
  * `lib/tournament-form.ts` y el cuerpo de `tournamentUpdatePayload` (el estado,
  * el cierre y la zona, solo si se han tocado); confirma antes de un estado
  * delicado, de cambiar la zona con partidos con hora y de forzar lo que el back

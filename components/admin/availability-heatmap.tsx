@@ -60,7 +60,7 @@ export function AvailabilityHeatmap({
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground outline-none focus:ring-1 focus:ring-[#D4AF37]"
+            className="h-8 px-2 rounded-md bg-secondary border border-border text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
           >
             <option value="">Todas</option>
             {categories.map((c) => (

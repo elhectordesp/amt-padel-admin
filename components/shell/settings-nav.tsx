@@ -9,7 +9,7 @@ import { PageContainer } from "@/components/shell/page-container";
 import { PageHeader, type PageAction } from "@/components/shell/page-header";
 import { useShellNav } from "@/components/shell/use-shell-nav";
 import { activeLink, type NavLink } from "@/lib/nav-config";
-import { useAppPathname } from "@/lib/use-app-pathname";
+import { usePathname } from "next/navigation";
 import type { MenuItem } from "@/components/ui/menu";
 import type { StatusTone } from "@/lib/status";
 
@@ -29,7 +29,7 @@ const ACTIVE = "bg-nav-active font-semibold text-nav-active-foreground";
  * La sección activa es la del `href` más largo que cubre la ruta, como en `TabNav`.
  */
 export function SettingsNav({ title, links }: { title: string; links: readonly NavLink[] }) {
-  const pathname = useAppPathname();
+  const pathname = usePathname();
   const active = activeLink(links, pathname);
   const label = `Secciones de ${title}`;
 

@@ -5,7 +5,7 @@ import { useGroupsLockedPrompt } from "../../../lib/use-groups-locked-prompt";
 
 const locked = new ApiError("El cuadro de esta categoría está publicado", 409, "GROUPS_LOCKED");
 
-describe("useGroupsLockedPrompt (el «Forzar» del diálogo del 409)", () => {
+describe("useGroupsLockedPrompt (el «Cambiar sin avisar» del diálogo del 409)", () => {
   it("solo atiende el 409 GROUPS_LOCKED: los demás errores siguen su camino", () => {
     const { result } = renderHook(() => useGroupsLockedPrompt());
     let handled = true;
@@ -16,7 +16,7 @@ describe("useGroupsLockedPrompt (el «Forzar» del diálogo del 409)", () => {
     expect(result.current.categoryId).toBeNull();
   });
 
-  it("«Forzar» repite la petición fallida UNA vez y no deja nada forzado", () => {
+  it("«Cambiar sin avisar» repite la petición fallida UNA vez y no deja nada forzado", () => {
     const { result } = renderHook(() => useGroupsLockedPrompt());
     const retry = vi.fn();
     let handled = false;
@@ -29,7 +29,7 @@ describe("useGroupsLockedPrompt (el «Forzar» del diálogo del 409)", () => {
     act(() => result.current.force());
     expect(retry).toHaveBeenCalledTimes(1);
     expect(result.current.categoryId).toBeNull();
-    // Cerrado, otro «Forzar» no repite nada
+    // Cerrado, otro «Cambiar sin avisar» no repite nada
     act(() => result.current.force());
     expect(retry).toHaveBeenCalledTimes(1);
   });

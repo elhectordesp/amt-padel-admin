@@ -1,6 +1,6 @@
 /**
  * El calendario de A en lo que mira al reloj y a lo que llega del servidor: lo
- * que probaba el del tema actual (borrado en R2b E0) y `calendario-page.test`
+ * que probaba el calendario anterior (borrado en R2b E0) y `calendario-page.test`
  * no cubre. Qué se pide y a qué horas (el día y la semana del club, también
  * con un club en Canarias y el navegador en otra zona), cuándo pasa «hoy» a ser
  * otro día, cómo se refresca solo, los fallos de carga, lo que ocupa una pista

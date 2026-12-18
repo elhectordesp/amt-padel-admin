@@ -101,8 +101,7 @@ function isTypingIn(target: EventTarget | null): boolean {
  * escribiendo. Las flechas recorren los resultados, Intro abre el elegido y
  * Escape cierra; el foco vuelve a donde estaba.
  *
- * Usa el mismo estado que la del tema actual (`SearchProvider`); solo hay una
- * montada a la vez (`Providers` no pinta la suya con una pantalla A).
+ * Usa el estado de `SearchProvider`; solo hay una montada a la vez.
  */
 export function ShellSearchModal() {
   const router = useRouter();
@@ -187,7 +186,7 @@ export function ShellSearchModal() {
   // Hasta que llegan las dos no se enseña nada: si no, las pasadas saldrían primero y saltarían
   const bookingsLoading = bookingsEnabled && !bookingsError && (upcomingBookings.isPending || pastBookings.isPending);
 
-  // La misma consulta que la búsqueda del tema actual: con las ruedas
+  // Torneos, ligas y ruedas en una sola consulta
   const tournaments = useQuery({
     queryKey: ["tournaments", "search"],
     queryFn: adminService.tournaments.listEveryKind,

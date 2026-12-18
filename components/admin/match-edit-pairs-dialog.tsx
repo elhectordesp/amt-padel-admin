@@ -34,11 +34,11 @@ interface Props {
   /** userIds de los jugadores actuales de cada equipo (para pre-seleccionar). */
   team1UserIds: string[];
   team2UserIds: string[];
-  /** «Forzar» el bloqueo del cuadro publicado (partidos de grupos). */
+  /** «Cambiar sin avisar» el bloqueo del cuadro publicado (partidos de grupos). */
   lock?: GroupsLockOptions;
   /**
    * El back lo ha rechazado por el cuadro publicado (409 GROUPS_LOCKED): la
-   * ficha ofrece ocultarlo o forzar, y su «Forzar» llama a `retryForced`, que
+   * ficha ofrece ocultarlo o forzar, y su «Cambiar sin avisar» llama a `retryForced`, que
    * repite esta petición una vez con forceLocked.
    */
   onGroupsLocked?: (retryForced: () => void) => void;
@@ -73,7 +73,7 @@ export function MatchEditPairsDialog({
   const sameTeam = team1 && team2 && team1 === team2;
   const bothSet = !!team1 && !!team2;
 
-  // forceLocked: solo esta vez, desde el «Forzar» del diálogo de la ficha
+  // forceLocked: solo esta vez, desde el «Cambiar sin avisar» del diálogo de la ficha
   const doSave = async (force: boolean, forceLocked: boolean) => {
     const t1 = pairBy(team1);
     const t2 = pairBy(team2);
@@ -144,7 +144,7 @@ export function MatchEditPairsDialog({
       <div className="relative w-full max-w-md bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-[#D4AF37]" />
+            <Users className="h-5 w-5 text-foreground" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">Cambiar parejas del partido</h2>
               <p className="text-xs text-muted-foreground">{categoryLabel}</p>
@@ -183,7 +183,7 @@ export function MatchEditPairsDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button size="sm" onClick={submit} disabled={saving || !!sameTeam || !bothSet}>
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             Guardar parejas
