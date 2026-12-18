@@ -251,7 +251,7 @@ export function TournamentRegistrationsTab({
         open={!!reg.forcePrompt}
         title="La categoría está llena"
         description={reg.forcePrompt?.message ?? ""}
-        confirmLabel="Cambiar igualmente"
+        confirmLabel="Cambiar el estado igualmente"
         onClose={() => reg.setForcePrompt(null)}
         onConfirm={() => {
           const prompt = reg.forcePrompt;

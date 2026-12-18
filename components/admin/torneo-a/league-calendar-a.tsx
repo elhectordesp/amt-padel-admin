@@ -89,35 +89,51 @@ export function LeagueCalendarA({
     },
   });
 
+  // La pregunta del «Confirma para…», como promesa: `true` si se acepta y `false` si se
+  // cierra sin confirmar. Quien la espera (el diálogo de programar, que no debe cerrarse
+  // antes de la respuesta) sigue con lo que decida el gestor
+  const askToForce = (message: string) =>
+    new Promise<boolean>((resolve) =>
+      force.ask(message, () => resolve(true), {
+        title: "¿Programarlo de todas formas?",
+        confirmLabel: "Programar igualmente",
+        onCancel: () => resolve(false),
+      }),
+    );
+
   // Convención «Confirma para…»: si el back avisa de algo que se puede confirmar,
-  // se pregunta y, si se acepta, se repite con `force`. Lo que no se puede
-  // confirmar (pista ocupada, un jugador con otro partido) llega como error
-  const scheduleConfirmed = async (matchId: string, change: LeagueScheduleChange, onDone: () => void) => {
+  // se pregunta y, si se acepta, se repite con `force`. Devuelve el aviso si el gestor
+  // no lo confirma (null si se programó). Lo que no se puede confirmar (pista ocupada,
+  // un jugador con otro partido) y un fallo del reintento forzado se lanzan
+  const scheduleConfirmed = async (matchId: string, change: LeagueScheduleChange): Promise<string | null> => {
     try {
       await schedule.mutateAsync({ matchId, change });
-      onDone();
+      return null;
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (!/Confirma para/i.test(msg)) throw e;
-      force.ask(
-        msg,
-        () =>
-          schedule.mutateAsync({ matchId, change, force: true }).then(onDone, (err: unknown) =>
-            toast.error(err instanceof Error && err.message ? err.message : "No se pudo programar el partido"),
-          ),
-        { title: "¿Programarlo de todas formas?", confirmLabel: "Programar igualmente" },
-      );
+      if (!(await askToForce(msg))) return msg;
+      await schedule.mutateAsync({ matchId, change, force: true });
+      return null;
     }
   };
 
-  const save = (matchId: string, change: LeagueScheduleChange) =>
-    scheduleConfirmed(matchId, change, () => toast.success(change.date ? "Partido programado" : "Partido sin fecha"));
+  // Desde el diálogo: sigue abierto mientras se pregunta; si no se confirma, enseña el aviso
+  const save = async (matchId: string, change: LeagueScheduleChange) => {
+    const declined = await scheduleConfirmed(matchId, change);
+    if (declined) throw new Error(declined);
+    toast.success(change.date ? "Partido programado" : "Partido sin fecha");
+  };
 
-  // Arrastrar en el tablero: la misma petición; si la pista está ocupada, el aviso del back
+  // Arrastrar en el tablero: la misma petición; si la pista está ocupada, el aviso del
+  // back; si no se confirma lo que se pregunta, el partido se queda donde estaba
   const move = (m: MatchResult, target: ScheduleTarget) => {
-    scheduleConfirmed(m.id, { date: zonedDateTimeToIso(target.date, tz) ?? null, court: target.court }, () =>
-      toast.success("Partido movido"),
-    ).catch((e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "No se pudo mover el partido"));
+    scheduleConfirmed(m.id, { date: zonedDateTimeToIso(target.date, tz) ?? null, court: target.court }).then(
+      (declined) => {
+        if (!declined) toast.success("Partido movido");
+      },
+      (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : "No se pudo mover el partido"),
+    );
   };
 
   const matchRow = (m: MatchResult, action: "edit" | "schedule") => (

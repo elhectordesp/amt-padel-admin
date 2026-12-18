@@ -324,6 +324,73 @@ describe("Reservas en la app — «Publicar al público» pide confirmación (UX
   });
 });
 
+/**
+ * Quien solo lee la configuración (Recepción: `can("settings", "write")` es false) ve el estado del
+ * módulo y los jugadores de prueba, sin pedir la activación, publicar, añadir ni quitar. Estos casos
+ * vienen de la antigua prueba conjunta de solo lectura de la configuración de reservas, que se borró
+ * con las pantallas viejas.
+ */
+describe("Reservas en la app — rol de solo lectura", () => {
+  const READ_ONLY = (_area: string, level = "read") => level === "read";
+  const INACTIVE = {
+    bookingEnabled: false, bookingPublicAt: null, bookingActivationRequestedAt: null,
+    status: "INACTIVE", activeTesterCount: 0,
+    readiness: { ready: true, checks: [{ code: "COURTS", ok: true, missing: [] }] },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    accessMock.can.mockReturnValue(true);
+    clubsMock.findOne.mockResolvedValue({ id: "c1", name: "Club Centro", timezone: "Europe/Madrid" });
+    svc.activation.state.mockResolvedValue(INACTIVE);
+    svc.testers.list.mockResolvedValue([{ ...TESTER, user: { id: "u1", name: "Ana Tester", email: "ana@example.com" } }]);
+  });
+
+  it("con escritura: «Solicitar activación» y añadir o quitar jugadores de prueba", async () => {
+    renderPage();
+    expect(await screen.findByRole("button", { name: /Solicitar activación/ })).toBeInTheDocument();
+    expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Añadir jugador de prueba" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quitar a Ana Tester" })).toBeInTheDocument();
+    expect(screen.queryByText(/tu rol no permite pedir la activación/)).not.toBeInTheDocument();
+  });
+
+  it("solo lectura: ve el estado y los jugadores de prueba, sin solicitar, añadir ni quitar", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    renderPage();
+    expect(await screen.findByText("Las reservas en la app no están activadas")).toBeInTheDocument();
+    expect(await screen.findByText("Ana Tester")).toBeInTheDocument();
+    expect(screen.getByText(/tu rol no permite pedir la activación ni gestionarlos/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Solicitar activación/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Añadir/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Quitar a/ })).not.toBeInTheDocument();
+  });
+
+  it("solo lectura y sin jugadores de prueba: lo dice, sin el botón para añadir el primero", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    svc.testers.list.mockResolvedValue([]);
+    renderPage();
+    expect(await screen.findByText("Sin jugadores de prueba activos")).toBeInTheDocument();
+    expect(screen.queryByText(/Añade a quien quieras que pruebe/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Añadir/ })).not.toBeInTheDocument();
+  });
+
+  it("solo lectura en modo prueba: sin «Publicar al público»", async () => {
+    accessMock.can.mockImplementation(READ_ONLY);
+    svc.activation.state.mockResolvedValue(state(1));
+    renderPage();
+    expect(await screen.findByText("Modo de prueba")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Publicar al público/ })).not.toBeInTheDocument();
+  });
+
+  it("con escritura en modo prueba: sí sale «Publicar al público»", async () => {
+    svc.activation.state.mockResolvedValue(state(1));
+    renderPage();
+    expect(await screen.findByText("Modo de prueba")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Publicar al público/ })).toBeInTheDocument();
+  });
+});
+
 describe("Reservas en la app — zona del club (B1): un club en Canarias", () => {
   // El navegador, en Madrid (vitest.config): ni la zona fija de antes ni la del navegador dan lo esperado
   beforeEach(() => {

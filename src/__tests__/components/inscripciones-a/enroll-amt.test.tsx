@@ -15,11 +15,13 @@
  *   el back deja a `admin` en cualquier club y a un club solo en el suyo. Quien
  *   no escribe en los clientes del club (Torneos, solo lee) no los pide.
  */
+import { useState } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api";
 import { ME_QUERY_KEY } from "@/lib/use-me";
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -241,5 +243,102 @@ describe("los clientes sin app en la hoja de inscribir", () => {
     await search({ role: "admin" }, tournament({ club: null as never }));
     await waitFor(() => expect(admin.players.list).toHaveBeenCalled(), WAIT);
     expect(customers.list).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Darlo de alta como jugador cuando el back lo rechaza, y cambiar de persona tras elegir al
+ * cliente. Vienen de los casos de `enroll-team-modal.test.tsx` (borrado en R5 E4) sobre «Nuevo
+ * jugador · desde el cliente»; en A el motivo sale en el propio formulario, no en un aviso aparte.
+ */
+describe("el cliente sin app dado de alta como jugador: si el back lo rechaza y si se cambia de persona", () => {
+  const MARTA = { id: "c7", clubId: "club-1", name: "Marta Ruiz", phone: "600", email: null } as ClubCustomer;
+  const MARTA_OPTION = {
+    kind: "customer", hasApp: false, id: "c7", name: "Marta Ruiz", phone: "600", email: null,
+    minor: false, guardianConsentMissing: false, customer: MARTA,
+  } as EnrollOption;
+
+  /** La persona elegida vive en un estado, como en la hoja: «Cambiar» la vacía y un alta la sustituye. */
+  function Host({ onChange }: { onChange?: (v: EnrollOption | null) => void }) {
+    const [value, setValue] = useState<EnrollOption | null>(MARTA_OPTION);
+    return (
+      <Field
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          onChange?.(next);
+        }}
+      />
+    );
+  }
+
+  async function submitAsMarta(onChange?: (v: EnrollOption | null) => void) {
+    const { user } = renderFor({ role: "admin" }, <Host onChange={onChange} />);
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Género" }), "F");
+    await user.click(screen.getByRole("button", { name: "Dar de alta como jugador" }));
+    return { user };
+  }
+
+  it("un motivo del back (ya tiene cuenta) sale tal cual en el formulario, que sigue abierto, y nadie sustituye al cliente", async () => {
+    const message = "Este cliente ya tiene cuenta: búscalo como jugador";
+    admin.players.create.mockRejectedValue(new ApiError(message, 409, "CLUB_CUSTOMER_HAS_ACCOUNT"));
+    const onChange = vi.fn();
+    await submitAsMarta(onChange);
+
+    const slot = document.querySelector<HTMLElement>('[data-slot="customer-as-player"]')!;
+    expect(await within(slot).findByRole("alert")).toHaveTextContent(message);
+    expect(within(slot).getByRole("button", { name: "Dar de alta como jugador" })).toBeEnabled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("si el email de su ficha ya es de otra cuenta, sale el motivo del back (qué hacer)", async () => {
+    const message = "Ya hay una cuenta con el email de este cliente: búscala como jugador por ese email";
+    admin.players.create.mockRejectedValue(new ApiError(message, 409, "EMAIL_ALREADY_EXISTS"));
+    await submitAsMarta();
+
+    const slot = document.querySelector<HTMLElement>('[data-slot="customer-as-player"]')!;
+    expect(await within(slot).findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("un error sin mensaje dice «No se pudo dar de alta»", async () => {
+    admin.players.create.mockRejectedValue(new Error(""));
+    await submitAsMarta();
+
+    const slot = document.querySelector<HTMLElement>('[data-slot="customer-as-player"]')!;
+    expect(await within(slot).findByRole("alert")).toHaveTextContent("No se pudo dar de alta");
+  });
+
+  it("tras un rechazo se puede reintentar: sale bien, el aviso se va y el jugador sustituye al cliente", async () => {
+    admin.players.create
+      .mockRejectedValueOnce(new ApiError("Este cliente ya tiene cuenta: búscalo como jugador", 409, "CLUB_CUSTOMER_HAS_ACCOUNT"))
+      .mockResolvedValue({ id: "p9", email: null, invitation: "sent" });
+    const onChange = vi.fn();
+    const { user } = await submitAsMarta(onChange);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dar de alta como jugador" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1), WAIT);
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ kind: "player", id: "p9", name: "Marta Ruiz" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dar de alta como jugador" })).not.toBeInTheDocument();
+  });
+
+  it("cambiar de persona tras elegir al cliente: el siguiente alta a mano no manda fromCustomerId", async () => {
+    const { user } = renderFor({ role: "admin" }, <Host />);
+    expect(await screen.findByRole("button", { name: "Dar de alta como jugador" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cambiar Jugador 1" }));
+    // El formulario del cliente se va con él
+    expect(screen.queryByRole("button", { name: "Dar de alta como jugador" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("combobox", { name: /Jugador 1/ }), "Eva Gil");
+    await user.click(await screen.findByRole("option", { name: 'Dar de alta a "Eva Gil"' }, WAIT));
+    const panel = screen.getByRole("group", { name: /Dar de alta/ });
+    await user.selectOptions(within(panel).getByLabelText("Género"), "F");
+    await user.click(within(panel).getByRole("button", { name: "Dar de alta" }));
+
+    await waitFor(() => expect(admin.players.create).toHaveBeenCalledTimes(1), WAIT);
+    expect(admin.players.create).toHaveBeenCalledWith({ firstName: "Eva", lastName: "Gil", gender: "F" });
+    expect(admin.players.create.mock.calls[0][0]).not.toHaveProperty("fromCustomerId");
   });
 });
