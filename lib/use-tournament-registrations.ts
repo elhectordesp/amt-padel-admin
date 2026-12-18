@@ -26,7 +26,7 @@ export type RegFilter = "all" | RegistrationStatus | "UNPAID";
  * Las inscripciones de un torneo y todo lo que se deriva de ellas para la
  * ficha: la lista agrupada por pareja, los filtros y la página, el recuento
  * por estado, la selección y los cambios de estado (uno y en bloque, con el
- * aviso de «Cambiar igualmente» cuando la categoría está llena).
+ * aviso de «Cambiar el estado igualmente» cuando la categoría está llena).
  *
  * `enabled` dice cuándo se piden las inscripciones: la ficha las necesita en
  * Inscripciones, en el reparto manual de grupos y al crear un partido, y no

@@ -367,7 +367,7 @@ describe("Inscripciones en A: el 400 del back, tal cual y sin «Cambiar igualmen
     expect(state.bulkStatus).toHaveBeenCalledWith(["carla"], "CONFIRMED", undefined);
     // El aforo se puede forzar; el pago no
     expect(state.bulkStatus).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forzar|Cambiar (el estado )?igualmente/)).not.toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -389,7 +389,7 @@ describe("Inscripciones en A: el 400 del back, tal cual y sin «Cambiar igualmen
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
     expect(state.bulkStatus).toHaveBeenCalledWith(["carla", "elena"], "CONFIRMED", undefined);
     expect(state.bulkStatus).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forzar|Cambiar (el estado )?igualmente/)).not.toBeInTheDocument();
   });
 });
 
@@ -410,7 +410,7 @@ describe("Inscripciones en A: reactivar una cancelada que no encaja por género 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
     expect(state.bulkStatus).toHaveBeenCalledWith(["elena"], "CONFIRMED", undefined);
     // No es de aforo: no pregunta si se fuerza
-    expect(screen.queryByText(/Forzar|Cambiar igualmente/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forzar|Cambiar (el estado )?igualmente/)).not.toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
     // El back no cambió nada: la fila sigue cancelada y se puede volver a intentar

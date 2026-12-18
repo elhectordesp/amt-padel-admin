@@ -308,7 +308,7 @@ describe("«Confirma para…» en un diálogo del panel", () => {
 });
 
 describe("Pestaña Inscripciones: textos de A", () => {
-  it("categoría llena: el aviso ofrece «Cambiar igualmente», no «Forzar», y repite el cambio con la bandera", async () => {
+  it("categoría llena: el aviso ofrece «Cambiar el estado igualmente», no «Forzar», y repite el cambio con la bandera", async () => {
     state.search = "tab=inscripciones";
     const reg = registrationFor({ status: "PENDING", paid: "both" });
     state.registrations = [reg];
@@ -322,7 +322,7 @@ describe("Pestaña Inscripciones: textos de A", () => {
     expect(within(ask).getByText("La categoría está llena: no queda plaza.")).toBeInTheDocument();
     expect(within(ask).queryByRole("button", { name: /forzar/i })).not.toBeInTheDocument();
 
-    await user.click(within(ask).getByRole("button", { name: "Cambiar igualmente" }));
+    await user.click(within(ask).getByRole("button", { name: "Cambiar el estado igualmente" }));
     await waitFor(() => expect(state.bulkStatus).toHaveBeenLastCalledWith([reg.id], "CONFIRMED", true), WAIT);
   });
 
