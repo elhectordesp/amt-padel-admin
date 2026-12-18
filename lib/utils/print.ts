@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { Tournament, RegistrationStatus, MatchResult } from "@/types";
+import type { Tournament, MatchResult } from "@/types";
 import { formatDateRange } from "@/lib/utils/formatDateRange";
+import { registrationStatusChip } from "@/lib/utils/registration-chips";
 import { playerPayment, type PairRegistration } from "@/lib/utils/registration-pairs";
 import { hasDate, isMatchFinished, type DatedMatch } from "@/lib/utils/match-status";
 import { formatInTimeZone, tournamentTimeZone } from "@/lib/utils/time-zone";
@@ -20,13 +21,6 @@ export function esc(s: string | number | null | undefined): string {
 const DEFAULT_ACCENT = "#D4AF37";
 
 type PairReg = PairRegistration;
-
-const STATUS_ES: Record<RegistrationStatus, string> = {
-  CONFIRMED: "Confirmado",
-  PENDING:   "Pendiente",
-  WAITLIST:  "En espera",
-  CANCELLED: "Cancelado",
-};
 
 function buildCategoryRows(pairs: PairReg[], gender: string, level: string): PairReg[] {
   return pairs
@@ -67,7 +61,7 @@ export function printRegistrations(tournament: Tournament, pairs: PairReg[]): vo
             ${reg.partner != null ? `<br><span class="secondary">${spa2}</span>` : ""}
           </td>
           <td class="center">
-            <span class="badge ${statusOk ? "badge-ok" : "badge-pend"}">${STATUS_ES[pair.status]}</span>
+            <span class="badge ${statusOk ? "badge-ok" : "badge-pend"}">${registrationStatusChip(pair.status).label}</span>
           </td>
           <td class="center">
             ${mark(paid1)}

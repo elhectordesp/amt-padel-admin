@@ -132,6 +132,19 @@ describe('printRegistrations', () => {
     expect(html).not.toMatch(/<[ibu]>/);
   });
 
+  it('el estado se lee como en el panel: «Confirmada», «Por confirmar», «En espera»', () => {
+    printRegistrations(makeTournament(), [
+      makePair(),
+      makePair({ pairKey: 'u3', status: 'PENDING', primary: { ...makePair().primary, id: 'reg-2' } }),
+      makePair({ pairKey: 'u4', status: 'WAITLIST', primary: { ...makePair().primary, id: 'reg-3' } }),
+    ]);
+    const html = mockData.getHtml();
+    expect(html).toContain('Confirmada');
+    expect(html).toContain('Por confirmar');
+    expect(html).toContain('En espera');
+    expect(html).not.toMatch(/Confirmado|Pendiente/);
+  });
+
   it('filtra inscripciones CANCELLED', () => {
     const cancelled = makePair({ status: 'CANCELLED' });
     printRegistrations(makeTournament(), [cancelled]);
