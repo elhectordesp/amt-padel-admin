@@ -16,7 +16,7 @@ import { categoryLabel } from "@/lib/category-gender";
 import { adminService } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { leagueCalendar, leagueMatchTitle } from "@/lib/utils/league-calendar";
-import { formatDayKey, tournamentTimeZone, zonedDateTimeToIso, zonedTime } from "@/lib/utils/time-zone";
+import { capitalizeFirst, formatDayKey, tournamentTimeZone, zonedDateTimeToIso, zonedTime } from "@/lib/utils/time-zone";
 import type { MatchResult, Tournament, TournamentCourt } from "@/types";
 
 type View = "lista" | "tablero";
@@ -144,7 +144,8 @@ export function LeagueCalendarA({
       )}
       <span className="shrink-0 font-medium text-primary">{leagueMatchTitle(m)}</span>
       {categoryOf(m) && <span className="shrink-0 text-muted-foreground">{categoryOf(m)}</span>}
-      <span className="min-w-0 flex-1 truncate text-foreground">
+      {/* En el móvil las parejas van en su línea, a todo el ancho, tras la acción; desde `sm`, en la fila y recortadas */}
+      <span className="order-last min-w-0 basis-full text-foreground sm:order-none sm:flex-1 sm:basis-0 sm:truncate">
         {m.team1.join(" / ") || "Por definir"}
         <span className="mx-1.5 font-mono text-muted-foreground">{scoreText(m)}</span>
         {m.team2.join(" / ") || "Por definir"}
@@ -189,9 +190,9 @@ export function LeagueCalendarA({
           ) : (
             days.map((day) => (
               <section key={day.dayKey} aria-label={day.dayKey} className="overflow-hidden rounded-lg border border-border bg-card">
-                <h3 className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold capitalize text-foreground">
-                  {formatDayKey(day.dayKey, { weekday: "long", day: "numeric", month: "long" })}
-                  <span className="text-xs font-normal normal-case text-muted-foreground">
+                <h3 className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2.5 text-sm font-semibold text-foreground">
+                  {capitalizeFirst(formatDayKey(day.dayKey, { weekday: "long", day: "numeric", month: "long" }))}
+                  <span className="text-xs font-normal text-muted-foreground">
                     {day.matches.length} partido{day.matches.length === 1 ? "" : "s"}
                   </span>
                 </h3>
