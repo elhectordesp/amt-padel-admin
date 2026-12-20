@@ -32,7 +32,9 @@ export function BookingSales({
 }) {
   const accountsOn = useAccountsEnabled(clubId)
   const canSell = useShopAccess(clubId)
-  const canReadCash = useClubAccess().can("cash", "read")
+  // Sin saber aún los roles `can` lo concede todo: el entrenador recibiría un 403 de las ventas
+  const { can, known } = useClubAccess()
+  const canReadCash = known && can("cash", "read")
   const query = useSaleList(clubId, { bookingId }, accountsOn && canReadCash)
   if (!accountsOn || !canReadCash) return null
   // Sin permiso y sin nada vendido, la sección sobra

@@ -8,7 +8,9 @@
  * - la sección «Cobro»: cobrar a un toque refresca la reserva, las listas y la
  *   caja, y avisa con «Deshacer»;
  * - el resto, tal cual (lo vendido, participantes, resultado, cancelación);
- * - el entrenador, en solo lectura.
+ * - el entrenador, en solo lectura y sin dinero: ni «Cobro» ni lo vendido, y
+ *   ninguna petición que el back le niegue (403), tampoco mientras aún no se
+ *   saben sus roles (`can` lo concede todo hasta entonces).
  *
  * Hoy es el 28/10/2026 a las 11:00 de Madrid.
  */
@@ -33,24 +35,47 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-const state = vi.hoisted(() => ({ roles: ["OWNER"] as string[] }));
+const state = vi.hoisted(() => ({ roles: ["OWNER"] as string[], known: true }));
 vi.mock("@/lib/use-role", () => ({
   useRole: () => ({ role: "club", clubId: "c1" }),
   isClub: (role: string | null) => role === "club",
 }));
-vi.mock("@/lib/use-club-access", () => ({
-  useClubAccess: () => ({
-    roles: state.roles,
-    can: (area: ClubArea, level: "read" | "write" = "read") => canAccess(state.roles as ClubStaffRole[], area, level),
-    known: true,
-  }),
-}));
+// Como el de verdad: el rol sale del token tras el primer pintado de CADA componente (`useRole`), así que en
+// ese primer pintado no se sabe nada y `can` lo concede todo; tampoco mientras /auth/me no ha llegado (`state.known`)
+vi.mock("@/lib/use-club-access", async () => {
+  const { useEffect, useState } = await import("react");
+  return {
+    useClubAccess: () => {
+      const [read, setRead] = useState(false);
+      useEffect(() => {
+        setRead(true);
+      }, []);
+      const known = read && state.known;
+      return {
+        roles: known ? state.roles : null,
+        can: (area: ClubArea, level: "read" | "write" = "read") =>
+          known ? canAccess(state.roles as ClubStaffRole[], area, level) : true,
+        known,
+      };
+    },
+  };
+});
 const admin = vi.hoisted(() => ({ clubs: { findOne: vi.fn() } }));
 vi.mock("@/lib/services/admin", () => ({ adminService: admin }));
 const bookings = vi.hoisted(() => ({ bookings: { detail: vi.fn(), markPaid: vi.fn() } }));
 vi.mock("@/lib/services/bookings", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/bookings")>()),
   bookingsService: bookings,
+}));
+const parts = vi.hoisted(() => ({ view: vi.fn() }));
+vi.mock("@/lib/services/booking-parts", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/booking-parts")>()),
+  bookingPartsService: parts,
+}));
+const accounts = vi.hoisted(() => ({ partners: { list: vi.fn() } }));
+vi.mock("@/lib/services/accounts", async (orig) => ({
+  ...(await orig<typeof import("@/lib/services/accounts")>()),
+  accountsService: accounts,
 }));
 const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn(), remove: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
@@ -124,10 +149,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   nav.search = "";
   state.roles = ["OWNER"];
+  state.known = true;
   admin.clubs.findOne.mockResolvedValue({ id: "c1", timezone: "Europe/Madrid", accountsEnabled: false, treasuryEnabled: false });
   bookings.bookings.detail.mockResolvedValue(BOOKING);
   bookings.bookings.markPaid.mockResolvedValue({ id: "b1" });
   vouchers.booking.usable.mockResolvedValue([]);
+  accounts.partners.list.mockResolvedValue([{ id: "s1", name: "Marta", active: true }]);
+  parts.view.mockResolvedValue({
+    bookingId: "b1", priceCents: 2000, courtType: "DOUBLES", defaultCount: 4, status: "CONFIRMED",
+    startsAt: "2026-11-02T17:00:00.000Z", parts: [], totals: { pendingCents: 2000, debtCents: 0 }, priceOptions: [],
+    member: { discountPercent: 0, offered: false },
+  });
 });
 
 describe("Ficha de la reserva (A)", () => {
@@ -247,6 +279,68 @@ describe("Ficha de la reserva (A)", () => {
     expect(screen.queryByRole("button", { name: "Más acciones" })).not.toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText("Sin cobrar · 20,00 €", { selector: "p" })).toBeInTheDocument();
+  });
+});
+
+describe("Ficha de la reserva (A): lo que se pide según quién mira (con Cuentas)", () => {
+  beforeEach(() => {
+    admin.clubs.findOne.mockResolvedValue({ id: "c1", timezone: "Europe/Madrid", accountsEnabled: true, treasuryEnabled: false });
+  });
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+
+  it("el entrenador, con Cuentas: solo cómo está el cobro; no se pide el reparto, los socios del Bizum ni los bonos (el back da 403 a cada uno)", async () => {
+    state.roles = ["COACH"];
+    await renderPage();
+    await settle();
+    expect(screen.getByText("Sin cobrar · 20,00 €", { selector: "p" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(parts.view).not.toHaveBeenCalled();
+    expect(accounts.partners.list).not.toHaveBeenCalled();
+    expect(vouchers.booking.usable).not.toHaveBeenCalled();
+  });
+
+  it("recepción, con Cuentas, sí los pide (cobra la reserva)", async () => {
+    state.roles = ["RECEPTION"];
+    await renderPage();
+    await waitFor(() => expect(parts.view).toHaveBeenCalledWith("c1", "b1"));
+    await waitFor(() => expect(accounts.partners.list).toHaveBeenCalledWith("c1"));
+    await waitFor(() => expect(vouchers.booking.usable).toHaveBeenCalledWith("c1", "b1"));
+    expect(screen.getByRole("heading", { name: "Cobro" })).toBeInTheDocument();
+  });
+
+  it("mientras no se saben los roles (`can` lo concede todo): solo cómo está el cobro y nada que pedir; con los roles, ya según el rol", async () => {
+    state.known = false;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    // La misma promesa de `params`: otra la volvería a suspender
+    const params = Promise.resolve({ id: "b1" });
+    // Un elemento nuevo en cada llamada: el mismo no volvería a pintar la ficha
+    const tree = () => (
+      <QueryClientProvider client={qc}>
+        <Suspense fallback={null}>
+          <BookingDetailAPage params={params} />
+        </Suspense>
+      </QueryClientProvider>
+    );
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(tree());
+    });
+    expect(await screen.findByText("Sin cobrar · 20,00 €", { selector: "p" })).toBeInTheDocument();
+    await settle();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(parts.view).not.toHaveBeenCalled();
+    expect(accounts.partners.list).not.toHaveBeenCalled();
+    expect(vouchers.booking.usable).not.toHaveBeenCalled();
+
+    // Llegan los roles de recepción: la hoja de cobro aparece y pide lo suyo
+    state.known = true;
+    state.roles = ["RECEPTION"];
+    await act(async () => {
+      view.rerender(tree());
+    });
+    await waitFor(() => expect(accounts.partners.list).toHaveBeenCalledWith("c1"));
+    await waitFor(() => expect(parts.view).toHaveBeenCalledWith("c1", "b1"));
+    expect(screen.queryByText("Sin cobrar · 20,00 €", { selector: "p" })).not.toBeInTheDocument();
   });
 });
 

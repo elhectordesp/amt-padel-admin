@@ -11,10 +11,21 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ClubStaffRole } from "@/lib/club-permissions";
 
-vi.mock("@/lib/use-role", () => ({
-  useRole: () => ({ role: "club", clubId: "c1" }),
-  isClub: (role: string) => role === "club",
-}));
+// `gap`: como el de verdad, el rol sale del token tras el primer pintado de cada componente (en ese primer pintado, ni rol ni club)
+const gap = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/use-role", async () => {
+  const { useEffect, useState } = await import("react");
+  return {
+    useRole: () => {
+      const [read, setRead] = useState(!gap.on);
+      useEffect(() => {
+        setRead(true);
+      }, []);
+      return read ? { role: "club", clubId: "c1" } : { role: null, clubId: null };
+    },
+    isClub: (role: string) => role === "club",
+  };
+});
 const me = vi.hoisted(() => ({ data: undefined as Record<string, unknown> | undefined }));
 vi.mock("@/lib/use-me", () => ({ useMe: () => me }));
 const admin = vi.hoisted(() => ({ clubs: { findOne: vi.fn() } }));
@@ -67,6 +78,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.clearAllMocks();
+  gap.on = false;
   shop.products.list.mockResolvedValue([]);
   shop.sales.list.mockResolvedValue([]);
   vouchers.types.list.mockResolvedValue([]);
@@ -112,6 +124,21 @@ describe("«Vender en esta reserva» según el rol", () => {
     as("OWNER", false);
     renderUi(<BookingSales clubId="c1" bookingId="b1" status="CONFIRMED" onChanged={vi.fn()} />);
     await waitFor(() => expect(admin.clubs.findOne).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(shop.sales.list).not.toHaveBeenCalled();
+    expect(screen.queryByText("Tienda")).not.toBeInTheDocument();
+  });
+
+  it("el entrenador, con Cuentas ya en la caché y su rol aún sin leer (el primer pintado): no pide las ventas", async () => {
+    as("COACH", true);
+    gap.on = true;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    qc.setQueryData(["my-club", "c1"], { id: "c1", name: "Club", timezone: "Europe/Madrid", accountsEnabled: true, treasuryEnabled: false });
+    render(
+      <QueryClientProvider client={qc}>
+        <BookingSales clubId="c1" bookingId="b1" status="CONFIRMED" onChanged={vi.fn()} />
+      </QueryClientProvider>,
+    );
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(shop.sales.list).not.toHaveBeenCalled();
     expect(screen.queryByText("Tienda")).not.toBeInTheDocument();
