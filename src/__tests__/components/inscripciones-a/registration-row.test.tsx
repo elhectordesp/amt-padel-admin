@@ -88,6 +88,15 @@ describe("lo que se pinta", () => {
     expect(chips).toEqual(["Ana López · Cobrado (Efectivo)", "Bea Ruiz · Sin cobrar"]);
   });
 
+  it("los dos jugadores van uno debajo del otro, no en línea (si caben, saldrían pegados: «Ana LópezBea Ruiz»)", () => {
+    show({ status: "CONFIRMED" });
+    for (const name of ["Ana López", "Bea Ruiz"]) {
+      const person = screen.getByText(name).closest('[data-slot="person-name"]');
+      expect(person).toHaveClass("flex");
+      expect(person).not.toHaveClass("inline-flex");
+    }
+  });
+
   it("en espera dice su puesto en la cola; por confirmar, «Por confirmar»", () => {
     show({ status: "WAITLIST", waitPosition: 2 });
     expect(screen.getByText("En espera · 2.ª")).toBeInTheDocument();
