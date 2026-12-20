@@ -119,9 +119,10 @@ export function RegistrationRow({
       )}
       <Table.Cell>
         <div className="space-y-0.5">
-          <PersonName person={{ name: reg.user.name }} />
+          {/* Uno debajo del otro: `PersonName` va en línea y, si caben, saldrían pegados */}
+          <PersonName person={{ name: reg.user.name }} className="flex" />
           {reg.partner?.name ? (
-            <PersonName person={{ name: reg.partner.name }} />
+            <PersonName person={{ name: reg.partner.name }} className="flex" />
           ) : (
             <p className="text-sm text-muted-foreground italic">{perPlayer ? "Suelto" : "Sin pareja"}</p>
           )}
