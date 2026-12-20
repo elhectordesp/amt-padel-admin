@@ -20,7 +20,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() } }));
 
 // Quién mira: la caja en ninguno / lectura / escritura, el área de cuentas y si el club tiene Cuentas
-const access = vi.hoisted(() => ({ cash: "write" as "none" | "read" | "write", accounts: false, accountsOn: true }));
+const access = vi.hoisted(() => ({ cash: "write" as "none" | "read" | "write", accounts: false, accountsOn: true, known: true }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({
     roles: null,
@@ -28,6 +28,7 @@ vi.mock("@/lib/use-club-access", () => ({
       area === "cash"
         ? level === "write" ? access.cash === "write" : access.cash !== "none"
         : area === "accounts" ? access.accounts : true,
+    known: access.known,
   }),
 }));
 vi.mock("@/lib/use-accounts-enabled", () => ({
@@ -95,6 +96,7 @@ beforeEach(() => {
   access.cash = "write";
   access.accounts = true;
   access.accountsOn = true;
+  access.known = true;
   debts.list.mockResolvedValue([ana([debt()])]);
 });
 
@@ -185,6 +187,13 @@ describe("cuándo sale la sección", () => {
     const { view } = renderSection();
     await new Promise((r) => setTimeout(r, 20));
     expect(view.container).toBeEmptyDOMElement();
+    expect(debts.list).not.toHaveBeenCalled();
+  });
+
+  it("sin saber aún qué puede quien mira (`can` lo concede todo) no pide las deudas: Torneos recibiría un 403", async () => {
+    access.known = false;
+    renderSection();
+    await new Promise((r) => setTimeout(r, 20));
     expect(debts.list).not.toHaveBeenCalled();
   });
 

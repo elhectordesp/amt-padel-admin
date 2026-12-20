@@ -12,6 +12,9 @@ import { useClubAccess } from "@/lib/use-club-access";
  * Los datos de los avisos de la portada «Hoy»: qué se pide y quién lo ve; la
  * pantalla solo pinta (spec R1 §2.9). La cuota con AMT vencida es
  * `useAmtFeeOverdue`, junto a `useAmtPlan` (`club-amt-plan-card.tsx`).
+ *
+ * Nada se pide hasta saber qué puede quien mira (`known`): mientras no, `can`
+ * lo concede todo y un rol limitado recibiría un 403 por cada aviso.
  */
 
 const REFRESH_MS = 5 * 60_000;
@@ -29,14 +32,15 @@ export const AVISOS_YA_EN_PORTADA: readonly AttentionKey[] = ["DEBTS_WARN", "UNC
  */
 export function useUnclosedDays(clubId: string) {
   const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeCash = useClubAccess().can("cash", "read");
+  const { can, known } = useClubAccess();
+  const allowed = accountsEnabled && known && can("cash", "read");
   const query = useQuery({
     queryKey: closureQK.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
     queryFn: () => cashClosureService.unclosed(clubId, UNCLOSED_DAYS_WINDOW),
-    enabled: accountsEnabled && canSeeCash,
+    enabled: allowed,
   });
   const days = query.data ?? [];
-  return { visible: accountsEnabled && canSeeCash && days.length > 0, days };
+  return { visible: allowed && days.length > 0, days };
 }
 
 /**
@@ -46,8 +50,8 @@ export function useUnclosedDays(clubId: string) {
  */
 export function useDebtWarnings(clubId: string) {
   const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeCash = useClubAccess().can("cash", "read");
-  const allowed = accountsEnabled && canSeeCash;
+  const { can, known } = useClubAccess();
+  const allowed = accountsEnabled && known && can("cash", "read");
   const query = useQuery({
     queryKey: clubDebtsQK.warnings(clubId),
     queryFn: () => clubDebtsService.warnings(clubId),
@@ -70,8 +74,8 @@ export function useDebtWarnings(clubId: string) {
  */
 export function useLowStock(clubId: string) {
   const accountsOn = useAccountsEnabled(clubId);
-  const { can } = useClubAccess();
-  const allowed = accountsOn && can("settings", "read");
+  const { can, known } = useClubAccess();
+  const allowed = accountsOn && known && can("settings", "read");
   const query = useQuery({
     queryKey: shopQK.products(clubId),
     queryFn: () => shopService.products.list(clubId),
@@ -88,8 +92,8 @@ export function useLowStock(clubId: string) {
  */
 export function useAccountsAttention(clubId: string) {
   const accountsEnabled = useAccountsEnabled(clubId);
-  const canSeeAccounts = useClubAccess().can("accounts", "read");
-  const enabled = accountsEnabled && canSeeAccounts;
+  const { can, known } = useClubAccess();
+  const enabled = accountsEnabled && known && can("accounts", "read");
   const query = useQuery({
     queryKey: reportsQK.attention(clubId),
     queryFn: () => reportsService.attention(clubId),

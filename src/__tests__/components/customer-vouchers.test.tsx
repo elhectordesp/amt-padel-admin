@@ -21,8 +21,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), undo: vi.fn() } }));
-const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can }) }));
+const accessMock = vi.hoisted(() => ({ can: vi.fn(), known: true }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can, known: accessMock.known }) }));
 
 // Los socios a cuyo móvil puede llegar un Bizum (undefined: el módulo Cuentas apagado)
 const bizum = vi.hoisted(() => ({ receivers: undefined as { id: string; name: string; active: boolean }[] | undefined }));
@@ -115,6 +115,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   bizum.receivers = undefined;
   accessMock.can.mockReturnValue(true);
+  accessMock.known = true;
   svc.customer.list.mockResolvedValue([VOUCHER]);
   svc.types.list.mockResolvedValue([]);
   svc.setPayment.mockResolvedValue(PAID);
@@ -683,6 +684,13 @@ describe("CustomerVouchers", () => {
       const { view } = renderSection();
       await new Promise((resolve) => setTimeout(resolve, 30));
       expect(view.container).toBeEmptyDOMElement();
+      expect(svc.customer.list).not.toHaveBeenCalled();
+    });
+
+    it("sin saber aún qué puede quien mira (`can` lo concede todo) no pide los bonos: Torneos recibiría un 403", async () => {
+      accessMock.known = false;
+      renderSection();
+      await new Promise((resolve) => setTimeout(resolve, 30));
       expect(svc.customer.list).not.toHaveBeenCalled();
     });
   });
