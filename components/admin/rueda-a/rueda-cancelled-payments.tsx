@@ -19,7 +19,8 @@ import type { AdminRegistration } from "@/types";
  * quien lleva el club decide si se devuelve y cómo. Una vez devuelto, el cobro
  * se quita con «Corregir cobro de {nombre}» (el mismo diálogo que en la tabla
  * de inscripciones), que es lo que deja borrar la rueda con cobros en canceladas;
- * solo lo ofrece quien puede cobrar (`registrationPaymentActions`).
+ * solo lo ofrece quien puede cobrar (`registrationPaymentActions`). La usa también
+ * la pestaña de inscripciones de un torneo o una liga: nada de ella es de la rueda.
  */
 export function RuedaCancelledPayments({
   registrations,
