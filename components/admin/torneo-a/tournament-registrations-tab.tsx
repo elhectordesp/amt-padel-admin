@@ -4,8 +4,10 @@ import { useState } from "react";
 import { Download, Printer, ChevronLeft, ChevronRight } from "lucide-react";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { RegistrationTable } from "@/components/admin/inscripciones-a/registration-table";
+import { RuedaCancelledPayments } from "@/components/admin/rueda-a/rueda-cancelled-payments";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SearchInput } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -22,6 +24,7 @@ import { cancelConsequences } from "@/lib/utils/registration-cancel";
 import { registrationStatusChip } from "@/lib/utils/registration-chips";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { pairsSummary, paymentCsvColumns } from "@/lib/utils/registration-pairs";
+import { cancelledWithPayment } from "@/lib/utils/rueda-cancelled";
 import type { Tournament } from "@/types";
 
 /** El cambio de estado en bloque que se pide, a la espera de confirmarlo. */
@@ -40,6 +43,10 @@ const BULK_LABEL = { CONFIRMED: "Confirmada", WAITLIST: "En espera" } as const;
  *   «Avisar a los jugadores» y el dinero a devolver de cada jugador cobrado, como la
  *   cancelación de una sola pareja.
  * - **Exportar** a CSV e **imprimir** la lista.
+ * - **Canceladas con cobro**: las parejas canceladas en las que alguien pagó, con
+ *   quién, cuánto y cómo y «Corregir cobro de {nombre}» (la tarjeta de la rueda,
+ *   `RuedaCancelledPayments`): el cobro no se devuelve solo y se queda en la
+ *   inscripción cancelada, que se ve aquí aunque la tabla esté filtrada.
  *
  * «Inscribir pareja» está en la cabecera de la ficha, no aquí.
  */
@@ -67,6 +74,7 @@ export function TournamentRegistrationsTab({
   });
 
   const totals = paymentTotals(reg.pairs, { perPlayer: false });
+  const cancelledPaid = cancelledWithPayment(reg.registrations);
   const selectedPairs = reg.pairs.filter((p) => reg.selectedKeys.has(p.pairKey));
 
   // El email es un dato del cliente: sin ver clientes, el CSV no lo lleva
@@ -208,6 +216,15 @@ export function TournamentRegistrationsTab({
             </Button>
           </span>
         </nav>
+      )}
+
+      {cancelledPaid.length > 0 && (
+        <Card title={`Canceladas con cobro (${cancelledPaid.length})`}>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Ya no ocupan plaza, pero pagaron. Cancelar no devuelve nada solo: ese dinero sigue en la caja y, si hay que devolverlo, se hace aparte.
+          </p>
+          <RuedaCancelledPayments registrations={cancelledPaid} tournamentId={tournament.id} clubId={tournament.club?.id ?? null} />
+        </Card>
       )}
 
       {/* Cambio de estado en bloque (Confirmar o Mover a espera) */}

@@ -41,6 +41,9 @@ function receiverName(receiver: string | null | undefined, partners: readonly Cl
   return partners?.find((p) => p.id === receiver)?.name;
 }
 
+/** El `can` de quien aún no se sabe qué puede (el de verdad lo concede todo): no puede nada. */
+const cannotYet = () => false;
+
 /** Lo que se está confirmando: deshacer el cobro tal como se veía al abrirla, o quitar el bono. */
 type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;
 
@@ -75,8 +78,10 @@ export function BookingPaymentSection({
   /** Tras cualquier cambio: la reserva, sus listas y la caja (`refreshBookingMoney`). */
   onChanged:  () => void;
 }) {
-  const { can } = useClubAccess();
-  const actions = bookingPaymentActions(b, can, { accountsOn, timeZone, now: new Date() });
+  const { can, known } = useClubAccess();
+  // Sin saber aún los roles `can` lo concede todo y se montaría la hoja de cobro, con sus peticiones (partes,
+  // socios del Bizum, bonos), que el back niega con 403 al entrenador: hasta saberlos, solo cómo está el cobro
+  const actions = bookingPaymentActions(b, known ? can : cannotYet, { accountsOn, timeZone, now: new Date() });
   const payment = useBookingPayment({ clubId, bookingId: b.id, onChanged });
   const [confirm, setConfirm] = useState<Confirming>(null);
   // Si la reserva cambia por fuera con la confirmación abierta, se olvida: no vuelve a abrirse sola

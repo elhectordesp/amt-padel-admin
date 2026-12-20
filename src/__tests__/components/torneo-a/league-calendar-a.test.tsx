@@ -188,6 +188,24 @@ describe("LeagueCalendarA: lista por fecha", () => {
     expect(screen.getByText("6-3 / 6-4")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Editar/ })).not.toBeInTheDocument();
   });
+
+  it("la cabecera del día lleva en mayúscula solo la primera letra: «Viernes, 20 de noviembre»", () => {
+    renderCalendar();
+    const dia20 = screen.getByRole("region", { name: "2026-11-20" });
+    // Con `capitalize` de CSS saldría «Viernes, 20 De Noviembre»: el texto en sí ya tiene que venir bien
+    expect(within(dia20).getByRole("heading", { level: 3 })).toHaveTextContent(/^Viernes, 20 de noviembre/);
+  });
+
+  it("las parejas van en su propia línea a todo el ancho en el móvil y se recortan en la fila desde sm", () => {
+    renderCalendar();
+    const sinFecha = screen.getByRole("region", { name: "Sin fecha" });
+    // jsdom no calcula el diseño: se guarda lo que lo produce (en el móvil, `basis-full` + `order-last`; en `sm`, la fila)
+    const parejas = within(sinFecha).getByText(/Gus/);
+    expect(parejas).toHaveTextContent("Gus");
+    expect(parejas).toHaveTextContent("Hugo");
+    expect(parejas).toHaveClass("order-last", "basis-full", "min-w-0");
+    expect(parejas).toHaveClass("sm:order-none", "sm:flex-1", "sm:basis-0", "sm:truncate");
+  });
 });
 
 describe("LeagueCalendarA: programar un partido", () => {

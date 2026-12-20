@@ -94,7 +94,7 @@ export function CustomerVouchers({
   /** «Vender bono»: abre la venta de bonos de este cliente. Sin permiso de caja en escritura, el botón no sale. */
   onSell: () => void;
 }) {
-  const { can } = useClubAccess();
+  const { can, known } = useClubAccess();
   const canSeeCash = can("cash", "read");
   const canWrite = can("cash", "write");
   const canAccounts = can("accounts", "write");
@@ -103,7 +103,8 @@ export function CustomerVouchers({
   const vouchers = useQuery({
     queryKey: clubVouchersQK.customer(clubId, customerId),
     queryFn: () => clubVouchersService.customer.list(clubId, customerId),
-    enabled: canSeeCash,
+    // Sin saber aún los roles `can` lo concede todo: Torneos (sin caja) recibiría un 403
+    enabled: known && canSeeCash,
   });
 
   const [collecting, setCollecting] = useState<ClubVoucher | null>(null);

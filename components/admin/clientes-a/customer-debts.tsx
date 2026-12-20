@@ -62,13 +62,14 @@ export function CustomerDebts({
   timeZone: string;
 }) {
   const { on: accountsOn } = useClubAccounts(clubId);
-  const { can } = useClubAccess();
+  const { can, known } = useClubAccess();
   const canSeeCash = can("cash", "read");
   const payment = useDebtPayment(clubId);
   const query = useQuery({
     queryKey: clubDebtsQK.list(clubId, "ALL", customerId),
     queryFn: () => clubDebtsService.list(clubId, "ALL", customerId),
-    enabled: accountsOn && canSeeCash,
+    // Sin saber aún los roles `can` lo concede todo: Torneos (sin caja) recibiría un 403
+    enabled: accountsOn && known && canSeeCash,
   });
   const [paying, setPaying] = useState<Paying | null>(null);
   const [undoing, setUndoing] = useState<ClubDebt | null>(null);
