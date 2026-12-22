@@ -13,14 +13,17 @@ import {
   currentMonth,
   defaultPrivateClassRange,
   emptyPrivateClassForm,
+  expectedFeesOf,
   feeBreakdownText,
   feeSettingsOf,
   feeStateText,
   feeCollectedToday,
   feeTotals,
+  feesWithPending,
   generateFeesText,
   isBeforeCurrentMonth,
   monthLabel,
+  pendingCentsOf,
   pendingFeesOf,
   privateClassDuration,
   privateClassFormOf,
@@ -102,6 +105,54 @@ describe("cuotas: totales y textos", () => {
       paidCents: 5000,
     });
     expect(feeTotals([])).toEqual({ pendingCount: 0, pendingCents: 0, paidCount: 0, paidCents: 0 });
+  });
+
+  it("las cuotas con algo pendiente: pendientes, parciales y atrasadas; ni pagadas, ni anuladas, ni archivadas", () => {
+    const row = (id: string, status: SchoolFeeStatus, pendingCents: number) => ({ id, status, paidCents: 0, pendingCents });
+    const fees = [
+      row("f-pending", "PENDING", 4500),
+      row("f-paid", "PAID", 0),
+      row("f-overdue", "OVERDUE", 4500),
+      row("f-cancelled", "CANCELLED", 9999),
+      row("f-partial", "PARTIAL", 2500),
+      row("f-archived", "ARCHIVED", 4500),
+    ];
+    // En el orden de la lista y con todos sus campos (el helper no recorta las cuotas)
+    expect(feesWithPending(fees)).toEqual([fees[0], fees[2], fees[4]]);
+    expect(feesWithPending([])).toEqual([]);
+  });
+
+  it("feeTotals cuenta lo pendiente con la misma selección: mismo número y mismo total, sea cual sea el estado", () => {
+    const statuses: SchoolFeeStatus[] = ["PENDING", "PARTIAL", "OVERDUE", "PAID", "CANCELLED", "ARCHIVED"];
+    // Cada estado con y sin importe pendiente (también los que no deberían tenerlo), para que no pueda separarse el criterio
+    const fees = statuses.flatMap((status) => [
+      { id: `${status}-a`, status, paidCents: 1000, pendingCents: 3000 },
+      { id: `${status}-b`, status, paidCents: 0, pendingCents: 0 },
+    ]);
+    const pending = feesWithPending(fees);
+    const totals = feeTotals(fees);
+    expect(totals.pendingCount).toBe(pending.length);
+    expect(totals.pendingCents).toBe(pendingCentsOf(pending));
+    // Solo las tres con importe de los estados con algo pendiente: la pagada, la anulada y la archivada no suman
+    expect(totals.pendingCents).toBe(9000);
+    expect(pending.map((f) => f.status)).toEqual(["PENDING", "PENDING", "PARTIAL", "PARTIAL", "OVERDUE", "OVERDUE"]);
+  });
+
+  it("lo que falta de unas cuotas es la suma de su pendiente", () => {
+    expect(pendingCentsOf([{ pendingCents: 4500 }, { pendingCents: 2500 }])).toBe(7000);
+    expect(pendingCentsOf([])).toBe(0);
+  });
+
+  it("la guarda del cobro: cada cuota con su id y lo que le falta, y nada más", () => {
+    const fees = [
+      { id: "f1", pendingCents: 4500, status: "PENDING", customerName: "Marta" },
+      { id: "f2", pendingCents: 2500, status: "PARTIAL", customerName: "Luis" },
+    ];
+    expect(expectedFeesOf(fees)).toEqual([
+      { feeId: "f1", pendingCents: 4500 },
+      { feeId: "f2", pendingCents: 2500 },
+    ]);
+    expect(expectedFeesOf([])).toEqual([]);
   });
 
   it("el estado de una cuota para leer", () => {

@@ -39,8 +39,8 @@ import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { useSchoolPayment } from "@/lib/use-school-payment";
 import {
-  FEE_ARCHIVED_HINT, FEE_CANCEL_REASON_LABEL, currentMonth, feeBreakdownText, feeTotals, generateFeesText, monthLabel,
-  shiftMonth,
+  FEE_ARCHIVED_HINT, FEE_CANCEL_REASON_LABEL, currentMonth, feeBreakdownText, feeTotals, feesWithPending, generateFeesText,
+  monthLabel, shiftMonth,
 } from "@/lib/utils/school-billing";
 import { feeHasPayment, isFeeClosed, isPreviousMonthFee, schoolFeeActions } from "@/lib/utils/school-fee-actions";
 import type { SchoolFee } from "@/types/school-billing";
@@ -387,8 +387,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
           month={month}
           groupId={groupId || undefined}
           groupName={groupName}
-          count={totals.pendingCount}
-          totalCents={totals.pendingCents}
+          fees={feesWithPending(list)}
           onClose={() => setPayingAll(false)}
         />
       )}

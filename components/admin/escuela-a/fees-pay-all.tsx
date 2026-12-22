@@ -8,8 +8,8 @@ import { PaymentDialog } from "@/components/admin/payment/payment-dialog";
 import { formatCount } from "@/lib/format";
 import { notifyPaid } from "@/lib/notify-paid";
 import { toast } from "@/lib/toast";
-import { monthLabel } from "@/lib/utils/school-billing";
-import type { PayPendingFeesResult } from "@/types/school-billing";
+import { monthLabel, pendingCentsOf } from "@/lib/utils/school-billing";
+import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
 
 /**
  * «Cobrar todo lo pendiente del mes» (R4, E2): cobra de una vez las cuotas con
@@ -17,20 +17,23 @@ import type { PayPendingFeesResult } from "@/types/school-billing";
  * Cuentas, un mismo receptor del Bizum). El importe es el total que se ve: no se
  * puede cambiar, porque el back cobra lo pendiente de cada cuota.
  *
- * Ese total viaja al back como tope (`expectedTotalCents`): si al cobrar lo
- * pendiente ya no suma lo mismo (otro aparato ha cobrado, deshecho o generado
- * cuotas), el back responde 409 y no cobra nada; `onConflict` recarga y avisa, y
- * la ventana se cierra para volver a abrirla con el total nuevo. Por eso lo
- * cobrado es siempre lo que decía la ventana. El back no devuelve el cobro como
- * tal, así que este aviso no lleva «Deshacer»: cada pago se quita desde su
- * cuota («Ver pagos»).
+ * El número de cuotas, el total y la lista que viaja al back salen de las mismas
+ * `fees`: la ventana no recibe cifras sueltas que puedan separarse de lo que se
+ * manda. Viajan como guarda (`expectedFees`, cada cuota con lo que le falta, y
+ * `expectedTotalCents`, su suma): si al cobrar lo pendiente ya no es
+ * exactamente eso (otro aparato ha cobrado, deshecho o generado cuotas, aunque
+ * salga la misma suma), el back responde 409 y no cobra nada; `onConflict`
+ * recarga y avisa, y la ventana se cierra para volver a abrirla con las cuotas
+ * nuevas. Por eso lo cobrado es siempre lo que decía la ventana. El back no
+ * devuelve el cobro como tal, así que este aviso no lleva «Deshacer»: cada pago
+ * se quita desde su cuota («Ver pagos»).
  *
  * Como las otras ventanas de cobro de la escuela, **montarla es abrirla**:
  *
  * ```tsx
  * {payingAll && (
  *   <FeesPayAll clubId={clubId} month="2026-12" groupId={groupId || undefined} groupName="Iniciación"
- *     count={totals.pendingCount} totalCents={totals.pendingCents} onClose={() => setPayingAll(false)} />
+ *     fees={feesWithPending(list)} onClose={() => setPayingAll(false)} />
  * )}
  * ```
  */
@@ -39,8 +42,7 @@ export function FeesPayAll({
   month,
   groupId,
   groupName,
-  count,
-  totalCents,
+  fees,
   onClose,
   onDone,
 }: {
@@ -51,15 +53,15 @@ export function FeesPayAll({
   groupId?: string;
   /** El nombre del grupo, para el texto; sin él, «todos los grupos». */
   groupName?: string;
-  /** Cuántas cuotas tienen algo pendiente. */
-  count: number;
-  /** Lo que falta por cobrar de ellas, en céntimos: lo que se ve y lo que se cobra. */
-  totalCents: number;
+  /** Las cuotas con algo pendiente que se ven (`feesWithPending`): son las que se cobran, y de ellas salen el número y el total. */
+  fees: readonly SchoolFee[];
   onClose: () => void;
   /** Tras cobrar, cuando el aviso ya está puesto. */
   onDone?: () => void;
 }) {
   const { payment, partners, methods } = useSchoolPaySetup(clubId);
+  const count = fees.length;
+  const totalCents = pendingCentsOf(fees);
   // Lo que el back dice que ha cobrado, para el aviso
   const charged = useRef<PayPendingFeesResult | null>(null);
   const scope = groupName ?? "todos los grupos";
@@ -88,7 +90,7 @@ export function FeesPayAll({
       subject={`Cuotas de ${monthLabel(month).toLowerCase()} (${scope})`}
       onSubmit={async (values) => {
         charged.current = null;
-        const result = await withSchoolFormError(payment.payPending({ month, groupId, seenTotalCents: totalCents, values }));
+        const result = await withSchoolFormError(payment.payPending({ month, groupId, seenFees: fees, values }));
         charged.current = result;
         return {};
       }}

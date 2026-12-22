@@ -522,6 +522,30 @@ describe("Los cobros desde la tabla", () => {
     expect(screen.getByRole("button", { name: "Cobrar 70,00 €" })).toBeEnabled();
   });
 
+  it("«Cobrar todo lo pendiente» manda justo las cuotas que cuentan el número y el total que se ven, sin las pagadas ni las anuladas", async () => {
+    billing.fees.list.mockResolvedValue([
+      fee("f1", "Marta"),
+      fee("f2", "Luis", { status: "PARTIAL", paidCents: 2000, pendingCents: 2500, payments: [payment()] }),
+      fee("f3", "Pablo", { status: "PAID", paidCents: 4500, pendingCents: 0, paymentMethod: "CASH", paidAt: "2026-12-15T09:30:00.000Z", payments: [payment()] }),
+      // Anulada con importe: no cuenta ni en el número, ni en el total, ni en la lista que se manda
+      fee("f4", "Ana", { status: "CANCELLED", cancelledAt: "2026-12-02T10:00:00.000Z" }),
+    ]);
+    billing.fees.payPending.mockResolvedValue({ paid: 2, totalCents: 7000 });
+    const { user } = renderSection();
+    await rowOf("Marta");
+    await user.click(screen.getByRole("button", { name: "Cobrar todo lo pendiente (2)" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cobrar todo lo pendiente" });
+    expect(within(dialog).getByText(/2 cuotas sin cobrar\./)).toBeInTheDocument();
+    await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() =>
+      expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", undefined, undefined, 7000, [
+        { feeId: "f1", pendingCents: 4500 },
+        { feeId: "f2", pendingCents: 2500 },
+      ]),
+    );
+  });
+
   it("sin nada pendiente, no ofrece «Cobrar todo lo pendiente»", async () => {
     billing.fees.list.mockResolvedValue([withName("paidToday")]);
     renderSection();

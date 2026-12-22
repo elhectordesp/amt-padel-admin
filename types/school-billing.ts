@@ -64,6 +64,18 @@ export interface SchoolFee {
   payments:       SchoolFeePayment[];
 }
 
+/**
+ * Guarda de «Cobrar todo lo pendiente»: una cuota con algo pendiente tal como se
+ * veía. La lista de estas es exactamente lo que se va a cobrar; si al cobrar ya
+ * no es esa (sale una cuota, entra otra aunque sea del mismo importe, o cambia
+ * lo que falta de una), el back responde 409 SCHOOL_FEE_PENDING_CHANGED y no
+ * cobra nada.
+ */
+export interface ExpectedPendingFee {
+  feeId:        string;
+  pendingCents: number;
+}
+
 /** Qué ha pasado al cobrar de golpe las cuotas pendientes de un mes. */
 export interface PayPendingFeesResult {
   /** Cuántas cuotas se han cobrado. */

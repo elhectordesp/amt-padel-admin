@@ -7,6 +7,7 @@ import { invalidateSchoolBilling, schoolBillingService } from "@/lib/services/sc
 import { toast } from "@/lib/toast";
 import { useSingleFlight } from "@/lib/use-single-flight";
 import { assertChargedTotal, counterPaymentOf } from "@/lib/utils/club-money-actions";
+import { expectedFeesOf, pendingCentsOf } from "@/lib/utils/school-billing";
 import { collectionOf, isNothingPending, isSchoolMoneyConflict, isStaleCollect, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
 import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
 
@@ -20,8 +21,8 @@ import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
  * No hay guarda `expected` como en las reservas: el back bloquea las cuotas, mira
  * lo que falta por cobrar en ese momento y no cobra de más. Si otro aparato ha
  * movido lo que se veía, responde 409 (la cuota o la clase ya cobrada, anulada o
- * archivada; en «Cobrar todo lo pendiente», que lleva el total que se veía como
- * tope, `SCHOOL_FEE_PENDING_CHANGED`) o, al cobrar un importe a un alumno, 400
+ * archivada; en «Cobrar todo lo pendiente», que lleva las cuotas que se veían y
+ * su total como guarda, `SCHOOL_FEE_PENDING_CHANGED`) o, al cobrar un importe a un alumno, 400
  * `SCHOOL_FEE_INVALID` (ya no queda nada pendiente) o `SCHOOL_FEE_OVERPAID` (queda
  * menos que el importe). En todos los casos se recarga la lista: el cobro falla y
  * no se cobra nunca de más.
@@ -141,27 +142,31 @@ export function useSchoolPayment(clubId: string) {
 
   /**
    * Cobra de una vez todo lo pendiente de las cuotas del mes (o de un grupo).
-   * `seenTotalCents` es lo que enseñaba la ventana, y tiene que ser el total de
-   * la ventana: se manda al back como tope (`expectedTotalCents`), y si lo
-   * pendiente ya no suma eso (otro aparato ha cobrado, deshecho o generado
-   * cuotas) responde 409 `SCHOOL_FEE_PENDING_CHANGED` sin cobrar nada. Quien
-   * llama lo atiende con `onConflict` (recarga y avisa), sin reintentar. El back
-   * no devuelve el id del cobro: sin «Deshacer» del aviso (cada pago se deshace
-   * desde su cuota).
+   * `seenFees` son las cuotas con algo pendiente que enseñaba la ventana
+   * (`feesWithPending`): de ellas salen el total, que tiene que ser el de la
+   * ventana, y la lista con lo que falta de cada una. Se mandan al back como
+   * guarda (`expectedTotalCents` y `expectedFees`), y si lo pendiente ya no es
+   * exactamente eso (otro aparato ha cobrado, deshecho o generado cuotas, aunque
+   * la suma salga igual) responde 409 `SCHOOL_FEE_PENDING_CHANGED` sin cobrar
+   * nada. Quien llama lo atiende con `onConflict` (recarga y avisa), sin
+   * reintentar. El back no devuelve el id del cobro: sin «Deshacer» del aviso
+   * (cada pago se deshace desde su cuota).
    */
   const payPending = ({
-    month, groupId, seenTotalCents, values,
+    month, groupId, seenFees, values,
   }: {
     month: string;
     groupId?: string;
-    seenTotalCents: number;
+    seenFees: readonly Pick<SchoolFee, "id" | "pendingCents">[];
     values: PaymentValues;
   }): Promise<PayPendingFeesResult> => {
+    const seenTotalCents = pendingCentsOf(seenFees);
     assertChargedTotal(values, seenTotalCents);
     const payment = counterPaymentOf(values);
+    const expectedFees = expectedFeesOf(seenFees);
     return once(`pay-pending:${JSON.stringify([month, groupId ?? null, payment])}`, async () => {
       const result = await schoolBillingService.fees.payPending(
-        clubId, month, payment.method, groupId, payment.bizumPartnerId, seenTotalCents,
+        clubId, month, payment.method, groupId, payment.bizumPartnerId, seenTotalCents, expectedFees,
       );
       refresh();
       return result;
