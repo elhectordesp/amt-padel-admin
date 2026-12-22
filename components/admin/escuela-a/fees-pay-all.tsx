@@ -28,12 +28,17 @@ import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
  * devuelve el cobro como tal, así que este aviso no lleva «Deshacer»: cada pago
  * se quita desde su cuota («Ver pagos»).
  *
+ * Las `fees` son las de cuando se pulsó el botón, guardadas por quien la monta.
+ * No son la lista viva: una recarga con la ventana abierta (al volver a la
+ * pestaña, por ejemplo) no puede colar en la guarda una cuota que nadie ha visto.
+ *
  * Como las otras ventanas de cobro de la escuela, **montarla es abrirla**:
  *
  * ```tsx
+ * <Button onClick={() => setPayingAll(feesWithPending(list))}>Cobrar todo lo pendiente</Button>
  * {payingAll && (
  *   <FeesPayAll clubId={clubId} month="2026-12" groupId={groupId || undefined} groupName="Iniciación"
- *     fees={feesWithPending(list)} onClose={() => setPayingAll(false)} />
+ *     fees={payingAll} onClose={() => setPayingAll(null)} />
  * )}
  * ```
  */
@@ -53,7 +58,7 @@ export function FeesPayAll({
   groupId?: string;
   /** El nombre del grupo, para el texto; sin él, «todos los grupos». */
   groupName?: string;
-  /** Las cuotas con algo pendiente que se ven (`feesWithPending`): son las que se cobran, y de ellas salen el número y el total. */
+  /** Las cuotas con algo pendiente al pulsar el botón (`feesWithPending`), no la lista viva: son las que se cobran, y de ellas salen el número y el total. */
   fees: readonly SchoolFee[];
   onClose: () => void;
   /** Tras cobrar, cuando el aviso ya está puesto. */

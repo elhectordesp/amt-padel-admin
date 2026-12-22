@@ -309,7 +309,7 @@ describe("Cobrar todo lo pendiente del mes", () => {
     );
   });
 
-  it("manda lo que se veía como guarda: el total y las cuotas con lo que falta de cada una, no lo que haya luego", async () => {
+  it("manda como guarda las cuotas que recibe: el total y lo que falta de cada una", async () => {
     billing.fees.payPending.mockResolvedValue({ paid: 2, totalCents: 7500 });
     const { user } = renderAll({ fees: [fee("f-a", "2026-12", 3000), fee("f-b", "2026-12", 4500)] });
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
@@ -324,13 +324,13 @@ describe("Cobrar todo lo pendiente del mes", () => {
 
   it("si otro aparato ha movido lo pendiente (409): lo dice en llano, recarga, cierra y no reintenta ni avisa de cobro", async () => {
     billing.fees.payPending.mockRejectedValueOnce(
-      new ApiError("Las cuotas pendientes han cambiado desde que viste el total: revísalo", 409, "SCHOOL_FEE_PENDING_CHANGED"),
+      new ApiError("Las cuotas pendientes han cambiado desde que las viste: revísalas", 409, "SCHOOL_FEE_PENDING_CHANGED"),
     );
     const { user, onClose, onDone, invalidate } = renderAll();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista."),
+      expect(toast.error).toHaveBeenCalledWith("Las cuotas pendientes han cambiado desde otro aparato; revísalas. Hemos recargado la lista."),
     );
     expect(onClose).toHaveBeenCalled();
     expect(refreshed(invalidate)).toBe(true);

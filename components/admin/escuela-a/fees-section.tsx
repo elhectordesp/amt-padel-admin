@@ -90,7 +90,8 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
   const [warnings, setWarnings] = useState<string[]>([]);
   const [collecting, setCollecting] = useState<SchoolFee | null>(null);
   const [studentOf, setStudentOf] = useState<SchoolFee | null>(null);
-  const [payingAll, setPayingAll] = useState(false);
+  // Las cuotas pendientes al pulsar «Cobrar todo»: la ventana cobra esas, aunque la lista se recargue con ella abierta
+  const [payingAll, setPayingAll] = useState<SchoolFee[] | null>(null);
   const [viewing, setViewing] = useState<SchoolFee | null>(null);
   const [editing, setEditing] = useState<SchoolFee | null>(null);
   const [toRecalc, setToRecalc] = useState<SchoolFee | null>(null);
@@ -214,7 +215,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         {canWrite && (
           <div className="flex flex-wrap gap-2">
             {totals.pendingCount > 0 && (
-              <Button variant="secondary" onClick={() => setPayingAll(true)}>
+              <Button variant="secondary" onClick={() => setPayingAll(feesWithPending(list))}>
                 Cobrar todo lo pendiente ({totals.pendingCount})
               </Button>
             )}
@@ -387,8 +388,8 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
           month={month}
           groupId={groupId || undefined}
           groupName={groupName}
-          fees={feesWithPending(list)}
-          onClose={() => setPayingAll(false)}
+          fees={payingAll}
+          onClose={() => setPayingAll(null)}
         />
       )}
       {viewing && <FeePaymentsDialog clubId={clubId} fee={viewing} timeZone={timeZone} onClose={() => setViewing(null)} />}

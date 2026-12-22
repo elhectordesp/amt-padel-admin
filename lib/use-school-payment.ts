@@ -18,7 +18,8 @@ import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
  * única que incluye la Caja (`invalidateSchoolBilling`) y una sola petición a la
  * vez por operación (un doble toque no cobra dos veces).
  *
- * No hay guarda `expected` como en las reservas: el back bloquea las cuotas, mira
+ * Salvo «Cobrar todo lo pendiente», que manda como guarda las cuotas que se
+ * veían, no hay guarda `expected` como en las reservas: el back bloquea las cuotas, mira
  * lo que falta por cobrar en ese momento y no cobra de más. Si otro aparato ha
  * movido lo que se veía, responde 409 (la cuota o la clase ya cobrada, anulada o
  * archivada; en «Cobrar todo lo pendiente», que lleva las cuotas que se veían y
