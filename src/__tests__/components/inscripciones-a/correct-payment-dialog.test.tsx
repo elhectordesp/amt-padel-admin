@@ -15,6 +15,12 @@ vi.mock("@/lib/services/admin", async (orig) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 const receivers = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => receivers.value }));
+// Lo que se sabe del módulo Cuentas del club: encendido o no, y si ya ha llegado
+const club = vi.hoisted(() => ({ value: { on: false, known: true } }));
+vi.mock("@/lib/use-accounts-enabled", async (orig) => ({
+  ...(await orig<typeof import("@/lib/use-accounts-enabled")>()),
+  useClubAccounts: () => club.value,
+}));
 
 import { CorrectPaymentDialog } from "@/components/admin/inscripciones-a/correct-payment-dialog";
 import { ApiError } from "@/lib/api";
@@ -23,14 +29,14 @@ import type { PaymentPlayer } from "@/lib/utils/registration-pairs";
 import { PARTNER_ID, TITULAR_ID, TOURNAMENT_ID, registrationFor, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
-function show({ paid = "both", player = "titular" }: { paid?: PaidState; player?: PaymentPlayer } = {}) {
+function show({ paid = "both", player = "titular", clubId = "c1" }: { paid?: PaidState; player?: PaymentPlayer; clubId?: string | null } = {}) {
   const onClose = vi.fn();
   const view = renderA(
     <CorrectPaymentDialog
       registration={registrationFor({ status: "CONFIRMED", paid })}
       player={player}
       tournamentId={TOURNAMENT_ID}
-      clubId="c1"
+      clubId={clubId}
       onClose={onClose}
     />,
   );
@@ -41,6 +47,7 @@ const dialog = () => screen.findByRole("dialog", { name: "Corregir cobro" });
 beforeEach(() => {
   vi.clearAllMocks();
   receivers.value = undefined;
+  club.value = { on: false, known: true };
   registrations.updatePayment.mockResolvedValue({});
 });
 
@@ -144,8 +151,44 @@ describe("CorrectPaymentDialog", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
   });
 
+  it("sin Cuentas, el Bizum se ofrece: el cobro de Bea, que fue Bizum, sale marcado", async () => {
+    show({ player: "partner" });
+    expect(within(await dialog()).getByRole("radio", { name: "Bizum" })).toBeChecked();
+  });
+
+  it.each([
+    ["con Cuentas y los socios sin cargar (o sin permiso para verlos)", { on: true, known: true }, "c1"],
+    ["sin saber aún si el club tiene Cuentas", { on: false, known: false }, "c1"],
+  ])("%s, el Bizum no se ofrece como método al que cambiar", async (_name, state, clubId) => {
+    club.value = state;
+    show({ clubId });
+    const d = await dialog();
+    expect(within(d).getByRole("radio", { name: "Efectivo" })).toBeChecked();
+    expect(within(d).queryByRole("radio", { name: "Bizum" })).not.toBeInTheDocument();
+  });
+
+  it("con Cuentas y sin los socios, un cobro que ya era Bizum lo dice y guardar lo conserva sin mandar el móvil", async () => {
+    club.value = { on: true, known: true };
+    const { user, onClose } = show({ player: "partner" });
+    const d = await dialog();
+    expect(within(d).queryByRole("radio", { name: "Bizum" })).not.toBeInTheDocument();
+    expect(d).toHaveTextContent("Método apuntado: Bizum. Elige otro para cambiarlo.");
+    await user.click(within(d).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({ paymentMethod: "BIZUM" });
+    expect(registrations.updatePayment.mock.calls[0][1]).not.toHaveProperty("bizumPartnerId");
+  });
+
+  it("un torneo sin club (el circuito) no tiene Cuentas: el Bizum se ofrece como siempre", async () => {
+    club.value = { on: false, known: false };
+    show({ player: "partner", clubId: null });
+    expect(within(await dialog()).getByRole("radio", { name: "Bizum" })).toBeChecked();
+  });
+
   it("con Cuentas, un Bizum que no cambia no manda el móvil; si se cambia al método, pregunta y lo manda", async () => {
-    receivers.value = [{ id: "s1", name: "Miguel", active: true }, { id: "s2", name: "Lucía", active: true }];
+    club.value = { on: true, known: true };
+    receivers.value =[{ id: "s1", name: "Miguel", active: true }, { id: "s2", name: "Lucía", active: true }];
     const { user, onClose } = show({ player: "partner" });
     const d = await dialog();
     // Era Bizum al móvil de s1: sin tocar el móvil no se manda
@@ -156,7 +199,8 @@ describe("CorrectPaymentDialog", () => {
   });
 
   it("al elegir otro móvil lo manda", async () => {
-    receivers.value = [{ id: "s1", name: "Miguel", active: true }, { id: "s2", name: "Lucía", active: true }];
+    club.value = { on: true, known: true };
+    receivers.value =[{ id: "s1", name: "Miguel", active: true }, { id: "s2", name: "Lucía", active: true }];
     const { user, onClose } = show({ player: "partner" });
     const d = await dialog();
     await user.click(within(d).getByRole("radio", { name: "Lucía" }));

@@ -21,6 +21,12 @@ const access = vi.hoisted(() => ({ can: (() => true) as (area: string, level?: s
 vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: access.can, known: true }) }));
 const receivers = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => receivers.value }));
+// Lo que se sabe del módulo Cuentas del club: encendido o no, y si ya ha llegado
+const club = vi.hoisted(() => ({ value: { on: false, known: true } }));
+vi.mock("@/lib/use-accounts-enabled", async (orig) => ({
+  ...(await orig<typeof import("@/lib/use-accounts-enabled")>()),
+  useClubAccounts: () => club.value,
+}));
 
 import { EnrollSheet, type EnrollTournament } from "@/components/admin/inscripciones-a/enroll-sheet";
 import type { EnrollOption } from "@/lib/person-search";
@@ -73,6 +79,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   access.can = () => true;
   receivers.value = undefined;
+  club.value = { on: false, known: true };
   search.mockImplementation(async ({ q, excludeIds }: { q: string; excludeIds?: Set<string> }) =>
     PEOPLE.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && !excludeIds?.has(p.id)),
   );
@@ -281,7 +288,43 @@ describe("inscribir y cobrar", () => {
     expect(registrations.payPair.mock.calls[0][1]).toMatchObject({ players: ["titular"], paidAmountCents: 1500 });
   });
 
+  it("sin Cuentas, el Bizum se ofrece y se inscribe y cobra sin preguntar a qué móvil llegó", async () => {
+    const { user, onClose } = show();
+    const d = await sheet();
+    await pickPair(user, d);
+    await payNow(user, d);
+    await user.click(within(d).getByRole("radio", { name: "Bizum" }));
+    await user.click(within(d).getByRole("button", { name: "Inscribir y cobrar" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.payPair.mock.calls[0][1]).toMatchObject({ paymentMethod: "BIZUM" });
+    expect(registrations.payPair.mock.calls[0][1]).not.toHaveProperty("bizumPartnerId");
+  });
+
+  it.each([
+    ["con Cuentas y los socios sin cargar (o sin permiso para verlos)", { on: true, known: true }, "c1"],
+    ["sin saber aún si el club tiene Cuentas", { on: false, known: false }, "c1"],
+  ])("%s, el Bizum no se ofrece: se apuntaría sin móvil y el back lo daría al teléfono del club", async (_name, state, clubId) => {
+    club.value = state;
+    const { user } = show(tournament({ club: { id: clubId } as EnrollTournament["club"] }));
+    const d = await sheet();
+    await payNow(user, d);
+    for (const name of ["Efectivo", "Tarjeta", "Transferencia", "Otro"]) {
+      expect(within(d).getByRole("radio", { name })).toBeInTheDocument();
+    }
+    expect(within(d).queryByRole("radio", { name: "Bizum" })).not.toBeInTheDocument();
+  });
+
+  it("un torneo sin club (el circuito) no tiene Cuentas: el Bizum se ofrece como siempre", async () => {
+    club.value = { on: false, known: false };
+    const { user } = show(tournament({ club: undefined }));
+    const d = await sheet();
+    await payNow(user, d);
+    expect(within(d).getByRole("radio", { name: "Bizum" })).toBeInTheDocument();
+  });
+
   it("con Cuentas, el Bizum pregunta a qué móvil llegó antes de inscribir", async () => {
+    club.value = { on: true, known: true };
     receivers.value = [{ id: "s1", name: "Miguel", active: true }];
     const { user, onClose } = show();
     const d = await sheet();

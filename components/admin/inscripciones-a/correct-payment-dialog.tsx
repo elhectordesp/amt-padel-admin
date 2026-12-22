@@ -12,19 +12,16 @@ import { BizumReceiverPicker } from "@/components/admin/payment/bizum-receiver-p
 import { PaymentMethodPicker, type PaymentMethod } from "@/components/admin/payment/payment-method-picker";
 import type { BizumReceiver } from "@/components/admin/bizum-receiver";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { useRegistrationMethods } from "@/components/admin/inscripciones-a/use-registration-methods";
 import { categoryLabel } from "@/lib/category-gender";
 import { formatAmountCents } from "@/lib/format";
 import { adminService, registrationsQK } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
-import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { localDayKey } from "@/lib/utils/date-keys";
-import { PAYMENT_METHOD_OPTIONS, centsToEurosInput, eurosToCents, methodLabel, playerShareCents } from "@/lib/utils/payment-methods";
+import { centsToEurosInput, eurosToCents, methodLabel, playerShareCents } from "@/lib/utils/payment-methods";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import { buildUpdatePaymentRequest, registrationPaymentErrorKind } from "@/lib/utils/registration-payment";
 import type { AdminRegistration } from "@/types";
-
-const METHODS: readonly PaymentMethod[] = PAYMENT_METHOD_OPTIONS.map((o) => o.value);
-const isCounterMethod = (method: string | null): method is PaymentMethod => METHODS.some((m) => m === method);
 
 /** `paidAt` es el instante real del pago: se enseña su día local, como el de hoy que rellena el formulario. */
 const toDateInput = (d: string | null | undefined) => (d ? localDayKey(new Date(d)) : "");
@@ -66,7 +63,9 @@ export function CorrectPaymentDialog({
   const qc = useQueryClient();
   const who = pairPlayers(registration).find((p) => p.player === player);
   const current = who?.payment;
-  const receivers = useBizumReceivers(clubId);
+  // Los de mostrador; con Cuentas, sin Bizum hasta tener los socios: un cobro que ya era Bizum se conserva (el hint lo dice)
+  const { methods, receivers } = useRegistrationMethods(clubId);
+  const isOffered = (m: string | null): m is PaymentMethod => methods.some((o) => o === m);
 
   const [method, setMethod] = useState<string | null>(current?.paymentMethod ?? null);
   const [receiver, setReceiver] = useState<BizumReceiver>(current?.paymentMethod === "BIZUM" ? current.bizumPartnerId : undefined);
@@ -180,14 +179,14 @@ export function CorrectPaymentDialog({
         >
           <PaymentMethodPicker
             id={IDS.method}
-            methods={METHODS}
-            value={isCounterMethod(method) ? method : null}
+            methods={methods}
+            value={isOffered(method) ? method : null}
             onValueChange={(next) => {
               setMethod(next);
               setErrors((prev) => ({ ...prev, method: undefined, receiver: undefined }));
             }}
             label="¿Cómo pagó?"
-            hint={method && !isCounterMethod(method) ? `Método apuntado: ${methodLabel(method)}. Elige otro para cambiarlo.` : undefined}
+            hint={method && !isOffered(method) ?`Método apuntado: ${methodLabel(method)}. Elige otro para cambiarlo.` : undefined}
             error={errors.method}
             disabled={busy}
           />
