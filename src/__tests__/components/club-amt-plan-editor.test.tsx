@@ -1,5 +1,5 @@
 /**
- * Formulario «Plan de AMT» de la ficha del club (solo AMT): carga lo guardado,
+ * Formulario «Plan de AMT» de la ficha del club en A (solo AMT): carga lo guardado,
  * convierte euros y porcentaje a céntimos y tasa al guardar, y no deja enviar
  * lo que el back rechazaría.
  */
@@ -30,7 +30,7 @@ vi.mock("@/lib/toast", () => ({
   },
 }));
 
-import { ClubAmtPlanEditor } from "@/components/admin/club-amt-plan-editor";
+import { ClubAmtPlanEditor } from "@/components/admin/amt-a/club-amt-plan-editor";
 
 const stored = {
   bookingPlan: "FREE",

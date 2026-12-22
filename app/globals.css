@@ -2,11 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* «dark:» solo actúa fuera del tema A (antes: &:is(.dark *)) */
-@custom-variant dark (&:is(.dark *):not([data-ui="a"], [data-ui="a"] *));
-/* Para lo poco que en A cambia algo más que el color: p. ej. ui-a:bg-surface */
-@custom-variant ui-a (&:where([data-ui="a"], [data-ui="a"] *));
-
 @theme inline {
   /* Ya existían: mismo nombre y mismo uso */
   --color-background: var(--background);
@@ -27,9 +22,6 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-gold: #D4AF37;
-  --color-gold-muted: rgba(212,175,55,0.15);
-  --color-gold-border: rgba(212,175,55,0.3);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -39,8 +31,7 @@
   --font-sans: var(--font-ui);
   --font-heading: var(--font-ui-heading);
 
-  /* Nuevos (R1). OJO: «sidebar» no se registra a propósito: sidebar.tsx usa
-     bg-sidebar, que hoy no genera CSS; registrarlo cambiaría el menú actual. */
+  /* Los tokens del tema A (los define `[data-ui="a"]`, más abajo) */
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
   --color-subtle-foreground: var(--subtle-foreground);
@@ -79,95 +70,13 @@
   --shadow-e3: var(--elev-3);
 }
 
-/* ── Tema actual (oscuro y dorado): lo que se ve hoy no cambia ─────────── */
+/* ── Lo que las páginas públicas (visor, ranking, ficha del jugador, /privacidad y
+   /ayuda: oscuras y con sus colores propios, sin tokens) siguen heredando de :root:
+   el radio de las esquinas y la letra. El resto de tokens es de `[data-ui="a"]`. */
 :root {
-  --background:          #0C0C0C;
-  --foreground:          #F5F5F0;
-  --card:                #141414;
-  --card-foreground:     #F5F5F0;
-  --popover:             #1A1A1A;
-  --popover-foreground:  #F5F5F0;
-  --primary:             #D4AF37;
-  --primary-foreground:  #0C0C0C;
-  --secondary:           #1E1E1E;
-  --secondary-foreground:#F5F5F0;
-  --muted:               #1A1A1A;
-  --muted-foreground:    #888880;
-  --accent:              rgba(212,175,55,0.12);
-  --accent-foreground:   #D4AF37;
-  --destructive:         #EB5757;
-  --border:              rgba(255,255,255,0.08);
-  --input:               rgba(255,255,255,0.06);
-  --ring:                #D4AF37;
   --radius:              0.5rem;
-  --sidebar:             #111111;
-  --sidebar-border:      rgba(212,175,55,0.15);
-
-  /* Nuevos, con el valor del tema actual */
   --font-ui:             var(--font-inter);
   --font-ui-heading:     var(--font-playfair), serif;
-  --surface:             #141414;
-  --surface-muted:       #1A1A1A;
-  --subtle-foreground:   #888880;
-  --control:             rgba(255,255,255,0.08);
-  --focus:               #D4AF37;
-  --primary-hover:       #C49F2A;
-  --primary-soft:        rgba(212,175,55,0.12);
-  --primary-strong:      #D4AF37;
-  --success:             oklch(79.2% 0.209 151.711);   /* green-400 */
-  --success-soft:        color-mix(in oklab, oklch(79.2% 0.209 151.711) 10%, transparent);
-  --warning:             oklch(82.8% 0.189 84.429);    /* amber-400 */
-  --warning-soft:        color-mix(in oklab, oklch(82.8% 0.189 84.429) 10%, transparent);
-  --danger:              #EB5757;
-  --danger-soft:         rgba(235,87,87,0.1);
-  --danger-hover:        rgba(235,87,87,0.8);
-  --info:                oklch(70.7% 0.165 254.624);   /* blue-400 */
-  --info-soft:           color-mix(in oklab, oklch(70.7% 0.165 254.624) 10%, transparent);
-  --event:               oklch(71.4% 0.203 305.504);   /* purple-400 */
-  --event-soft:          color-mix(in oklab, oklch(71.4% 0.203 305.504) 10%, transparent);
-  --disabled:            #1E1E1E;
-  --disabled-foreground: #888880;
-  --disabled-border:     rgba(255,255,255,0.08);
-  --nav:                 #111111;
-  --nav-foreground:      #888880;
-  --nav-muted:           #888880;
-  --nav-active:          rgba(212,175,55,0.12);
-  --nav-active-foreground: #D4AF37;
-  --nav-border:          rgba(212,175,55,0.15);
-  --booking:             #1E1E1E;   /* el calendario de hoy no lo usa */
-  --booking-border:      rgba(255,255,255,0.08);
-  --booking-pending:     #1E1E1E;
-  --booking-pending-border: rgba(255,255,255,0.08);
-  --backdrop:            rgba(0,0,0,0.6);
-  --elev-1:              0 1px 2px rgb(0 0 0 / 0.3);
-  --elev-2:              0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-  --elev-3:              0 25px 50px -12px rgb(0 0 0 / 0.25);
-
-  /* Densidad de hoy (button.tsx): 24/28/32/36 y 44 en ≤1024 px */
-  --control-h-xs: 24px;
-  --control-h-sm: 28px;
-  --control-h:    32px;
-  --control-h-lg: 36px;
-  --tab-h:        36px;
-  --row-h:        44px;
-  --nav-item-h:   36px;
-  --slot-h:       28px;
-  --target-min:   24px;
-  --field-font:   14px;
-
-  /* Movimiento: igual en los dos temas */
-  --motion-fast: 120ms;
-  --motion-base: 180ms;
-  --motion-slow: 240ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-}
-
-@media (max-width: 1024px) {
-  :root {
-    --control-h-xs: 44px; --control-h-sm: 44px; --control-h: 44px;
-    --control-h-lg: 44px; --tab-h: 44px; --nav-item-h: 44px;
-  }
 }
 
 /* ── Dirección A «Tinta» ────────────────────────────────────────────────── */
@@ -230,6 +139,13 @@
   --font-ui: var(--font-geist), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-ui-heading: var(--font-ui);
 
+  /* Movimiento */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
   /* Densidad con ratón */
   --control-h-xs: 32px; --control-h-sm: 32px; --control-h: 36px; --control-h-lg: 44px;
   --tab-h: 40px; --row-h: 42px; --nav-item-h: 36px; --slot-h: 24px;
@@ -255,19 +171,28 @@
 } /* fin de @layer base del tema A */
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
+  [data-ui="a"] { --motion-fast: 0ms; --motion-base: 0ms; --motion-slow: 0ms; }
 }
 
-/* Con una pantalla A montada, el fondo de la página también es el de A
-   (franja de la barra de estado del iPad en modo app y rebote al desplazar) */
-body:has([data-ui="a"]) { background-color: #F4F5F7; }
+/* Con una pantalla del panel o de acceso montada, el fondo de la página también es
+   el de A (franja de la barra de estado del iPad en modo app y rebote al desplazar).
+   No vale `[data-ui="a"]` a secas: el contenedor de avisos de Providers lo lleva siempre */
+body:has([data-slot="app-shell"], [data-slot="auth-frame"]) { background-color: #F4F5F7; }
+/* Sin armazón (las páginas públicas, de fondo oscuro): barra de desplazamiento dorada y discreta y
+   controles del navegador en oscuro, y no la barra clara por defecto. En el panel y el acceso la
+   barra de la página la deja como está el navegador y la de cada zona con scroll la pone `[data-ui="a"]` */
+html:not(:has([data-slot="app-shell"], [data-slot="auth-frame"])) {
+  color-scheme: dark;
+  scrollbar-color: rgba(212, 175, 55, 0.3) transparent;
+}
 /* La barra de navegación (nprogress, color var(--primary)) cuelga de <body>, fuera
-   del tema A: con una pantalla A montada, en tinta (--a-gray-900) y no en dorado */
-body:has([data-ui="a"]) #nprogress { --primary: #151A21; }
+   del tema A: en una pantalla del panel o de acceso, en tinta (--a-gray-900) y no en dorado */
+body:has([data-slot="app-shell"], [data-slot="auth-frame"]) #nprogress { --primary: #151A21; }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground antialiased; }
+  /* Los colores de las páginas públicas sin tokens; en el panel y el acceso manda `body:has(...)` (arriba) */
+  body { background-color: #0C0C0C; color: #F5F5F0; @apply antialiased; }
   h1, h2, h3 { font-family: var(--font-ui-heading); }
 
   /* Red de seguridad táctil del tema A, para lo hecho a mano que se cuele en una pantalla migrada.
@@ -318,37 +243,4 @@ html {
 .scroll-mask-x {
   -webkit-mask-image: linear-gradient(to right, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
           mask-image: linear-gradient(to right, transparent 0, black 20px, black calc(100% - 20px), transparent 100%);
-}
-
-/* Barra de desplazamiento dorada del tema actual. En A manda scrollbar-color (arriba) */
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.3); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(212,175,55,0.6); }
-
-/* Tablet del tema actual (≤1024 px): todo lo pulsable mide 44 px, igual que el
-   modo mostrador, para manejar el panel con el dedo. Quedan fuera las casillas,
-   interruptores y radios (su caja es pequeña a propósito) y lo que es solo
-   texto para lectores de pantalla. No entra en A, donde manda la densidad por
-   puntero. */
-@media (max-width: 1024px) {
-  :is(
-    button:not([role="checkbox"], [role="radio"], [role="switch"], .sr-only),
-    [role="button"]:not(.sr-only),
-    [role="tab"],
-    a[data-slot="button"],
-    select,
-    textarea,
-    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"])
-  ):not([data-ui="a"] *) {
-    min-height: 44px;
-  }
-  /* Solo icono: también 44 px de ancho */
-  :is(
-    button:has(> svg:only-child),
-    [role="button"]:has(> svg:only-child),
-    a[data-slot="button"]:has(> svg:only-child)
-  ):not([data-ui="a"] *) {
-    min-width: 44px;
-  }
 }

@@ -1,7 +1,6 @@
 /**
- * Modo soporte de AMT en el tema A (spec R1 §3.3): aviso a todo el ancho con
- * «Salir del modo soporte», que sale por el mismo camino que el del tema actual
- * (`leaveSupport`); nada si no se está en soporte.
+ * Modo soporte de AMT (spec R1 §3.3): aviso a todo el ancho con
+ * «Salir del modo soporte», que sale con `leaveSupport`; nada si no se está en soporte.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";

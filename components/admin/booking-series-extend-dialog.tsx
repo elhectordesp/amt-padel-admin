@@ -80,7 +80,7 @@ export function SeriesExtendDialog({
         footer={
           <>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 setPreview(null);
@@ -126,7 +126,7 @@ export function SeriesExtendDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" size="sm" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
             Cancelar
           </Button>
           <Button size="sm" onClick={() => previewMut.mutate()} disabled={!!dateError || busy}>

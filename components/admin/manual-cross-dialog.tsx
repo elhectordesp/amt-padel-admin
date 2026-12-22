@@ -137,7 +137,7 @@ export function ManualCrossDialog({
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-[#D4AF37]" />
+            <Trophy className="h-5 w-5 text-foreground" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">Cruce manual de eliminatoria</h2>
               <p className="text-xs text-muted-foreground">{categoryLabel}</p>
@@ -185,7 +185,7 @@ export function ManualCrossDialog({
 
               <button
                 onClick={addRow}
-                className="flex items-center gap-1.5 text-xs text-[#D4AF37] hover:underline"
+                className="flex items-center gap-1.5 text-xs text-foreground underline hover:decoration-2"
               >
                 <Plus className="h-3.5 w-3.5" /> Añadir partido
               </button>
@@ -207,7 +207,7 @@ export function ManualCrossDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>
             Cancelar
           </Button>
           <Button size="sm" onClick={submit} disabled={!!error || saving || groups.length === 0}>

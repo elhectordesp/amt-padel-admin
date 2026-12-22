@@ -156,7 +156,7 @@ export function ResultModal({
                     onChange={(e) => { setValidationError(null); setSets((prev) => prev.map((s, idx) => idx === i ? { ...s, a: e.target.value } : s)); }}
                     placeholder="0"
                     aria-label={`Set ${i + 1} pareja 1`}
-                    className="w-16 h-9 text-center rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
+                    className="w-16 h-9 text-center rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                   <span className="text-muted-foreground">–</span>
                   <input
@@ -165,7 +165,7 @@ export function ResultModal({
                     onChange={(e) => { setValidationError(null); setSets((prev) => prev.map((s, idx) => idx === i ? { ...s, b: e.target.value } : s)); }}
                     placeholder="0"
                     aria-label={`Set ${i + 1} pareja 2`}
-                    className="w-16 h-9 text-center rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-[#D4AF37]"
+                    className="w-16 h-9 text-center rounded-md bg-input border border-border text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                   />
                   {i === 2 && (
                     <span className="text-xs text-muted-foreground">{isSuperTb ? "supertb" : "(opcional)"}</span>
@@ -224,7 +224,7 @@ export function ResultModal({
             className={`flex-1 py-2 rounded-md text-sm font-semibold disabled:opacity-60 flex items-center justify-center gap-2 transition-colors ${
               mode === "walkover"
                 ? "bg-amber-500 text-[#0C0C0C] hover:bg-amber-400"
-                : "bg-[#D4AF37] text-[#0C0C0C] hover:bg-[#C49F2A]"
+                : "bg-primary text-primary-foreground hover:bg-primary-hover"
             }`}
           >
             {saving && <Loader2 size={14} className="animate-spin" />}

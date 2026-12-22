@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast";
 import { BookingCustomerPicker } from "@/components/admin/booking-customer-picker";
 import { errorText } from "@/components/admin/price-seasons-panel";
 import { SchoolDialog, schoolInputCls } from "@/components/admin/school-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { adminService } from "@/lib/services/admin";
 import { schoolQK, schoolService } from "@/lib/services/school";
 import { invalidateSchoolBilling, schoolBillingService } from "@/lib/services/school-billing";
@@ -216,16 +216,14 @@ export function SchoolPrivateClassDialog({
                   className={`${schoolInputCls} w-24`}
                 />
               </label>
-              <Button
+              <IconButton
                 type="button"
-                variant="ghost"
-                size="icon-sm"
+                size="sm"
+                icon={Trash2}
+                label={`Quitar a ${s.name}`}
                 disabled={s.paid}
                 onClick={() => change({ students: form.students.filter((x) => x.clubCustomerId !== s.clubCustomerId) })}
-                aria-label={`Quitar a ${s.name}`}
-              >
-                <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
-              </Button>
+              />
             </div>
           ))}
           {full ? (
@@ -274,7 +272,7 @@ export function SchoolPrivateClassDialog({
         </label>
 
         <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="outline" size="sm" onClick={close} disabled={save.isPending}>
+          <Button type="button" variant="secondary" size="sm" onClick={close} disabled={save.isPending}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" disabled={save.isPending}>

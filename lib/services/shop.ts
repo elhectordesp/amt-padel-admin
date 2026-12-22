@@ -112,6 +112,12 @@ export interface SellPayload {
   payment:         SalePayment;
 }
 
+/** Cobrar una venta pendiente: el método y, con Bizum y Cuentas, a qué móvil llegó. El importe es el de la venta. */
+export interface PaySalePayload {
+  method:          CounterPaymentMethod;
+  bizumPartnerId?: string | null;
+}
+
 export interface SellResult {
   sale:       ShopSale;
   /** El stock que queda tras la venta: negativo si se vendió sin tenerlo; null si no se controla. */
@@ -152,7 +158,7 @@ export const shopService = {
     sell: (clubId: string, data: SellPayload) =>
       api.post<SellResult>(`${base(clubId)}/sales`, data).then((r) => r.data),
     /** Solo una venta pendiente. */
-    pay: (clubId: string, id: string, data: { method: CounterPaymentMethod; bizumPartnerId?: string | null }) =>
+    pay: (clubId: string, id: string, data: PaySalePayload) =>
       api.post<ShopSale>(`${base(clubId)}/sales/${id}/pay`, data).then((r) => r.data),
     /**
      * Pendiente: sin más; cobrada: con devolución entera, con motivo (3-200) y, si se cobró

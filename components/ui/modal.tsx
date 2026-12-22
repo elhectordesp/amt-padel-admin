@@ -1,37 +1,38 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { AlertDialog } from "@base-ui/react/alert-dialog"
 import { Dialog } from "@base-ui/react/dialog"
 import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useVisualViewport } from "@/lib/use-visual-viewport"
 import { Button } from "@/components/ui/button"
 import { useUiPortal } from "@/components/ui/ui-portal"
 
 type ModalSize = "sm" | "md" | "lg" | "xl"
 type ModalVariant = "dialog" | "panel" | "search"
 
+interface ModalStyles {
+  viewport: string
+  popup: string
+  header: string
+  body: string
+  footer: string
+}
+
 /*
- * `dialog` es lo que ya se ve en el tema actual (el marco de SchoolDialog en
- * e371b1e): sus clases sin prefijo no cambian y lo de A va con `ui-a:`. `panel`
- * y `search` son nuevas y solo salen en A; por debajo de 640 px ocupan la
- * pantalla entera (spec §4.14). La hoja inferior del móvil es de R2.
+ * `dialog`, `panel` y `search` (spec §4.14). Por debajo de 640 px, `dialog` y
+ * `panel` son hoja inferior (SHEET) y `search` ocupa la pantalla entera.
  */
-const STYLES: Record<
-  ModalVariant,
-  { viewport: string; popup: string; header: string; body: string; footer: string }
-> = {
+const STYLES: Record<ModalVariant, ModalStyles> = {
   dialog: {
     viewport: "fixed inset-0 z-50 flex items-center justify-center p-4",
-    popup: cn(
-      "relative max-h-[90vh] w-full space-y-4 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-6",
-      "ui-a:flex ui-a:max-h-[calc(100dvh-2rem)] ui-a:flex-col ui-a:space-y-0 ui-a:overflow-hidden ui-a:bg-surface ui-a:p-0 ui-a:shadow-e3",
-      "ui-a:transition-[opacity,translate] ui-a:duration-(--motion-slow) ui-a:ease-(--ease-standard) ui-a:data-starting-style:translate-y-2 ui-a:data-starting-style:opacity-0 ui-a:data-ending-style:opacity-0 ui-a:data-ending-style:duration-180 ui-a:data-ending-style:ease-(--ease-exit)"
-    ),
-    header: "flex items-center justify-between gap-3 ui-a:items-start ui-a:px-5 ui-a:pt-4 ui-a:pb-2",
-    body: "space-y-4 ui-a:min-h-0 ui-a:flex-1 ui-a:overflow-y-auto ui-a:px-5 ui-a:pt-1 ui-a:pb-5",
-    footer: "ui-a:border-t ui-a:border-border ui-a:px-5 ui-a:py-3",
+    popup:
+      "relative flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-e3 outline-none transition-[opacity,translate] duration-(--motion-slow) ease-(--ease-standard) data-starting-style:translate-y-2 data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-180 data-ending-style:ease-(--ease-exit)",
+    header: "flex items-start justify-between gap-3 px-5 pt-4 pb-2",
+    body: "min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-1 pb-5",
+    footer: "border-t border-border px-5 py-3",
   },
   panel: {
     viewport: "fixed inset-0 z-50 flex justify-end",
@@ -51,7 +52,52 @@ const STYLES: Record<
   },
 }
 
-/** Anchura de `dialog` (las de hoy: ConfirmModal `max-w-sm`, SchoolDialog `max-w-md` o `max-w-2xl`) y de `panel`. */
+/**
+ * La hoja inferior del móvil (spec §4.14): todo el ancho, arriba
+ * redondeada, y como mucho el 90 % de lo que se ve (`panel`, siempre ese alto).
+ * El cuerpo se desplaza y el pie con la acción principal queda a la vista. Con el
+ * teclado abierto, se apoya encima de él y su alto sigue a lo que se ve
+ * (`--vv-bottom` y `--vv-height`, de useVisualViewport; sin ellos, el 100dvh).
+ * Abajo, el margen del iPhone sin botón de inicio, salvo con el teclado encima.
+ */
+const SHEET_STYLES: ModalStyles = {
+  viewport: "fixed inset-x-0 top-0 bottom-[var(--vv-bottom,0px)] z-50 flex items-end",
+  popup:
+    "relative flex w-full flex-col overflow-hidden rounded-t-xl border-t border-border bg-surface shadow-e3 outline-none transition-[translate] duration-(--motion-slow) ease-(--ease-standard) data-starting-style:translate-y-full data-ending-style:translate-y-full",
+  header: "flex items-start justify-between gap-3 px-5 pt-4 pb-2",
+  body: "min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-1 pb-5",
+  footer:
+    "border-t border-border px-5 pt-3 pb-[max(0.75rem,calc(env(safe-area-inset-bottom)_-_var(--vv-bottom,0px)))]",
+}
+
+const SHEET_HEIGHT: Record<Exclude<ModalVariant, "search">, string> = {
+  dialog: "max-h-[calc(var(--vv-height,100dvh)*0.9)]",
+  panel: "h-[calc(var(--vv-height,100dvh)*0.9)]",
+}
+
+/** Por debajo de 640 px, como `max-sm:` (spec §3.6). */
+const NARROW_QUERY = "(max-width: 639px)"
+
+/**
+ * Si la pantalla es de móvil. Solo se pregunta con `enabled` (no en la búsqueda,
+ * que va a pantalla completa). Sin `matchMedia` no se sabe: ventana centrada.
+ */
+function useNarrowScreen(enabled: boolean) {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!enabled || typeof window.matchMedia !== "function") return () => {}
+      const mql = window.matchMedia(NARROW_QUERY)
+      mql.addEventListener("change", onChange)
+      return () => mql.removeEventListener("change", onChange)
+    },
+    [enabled]
+  )
+  const getSnapshot = () =>
+    enabled && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches
+  return useSyncExternalStore(subscribe, getSnapshot, () => false)
+}
+
+/** Anchura de `dialog` y de `panel`. */
 const WIDTH: Record<ModalVariant, Record<ModalSize, string>> = {
   dialog: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" },
   panel: { sm: "sm:max-w-[480px]", md: "sm:max-w-[480px]", lg: "sm:max-w-[640px]", xl: "sm:max-w-[640px]" },
@@ -59,7 +105,12 @@ const WIDTH: Record<ModalVariant, Record<ModalSize, string>> = {
 }
 
 const BACKDROP =
-  "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm ui-a:bg-backdrop ui-a:backdrop-blur-none ui-a:transition-opacity ui-a:duration-(--motion-slow) ui-a:data-starting-style:opacity-0 ui-a:data-ending-style:opacity-0"
+  "fixed inset-0 z-50 bg-backdrop transition-opacity duration-(--motion-slow) data-starting-style:opacity-0 data-ending-style:opacity-0"
+
+const TITLE_CLASS = "font-heading text-lg leading-7 font-semibold"
+const DESCRIPTION_CLASS = "mt-1 text-sm text-muted-foreground"
+const CLOSE_CLASS =
+  "-mt-1 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:bg-muted disabled:text-disabled-foreground"
 
 const FIELD_SELECTOR =
   'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)'
@@ -101,10 +152,10 @@ interface ModalProps {
   /** Con cambios sin guardar: pulsar fuera no la cierra, y Escape o «Cerrar» preguntan antes. */
   dirty?: boolean
   /**
-   * Dónde va el foco al abrir en el tema A con ratón; sin él, al primer campo y,
-   * si no hay, a la propia ventana. En el tema actual y con el dedo, el foco va
-   * siempre a la propia ventana. La búsqueda (`search`) es la excepción: se abre
-   * para escribir, así que va siempre a su campo, también con el dedo.
+   * Dónde va el foco al abrir con ratón; sin él, al primer campo y, si no hay, a
+   * la propia ventana. Con el dedo, el foco va siempre a la propia ventana. La
+   * búsqueda (`search`) es la excepción: se abre para escribir, así que va
+   * siempre a su campo, también con el dedo.
    */
   initialFocus?: React.RefObject<HTMLElement | null>
   /** Dónde va el foco al cerrar si lo que la abrió ya no existe. */
@@ -131,13 +182,27 @@ export function Modal({
   footer,
   children,
 }: ModalProps) {
-  const { mark, container, inA, openerRef } = useUiPortal(open)
+  const { mark, container, openerRef } = useUiPortal(open)
   const [askingDiscard, setAskingDiscard] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
   /** Lo que tenía el foco al preguntar «¿Descartar los cambios?»: vuelve ahí con «Volver». */
   const beforeDiscardRef = useRef<HTMLElement | null>(null)
-  const styles = STYLES[variant]
+  const sheetable = variant !== "search"
+  const narrow = useNarrowScreen(sheetable)
+  const sheet = sheetable && narrow
+  useVisualViewport(open && sheet)
+  const styles = sheet ? SHEET_STYLES : STYLES[variant]
+  const popupClass =
+    variant !== "search" && sheet
+      ? cn(styles.popup, SHEET_HEIGHT[variant])
+      : cn(styles.popup, WIDTH[variant][size])
+  const heading = (
+    <>
+      <Dialog.Title className={TITLE_CLASS}>{title}</Dialog.Title>
+      {description && <Dialog.Description className={DESCRIPTION_CLASS}>{description}</Dialog.Description>}
+    </>
+  )
 
   const requestClose = () => {
     if (busy) return
@@ -169,33 +234,25 @@ export function Modal({
             <Dialog.Popup
               aria-modal="true"
               data-variant={variant}
+              data-sheet={sheet ? "" : undefined}
               initialFocus={false}
               finalFocus={() => {
                 const opener = openerRef.current
                 if (opener?.isConnected) return opener
                 return finalFocus?.current ?? true
               }}
-              className={cn(styles.popup, WIDTH[variant][size])}
+              className={popupClass}
             >
               <div className={styles.header}>
-                <div className="ui-a:min-w-0">
-                  <Dialog.Title className="font-heading text-base ui-a:text-lg ui-a:leading-7 ui-a:font-semibold">
-                    {title}
-                  </Dialog.Title>
-                  {description && (
-                    <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                      {description}
-                    </Dialog.Description>
-                  )}
-                </div>
+                <div className="min-w-0">{heading}</div>
                 <button
                   type="button"
                   onClick={requestClose}
                   disabled={busy}
                   aria-label="Cerrar"
-                  className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary ui-a:-mt-1 ui-a:-mr-2 ui-a:inline-flex ui-a:size-11 ui-a:shrink-0 ui-a:items-center ui-a:justify-center ui-a:rounded-lg ui-a:p-0 ui-a:text-foreground ui-a:hover:bg-muted ui-a:disabled:text-disabled-foreground"
+                  className={CLOSE_CLASS}
                 >
-                  <X size={15} className="ui-a:size-5" />
+                  <X className="size-5" />
                 </button>
               </div>
               <div ref={bodyRef} className={styles.body}>
@@ -264,8 +321,8 @@ export function Modal({
                   // La búsqueda se abre para escribir: a su campo, también con el dedo
                   if (variant === "search") return field() ?? popup
                   // En el móvil, el aparato principal de los socios, un campo con el foco saca el
-                  // teclado nada más abrir: al primer campo solo en A y con ratón
-                  if (!inA || !hasFinePointer()) return popup
+                  // teclado nada más abrir: al primer campo solo con ratón
+                  if (!hasFinePointer()) return popup
                   return field() ?? popup
                 }}
               />

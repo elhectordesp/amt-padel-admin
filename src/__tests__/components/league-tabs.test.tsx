@@ -93,9 +93,9 @@ describe("LeagueRoundsTab", () => {
 
   it("dice quién descansa cada jornada", () => {
     renderTab();
-    expect(screen.getByText("Carla", { selector: "span.text-foreground" })).toBeInTheDocument();
-    expect(screen.getByText("Beto", { selector: "span.text-foreground" })).toBeInTheDocument();
-    expect(screen.getByText("Ana", { selector: "span.text-foreground" })).toBeInTheDocument();
+    expect(screen.getByText("Carla", { selector: "span.text-foreground:not(.truncate)" })).toBeInTheDocument();
+    expect(screen.getByText("Beto", { selector: "span.text-foreground:not(.truncate)" })).toBeInTheDocument();
+    expect(screen.getByText("Ana", { selector: "span.text-foreground:not(.truncate)" })).toBeInTheDocument();
   });
 
   it("el marcador de lo jugado y «vs» en lo pendiente", () => {

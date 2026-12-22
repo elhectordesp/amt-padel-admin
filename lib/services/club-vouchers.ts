@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
-import type { Booking } from "@/types/bookings";
+import type { Booking, ExpectedBookingPayment } from "@/types/bookings";
 
 /**
  * Bonos de reservas del club: el catálogo de lo que vende, los bonos vendidos
@@ -83,6 +83,8 @@ export interface ClubVoucher {
   /** Método con el que se cobró (los del mostrador); null: sin cobrar. */
   paymentMethod:     string | null;
   paidAt:            string | null;
+  /** El socio que recibió el Bizum; null si fue al móvil del club o no es Bizum. */
+  bizumPartnerId:    string | null;
   /** Último instante de validez (fin del día local del club); null: no caduca. */
   expiresAt:         string | null;
   cancelledAt:       string | null;
@@ -154,14 +156,26 @@ export const clubVouchersService = {
 
   /**
    * Marca el bono como cobrado con un método del mostrador; PENDING le quita el cobro. Con Bizum y el
-   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Club»). Quitar o cambiar el
+   * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Móvil del club»). Quitar o cambiar el
    * cobro de un bono cobrado otro día es del área «accounts»: 403 CLUB_ROLE_FORBIDDEN al resto.
+   *
+   * `expected` (R2b, guarda de cobro, opcional): el cobro tal como lo ve quien llama; si el bono ya no
+   * está así, 409 PAYMENT_CHANGED y no se toca. Cobrarlo, `{ method: "PENDING" }` («solo si sigue sin
+   * cobrar»); quitar o cambiar un cobro hecho, ese cobro con su `paidAt` (o `null`: 400 si falta). Sin
+   * él, como siempre: lo mandan la escuela y Cuentas.
    */
-  setPayment: (clubId: string, voucherId: string, method: CounterPaymentMethod | "PENDING", bizumPartnerId?: string | null) =>
+  setPayment: (
+    clubId: string,
+    voucherId: string,
+    method: CounterPaymentMethod | "PENDING",
+    bizumPartnerId?: string | null,
+    expected?: ExpectedBookingPayment,
+  ) =>
     api
       .patch<ClubVoucher>(`${base(clubId)}/vouchers/${voucherId}/payment`, {
         method,
         ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+        ...(expected ? { expected } : {}),
       })
       .then((r) => r.data),
 

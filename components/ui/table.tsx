@@ -25,6 +25,12 @@ interface ColProps {
   status?: boolean
   /** Las acciones de la fila: cabecera solo para lectores de pantalla y, en la tarjeta, al pie. */
   actions?: boolean
+  /**
+   * La columna de selección, con la casilla de cada fila (p. ej. para «Cancelar
+   * varias»): cabecera solo para lectores de pantalla, por encima del enlace
+   * estirado y, en la tarjeta, arriba a la izquierda. Nunca es la principal.
+   */
+  select?: boolean
   /** Cabecera visible solo para los lectores de pantalla. */
   hidden?: boolean
   /** Rótulo de la tarjeta si la cabecera no es un texto. */
@@ -38,6 +44,7 @@ interface ColumnMeta {
   primary: boolean
   status: boolean
   actions: boolean
+  select: boolean
 }
 
 const ColumnsContext = createContext<readonly ColumnMeta[]>([])
@@ -45,7 +52,7 @@ const CellIndexContext = createContext(0)
 
 const PRIORITY_CLASS = { 1: "", 2: "max-lg:hidden", 3: "max-xl:hidden" } as const
 
-function TableCol({ children, priority = 1, numeric = false, actions = false, hidden = false }: ColProps) {
+function TableCol({ children, priority = 1, numeric = false, actions = false, select = false, hidden = false }: ColProps) {
   return (
     <th
       role="columnheader"
@@ -53,10 +60,11 @@ function TableCol({ children, priority = 1, numeric = false, actions = false, hi
       className={cn(
         "h-10 px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground",
         numeric && "text-right",
+        select && "w-10",
         PRIORITY_CLASS[priority]
       )}
     >
-      {hidden || actions ? <span className="sr-only">{children}</span> : children}
+      {hidden || actions || select ? <span className="sr-only">{children}</span> : children}
     </th>
   )
 }
@@ -76,9 +84,10 @@ function columnsOf(head: React.ReactElement<{ children?: React.ReactNode }>): Co
     (child): child is React.ReactElement<ColProps> => isValidElement(child) && child.type === TableCol
   )
   const marked = cols.findIndex((col) => col.props.primary)
-  const primaryIndex = marked === -1 ? 0 : marked
+  // Sin ninguna marcada, la primera que no es la de las casillas
+  const primaryIndex = marked === -1 ? cols.findIndex((col) => !col.props.select) : marked
   return cols.map((col, i) => {
-    const { children, label, priority = 1, numeric = false, status = false, actions = false } = col.props
+    const { children, label, priority = 1, numeric = false, status = false, actions = false, select = false } = col.props
     return {
       label: label ?? (typeof children === "string" ? children : undefined),
       priority,
@@ -86,6 +95,7 @@ function columnsOf(head: React.ReactElement<{ children?: React.ReactNode }>): Co
       primary: i === primaryIndex,
       status,
       actions,
+      select,
     }
   })
 }
@@ -143,17 +153,28 @@ function TableRoot({
 
 /**
  * Una fila. Nunca lleva `onClick`: para abrir la ficha, `Table.Link` en la celda
- * principal estira su zona pulsable a toda la fila.
+ * principal estira su zona pulsable a toda la fila. Seleccionada (su casilla
+ * marcada), fondo `primary-soft`, también en la tarjeta.
  */
-function TableRow({ className, children }: { className?: string; children: React.ReactNode }) {
+function TableRow({
+  selected = false,
+  className,
+  children,
+}: {
+  selected?: boolean
+  className?: string
+  children: React.ReactNode
+}) {
   return (
     <tr
       role="row"
+      data-selected={selected ? "" : undefined}
       className={cn(
-        "relative h-(--row-h) border-b border-border last:border-b-0 pointer-fine:hover:bg-surface-muted",
+        "relative h-(--row-h) border-b border-border last:border-b-0",
         "max-sm:flex max-sm:h-auto max-sm:flex-wrap max-sm:items-start max-sm:gap-x-4 max-sm:gap-y-1.5 max-sm:rounded-lg max-sm:border max-sm:last:border-b max-sm:bg-card max-sm:p-4",
         // Salto de línea tras la celda principal y el importe: lo demás va debajo
         "max-sm:after:-order-1 max-sm:after:basis-full max-sm:after:content-['']",
+        selected ? "bg-primary-soft max-sm:bg-primary-soft" : "pointer-fine:hover:bg-surface-muted",
         className
       )}
     >
@@ -176,6 +197,17 @@ function TableCell({ className, children }: { className?: string; children?: Rea
       <th role="rowheader" scope="row" className={cn(base, "text-left font-normal max-sm:-order-2 max-sm:min-w-0 max-sm:flex-1", className)}>
         {children}
       </th>
+    )
+  }
+  if (column?.select) {
+    return (
+      <td
+        role="cell"
+        data-slot="row-select"
+        className={cn(base, "relative z-[1] w-10 max-sm:-order-3 max-sm:flex-none", className)}
+      >
+        {children}
+      </td>
     )
   }
   if (column?.actions) {

@@ -111,4 +111,27 @@ describe("Topbar", () => {
     renderTopbar();
     expect(screen.queryByTestId("campana")).not.toBeInTheDocument();
   });
+
+  it("AMT: el buscador habla de torneos y jugadores (no tiene clientes); el del club, de clientes y torneos", () => {
+    state.role = "admin";
+    renderTopbar();
+    const field = screen.getByRole("button", { name: "Buscar (Ctrl K)" });
+    expect(field).toHaveTextContent("Buscar torneo o jugador");
+    expect(field).not.toHaveTextContent(/cliente/);
+  });
+
+  it("el club no ve el texto de AMT", () => {
+    renderTopbar();
+    expect(screen.getByRole("button", { name: "Buscar (Ctrl K)" })).toHaveTextContent("Buscar cliente o torneo");
+    expect(screen.queryByText(/jugador/)).not.toBeInTheDocument();
+  });
+
+  it("AMT: sin nombre de club en la barra (trabaja con la plataforma, no con un club, aunque la cuenta traiga clubes) y con su rol en el menú de usuario", () => {
+    state.role = "admin";
+    state.me = { ...ME, name: "Admin AMT", role: "admin" };
+    renderTopbar();
+    expect(screen.queryByText("Helike Padel Club")).not.toBeInTheDocument();
+    const user = screen.getByRole("button", { name: /Admin AMT/ });
+    expect(user).toHaveTextContent("Super Admin");
+  });
 });

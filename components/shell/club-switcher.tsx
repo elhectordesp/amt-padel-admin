@@ -18,8 +18,7 @@ export function useActiveClubName(): string | null {
 
 /**
  * Debajo de la marca: el nombre del club o, si la persona lleva varios, el
- * selector que cambia la sesión de club y recarga en la portada (el mismo
- * camino que el selector del tema actual).
+ * selector que cambia la sesión de club y recarga en la portada.
  */
 export function ClubSwitcher() {
   const id = useId();

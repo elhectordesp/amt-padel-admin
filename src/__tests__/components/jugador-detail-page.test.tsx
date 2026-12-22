@@ -1,5 +1,5 @@
 /**
- * Ficha del jugador: un jugador borrado o inexistente (404) dejaba la
+ * Ficha del jugador en A (R5 E2): un jugador borrado o inexistente (404) dejaba la
  * pantalla en blanco (P3-7). Ahora dice «Jugador no encontrado», sin
  * reintentar; otro error se reintenta una vez, como el resto del panel.
  * Y «Editar datos» ante el 409 ACTIVE_PLAYER_EMAIL_REQUIRED del back, con
@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "@/lib/api";
+import { stubWidth } from "./inscripciones-a/render-a";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "p-1" }),
@@ -16,8 +17,9 @@ vi.mock("next/navigation", () => ({
 }));
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: toastMock }));
-vi.mock("@/components/admin/header", () => ({
-  Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
+// La cabecera de la página lee el menú de quien tiene la sesión: aquí no hace falta
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
 }));
 
 const playersMock = vi.hoisted(() => ({
@@ -29,9 +31,10 @@ const playersMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { players: playersMock } }));
 
-import JugadorDetailPage from "../../../app/(admin)/jugadores/[id]/page";
+import JugadorDetailPage from "../../../app/(a)/jugadores/[id]/page";
 
 function renderPage() {
+  stubWidth(1280);
   // Más reintentos que el panel (retry: 1) y sin espera: si la ficha no fija
   // los suyos, se notaría en el número de llamadas
   const qc = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } });
@@ -111,7 +114,8 @@ describe("JugadorDetailPage — el género de quien no lo tiene en su ficha", ()
     played: 0, wins: 0, points: 0, trend: "stable", globalRank: 12,
     managedByAdmin: true, activationStatus: "invited",
   };
-  const genderButton = (name: "Masculino" | "Femenino") => screen.getByRole("button", { name });
+  // Las opciones de género son tarjetas de opción (radios) en A, no botones con aria-pressed
+  const genderOption = (name: "Masculino" | "Femenino") => screen.getByRole("radio", { name });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -139,8 +143,8 @@ describe("JugadorDetailPage — el género de quien no lo tiene en su ficha", ()
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /editar datos/i }));
-    expect(genderButton("Masculino")).toHaveAttribute("aria-pressed", "false");
-    expect(genderButton("Femenino")).toHaveAttribute("aria-pressed", "false");
+    expect(genderOption("Masculino")).not.toBeChecked();
+    expect(genderOption("Femenino")).not.toBeChecked();
     expect(screen.getByText(/^Sin género: no juega masculina, femenina ni mixta/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue("leo@x.com"), { target: { value: "leo.martin@x.com" } });
@@ -156,8 +160,8 @@ describe("JugadorDetailPage — el género de quien no lo tiene en su ficha", ()
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /editar datos/i }));
-    fireEvent.click(genderButton("Masculino"));
-    expect(genderButton("Masculino")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(genderOption("Masculino"));
+    expect(genderOption("Masculino")).toBeChecked();
     expect(screen.queryByText(/^Sin género:/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /guardar cambios/i }));
 
@@ -170,14 +174,14 @@ describe("JugadorDetailPage — el género de quien no lo tiene en su ficha", ()
 
     expect(await screen.findByText("Fem. 3ª")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /editar datos/i }));
-    expect(genderButton("Femenino")).toHaveAttribute("aria-pressed", "true");
+    expect(genderOption("Femenino")).toBeChecked();
     expect(screen.queryByText(/^Sin género:/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /guardar cambios/i }));
     await waitFor(() => expect(playersMock.update).toHaveBeenCalledTimes(1));
     expect(playersMock.update.mock.calls[0][1].gender).toBeUndefined();
 
     fireEvent.click(screen.getByRole("button", { name: /editar datos/i }));
-    fireEvent.click(genderButton("Masculino"));
+    fireEvent.click(genderOption("Masculino"));
     fireEvent.click(screen.getByRole("button", { name: /guardar cambios/i }));
     await waitFor(() => expect(playersMock.update).toHaveBeenCalledTimes(2));
     expect(playersMock.update.mock.calls[1][1].gender).toBe("M");
@@ -198,7 +202,7 @@ describe("JugadorDetailPage — al cambiarle el género, lo que ya no encaja", (
   async function saveAsMale() {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /editar datos/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Masculino" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Masculino" }));
     fireEvent.click(screen.getByRole("button", { name: /guardar cambios/i }));
     await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith("Datos del jugador actualizados."));
   }

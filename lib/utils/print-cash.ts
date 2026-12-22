@@ -14,10 +14,18 @@ export function methodsWithTotals(totals: Record<string, number>): string[] {
   return [...known, ...rest];
 }
 
-/** El Bizum del día por móvil de llegada («Club» primero, luego los socios por nombre); vacío si no hay desglose. */
+/**
+ * El móvil del club en `bizumByReceiver`: el back lo llama «Móvil del club» desde
+ * R2b (`club-cash.service.ts`, `BIZUM_CLUB_RECEIVER`); antes, «Club». Se aceptan
+ * los dos mientras convivan el back de hoy y el nuevo.
+ */
+const CLUB_RECEIVER_KEYS = new Set(["Móvil del club", "Club"]);
+
+/** El Bizum del día por móvil de llegada (el del club primero, luego los socios por nombre); vacío si no hay desglose. */
 export function bizumReceiverTotals(cash: Pick<CashOfDay, "bizumByReceiver">): [string, number][] {
   const entries = Object.entries(cash.bizumByReceiver ?? {});
-  return entries.sort(([a], [b]) => (a === "Club" ? -1 : b === "Club" ? 1 : a.localeCompare(b, "es")));
+  const isClub = (key: string) => CLUB_RECEIVER_KEYS.has(key);
+  return entries.sort(([a], [b]) => (isClub(a) ? -1 : isClub(b) ? 1 : a.localeCompare(b, "es")));
 }
 
 /** El método de un movimiento para leer; un Bizum dice a qué móvil llegó. */

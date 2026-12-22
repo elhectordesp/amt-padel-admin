@@ -296,6 +296,20 @@ export interface ResultEntryPayload {
   set3Away?: number;
 }
 
+/**
+ * Guarda de cobro (R2a): el cobro de la reserva tal como se vio. Si ya no es
+ * éste, el back responde 409 PAYMENT_CHANGED y no toca nada. Solo compara lo
+ * que viene; `bizumPartnerId: null` es el móvil del club y también se compara.
+ * Con un cobro hecho (`method` que no es PENDING), `paidAt` va siempre: `null`
+ * si ese cobro no tiene fecha (reservas antiguas). Cobrar es `{ method: "PENDING" }`.
+ */
+export interface ExpectedBookingPayment {
+  method: BookingPaymentMethod;
+  amountCents?: number;
+  paidAt?: string | null;
+  bizumPartnerId?: string | null;
+}
+
 export interface Booking {
   id: string;
   shortCode: string;
@@ -324,6 +338,8 @@ export interface Booking {
   partsSummary?: BookingPartsSummary | null;
   /** A qué móvil llegó un cobro por Bizum: el nombre del socio; null, el del club. Solo en el detalle y para el personal. */
   bizumPartnerName?: string | null;
+  /** Lo mismo, el id del socio: en el detalle y en lo que devuelve el cobro. Lo compara la guarda al deshacer (R2a). */
+  bizumPartnerId?: string | null;
   amtCommissionCents: number | null;
   clubPayoutCents: number | null;
   cancellationFeeChargedCents: number | null;
@@ -462,7 +478,12 @@ export interface CreateBookingPayload {
   /** Cliente del club a quien se reserva (solo el personal del club). */
   clubCustomerId?: string;
   /** Cobrada en el mostrador: nace cobrada, en la misma operación (solo el personal del club). */
-  payNow?: { method: CounterPaymentMethod; amountCents?: number };
+  payNow?: {
+    method: CounterPaymentMethod;
+    amountCents?: number;
+    /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó, o null para «Club». Sin él, «Club». */
+    bizumPartnerId?: string | null;
+  };
   /** No avisar a los jugadores de la reserva (copias de reservas que ya existen en otro sistema). */
   skipPlayerNotices?: boolean;
 }

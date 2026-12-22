@@ -13,6 +13,7 @@ import type {
   SchoolMember,
   SchoolMemberUpdateResult,
   SchoolSession,
+  SchoolSessionListItem,
   UpdateSchoolGroupPayload,
   UpdateSchoolMemberPayload,
   UpdateSchoolSessionPayload,
@@ -29,6 +30,7 @@ export const schoolQK = {
   groups:  (clubId: string, archived: boolean) => ["school", clubId, "groups", archived] as const,
   group:   (clubId: string, groupId: string) => ["school", clubId, "group", groupId] as const,
   session: (clubId: string, sessionId: string) => ["school", clubId, "session", sessionId] as const,
+  sessions: (clubId: string, from: string, to: string) => ["school", clubId, "sessions", from, to] as const,
   coaches: (clubId: string) => ["school", clubId, "coaches"] as const,
 };
 
@@ -83,6 +85,13 @@ export const schoolService = {
     /** Genera o regenera las clases de la temporada: borra solo las futuras sin asistencia y vuelve a generar. */
     generate: (clubId: string, groupId: string) =>
       api.post<GenerateSessionsResult>(`${base(clubId)}/groups/${groupId}/sessions/generate`).then((r) => r.data),
+    /**
+     * Las clases entre dos días de la zona del club («YYYY-MM-DD», los dos
+     * incluidos; 31 días como mucho), de la más temprana a la más tardía, en una
+     * sola petición. Un entrenador recibe solo las suyas; quien lleva la escuela, todas.
+     */
+    list: (clubId: string, from: string, to: string) =>
+      api.get<SchoolSessionListItem[]>(`${base(clubId)}/sessions`, { params: { from, to } }).then((r) => r.data),
     sheet: (clubId: string, sessionId: string) =>
       api.get<SchoolAttendanceSheet>(`${base(clubId)}/sessions/${sessionId}`).then((r) => r.data),
     update: (clubId: string, sessionId: string, payload: UpdateSchoolSessionPayload) =>

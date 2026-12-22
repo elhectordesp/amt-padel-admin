@@ -1,48 +1,12 @@
 /**
- * Botón y botón de icono (spec §4.1). Lo principal es el test de clases: en el
- * tema actual, cada variante y tamaño de hoy da exactamente las clases de
- * `components/ui/button.tsx` en e371b1e; todo lo añadido lleva `ui-a:`, que
- * fuera del tema A no hace nada. Después, la API nueva: carga, iconos, enlaces
- * y el botón de icono con su nombre y su tooltip.
+ * Botón y botón de icono (spec §4.1): variantes y tamaños, la API (carga,
+ * iconos, enlaces) y el botón de icono con su nombre y su tooltip.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MoreHorizontal, Plus, ChevronRight } from "lucide-react";
 import { Button, IconButton, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-
-// ── Clases de e371b1e (copiadas tal cual de components/ui/button.tsx) ────────
-const OLD_BASE =
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
-const OLD_VARIANT = {
-  default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-  outline:
-    "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-  ghost:
-    "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-  destructive:
-    "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-  link: "text-primary underline-offset-4 hover:underline",
-} as const;
-const OLD_SIZE = {
-  default: "h-8 max-[1024px]:h-11 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-  xs: "h-6 max-[1024px]:h-11 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-  sm: "h-7 max-[1024px]:h-11 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-  lg: "h-9 max-[1024px]:h-11 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-  icon: "size-8 max-[1024px]:size-11",
-  "icon-xs":
-    "size-6 max-[1024px]:size-11 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-  "icon-sm": "size-7 max-[1024px]:size-11 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-  "icon-lg": "size-9 max-[1024px]:size-11",
-} as const;
-
-type OldVariant = keyof typeof OLD_VARIANT;
-type OldSize = keyof typeof OLD_SIZE;
-
-/** Lo que pintaba el botón de e371b1e: `cn(buttonVariants(...))`. */
-const oldClasses = (variant: OldVariant, size: OldSize) =>
-  cn(OLD_BASE, OLD_VARIANT[variant], OLD_SIZE[size]).split(" ");
 
 const renderedClasses = (props: React.ComponentProps<typeof Button>) => {
   const { unmount } = render(<Button {...props}>Botón</Button>);
@@ -51,89 +15,72 @@ const renderedClasses = (props: React.ComponentProps<typeof Button>) => {
   return classes;
 };
 
-const currentTheme = (classes: string[]) => classes.filter((c) => !c.startsWith("ui-a:"));
-const themeA = (classes: string[]) => classes.filter((c) => c.startsWith("ui-a:"));
-
-describe("Button — en el tema actual, las clases de hoy (e371b1e)", () => {
-  const variants = Object.keys(OLD_VARIANT) as OldVariant[];
-  const sizes = Object.keys(OLD_SIZE) as OldSize[];
-
-  for (const variant of variants) {
-    for (const size of sizes) {
-      it(`${variant} · ${size}`, () => {
-        expect(currentTheme(renderedClasses({ variant, size }))).toEqual(oldClasses(variant, size));
-      });
-    }
-  }
-
-  it("sin variante ni tamaño, el de siempre (default · default)", () => {
-    expect(currentTheme(renderedClasses({}))).toEqual(oldClasses("default", "default"));
-  });
-
-  it("icon-xs sigue midiendo 24 px (size-6) y destructive sigue siendo rojo suave", () => {
-    expect(renderedClasses({ size: "icon-xs" })).toContain("size-6");
-    const destructive = renderedClasses({ variant: "destructive" });
-    expect(destructive).toEqual(expect.arrayContaining(["bg-destructive/10", "text-destructive"]));
-    expect(destructive).not.toContain("bg-destructive");
-  });
-
-  it("un className de la pantalla se sigue mezclando igual que antes", () => {
-    const classes = currentTheme(renderedClasses({ variant: "outline", size: "sm", className: "w-full h-9" }));
-    expect(classes).toEqual(cn(OLD_BASE, OLD_VARIANT.outline, OLD_SIZE.sm, "w-full h-9").split(" "));
-  });
-});
-
-describe("Button — en el tema A (clases ui-a:)", () => {
+describe("Button — base", () => {
   it("un solo aro de foco: anula el ring del botón", () => {
-    expect(themeA(renderedClasses({}))).toEqual(
-      expect.arrayContaining(["ui-a:focus-visible:ring-0", "ui-a:focus-visible:border-transparent"]),
+    expect(renderedClasses({})).toEqual(
+      expect.arrayContaining(["focus-visible:ring-0", "focus-visible:border-transparent"]),
     );
-  });
-
-  it("las alturas salen de los tokens de densidad", () => {
-    expect(renderedClasses({ size: "xs" })).toContain("ui-a:h-(--control-h-xs)");
-    expect(renderedClasses({ size: "sm" })).toContain("ui-a:h-(--control-h-sm)");
-    expect(renderedClasses({ size: "md" })).toContain("ui-a:h-(--control-h)");
-    expect(renderedClasses({ size: "default" })).toContain("ui-a:h-(--control-h)");
-    expect(renderedClasses({ size: "lg" })).toContain("ui-a:h-(--control-h-lg)");
-    expect(renderedClasses({ size: "icon-xs" })).toContain("ui-a:size-(--control-h-sm)");
-    expect(renderedClasses({ size: "icon-sm" })).toContain("ui-a:size-(--control-h-sm)");
-    expect(renderedClasses({ size: "icon" })).toContain("ui-a:size-(--control-h)");
-    expect(renderedClasses({ size: "icon-lg" })).toContain("ui-a:size-(--control-h-lg)");
-  });
-
-  it("los alias se comportan como su equivalente nuevo", () => {
-    expect(renderedClasses({ variant: "outline" })).toContain("ui-a:bg-surface");
-    expect(renderedClasses({ variant: "outline" })).toContain("ui-a:border-control");
-    expect(renderedClasses({ variant: "destructive" })).toEqual(
-      expect.arrayContaining(["ui-a:bg-danger-soft", "ui-a:text-danger"]),
-    );
-    expect(renderedClasses({ variant: "default" })).toContain("ui-a:hover:bg-primary-hover");
   });
 
   it("deshabilitado se pinta con los tokens de deshabilitado, sin transparencia", () => {
-    expect(renderedClasses({})).toEqual(
-      expect.arrayContaining(["ui-a:disabled:opacity-100", "ui-a:disabled:bg-disabled", "ui-a:aria-disabled:bg-disabled"]),
+    const classes = renderedClasses({});
+    expect(classes).toEqual(
+      expect.arrayContaining(["disabled:bg-disabled", "disabled:text-disabled-foreground", "aria-disabled:bg-disabled"]),
     );
+    expect(classes).not.toContain("disabled:opacity-50");
+  });
+
+  it("sin variante ni tamaño es primary · md", () => {
+    expect(renderedClasses({})).toEqual(renderedClasses({ variant: "primary", size: "md" }));
+  });
+
+  it("un className de la pantalla se mezcla y gana al del tamaño", () => {
+    const classes = renderedClasses({ size: "sm", className: "w-full h-9" });
+    expect(classes).toEqual(expect.arrayContaining(["w-full", "h-9"]));
+    expect(classes).not.toContain("h-(--control-h-sm)");
   });
 });
 
-describe("Button — variantes y tamaños nuevos", () => {
-  it("primary y md son las de default; secondary, la de outline", () => {
-    expect(renderedClasses({ variant: "primary", size: "md" })).toEqual(
-      renderedClasses({ variant: "default", size: "default" }),
+describe("Button — tamaños", () => {
+  it("las alturas salen de los tokens de densidad", () => {
+    expect(renderedClasses({ size: "xs" })).toContain("h-(--control-h-xs)");
+    expect(renderedClasses({ size: "sm" })).toContain("h-(--control-h-sm)");
+    expect(renderedClasses({ size: "md" })).toContain("h-(--control-h)");
+    expect(renderedClasses({ size: "lg" })).toContain("h-(--control-h-lg)");
+  });
+
+  it("los cuadrados de icono miden lo que sm, md y lg de alto", () => {
+    expect(renderedClasses({ size: "icon-sm" })).toContain("size-(--control-h-sm)");
+    expect(renderedClasses({ size: "icon-md" })).toContain("size-(--control-h)");
+    expect(renderedClasses({ size: "icon-lg" })).toContain("size-(--control-h-lg)");
+  });
+
+  it("lg lleva letra grande y seminegrita", () => {
+    expect(renderedClasses({ size: "lg" })).toEqual(expect.arrayContaining(["text-base", "font-semibold"]));
+  });
+});
+
+describe("Button — variantes", () => {
+  it("primary es el relleno de tinta, en seminegrita", () => {
+    expect(renderedClasses({ variant: "primary" })).toEqual(
+      expect.arrayContaining(["bg-primary", "font-semibold", "hover:bg-primary-hover"]),
     );
-    expect(renderedClasses({ variant: "secondary" })).toEqual(renderedClasses({ variant: "outline" }));
+  });
+
+  it("secondary es blanco con borde de control", () => {
+    expect(renderedClasses({ variant: "secondary" })).toEqual(
+      expect.arrayContaining(["bg-surface", "border-control", "hover:bg-surface-muted"]),
+    );
   });
 
   it("danger es rojo relleno (solo para la acción de una confirmación)", () => {
     expect(renderedClasses({ variant: "danger" })).toEqual(
-      expect.arrayContaining(["bg-destructive", "text-white", "ui-a:hover:bg-danger-hover"]),
+      expect.arrayContaining(["bg-destructive", "text-white", "font-semibold", "hover:bg-danger-hover"]),
     );
   });
 
-  it("link en A va siempre subrayado", () => {
-    expect(renderedClasses({ variant: "link" })).toContain("ui-a:underline");
+  it("link va siempre subrayado", () => {
+    expect(renderedClasses({ variant: "link" })).toContain("underline");
   });
 });
 
@@ -202,7 +149,7 @@ describe("Button — API", () => {
     );
     const link = screen.getByRole("link", { name: "Abrir calendario" });
     expect(link).toHaveAttribute("href", "/mi-club/reservas/calendario");
-    expect(link).toHaveClass("ui-a:h-(--control-h-sm)", "ui-a:bg-surface");
+    expect(link).toHaveClass("h-(--control-h-sm)", "bg-surface");
   });
 });
 
@@ -219,11 +166,11 @@ describe("IconButton", () => {
 
   it("los tamaños sm, md y lg son los botones de icono sm, md y lg", () => {
     const { rerender } = render(<IconButton label="Más" icon={MoreHorizontal} size="sm" />);
-    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-7", "ui-a:size-(--control-h-sm)");
+    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-(--control-h-sm)");
     rerender(<IconButton label="Más" icon={MoreHorizontal} size="md" />);
-    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-8", "ui-a:size-(--control-h)");
+    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-(--control-h)");
     rerender(<IconButton label="Más" icon={MoreHorizontal} size="lg" />);
-    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-9", "ui-a:size-(--control-h-lg)");
+    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("size-(--control-h-lg)");
   });
 
   // Revisión de E2: pintaba dos, el de Button y otro en lugar del icono
@@ -243,7 +190,7 @@ describe("IconButton", () => {
     const { rerender } = render(<IconButton label="Más" icon={MoreHorizontal} />);
     expect(screen.getByRole("button", { name: "Más" })).toHaveClass("hover:bg-muted");
     rerender(<IconButton label="Más" icon={MoreHorizontal} variant="secondary" />);
-    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("ui-a:bg-surface");
+    expect(screen.getByRole("button", { name: "Más" })).toHaveClass("bg-surface");
   });
 
   it("con el ratón encima, la etiqueta sale como tooltip a los 400 ms", async () => {

@@ -45,9 +45,10 @@ describe("BottomNav", () => {
     asRoles(["OWNER"]);
   });
 
-  it("propietario: Hoy, Calendario, Caja, Reservas y Menú", () => {
+  it("propietario: Hoy, Reservas, Caja, Clientes y Menú", () => {
     const bar = renderBar();
-    expect(labels(bar)).toEqual(["Hoy", "Calendario", "Caja", "Reservas", "Menú"]);
+    expect(labels(bar)).toEqual(["Hoy", "Reservas", "Caja", "Clientes", "Menú"]);
+    expect(within(bar).getByRole("link", { name: "Reservas" })).toHaveAttribute("href", "/mi-club/reservas/calendario");
     expect(within(bar).getByRole("link", { name: "Caja" })).toHaveAttribute("href", "/caja");
   });
 
@@ -56,9 +57,9 @@ describe("BottomNav", () => {
     expect(labels(renderBar())).toEqual(["Hoy", "Torneos", "Menú"]);
   });
 
-  it("entrenador: Hoy, Calendario, Reservas, Escuela y Menú", () => {
+  it("entrenador: Hoy, Reservas, Escuela y Menú", () => {
     asRoles(["COACH"]);
-    expect(labels(renderBar())).toEqual(["Hoy", "Calendario", "Reservas", "Escuela", "Menú"]);
+    expect(labels(renderBar())).toEqual(["Hoy", "Reservas", "Escuela", "Menú"]);
   });
 
   it("la entrada activa lleva aria-current y las demás no; también desde una ruta que cuelga de ella", () => {
@@ -68,8 +69,8 @@ describe("BottomNav", () => {
     expect(within(bar).getByRole("link", { name: "Hoy" })).not.toHaveAttribute("aria-current");
   });
 
-  it("con la ruta de la versión A (/ui-a/dashboard), marca Hoy igual", () => {
-    nav.pathname = "/ui-a/dashboard";
+  it("en /dashboard marca Hoy", () => {
+    nav.pathname = "/dashboard";
     expect(within(renderBar()).getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -103,7 +104,7 @@ describe("BottomNav", () => {
     nav.known = true;
     rerender(<BottomNav menuOpen={false} onOpenMenu={vi.fn()} />);
     expect(labels(screen.getByRole("navigation", { name: "Menú principal" }))).toEqual([
-      "Hoy", "Calendario", "Reservas", "Escuela", "Menú",
+      "Hoy", "Reservas", "Escuela", "Menú",
     ]);
   });
 });

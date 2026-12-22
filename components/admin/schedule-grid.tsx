@@ -90,12 +90,12 @@ function MatchCardInner({
       className={`h-full w-full rounded border flex flex-col gap-0.5 px-2 py-1.5 overflow-hidden text-[10px] transition-colors ${
         isFinished
           ? "bg-green-500/5 border-green-500/20"
-          : "bg-[rgba(212,175,55,0.07)] border-[rgba(212,175,55,0.2)]"
+          : "bg-primary-soft border-border"
       } ${overlay ? "shadow-lg" : ""}`}
     >
       {/* Phase + category + acciones */}
       <div className="flex items-center gap-1 min-w-0">
-        <span className={`font-semibold shrink-0 ${isFinished ? "text-green-400" : "text-[#D4AF37]"}`}>
+        <span className={`font-semibold shrink-0 ${isFinished ? "text-green-400" : "text-foreground"}`}>
           {phaseLabel(m.phase)}
         </span>
         {catLbl && <span className="text-muted-foreground/60 truncate">{catLbl}</span>}
@@ -199,7 +199,12 @@ function DraggableMatch({
 const OUTSIDE_BG = "repeating-linear-gradient(135deg, rgba(255,255,255,0.035) 0 6px, transparent 6px 12px)";
 const OUTSIDE_TITLE = "Fuera de los tramos de la jornada";
 
-/** Celda de fondo: destino de drop y (si `canCreate`) click para crear partido. */
+/**
+ * Celda de fondo: destino de drop y, si `canCreate`, un botón para crear un
+ * partido ahí. El botón llena la celda y tiene nombre («Crear partido a las
+ * 18:30 en Pista 1»): con el ratón aparece el «+» al pasar por encima, con el
+ * teclado al enfocarlo y en una pantalla táctil se ve siempre.
+ */
 function DroppableCell({
   slotMin, court, colIdx, rowIdx, borderClass, canCreate, outside, onCreate,
 }: {
@@ -217,21 +222,30 @@ function DroppableCell({
     id: `cell-${slotMin}-${colIdx}`,
     data: { slotMin, court },
   });
+  const title = canCreate
+    ? (outside ? `Crear partido aquí (${OUTSIDE_TITLE.toLowerCase()})` : "Crear partido aquí")
+    : outside ? OUTSIDE_TITLE : undefined;
   return (
     <div
       ref={setNodeRef}
-      onClick={canCreate ? () => onCreate(slotMin, court) : undefined}
       className={`group border-r border-border ${borderClass} ${
-        isOver ? "bg-[rgba(212,175,55,0.15)]" : canCreate ? "cursor-pointer hover:bg-secondary/40" : ""
+        isOver ? "bg-primary-soft" : canCreate ? "hover:bg-secondary/40" : ""
       }`}
       style={{ gridColumn: colIdx + 2, gridRow: rowIdx + 2, backgroundImage: outside ? OUTSIDE_BG : undefined }}
-      title={canCreate ? (outside ? `Crear partido aquí (${OUTSIDE_TITLE.toLowerCase()})` : "Crear partido aquí") : outside ? OUTSIDE_TITLE : undefined}
+      // Con el botón, el título es suyo (si no, se leería dos veces)
+      title={canCreate ? undefined : title}
       data-outside={outside || undefined}
     >
       {canCreate && (
-        <div className="h-full w-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-          <Plus size={14} className="text-[#D4AF37]/60" />
-        </div>
+        <button
+          type="button"
+          onClick={() => onCreate(slotMin, court)}
+          title={title}
+          aria-label={`Crear partido a las ${fmtHHMM(slotMin)} en ${court}${outside ? ` (${OUTSIDE_TITLE.toLowerCase()})` : ""}`}
+          className="flex h-full w-full cursor-pointer items-center justify-center text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus group-hover:opacity-100 pointer-coarse:opacity-100"
+        >
+          <Plus size={14} aria-hidden />
+        </button>
       )}
     </div>
   );
@@ -428,8 +442,8 @@ export function ScheduleGrid({
               onClick={() => setSelectedDate(d)}
               className={`px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${
                 d === effectiveDate
-                  ? "bg-[rgba(212,175,55,0.15)] border-[rgba(212,175,55,0.4)] text-[#D4AF37]"
-                  : "border-border text-muted-foreground hover:text-foreground hover:border-[rgba(212,175,55,0.3)]"
+                  ? "bg-primary-soft border-primary text-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground hover:border-primary"
               }`}
             >
               {formatDayKey(d, {
@@ -628,7 +642,7 @@ export function ScheduleGrid({
                 onClick={() => onMatchClick(m)}
                 className="flex items-center gap-3 px-4 py-2.5 hover:bg-secondary/20 cursor-pointer"
               >
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-[rgba(212,175,55,0.1)] text-[#D4AF37] border border-[rgba(212,175,55,0.2)] shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-primary-soft text-foreground border border-border shrink-0">
                   {phaseLabel(m.phase)}
                 </span>
                 <span className="text-xs text-muted-foreground shrink-0">

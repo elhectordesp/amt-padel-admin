@@ -1,15 +1,18 @@
 /**
- * Finanzas: cobrado, pendiente de cobro y devengado (P1-5, D1) y un solo IVA
+ * Finanzas: cobrado, sin cobrar y devengado (P1-5, D1) y un solo IVA
  * (importe ÷ 1,21, con la base y la cuota del back) en tarjetas, tabla y
  * CSV (P1-6).
+ *
+ * En A (R5 E2): «Pendiente de cobro» pasa a «Sin cobrar» (spec §5.3) en la tarjeta, la columna
+ * por torneo, la línea del CSV y la nota de las cifras.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, fireEvent, within } from "@testing-library/react";
 import type { FinanceStats } from "@/types";
+import { renderA } from "./inscripciones-a/render-a";
 
-vi.mock("@/components/admin/header", () => ({
-  Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
 }));
 
 // El gráfico no se mide en jsdom (ancho 0): fuera
@@ -32,7 +35,7 @@ vi.mock("@/lib/services/admin", () => ({
   adminService: { finance: { stats: (...args: unknown[]) => statsMock(...args) } },
 }));
 
-import FinanzasPage from "../../../app/(admin)/finanzas/page";
+import FinanzasPage from "../../../app/(a)/finanzas/page";
 
 /** 536 € devengados, 441 € cobrados y 95 € pendientes (el caso de la QA). */
 const stats: FinanceStats = {
@@ -52,17 +55,14 @@ const stats: FinanceStats = {
 };
 
 function renderPage() {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={qc}>
-      <FinanzasPage />
-    </QueryClientProvider>,
-  );
+  return renderA(<FinanzasPage />);
 }
 
 const loaded = () => screen.findByText("De 536,00 € devengados");
+
+/** La tarjeta de cifra con ese rótulo (el mismo texto sale también en las columnas de las tablas). */
+const kpi = (label: string) =>
+  screen.getAllByText(label).map((el) => el.closest("[data-slot='stat']")).find(Boolean) as HTMLElement;
 
 describe("FinanzasPage", () => {
   beforeEach(() => {
@@ -70,13 +70,13 @@ describe("FinanzasPage", () => {
     statsMock.mockResolvedValue(stats);
   });
 
-  it("enseña las tres cifras: cobrado, pendiente de cobro y devengado", async () => {
+  it("enseña las tres cifras: cobrado, sin cobrar y devengado", async () => {
     renderPage();
     await loaded();
 
-    expect(screen.getByText("Cobrado").parentElement).toHaveTextContent("441,00 €");
-    expect(screen.getByText("Pendiente de cobro").parentElement).toHaveTextContent("95,00 €");
-    expect(screen.getByText("Devengado", { selector: "p" }).parentElement).toHaveTextContent("536,00 €");
+    expect(kpi("Cobrado")).toHaveTextContent("441,00 €");
+    expect(kpi("Sin cobrar")).toHaveTextContent("95,00 €");
+    expect(kpi("Devengado")).toHaveTextContent("536,00 €");
     expect(screen.getByText("16 parejas confirmadas × precio")).toBeInTheDocument();
     // Y de qué son: las inscripciones del periodo, no la caja
     expect(
@@ -93,7 +93,7 @@ describe("FinanzasPage", () => {
     renderPage();
 
     expect(await screen.findByText("De 500,00 € devengados")).toBeInTheDocument();
-    expect(screen.getByText("Devengado", { selector: "p" }).parentElement).toHaveTextContent("500,00 €");
+    expect(kpi("Devengado")).toHaveTextContent("500,00 €");
   });
 
   it("un solo IVA para los ingresos: tarjeta, fila y total dan 442,98 € + 93,02 €", async () => {
@@ -130,10 +130,11 @@ describe("FinanzasPage", () => {
     renderPage();
     await screen.findByText("Open Málaga");
 
-    for (const h of ["COBRADO", "PENDIENTE", "DEVENGADO"])
-      expect(screen.getByText(h)).toBeInTheDocument();
+    for (const h of ["Cobrado", "Sin cobrar", "Devengado"])
+      expect(screen.getByRole("columnheader", { name: h })).toBeInTheDocument();
     const row = screen.getByText("Open Málaga").closest("tr")!;
-    expect([...row.querySelectorAll("td")].map((td) => td.textContent)).toEqual([
+    // El nombre es la cabecera de la fila (th); las cifras, sus celdas
+    expect([...row.querySelectorAll("th, td")].map((cell) => cell.textContent)).toEqual([
       "Open Málaga", "2", "0,00 €", "80,00 €", "80,00 €",
     ]);
   });
@@ -153,7 +154,7 @@ describe("FinanzasPage", () => {
     expect(byConcept["Gastos operativos"]).toMatchObject({ "Sin IVA (€)": -110.74, "IVA (€)": -23.26 });
     expect(byConcept["BENEFICIO NETO"]).toMatchObject({ "Sin IVA (€)": 332.24, "IVA (€)": 69.76 });
     expect(byConcept["Cobrado (inscripciones del periodo)"]).toMatchObject({ "Con IVA (€)": 441 });
-    expect(byConcept["Pendiente de cobro (inscripciones del periodo)"]).toMatchObject({ "Con IVA (€)": 95 });
+    expect(byConcept["Sin cobrar (inscripciones del periodo)"]).toMatchObject({ "Con IVA (€)": 95 });
   });
 
   it("con un back que aún no manda lo cobrado, «—» en vez de un número falso", async () => {
@@ -194,5 +195,51 @@ describe("FinanzasPage", () => {
     expect(screen.queryByText(/parejas? confirmadas? × precio/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^IVA:/)).not.toBeInTheDocument();
     expect(screen.getByText("Exportar P&L").closest("button")).toBeDisabled();
+  });
+});
+
+describe("FinanzasPage — la vista de A (R5 E2)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    statsMock.mockResolvedValue(stats);
+  });
+
+  it("no queda «Pendiente de cobro» en pantalla: es «Sin cobrar» (spec §5.3)", async () => {
+    renderPage();
+    await loaded();
+
+    expect(screen.queryByText(/pendiente/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/lo cobrado y lo que está sin cobrar son de esas parejas/)).toBeInTheDocument();
+  });
+
+  it("«Este año» vuelve a pedir las cifras del año y lo dice en la nota", async () => {
+    const { user } = renderPage();
+    await loaded();
+
+    await user.click(screen.getByRole("button", { name: "Este año" }));
+
+    expect(statsMock).toHaveBeenLastCalledWith("year");
+    expect(await screen.findByText(/dadas de alta este año/)).toBeInTheDocument();
+  });
+
+  it("el balance lleva los ingresos, los gastos y el beneficio con y sin IVA", async () => {
+    renderPage();
+    await loaded();
+
+    const balance = screen.getByRole("table", { name: "Balance de beneficios" });
+    for (const h of ["Concepto", "Con IVA", "Sin IVA", "IVA (21%)"])
+      expect(within(balance).getByRole("columnheader", { name: h })).toBeInTheDocument();
+    expect(within(balance).getByRole("row", { name: /Total ingresos 536,00 € 442,98 € 93,02 €/ })).toBeInTheDocument();
+    expect(within(balance).getByRole("row", { name: /Gastos operativos -134,00 € -110,74 € -23,26 €/ })).toBeInTheDocument();
+    expect(within(balance).getByRole("row", { name: /Beneficio neto 402,00 € 332,24 € 69,76 €/ })).toBeInTheDocument();
+  });
+
+  it("el desglose escribe el porcentaje de cada origen, y el gráfico se describe con palabras", async () => {
+    statsMock.mockResolvedValue({ ...stats, chart: [{ month: "dic", revenue: 536, profit: 402 }] });
+    renderPage();
+    await loaded();
+
+    expect(screen.getByText("100% · 536,00 €")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /dic: devengado 536,00 €, beneficio 402,00 €/ })).toBeInTheDocument();
   });
 });

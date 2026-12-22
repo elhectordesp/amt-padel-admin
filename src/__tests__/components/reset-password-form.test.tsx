@@ -47,6 +47,18 @@ describe("/restablecer (P2-26)", () => {
     expect(window.location.pathname).toBe("/restablecer");
   });
 
+  it("va en el marco A (data-ui=\"a\", sin dorado), con el enlace y sin él", async () => {
+    const { container, unmount } = await renderAt("#token=tok-123");
+    await screen.findByRole("heading", { name: "Nueva contraseña" });
+    expect(container.querySelector('[data-slot="auth-frame"]')).toHaveAttribute("data-ui", "a");
+    expect(container.innerHTML).not.toMatch(/D4AF37/i);
+    unmount();
+
+    const sinEnlace = await renderAt("");
+    await screen.findByRole("heading", { name: "Enlace no válido" });
+    expect(sinEnlace.container.querySelector('[data-slot="auth-frame"]')).toHaveAttribute("data-ui", "a");
+  });
+
   it("enseña las reglas de la contraseña desde el principio y las marca al cumplirse", async () => {
     await renderAt("#token=tok-123");
     const rules = await screen.findByRole("list", { name: "Requisitos de la contraseña" });

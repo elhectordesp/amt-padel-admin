@@ -87,6 +87,13 @@ export interface SchoolRequest {
   status:         SchoolRequestStatus;
   clubCustomerId: string | null;
   customerName:   string | null;
+  /**
+   * Qué es el cliente (el panel lo pinta junto al nombre). `null`: la solicitud
+   * es de un contacto, no de un cliente del club; ausentes con un back anterior.
+   */
+  customerHasApp?:   boolean | null;
+  customerIsMember?: boolean | null;
+  customerIsMinor?:  boolean | null;
   /** Quien aún no es cliente del club. */
   contactName:    string | null;
   contactPhone:   string | null;

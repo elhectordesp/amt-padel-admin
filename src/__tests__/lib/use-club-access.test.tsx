@@ -43,6 +43,15 @@ describe("useClubAccess", () => {
     expect(result.current.can("cash", "write")).toBe(true);
   });
 
+  it("antes de leer el rol de la sesión (el primer pintado de cada componente) no se sabe nada, aunque la cuenta ya esté en la caché", () => {
+    state.role = null;
+    state.me = COACH;
+    const { result } = renderHook(() => useClubAccess());
+    expect(result.current.known).toBe(false);
+    state.role = "admin";
+    expect(renderHook(() => useClubAccess()).result.current.known).toBe(true);
+  });
+
   it("AMT fuera de soporte: se sabe sin esperar a la cuenta", () => {
     state.role = "admin";
     const { result } = renderHook(() => useClubAccess());

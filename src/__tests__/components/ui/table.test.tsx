@@ -153,6 +153,64 @@ describe("Table — la fila como tarjeta en el móvil", () => {
   });
 });
 
+// R2a E2: la columna de casillas para «Cancelar varias» de la lista de reservas
+describe("Table — columna de selección", () => {
+  function Selectable({ selected = [] as string[] }: { selected?: string[] }) {
+    return (
+      <Table label="Reservas">
+        <Table.Head>
+          <Table.Col select>Seleccionar</Table.Col>
+          <Table.Col>Hora</Table.Col>
+          <Table.Col>Titular</Table.Col>
+        </Table.Head>
+        {["AB12", "CD34"].map((code) => (
+          <Table.Row key={code} selected={selected.includes(code)}>
+            <Table.Cell>
+              <input type="checkbox" aria-label={`Seleccionar la reserva ${code}`} checked={selected.includes(code)} readOnly />
+            </Table.Cell>
+            <Table.Cell>18:00</Table.Cell>
+            <Table.Cell>Sergio Mora</Table.Cell>
+          </Table.Row>
+        ))}
+      </Table>
+    );
+  }
+
+  it("su cabecera solo la leen los lectores de pantalla, y es estrecha", () => {
+    render(<Selectable />);
+    const header = screen.getByRole("columnheader", { name: "Seleccionar" });
+    expect(within(header).getByText("Seleccionar")).toHaveClass("sr-only");
+    expect(header).toHaveClass("w-10");
+  });
+
+  it("nunca es la principal: sin ninguna marcada, lo es la primera de después", () => {
+    render(<Selectable />);
+    const row = screen.getAllByRole("row")[1];
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("18:00");
+    const select = within(row).getByRole("checkbox").closest("td")!;
+    expect(select).toHaveAttribute("role", "cell");
+    expect(select).not.toHaveAttribute("data-label");
+  });
+
+  it("la casilla queda por encima del enlace estirado y, en la tarjeta, arriba a la izquierda", () => {
+    render(<Selectable />);
+    const cell = screen.getByRole("checkbox", { name: "Seleccionar la reserva AB12" }).closest("td")!;
+    expect(cell).toHaveAttribute("data-slot", "row-select");
+    expect(cell).toHaveClass("relative", "z-[1]", "max-sm:-order-3", "max-sm:flex-none");
+  });
+
+  it("la fila seleccionada lleva primary-soft, también en la tarjeta; las demás, el fondo al pasar el ratón", () => {
+    render(<Selectable selected={["AB12"]} />);
+    const [, chosen, other] = screen.getAllByRole("row");
+    expect(chosen).toHaveAttribute("data-selected");
+    expect(chosen).toHaveClass("bg-primary-soft", "max-sm:bg-primary-soft");
+    expect(chosen).not.toHaveClass("max-sm:bg-card", "pointer-fine:hover:bg-surface-muted");
+    expect(other).not.toHaveAttribute("data-selected");
+    expect(other).toHaveClass("max-sm:bg-card", "pointer-fine:hover:bg-surface-muted");
+    expect(other).not.toHaveClass("bg-primary-soft");
+  });
+});
+
 describe("Table — celda principal", () => {
   it("sin ninguna columna marcada, la principal es la primera", () => {
     render(

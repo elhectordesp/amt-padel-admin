@@ -8,30 +8,27 @@ interface ErrorStateProps {
   onRetry?: () => void;
 }
 
-/**
- * Lo que no ha podido cargar, con «Reintentar» (spec §4.16). Las clases sin
- * prefijo son las de siempre; lo que lleva `ui-a:` es el estilo del tema A.
- */
+/** Lo que no ha podido cargar, con «Reintentar» (spec §4.16). */
 export function ErrorState({
   title   = "No se han podido cargar los datos",
   message = "Comprueba la conexión y vuelve a intentarlo.",
   onRetry,
 }: ErrorStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-6 text-center gap-4 ui-a:py-12 ui-a:gap-3">
-      <div className="p-4 rounded-full bg-destructive/10 border border-destructive/20 ui-a:p-3 ui-a:border-0 ui-a:bg-danger-soft">
-        <AlertTriangle size={28} className="text-destructive ui-a:size-6" />
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+      <div className="rounded-full bg-danger-soft p-3">
+        <AlertTriangle className="size-6 text-destructive" />
       </div>
       <div>
-        <p className="text-sm font-semibold text-foreground ui-a:text-base">{title}</p>
-        <p className="text-xs text-muted-foreground mt-1 max-w-xs ui-a:text-sm ui-a:max-w-sm">{message}</p>
+        <p className="text-base font-semibold text-foreground">{title}</p>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{message}</p>
       </div>
       {onRetry && (
         <button
           onClick={onRetry}
-          className="flex items-center gap-2 px-4 py-2 rounded-md border border-border text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors ui-a:h-(--control-h-sm) ui-a:py-0 ui-a:px-3 ui-a:rounded-lg ui-a:border-control ui-a:bg-surface ui-a:text-foreground ui-a:font-medium ui-a:hover:bg-surface-muted"
+          className="flex h-(--control-h-sm) items-center gap-2 rounded-lg border border-control bg-surface px-3 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
         >
-          <RefreshCw size={13} className="ui-a:size-4" />
+          <RefreshCw className="size-4" />
           Reintentar
         </button>
       )}

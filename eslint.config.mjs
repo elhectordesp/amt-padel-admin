@@ -27,18 +27,16 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // Tema A (rediseño): con la reescritura del middleware a /ui-a/…,
-    // usePathname da en el servidor la ruta de destino y en el navegador la
-    // URL visible, y la hidratación falla. Ahí va useAppPathname.
-    files: ["app/(a)/**", "components/shell/**", "components/ui/**"],
+    // Tema A (rediseño): letra de 12 px como mínimo en las carpetas de A.
+    files: [
+      "app/(a)/**", "components/shell/**", "components/ui/**", "components/admin/payment/**", "components/admin/reservas-a/**",
+      "components/admin/sale/**", "components/admin/caja-a/**", "components/admin/clientes-a/**", "components/admin/mensajes-a/**",
+      "components/admin/person-picker.tsx",
+      // R3, R4 y R5: sus carpetas de A, puestas de una vez para que ninguna entrega toque este fichero
+      "components/admin/inscripciones-a/**", "components/admin/torneo-a/**", "components/admin/rueda-a/**",
+      "components/admin/escuela-a/**", "components/admin/mi-club-a/**", "components/admin/cuentas-a/**", "components/admin/amt-a/**",
+    ],
     rules: {
-      "no-restricted-imports": ["error", {
-        paths: [{
-          name: "next/navigation",
-          importNames: ["usePathname"],
-          message: "En el tema A usa useAppPathname (@/lib/use-app-pathname): con la reescritura a /ui-a, usePathname da distinto en el servidor y en el navegador.",
-        }],
-      }],
       // Letra de 12 px como mínimo (spec R1 §2.3 y §7-4): nada de text-[9px],
       // text-[11px] ni text-[0.7rem]
       "no-restricted-syntax": ["error", ...[

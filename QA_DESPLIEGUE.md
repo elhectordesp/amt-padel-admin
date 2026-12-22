@@ -7,7 +7,7 @@
 **Leyenda:** `[ ]` pendiente · `[x]` OK · `[!]` falla (anota abajo).
 `✅` = debe pasar · `⛔` = debe bloquear/avisar (si NO bloquea, es un bug) · `🔁` = regresión (lo viejo sigue igual).
 
-**Convención clave del proyecto:** los errores *forzables* del backend contienen el texto **"Confirma para…"**, y el admin ofrece reintentar con `force` tras un `window.confirm`. Cada caso ⛔ de omnipotencia debe: (1) bloquear swithout force, (2) mostrar el confirm, (3) aplicar al confirmar.
+**Convención clave del proyecto:** los errores *forzables* del backend contienen el texto **"Confirma para…"**, y el admin ofrece reintentar con `force` tras un diálogo de confirmación del panel (`useForceConfirm` / `ConfirmModal`). Cada caso ⛔ de omnipotencia debe: (1) bloquear sin force, (2) mostrar el diálogo de confirmación, (3) aplicar al confirmar.
 
 ---
 

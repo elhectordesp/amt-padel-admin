@@ -31,7 +31,7 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 - **Camino único:** rama → commits → push → PR → CI verde → `/code-review` si aplica → merge (lo decide el usuario) → Vercel despliega. Nunca commit directo a `main`.
 - **Ramas** desde `origin/main` actualizado: `feat/`, `fix/`, `chore/`, `refactor/`, `test/` o `docs/` + descripción en kebab-case.
 - **Commits:** Conventional Commits en español y minúsculas, `tipo(ámbito): descripción`. El cuerpo explica el porqué y acaba con la verificación (p. ej. `tsc limpio, build OK, 204 tests verdes`). PRs con secciones Qué / Por qué / Verificación; se mergean con squash.
-- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`middleware.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/admin/form`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
+- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`middleware.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/ui`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
 - **Antes de un cambio grande**, commit del estado actual en la rama para poder volver.
 - **Trabajo a medias de otra tarea:** no mezclarlo; usar `git worktree`.
 - Commit, push y PR solo dentro de una tarea autorizada por el usuario.
@@ -65,8 +65,8 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 - **Fechas:** nunca `toISOString().slice(0, 10)` para sacar el día local (cerca de medianoche da el día anterior en Madrid); usar `localDayKey()` de `lib/utils/date-keys.ts`. Quedan usos antiguos de ese patrón: no copiarlos. `formatDateRange` usa UTC a propósito (fechas de calendario guardadas). `Match.date` no tiene zona y se pinta con la hora del navegador.
 - **Roles:** ADMIN y CLUB usan el panel. `middleware.ts` solo redirige; la seguridad real está en el back. Trampa conocida: `PUBLIC_PATHS` compara con `startsWith`, y `"/torneo"` también deja pasar `/torneos`.
 - **Género:** el género de la persona y el de la categoría (abierta, femenina, mixta) son cosas distintas: no reutilizar un tipo para el otro.
-- **Fichero enorme:** `app/(admin)/torneos/[id]/page.tsx` (~4.400 líneas). Las piezas nuevas van en componentes propios dentro de `components/admin/`.
-- **UI:** todo el texto en español (no hay i18n), tema oscuro y dorado `#D4AF37`. Formularios nuevos con react-hook-form + zod.
+- **Estructura:** las pantallas del panel viven en `app/(a)/` y son delgadas; su contenido va en componentes propios dentro de `components/admin/<pantalla>-a/`. El armazón está en `components/shell/` y las piezas de interfaz en `components/ui/`.
+- **UI:** todo el texto en español (no hay i18n). El panel y las pantallas de acceso usan un único tema, el de `[data-ui="a"]` (tinta sobre gris claro; tokens en `app/globals.css`); las páginas públicas (`/torneo`, `/ranking`, `/player`, `/privacidad`, `/ayuda`) siguen oscuras y doradas con colores propios. Formularios nuevos con react-hook-form + zod.
 - **Tests:** en `src/__tests__/`, mockeando `lib/api`.
 
 ## 6. Datos sensibles

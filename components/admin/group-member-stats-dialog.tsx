@@ -86,7 +86,7 @@ export function GroupMemberStatsDialog({
       <div className="relative w-full max-w-md bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-5 w-5 text-[#D4AF37]" />
+            <SlidersHorizontal className="h-5 w-5 text-foreground" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">Editar estadísticas</h2>
               <p className="text-xs text-muted-foreground truncate max-w-[240px]">{pairLabel}</p>
@@ -118,7 +118,7 @@ export function GroupMemberStatsDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button size="sm" onClick={submit} disabled={saving}>
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             Guardar

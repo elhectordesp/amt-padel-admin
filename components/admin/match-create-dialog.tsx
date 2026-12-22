@@ -51,11 +51,11 @@ interface Props {
   /** Jornadas del torneo y duración de sus partidos: para avisar si la hora cae fuera de los tramos. */
   schedule?: ScheduleDayLike[] | null;
   durations?: MatchDurations | null;
-  /** «Forzar» el bloqueo del cuadro publicado (un partido de grupos). */
+  /** «Cambiar sin avisar» el bloqueo del cuadro publicado (un partido de grupos). */
   lock?: GroupsLockOptions;
   /**
    * El back lo ha rechazado por el cuadro publicado (409 GROUPS_LOCKED): la
-   * ficha ofrece ocultarlo o forzar, y su «Forzar» llama a `retryForced`, que
+   * ficha ofrece ocultarlo o forzar, y su «Cambiar sin avisar» llama a `retryForced`, que
    * repite esta petición una vez con forceLocked.
    */
   onGroupsLocked?: (retryForced: () => void) => void;
@@ -118,7 +118,7 @@ export function MatchCreateDialog({
     ? outsideScheduleIssue(schedule, when[1], startMin, phaseDuration(durations, target === "free" ? phase : "GROUPS"))
     : null;
 
-  // forceLocked: solo esta vez, desde el «Forzar» del diálogo de la ficha
+  // forceLocked: solo esta vez, desde el «Cambiar sin avisar» del diálogo de la ficha
   const save = async (forceLocked: boolean) => {
     if (sameTeam || invalidRound) return;
     setSaving(true);
@@ -157,7 +157,7 @@ export function MatchCreateDialog({
       <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <Plus className="h-5 w-5 text-[#D4AF37]" />
+            <Plus className="h-5 w-5 text-foreground" />
             <div>
               <h2 className="text-sm font-semibold text-foreground">Crear partido a mano</h2>
               <p className="text-xs text-muted-foreground">{categoryLabel}</p>
@@ -271,7 +271,7 @@ export function MatchCreateDialog({
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button size="sm" onClick={submit} disabled={saving || !!sameTeam || invalidRound}>
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             Crear partido

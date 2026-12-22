@@ -34,6 +34,8 @@ export interface ClubDebt {
   warnToday:        boolean;
   lastDay:          boolean;
   paymentMethod:    string | null;
+  /** El socio que recibió el Bizum; null si fue al móvil del club o no es Bizum. */
+  bizumPartnerId:   string | null;
   bizumPartnerName: string | null;
   paidAt:           string | null;
   paidByName:       string | null;
@@ -94,6 +96,37 @@ export interface PayDebtsPayload {
   bizumPartnerId?: string | null;
 }
 
+/** Lo que devuelve cobrar deudas: todas o ninguna. */
+export interface PaidDebts {
+  paid:       number;
+  totalCents: number;
+  debts:      ClubDebt[];
+}
+
+/**
+ * El cobro de una deuda tal como lo vio quien lo deshace (guarda de R2b): su
+ * método, cuándo (`null` si no consta; el back lo pide siempre) y, si fue Bizum
+ * y se sabe, a qué móvil llegó (`null`, el del club). El importe no va: una
+ * deuda cobrada vale su importe entero y no cambia después.
+ */
+export interface ExpectedDebtPayment {
+  method:          CounterPaymentMethod;
+  paidAt:          string | null;
+  bizumPartnerId?: string | null;
+}
+
+export interface UndoDebtPayment {
+  debtId:   string;
+  expected: ExpectedDebtPayment;
+}
+
+/** Lo que devuelve deshacer cobros de deudas: todos o ninguno. */
+export interface UndoneDebts {
+  undone:     number;
+  totalCents: number;
+  debts:      ClubDebt[];
+}
+
 export interface UpdateDebtPayload {
   longTerm?: boolean;
   /** null quita la nota. */
@@ -123,11 +156,15 @@ export const clubDebtsService = {
   expiryPreview: (clubId: string, days: number) =>
     api.get<ExpiryPreview>(`${base(clubId)}/expiry-preview`, { params: { days } }).then((r) => r.data),
   pay: (clubId: string, input: PayDebtsPayload) =>
-    api
-      .post<{ paid: number; totalCents: number; debts: ClubDebt[] }>(`${base(clubId)}/pay`, input)
-      .then((r) => r.data),
-  undoPay: (clubId: string, id: string) =>
-    api.post<ClubDebt>(`${base(clubId)}/${id}/undo-pay`).then((r) => r.data),
+    api.post<PaidDebts>(`${base(clubId)}/pay`, input).then((r) => r.data),
+  /**
+   * Deshace el cobro de 1 a 200 deudas a la vez, todas o ninguna, cada una solo
+   * si sigue cobrada como se veía (`expected`): si no, 409 PAYMENT_CHANGED y no
+   * se deshace ninguna. Cobrar es de la caja y deshacer lo de otro día, del área
+   * «accounts» (403 al resto, también todo el lote).
+   */
+  undoPayMany: (clubId: string, debts: UndoDebtPayment[]) =>
+    api.post<UndoneDebts>(`${base(clubId)}/undo-pay`, { debts }).then((r) => r.data),
   update: (clubId: string, id: string, input: UpdateDebtPayload) =>
     api.patch<ClubDebt>(`${base(clubId)}/${id}`, input).then((r) => r.data),
   forgive: (clubId: string, id: string, reason: string) =>

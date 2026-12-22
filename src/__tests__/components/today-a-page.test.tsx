@@ -4,6 +4,9 @@
  * inicio de hoy en la zona del club), las próximas reservas, los avisos con
  * Banner y las acciones según el rol.
  *
+ * «Clases de hoy» (R4 E4) se monta bajo las cifras y las próximas reservas, para
+ * quien lee la escuela; su comportamiento propio está en `today-classes.test.tsx`.
+ *
  * Hoy es el 28/10/2026 a las 11:00 de Madrid; el club está en Madrid.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
@@ -18,7 +21,7 @@ const state = vi.hoisted(() => ({
   known: true,
 }));
 const replace = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", () => ({ usePathname: () => "/ui-a/dashboard", useRouter: () => ({ replace }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ replace }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -66,9 +69,10 @@ vi.mock("@/lib/services/cash-closure", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/cash-closure")>()),
   cashClosureService: closure,
 }));
+const debts = vi.hoisted(() => ({ warnings: vi.fn() }));
 vi.mock("@/lib/services/club-debts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/club-debts")>()),
-  clubDebtsService: { warnings: vi.fn().mockResolvedValue([]) },
+  clubDebtsService: debts,
 }));
 vi.mock("@/lib/services/shop", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/shop")>()),
@@ -78,8 +82,13 @@ vi.mock("@/lib/services/club-reports", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/services/club-reports")>()),
   reportsService: { attention: vi.fn().mockResolvedValue({ items: [] }) },
 }));
+const school = vi.hoisted(() => ({ sessions: { list: vi.fn() } }));
+vi.mock("@/lib/services/school", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/services/school")>()),
+  schoolService: school,
+}));
 
-import TodayPage from "../../../app/(a)/ui-a/dashboard/page";
+import TodayPage from "../../../app/(a)/dashboard/page";
 import { buttonVariants } from "@/components/ui/button";
 import { shopService } from "@/lib/services/shop";
 import { reportsService } from "@/lib/services/club-reports";
@@ -134,6 +143,8 @@ beforeEach(() => {
   bookings.activation.state.mockResolvedValue({ status: "ACTIVE" });
   bookings.rules.get.mockResolvedValue({ rulesMarkdown: "Normas" });
   closure.unclosed.mockResolvedValue([]);
+  debts.warnings.mockResolvedValue([]);
+  school.sessions.list.mockResolvedValue([]);
 });
 
 describe("Hoy en A", () => {
@@ -144,9 +155,9 @@ describe("Hoy en A", () => {
     expect(screen.queryByText(/Bienvenid/)).not.toBeInTheDocument();
   });
 
-  it("la pestaña del navegador es «Hoy · AMT Pádel», por los metadatos de su layout (§7-10)", async () => {
-    const { metadata } = await import("@/app/(a)/ui-a/dashboard/layout");
-    expect(metadata.title).toBe("Hoy · AMT Pádel");
+  it("la pestaña del navegador es «Inicio · AMT Pádel» para club y AMT, por los metadatos de su layout", async () => {
+    const { metadata } = await import("@/app/(a)/dashboard/layout");
+    expect(metadata.title).toBe("Inicio · AMT Pádel");
   });
 
   it("«Sin cobrar de días ya jugados»: hasta el inicio de hoy en la zona del club, con enlace a «Histórico»", async () => {
@@ -204,6 +215,14 @@ describe("Hoy en A", () => {
     expect(admin.stats).not.toHaveBeenCalled();
   });
 
+  it("torneos: «Jugadores en mis torneos» dice que son únicos y de la temporada", async () => {
+    state.roles = ["OWNER"];
+    renderPage();
+    const stat = (await screen.findByText("Jugadores en mis torneos")).parentElement!;
+    expect(await within(stat).findByText("Únicos · temporada 2026")).toBeInTheDocument();
+    expect(stat).toHaveTextContent("12");
+  });
+
   it("resultados: solo los torneos, sin el día del club ni acciones", async () => {
     state.roles = ["RESULTS"];
     renderPage();
@@ -222,6 +241,94 @@ describe("Hoy en A", () => {
     expect(banner).toHaveAttribute("role", "status");
     expect(within(banner).getByRole("link", { name: /Lunes, 26 de octubre/ })).toHaveAttribute("href", "/caja?dia=2026-10-26");
     expect(banner).toHaveTextContent("45,00 € cobrados");
+  });
+
+  // Portados de los avisos de la portada vieja (R5 E4, paso 10): cómo se pinta cada uno
+  it("avisos: un día cerrado que ha cambiado sale «Cerrado, pero ha cambiado» y «Revisar»; uno sin cerrar, «Cerrar»", async () => {
+    state.accounts = true;
+    closure.unclosed.mockResolvedValue([
+      { date: "2026-10-26", totalCents: 5000, changedSinceClose: false },
+      { date: "2026-10-25", totalCents: 900, changedSinceClose: true },
+    ]);
+    renderPage();
+    const banner = (await screen.findByText("Días sin cerrar")).closest('[data-slot="banner"]') as HTMLElement;
+    const links = within(banner).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/caja?dia=2026-10-26", "/caja?dia=2026-10-25"]);
+    expect(links[0]).toHaveTextContent("50,00 € cobrados");
+    expect(links[0]).toHaveTextContent("Cerrar");
+    expect(links[0]).not.toHaveTextContent("Cerrado, pero ha cambiado");
+    expect(links[1]).toHaveTextContent("Cerrado, pero ha cambiado");
+    expect(links[1]).toHaveTextContent("Revisar");
+  });
+
+  it("avisos: «Deudas que avisan hoy» lista cada deuda con su día, el último resaltado, y «Cobrar» lleva a la caja", async () => {
+    state.accounts = true;
+    debts.warnings.mockResolvedValue([
+      { id: "d1", name: "Ana", amountCents: 450, dayNumber: 9, lastDay: false, concept: "Bolas" },
+      { id: "d2", name: "Pablo", amountCents: 900, dayNumber: 10, lastDay: true, concept: "Cañas" },
+    ]);
+    renderPage();
+    const banner = (await screen.findByText("Deudas que avisan hoy")).closest('[data-slot="banner"]') as HTMLElement;
+    expect(within(banner).getByText("Día 9")).toBeInTheDocument();
+    expect(within(banner).getByText("Último día")).toBeInTheDocument();
+    expect(within(banner).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/caja", "/caja"]);
+    expect(banner).toHaveTextContent("Ana");
+    expect(banner).toHaveTextContent("9,00 €");
+  });
+
+  it("avisos: si falla el de deudas lo dice con «Reintentar», no como si no hubiera avisos; sin el módulo no pide nada", async () => {
+    state.accounts = true;
+    debts.warnings.mockRejectedValue(new Error("caído"));
+    const { unmount } = renderPage();
+    const banner = (await screen.findByText("No se pudieron cargar los avisos de deudas")).closest('[data-slot="banner"]') as HTMLElement;
+    expect(within(banner).getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    unmount();
+
+    debts.warnings.mockClear();
+    state.accounts = false;
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    expect(debts.warnings).not.toHaveBeenCalled();
+  });
+
+  it("avisos: «Stock bajo» dice «agotado» o «quedan N» y no incluye los desactivados", async () => {
+    state.accounts = true;
+    const product = (patch: object) => ({
+      priceCents: 600, costCents: null, unitsPerBox: null, minStock: 5, active: true, displayOrder: 0,
+      stockTracked: true, lowStock: true, ...patch,
+    });
+    vi.mocked(shopService.products.list).mockResolvedValue([
+      product({ id: "s1", name: "Grips", stock: 10 }),
+      product({ id: "s2", name: "Bolas", stock: 0 }),
+      product({ id: "s3", name: "Cuerdas", stock: 0, active: false }),
+    ] as never);
+    renderPage();
+    const banner = (await screen.findByText("Stock bajo")).closest('[data-slot="banner"]') as HTMLElement;
+    expect(within(banner).getByText(/Grips/)).toHaveTextContent("quedan 10");
+    expect(within(banner).getByText(/Bolas/)).toHaveTextContent("agotado");
+    expect(within(banner).queryByText(/Cuerdas/)).not.toBeInTheDocument();
+  });
+
+  it("avisos: «Cuentas: N avisos» cuenta los que Hoy no repite, en singular con uno y sin salir si solo hay los que Hoy ya enseña", async () => {
+    state.accounts = true;
+    const item = (key: string) => ({ key, severity: "normal", title: key, count: 1, amountCents: null, href: "/x", details: [] });
+    vi.mocked(reportsService.attention).mockResolvedValue({
+      items: [item("DEBTS_WARN"), item("UNCLOSED_DAYS"), item("LOW_STOCK"), item("OVERDUE_FEES"), item("MISSING_RECEIPTS"), item("COACHES_PAY_DUE")],
+    } as never);
+    const first = renderPage();
+    expect(await screen.findByText("Cuentas: 3 avisos")).toBeInTheDocument();
+    first.unmount();
+
+    vi.mocked(reportsService.attention).mockResolvedValue({ items: [item("OPEN_ACCOUNTS")] } as never);
+    const second = renderPage();
+    expect(await screen.findByText("Cuentas: 1 aviso")).toBeInTheDocument();
+    second.unmount();
+
+    vi.mocked(reportsService.attention).mockResolvedValue({ items: [item("DEBTS_WARN"), item("LOW_STOCK")] } as never);
+    renderPage();
+    await screen.findByRole("heading", { level: 1 });
+    await waitFor(() => expect(reportsService.attention).toHaveBeenCalled());
+    expect(screen.queryByText(/^Cuentas: /)).not.toBeInTheDocument();
   });
 
   it("las acciones de los avisos son botones `sm` (44 px con el dedo), no enlaces de texto", async () => {
@@ -282,9 +389,57 @@ describe("Hoy en A", () => {
     expect(screen.queryByRole("link", { name: "Nueva reserva" })).not.toBeInTheDocument();
   });
 
-  it("AMT no tiene versión A de Hoy: vuelve a su portada", async () => {
+  it("«Clases de hoy»: con clases, su tabla con «Pasar lista» a la clase, bajo las próximas reservas", async () => {
+    school.sessions.list.mockResolvedValue([
+      {
+        id: "s1", groupId: "g1", groupName: "Iniciación", startsAt: "2026-10-28T17:00:00.000Z", endsAt: "2026-10-28T18:00:00.000Z",
+        status: "SCHEDULED", coach: { staffId: "st1", name: "Rodri Mora" }, courtName: "Pista 1",
+        activeStudents: 6, attendanceCount: 0, presentCount: 0,
+      },
+    ]);
+    renderPage();
+    const classes = await screen.findByRole("table", { name: "Clases de hoy" });
+    expect(school.sessions.list).toHaveBeenCalledWith("c1", "2026-10-28", "2026-10-28");
+    expect(within(classes).getByRole("link", { name: "Pasar lista" })).toHaveAttribute(
+      "href",
+      "/mi-club/escuela/clases/s1?volver=/dashboard",
+    );
+    const upcoming = await screen.findByRole("table", { name: "Próximas reservas" });
+    expect(upcoming.compareDocumentPosition(classes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("«Clases de hoy»: sin clases hoy no aparece ni deja hueco ni aviso", async () => {
+    renderPage();
+    await waitFor(() => expect(school.sessions.list).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("table", { name: "Próximas reservas" })).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Clases de hoy" })).not.toBeInTheDocument();
+    expect(screen.queryByText("No se pudieron cargar las clases de hoy")).not.toBeInTheDocument();
+  });
+
+  it("«Clases de hoy»: quien no lee la escuela (resultados) no la pide", async () => {
+    state.roles = ["RESULTS"];
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 2, name: "Torneos" })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(school.sessions.list).not.toHaveBeenCalled();
+  });
+
+  it("«Clases de hoy»: si su listado falla, un aviso discreto y el resto de Hoy sigue en pie", async () => {
+    school.sessions.list.mockRejectedValue(new Error("caída"));
+    renderPage();
+    expect(await screen.findByText("No se pudieron cargar las clases de hoy")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Cifras de hoy" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Próximas reservas" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Torneos" })).toBeInTheDocument();
+    expect(screen.queryByText("No se pudo cargar el día del club")).not.toBeInTheDocument();
+  });
+
+  it("AMT, en la misma URL, ve su portada y no «Hoy»: ni redirige ni pide lo del club (su test, en dashboard-a-page.test.tsx)", async () => {
     state.role = "admin";
     renderPage();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/dashboard"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "Hoy" })).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    expect(bookings.bookings.list).not.toHaveBeenCalled();
   });
 });

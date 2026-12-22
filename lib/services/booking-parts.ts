@@ -93,12 +93,37 @@ export interface UpdatePartPayload {
 }
 
 export interface PayPartsPayload {
-  /** Sin él, cobra todas las partes pendientes. */
+  /**
+   * Sin él, el back cobra las pendientes que tenga; `useBookingParts` manda
+   * siempre las de la hoja que se ve (guarda de cobro, R2a).
+   */
   partIds?:        string[];
   method:          CounterPaymentMethod;
   /** Solo con Bizum: un socio activo, o null para «Club». */
   bizumPartnerId?: string | null;
 }
+
+/**
+ * Una parte cobrada tal como se vio, para deshacer su cobro (el «Deshacer» del
+ * aviso, R2a): si ya no está así, el back responde 409 PAYMENT_CHANGED y no
+ * deshace ninguna. Importe y fecha, siempre: `paidAt: null` si no la tiene.
+ */
+export interface UndoPartPayment {
+  partId:   string;
+  expected: { method: CounterPaymentMethod; amountCents: number; paidAt: string | null };
+}
+
+/**
+ * Una parte resuelta tal como se vio, para deshacerla: «A deber», «Invitada» o
+ * «Cobrada». Si ya no está en ese estado (otro aparato la ha deshecho o
+ * cambiado), el back responde 409 PAYMENT_CHANGED y no toca nada. Una cobrada
+ * lleva además el método y la fecha del cobro que se ve (`paidAt` tal como la
+ * dio el back, o `null` si no la tiene): si el cobro es otro, también 409. Sin
+ * método no hay cobro que comparar (el back da 400 a `null`).
+ */
+export type UndoPartExpected =
+  | { status: "DEBT" | "INVITED" }
+  | { status: "PAID"; method: CounterPaymentMethod; paidAt: string | null };
 
 export const bookingPartsQK = {
   view: (clubId: string, bookingId: string) => ["booking-parts", clubId, bookingId] as const,
@@ -122,8 +147,12 @@ export const bookingPartsService = {
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/invite`, { reason }).then((r) => r.data),
   debt: (clubId: string, bookingId: string, partId: string, who: { clubCustomerId?: string; personName?: string }) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/debt`, who).then((r) => r.data),
-  undo: (clubId: string, bookingId: string, partId: string) =>
-    api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/undo`).then((r) => r.data),
+  /** Siempre con el estado que se ve: si ya es otro, 409. Un cobro lleva además su método y su fecha; `undoPayments` compara también el importe. */
+  undo: (clubId: string, bookingId: string, partId: string, expected: UndoPartExpected) =>
+    api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/undo`, { expected }).then((r) => r.data),
+  /** Deshace el cobro de varias partes de una vez: todas o ninguna. */
+  undoPayments: (clubId: string, bookingId: string, parts: UndoPartPayment[]) =>
+    api.post<BookingPartsView>(`${base(clubId, bookingId)}/undo-payments`, { parts }).then((r) => r.data),
   /** Con motivo (3-200, al historial) y, si la parte se cobró otro día, solo con el área «accounts». */
   refund: (clubId: string, bookingId: string, partId: string, amountCents: number, reason: string) =>
     api.post<BookingPartsView>(`${base(clubId, bookingId)}/${partId}/refund`, { amountCents, reason }).then((r) => r.data),

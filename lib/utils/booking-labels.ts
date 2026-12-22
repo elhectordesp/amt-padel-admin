@@ -2,7 +2,7 @@
  * Cómo se llaman las reservas en el panel, igual en el calendario, el listado
  * y la ficha: modo, titular y si se debe dinero.
  */
-import type { Booking, BookingMatchMode } from "@/types/bookings";
+import type { Booking, BookingMatchMode, BookingStatus } from "@/types/bookings";
 
 export const MODE_LABELS: Record<BookingMatchMode, string> = {
   INDIVIDUAL: "Individual",
@@ -25,6 +25,9 @@ export function bookingHolder(b: Booking): string | null {
   }
   return b.creator?.name ?? null;
 }
+
+/** Las reservas que aún se pueden cancelar: las mismas para las que la ficha y la lista ofrecen «Cancelar». */
+export const CANCELABLE_STATUSES: readonly BookingStatus[] = ["PENDING_INVITES", "CONFIRMED", "IN_PROGRESS"];
 
 /** Se debe: sin cobrar, con importe y no cancelada (como el filtro «Sin cobrar» del back). */
 export function isUnpaid(b: Pick<Booking, "paymentMethod" | "priceCents" | "status">): boolean {

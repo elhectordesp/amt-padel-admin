@@ -86,13 +86,6 @@ export interface ScheduleConflict {
  */
 export type AccountRole = "PLAYER" | "ADMIN" | "SUPERADMIN" | "CLUB";
 
-/**
- * La prueba del diseño nuevo del panel (`User.panelDesign`): NEW, lo ve;
- * CURRENT, participa y lo ha apagado. null (o sin el campo, un back anterior):
- * la cuenta no participa.
- */
-export type PanelDesign = "CURRENT" | "NEW";
-
 /** La cuenta con la que se ha entrado (/auth/me). */
 export interface AdminUser {
   id:     string;
@@ -105,8 +98,6 @@ export interface AdminUser {
   activeClubId?: string | null;
   // Club en el que AMT trabaja como soporte (null: no está en soporte)
   supportClubId?: string | null;
-  // Prueba del diseño nuevo (null o sin el campo: no participa)
-  panelDesign?: PanelDesign | null;
 }
 
 /**
@@ -525,8 +516,13 @@ export const adminService = {
      * categoría esté llena o haya cola (sin él, el back responde
      * CATEGORY_FULL o CATEGORY_WAITLIST_AHEAD; ver needsForce).
      */
-    bulkStatus:   (ids: string[], status: string, force?: boolean) =>
-      api.patch("/admin/registrations/bulk-status", { ids, status, ...(force ? { force: true } : {}) }).then((r) => r.data),
+    bulkStatus:   (ids: string[], status: string, force?: boolean, notify?: boolean) =>
+      api.patch("/admin/registrations/bulk-status", {
+        ids, status,
+        ...(force ? { force: true } : {}),
+        // Al cancelar, `false` no avisa a los jugadores; sin él (o con true), se avisa como siempre
+        ...(notify === false ? { notify: false } : {}),
+      }).then((r) => r.data),
     moveCategory: (registrationId: string, newCategoryId: string) => api.patch(`/admin/registrations/${registrationId}/category`, { newCategoryId }).then((r) => r.data),
     enroll:       (tournamentId: string, data: AdminEnrollTeamPayload) =>
       api.post<AdminEnrollResult>(`/admin/tournaments/${tournamentId}/enrollments`, data).then((r) => r.data),
@@ -576,6 +572,8 @@ export const adminService = {
       registrationId: string,
       data: {
         players: PaymentPlayer[]; paymentMethod: string; paidAmountCents?: number; titularId: string; partnerId?: string;
+        /** El importe del compañero si es distinto del del titular (el de `paidAmountCents`); sin él, el mismo para todos los indicados. */
+        partnerPaidAmountCents?: number;
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó el pago del titular y el del compañero (null, «Club»). */
         bizumPartnerId?: string | null;
         partnerBizumPartnerId?: string | null;

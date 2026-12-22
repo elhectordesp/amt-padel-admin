@@ -6,13 +6,17 @@
  * ve el precio nuevo antes de guardar. Los jugadores con cuenta reciben un
  * aviso. Se monta solo mientras está abierto, así que parte siempre de la
  * reserva tal como está.
+ *
+ * Va sobre la ventana base (`Modal`): con el foco atrapado y Escape para
+ * cerrar (salvo mientras guarda).
  */
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { bookingsService, bookingsQK } from "@/lib/services/bookings";
 import { formatCents } from "@/lib/utils/booking-price";
 import { zonedDayKey } from "@/lib/utils/time-zone";
@@ -95,135 +99,122 @@ export function RescheduleBookingDialog({ booking: b, timeZone, onClose }: Props
     !!chosen && chosen.courtId === b.courtId && chosen.startsAt === b.startsAt && chosen.durationMinutes === b.durationMinutes;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !save.isPending && onClose()} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Cambiar hora o pista"
-        className="relative w-full max-w-md space-y-3 rounded-xl border border-border bg-card p-5 shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-heading text-lg text-foreground">Cambiar hora o pista</h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              Elige el nuevo hueco. Se avisará a los jugadores con cuenta.
-            </p>
-          </div>
-          <button
+    <Modal
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Cambiar hora o pista"
+      description="Elige el nuevo hueco. Se avisará a los jugadores con cuenta."
+      busy={save.isPending}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
             type="button"
+            variant="secondary"
             onClick={onClose}
             disabled={save.isPending}
-            aria-label="Cerrar"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-secondary"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block">
-            <span className="text-xs text-muted-foreground">Fecha</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className={FIELD}
-            />
-          </label>
-          <label className="block">
-            <span className="text-xs text-muted-foreground">Duración</span>
-            <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={FIELD}>
-              {[...new Set([...durations, duration])]
-                .sort((x, y) => x - y)
-                .map((m) => (
-                  <option key={m} value={m}>
-                    {m} min
-                  </option>
-                ))}
-            </select>
-          </label>
-        </div>
-
-        {options.isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando huecos…
-          </div>
-        ) : options.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            No se han podido cargar los huecos. Cierra y vuelve a abrir.
-          </p>
-        ) : slots.length === 0 ? (
-          <p className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-muted-foreground">
-            No queda ningún hueco libre ese día con esa duración.
-          </p>
-        ) : (
-          <>
-            <label className="block">
-              <span className="text-xs text-muted-foreground">Pista</span>
-              <select
-                value={courtId}
-                onChange={(e) => setWantedCourtId(e.target.value)}
-                className={FIELD}
-              >
-                <option value="">— elige una pista —</option>
-                {courts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="text-xs text-muted-foreground">Hora de inicio</span>
-              <select
-                value={chosen?.startsAt ?? ""}
-                onChange={(e) => setWantedStartsAt(e.target.value)}
-                disabled={!courtId}
-                className={FIELD}
-              >
-                <option value="">{courtId ? "— elige una hora —" : "Primero elige la pista"}</option>
-                {courtSlots.map((s) => (
-                  <option key={s.startsAt} value={s.startsAt}>
-                    {s.startsAtLocal}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-
-        {chosen && (
-          <div className="rounded-md border border-border bg-background px-3 py-2 text-sm">
-            <p>
-              Precio en este hueco: <span className="font-medium">{formatCents(chosen.priceCents)}</span>{" "}
-              <span className="text-muted-foreground">
-                (ahora {formatCents(options.data!.currentPriceCents)} · {differenceText(chosen.differenceCents)})
-              </span>
-            </p>
-            {options.data!.priceKept && chosen.differenceCents !== 0 && (
-              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-                Está cobrada: se queda en {formatCents(options.data!.currentPriceCents)} y la diferencia la arreglas con
-                el cliente.
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="flex gap-3 pt-1">
-          <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={save.isPending}>
             No cambiar
           </Button>
           <Button
             type="button"
-            className="flex-1"
             onClick={() => save.mutate()}
             disabled={!chosen || unchanged || save.isPending}
           >
             {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Guardar cambio
           </Button>
         </div>
+      }
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block">
+          <span className="text-xs text-muted-foreground">Fecha</span>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={FIELD}
+          />
+        </label>
+        <label className="block">
+          <span className="text-xs text-muted-foreground">Duración</span>
+          <select value={duration} onChange={(e) => setDuration(Number(e.target.value))} className={FIELD}>
+            {[...new Set([...durations, duration])]
+              .sort((x, y) => x - y)
+              .map((m) => (
+                <option key={m} value={m}>
+                  {m} min
+                </option>
+              ))}
+          </select>
+        </label>
       </div>
-    </div>
+
+      {options.isLoading ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando huecos…
+        </div>
+      ) : options.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          No se han podido cargar los huecos. Cierra y vuelve a abrir.
+        </p>
+      ) : slots.length === 0 ? (
+        <p className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-muted-foreground">
+          No queda ningún hueco libre ese día con esa duración.
+        </p>
+      ) : (
+        <>
+          <label className="block">
+            <span className="text-xs text-muted-foreground">Pista</span>
+            <select
+              value={courtId}
+              onChange={(e) => setWantedCourtId(e.target.value)}
+              className={FIELD}
+            >
+              <option value="">— elige una pista —</option>
+              {courts.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-xs text-muted-foreground">Hora de inicio</span>
+            <select
+              value={chosen?.startsAt ?? ""}
+              onChange={(e) => setWantedStartsAt(e.target.value)}
+              disabled={!courtId}
+              className={FIELD}
+            >
+              <option value="">{courtId ? "— elige una hora —" : "Primero elige la pista"}</option>
+              {courtSlots.map((s) => (
+                <option key={s.startsAt} value={s.startsAt}>
+                  {s.startsAtLocal}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+
+      {chosen && (
+        <div className="rounded-md border border-border bg-background px-3 py-2 text-sm">
+          <p>
+            Precio en este hueco: <span className="font-medium">{formatCents(chosen.priceCents)}</span>{" "}
+            <span className="text-muted-foreground">
+              (ahora {formatCents(options.data!.currentPriceCents)} · {differenceText(chosen.differenceCents)})
+            </span>
+          </p>
+          {options.data!.priceKept && chosen.differenceCents !== 0 && (
+            <p className="mt-1 text-xs text-amber-600">
+              Está cobrada: se queda en {formatCents(options.data!.currentPriceCents)} y la diferencia la arreglas con
+              el cliente.
+            </p>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }

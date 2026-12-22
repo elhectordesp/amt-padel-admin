@@ -11,19 +11,14 @@ import { tournamentTimeZone, zonedDayKey } from "@/lib/utils/time-zone";
 const REFRESH_MS = 60_000;
 
 /**
- * El día del club de la portada «Hoy», en los dos temas (`club-today.tsx` y la
- * versión A): reservas de hoy, ocupación, lo que se debe y las próximas
- * reservas, con sus consultas. Un solo origen: durante la ventana de R1 los
- * arreglos van aquí y llegan a las dos (spec §2.9, «Congelación»).
+ * El día del club de la portada «Hoy»: reservas de hoy, ocupación, lo que se
+ * debe y las próximas reservas, con sus consultas.
  *
- * Lo que se debe:
- * - sin `unpaidToDate` (tema actual), el total de cualquier día: el mismo número
- *   que enseña el listado con «Sin cobrar»;
- * - con `unpaidToDate` (tema A), solo de días ya jugados: el filtro de la pestaña
- *   «Histórico» del listado, hasta el inicio de hoy en la zona del club. Las de
- *   hoy no cuentan, porque aún se pueden cobrar al jugar (revisión M5).
+ * Lo que se debe es solo de días ya jugados: el filtro de la pestaña
+ * «Histórico» del listado, hasta el inicio de hoy en la zona del club. Las de
+ * hoy no cuentan, porque aún se pueden cobrar al jugar (revisión M5).
  */
-export function useClubDay(clubId: string, { unpaidToDate = false }: { unpaidToDate?: boolean } = {}) {
+export function useClubDay(clubId: string) {
   const club = useQuery({
     queryKey: ["my-club", clubId],
     queryFn: () => adminService.clubs.findOne(clubId),
@@ -61,14 +56,12 @@ export function useClubDay(clubId: string, { unpaidToDate = false }: { unpaidToD
     enabled: !!range,
     refetchInterval: REFRESH_MS,
   });
-  const unpaidFilters = unpaidToDate
-    ? { clubId, unpaid: "true" as const, toDate: range?.fromDate ?? "", limit: 1, offset: 0 }
-    : { clubId, unpaid: "true" as const, limit: 1, offset: 0 };
+  const unpaidFilters = { clubId, unpaid: "true" as const, toDate: range?.fromDate ?? "", limit: 1, offset: 0 };
   const unpaidQ = useQuery({
     queryKey: bookingsQK.bookingsList(unpaidFilters),
     queryFn: () => bookingsService.bookings.list(unpaidFilters),
     // Con el tope de fecha, hasta saber dónde empieza hoy no se pide
-    enabled: !unpaidToDate || !!range,
+    enabled: !!range,
     refetchInterval: REFRESH_MS,
   });
 

@@ -3,9 +3,12 @@
  * de error del back con su mensaje, los puntos de color del calendario, qué
  * precio tiene elegido una parte y cuándo se avisa de que es un alumno.
  */
-import type { BookingPart, BookingPartsView, PartPriceOption, UpdatePartPayload } from "@/lib/services/booking-parts";
+import type {
+  BookingPart, BookingPartsView, PartPriceOption, UndoPartExpected, UndoPartPayment, UpdatePartPayload,
+} from "@/lib/services/booking-parts";
 import { formatCents } from "@/lib/utils/booking-price";
 import { LEDGER_BACK_MESSAGE_WINS, LEDGER_ERROR_MESSAGES } from "@/lib/utils/ledger";
+import { methodLabel } from "@/lib/utils/payment-methods";
 import type { BookingPartsSummary } from "@/types/bookings";
 
 /** Lo más que admite el back al repartir una reserva. */
@@ -181,6 +184,78 @@ export function partWho(part: Pick<BookingPart, "customerName" | "label">): stri
 /** Todas las partes están sin cobrar: se puede volver a cobrar la reserva entera. */
 export function canCollectWhole(parts: Pick<BookingPart, "status">[]): boolean {
   return parts.every((p) => p.status === "PENDING");
+}
+
+// ── Guarda de cobro (R2a) ────────────────────────────────────────────────────
+
+/**
+ * Las partes sin cobrar de la hoja que se ve. «Todos efectivo», «Todos
+ * tarjeta» y «Cobrar todo» las mandan por su id: si otro aparato ha cobrado
+ * alguna entretanto, el back responde 409 y no cobra ninguna, en vez de cobrar
+ * las que le queden.
+ */
+export function pendingPartIds(view: Pick<BookingPartsView, "parts">): string[] {
+  return view.parts.filter((p) => p.status === "PENDING").map((p) => p.id);
+}
+
+/**
+ * El cobro de esas partes tal como ha quedado (la hoja que devuelve el cobro),
+ * para el «Deshacer» del aviso: cada una cobrada, con su método, su precio y
+ * su fecha (`null` si no consta: el back la pide siempre). Si alguna no está
+ * cobrada, null: no hay «Deshacer», porque no es el cobro que se ha hecho.
+ */
+export function paidPartsExpected(view: Pick<BookingPartsView, "parts">, partIds: readonly string[]): UndoPartPayment[] | null {
+  const undo: UndoPartPayment[] = [];
+  for (const partId of partIds) {
+    const part = view.parts.find((p) => p.id === partId);
+    if (!part || part.status !== "PAID" || part.paymentMethod === null) return null;
+    undo.push({ partId, expected: { method: part.paymentMethod, amountCents: part.priceCents, paidAt: part.paidAt } });
+  }
+  return undo.length > 0 ? undo : null;
+}
+
+/**
+ * Una parte resuelta tal como se ve, para deshacerla solo si sigue así
+ * (`POST …/parts/:id/undo`): «A deber» o «Invitada» con su estado y una cobrada
+ * con su método y su fecha (`null` si no consta). `null` si no hay nada que
+ * comparar: sin cobrar, o cobrada sin método (datos borrados a los 6 años) y,
+ * sin guarda, no se deshace.
+ */
+export function partUndoExpected(
+  part: Pick<BookingPart, "status" | "paymentMethod" | "paidAt">,
+): UndoPartExpected | null {
+  switch (part.status) {
+    case "DEBT":
+    case "INVITED":
+      return { status: part.status };
+    case "PAID":
+      return part.paymentMethod === null ? null : { status: "PAID", method: part.paymentMethod, paidAt: part.paidAt };
+    case "PENDING":
+      return null;
+  }
+}
+
+/**
+ * Lo que dice la confirmación de deshacer una parte resuelta, con la parte tal
+ * como se veía al abrirla: del cobro, importe y cómo se cobró (si no, no se sabe
+ * qué se va a deshacer); de la deuda y la invitación, que se quitan. En todos,
+ * la parte vuelve a quedar sin cobrar.
+ */
+export function undoPartText(
+  part: Pick<BookingPart, "status" | "priceCents" | "paymentMethod" | "bizumPartnerName">,
+): string {
+  switch (part.status) {
+    case "PAID": {
+      const how = part.paymentMethod === "BIZUM" ? `Bizum · ${part.bizumPartnerName ?? "Club"}` : methodLabel(part.paymentMethod);
+      return `Se borra el cobro de ${formatCents(part.priceCents)} (${how}) y la parte vuelve a quedar sin cobrar.`;
+    }
+    case "DEBT":
+      return "Se borra la deuda apuntada y la parte vuelve a quedar sin cobrar.";
+    case "INVITED":
+      return "La parte deja de ser invitada y vuelve a quedar sin cobrar.";
+    case "PENDING":
+      return "La parte ya está sin cobrar: no hay nada que deshacer.";
+  }
 }
 
 /** El motivo de una devolución: de 3 a 200 caracteres (como en el back). */

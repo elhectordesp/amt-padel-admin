@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { LogOut, Menu as MenuIcon, Search, Undo2, UserRound } from "lucide-react";
+import { LogOut, Menu as MenuIcon, Search, UserRound } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Kbd } from "@/components/ui/kbd";
@@ -10,11 +10,7 @@ import { LogoutModal } from "@/components/admin/logout-modal";
 import { useSearch } from "@/components/admin/search-context";
 import { NoticesBell } from "@/components/shell/notices-bell";
 import { useActiveClubName } from "@/components/shell/club-switcher";
-import { updatePanelDesign } from "@/lib/account";
 import { ROLE_LABEL } from "@/lib/club-permissions";
-import { toast } from "@/lib/toast";
-import { clearUiCopy } from "@/lib/ui-copy";
-import { uiAWindowOpenFor } from "@/lib/ui-routes";
 import { roleLabel, useMe } from "@/lib/use-me";
 import { isClub, useRole } from "@/lib/use-role";
 
@@ -47,32 +43,15 @@ function useAccountLabels() {
 }
 
 /**
- * Menú de usuario (spec §3.3): «Mi perfil», «Volver al diseño anterior» (solo
- * con un bloque en ventana y la cuenta con el diseño nuevo encendido, §2.9) y
- * «Cerrar sesión», que pregunta antes con la ventana de siempre.
+ * Menú de usuario (spec §3.3): «Mi perfil» y «Cerrar sesión», que pregunta antes
+ * con la ventana de siempre.
  */
 function UserMenu() {
-  const { role } = useRole();
-  const { data: me } = useMe();
   const { name, role: roleText } = useAccountLabels();
   const [showLogout, setShowLogout] = useState(false);
 
-  const offerCurrentDesign = me?.panelDesign === "NEW" && uiAWindowOpenFor(role);
-
-  // Se recarga la página entera para no mezclar versiones en la caché del router
-  const backToCurrentDesign = async () => {
-    try {
-      await updatePanelDesign("CURRENT");
-      clearUiCopy();
-      window.location.reload();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo volver al diseño anterior");
-    }
-  };
-
   const items: MenuItem[] = [
     { label: "Mi perfil", icon: UserRound, href: "/perfil" },
-    ...(offerCurrentDesign ? [{ label: "Volver al diseño anterior", icon: Undo2, onSelect: backToCurrentDesign }] : []),
     { label: "Cerrar sesión", icon: LogOut, onSelect: () => setShowLogout(true) },
   ];
 
@@ -102,6 +81,14 @@ function UserMenu() {
     </>
   );
 }
+
+/**
+ * Lo que dice el buscador de la barra: el equipo de un club busca clientes y
+ * torneos; AMT (rol `admin`), torneos y jugadores (no tiene clientes: es la
+ * misma búsqueda que abre `ShellSearchModal`). Mientras no se sabe el rol
+ * (servidor y primer pintado), el del club, que es lo que se ha pintado siempre.
+ */
+const SEARCH_PLACEHOLDER = { club: "Buscar cliente o torneo", admin: "Buscar torneo o jugador" } as const;
 
 /**
  * Barra superior del tema A (spec §3.3): 60 px (56 en el móvil), fija arriba.
@@ -149,7 +136,7 @@ export function Topbar({ menuOpen, onOpenMenu }: { menuOpen: boolean; onOpenMenu
         className="hidden h-(--control-h) max-w-[480px] min-w-0 flex-1 items-center gap-2 rounded-lg border border-control bg-surface px-3 text-sm text-subtle-foreground pointer-fine:hover:border-muted-foreground sm:flex lg:min-w-[280px]"
       >
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate text-left">Buscar cliente o torneo</span>
+        <span className="min-w-0 flex-1 truncate text-left">{SEARCH_PLACEHOLDER[role === "admin" ? "admin" : "club"]}</span>
         <Kbd className="pointer-coarse:hidden">{shortcut}</Kbd>
       </button>
 

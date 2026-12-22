@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { closureQK } from "@/lib/services/cash-closure";
 import type { ClubVoucher } from "@/lib/services/club-vouchers";
 import type { SchoolCoach } from "@/types/school";
 import type {
@@ -32,12 +33,14 @@ export const schoolBillingQK = {
 
 /**
  * Refresca lo del cobro de la escuela y lo que cambia con él: la caja y lo
- * pendiente, los bonos (una sesión gastada o devuelta) y la ocupación del
- * calendario (la pista de una clase privada es un bloqueo).
+ * pendiente, el cierre de caja (su esperado de cada día incluye las cuotas y
+ * las clases privadas cobradas), los bonos (una sesión gastada o devuelta) y la
+ * ocupación del calendario (la pista de una clase privada es un bloqueo).
  */
 export function invalidateSchoolBilling(qc: QueryClient, clubId: string): void {
   void qc.invalidateQueries({ queryKey: schoolBillingQK.all(clubId) });
   void qc.invalidateQueries({ queryKey: ["club-cash", clubId] });
+  void qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
   void qc.invalidateQueries({ queryKey: ["club-vouchers", clubId] });
   void qc.invalidateQueries({ queryKey: ["bookings", "occupations", clubId] });
 }
@@ -50,10 +53,17 @@ export const schoolBillingService = {
       api
         .get<SchoolFee[]>(`${base(clubId)}/fees`, { params: filters })
         .then((r) => r.data),
-    /** Crea las cuotas del mes de los grupos con cuota (o solo de uno), sin duplicar. */
-    generate: (clubId: string, month: string, groupId?: string) =>
+    /**
+     * Crea las cuotas del mes de los grupos con cuota (o solo de uno), sin duplicar.
+     * Con `clubCustomerId`, solo las de ese alumno.
+     */
+    generate: (clubId: string, month: string, groupId?: string, clubCustomerId?: string) =>
       api
-        .post<GenerateFeesResult>(`${base(clubId)}/fees/generate`, { month, ...(groupId ? { groupId } : {}) })
+        .post<GenerateFeesResult>(`${base(clubId)}/fees/generate`, {
+          month,
+          ...(groupId ? { groupId } : {}),
+          ...(clubCustomerId ? { clubCustomerId } : {}),
+        })
         .then((r) => r.data),
     update: (clubId: string, feeId: string, payload: { amountCents?: number; note?: string | null }) =>
       api.patch<SchoolFee>(`${base(clubId)}/fees/${feeId}`, payload).then((r) => r.data),
@@ -65,10 +75,28 @@ export const schoolBillingService = {
           ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
         })
         .then((r) => r.data),
-    /** Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador. */
-    payPending: (clubId: string, month: string, paymentMethod: string, groupId?: string) =>
+    /**
+     * Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador.
+     * Con Bizum y el módulo Cuentas, el socio que lo recibió (`null`: la cuenta del club).
+     * Con `expectedTotalCents` (el total que se ve), si lo pendiente ya no suma eso el back
+     * responde 409 `SCHOOL_FEE_PENDING_CHANGED` y no cobra nada.
+     */
+    payPending: (
+      clubId: string,
+      month: string,
+      paymentMethod: string,
+      groupId?: string,
+      bizumPartnerId?: string | null,
+      expectedTotalCents?: number,
+    ) =>
       api
-        .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, { month, paymentMethod, ...(groupId ? { groupId } : {}) })
+        .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, {
+          month,
+          paymentMethod,
+          ...(groupId ? { groupId } : {}),
+          ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
+          ...(expectedTotalCents !== undefined ? { expectedTotalCents } : {}),
+        })
         .then((r) => r.data),
     /**
      * Cobra a un alumno un importe: el back lo reparte entre sus cuotas con algo

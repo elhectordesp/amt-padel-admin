@@ -55,6 +55,13 @@ describe('LoginForm', () => {
     mockUseSearchParams.mockReturnValue({ get: () => null } as any);
   });
 
+  it('va en el marco A (data-ui="a", sin dorado) y su contraseña tiene «Mostrar contraseña»', () => {
+    const { container } = render(<LoginForm />);
+    expect(container.querySelector('[data-slot="auth-frame"]')).toHaveAttribute('data-ui', 'a');
+    expect(container.innerHTML).not.toMatch(/D4AF37/i);
+    expect(screen.getByRole('button', { name: 'Mostrar contraseña' })).toBeInTheDocument();
+  });
+
   it('renderiza los campos de email y contraseña', () => {
     render(<LoginForm />);
     expect(screen.getByPlaceholderText('tu@email.com')).toBeInTheDocument();
@@ -172,7 +179,7 @@ describe('LoginForm', () => {
     expect(mockToastError).toHaveBeenCalledWith('Credenciales incorrectas');
   });
 
-  it('muestra "Iniciando sesión..." y spinner mientras el formulario se envía', async () => {
+  it('muestra "Iniciando sesión…" y spinner mientras el formulario se envía', async () => {
     let resolve!: () => void;
     mockLogin.mockImplementationOnce(() => new Promise((r) => { resolve = r as unknown as () => void; }));
     render(<LoginForm />);
@@ -180,7 +187,7 @@ describe('LoginForm', () => {
     await userEvent.type(screen.getByPlaceholderText('••••••••••'), 'mipassword');
     submitForm();
     await waitFor(() => {
-      expect(screen.getByText('Iniciando sesión...')).toBeInTheDocument();
+      expect(screen.getByText('Iniciando sesión…')).toBeInTheDocument();
       expect(document.querySelector('.animate-spin')).toBeInTheDocument();
     });
     resolve();

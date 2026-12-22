@@ -99,7 +99,7 @@ export function BookingResultPanel({ booking: b, timeZone }: { booking: Booking;
 
       {canEdit && !draft && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setDraft(scoreDraftFrom(result))}>
+          <Button variant="secondary" size="sm" onClick={() => setDraft(scoreDraftFrom(result))}>
             <Pencil className="h-3.5 w-3.5" /> {result ? "Corregir resultado" : "Poner resultado"}
           </Button>
           {b.resultAdminDeadlineAt && (
@@ -119,7 +119,7 @@ export function BookingResultPanel({ booking: b, timeZone }: { booking: Booking;
           }}
         >
           {result?.processedLspaAt && (
-            <p role="note" className="rounded bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-400">
+            <p role="note" className="rounded bg-amber-500/10 p-2 text-xs text-amber-600">
               El SPA ya se calculó con el resultado anterior: corregirlo no lo cambia hasta un recálculo.
             </p>
           )}
@@ -135,7 +135,7 @@ export function BookingResultPanel({ booking: b, timeZone }: { booking: Booking;
             El tercer set solo si van 1-1 (set normal o súper tie-break a 10).
           </p>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setDraft(null)} disabled={save.isPending}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => setDraft(null)} disabled={save.isPending}>
               Cancelar
             </Button>
             <Button type="submit" size="sm" disabled={save.isPending}>

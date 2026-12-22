@@ -1,5 +1,5 @@
 /**
- * Catálogo de bonos (pestaña «Bonos» de Precios, B14): alta y edición con el
+ * Catálogo de bonos en el diseño nuevo (pestaña «Bonos» de Precios, B14; R5 E1): alta y edición con el
  * precio escrito en euros y guardado en céntimos, sin caducidad si los días
  * van vacíos, baja y reactivación, y borrado con confirmación. Sin permiso de
  * escritura en la configuración, solo se lee.
@@ -10,7 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const accessMock = vi.hoisted(() => ({ can: vi.fn() }));
-vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can }) }));
+vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: accessMock.can, known: true }) }));
 
 const svc = vi.hoisted(() => ({
   types: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
@@ -40,7 +40,7 @@ async function fillAndSave(values: { name?: string; sessions?: string; price?: s
   if (values.name !== undefined) fireEvent.change(dialog.getByLabelText("Nombre"), { target: { value: values.name } });
   if (values.sessions !== undefined) fireEvent.change(dialog.getByLabelText("Sesiones (reservas)"), { target: { value: values.sessions } });
   if (values.price !== undefined) fireEvent.change(dialog.getByLabelText("Precio del bono (€)"), { target: { value: values.price } });
-  if (values.validDays !== undefined) fireEvent.change(dialog.getByLabelText("Días de validez desde la venta"), { target: { value: values.validDays } });
+  if (values.validDays !== undefined) fireEvent.change(dialog.getByLabelText(/^Días de validez desde la venta/), { target: { value: values.validDays } });
   fireEvent.click(dialog.getByRole("button", { name: "Guardar bono" }));
 }
 
@@ -57,16 +57,20 @@ describe("VoucherTypesSection", () => {
   it("lista los tipos con sesiones, precio y validez; el dado de baja, marcado", async () => {
     renderSection();
     await screen.findByText("Bono 10");
-    expect(screen.getByText(/10 sesiones · 120,00 € · 90 días/)).toBeInTheDocument();
-    expect(screen.getByText(/5 sesiones · 65,00 € · Sin caducidad/)).toBeInTheDocument();
+    // Cada dato en su columna, en la fila de su bono
+    const row1 = within(screen.getByRole("row", { name: /Bono 10/ }));
+    for (const text of ["10 sesiones", "120,00 €", "90 días"]) expect(row1.getByText(text)).toBeInTheDocument();
+    const row2 = within(screen.getByRole("row", { name: /Bono 5/ }));
+    for (const text of ["5 sesiones", "65,00 €", "Sin caducidad"]) expect(row2.getByText(text)).toBeInTheDocument();
     expect(screen.getByText("De baja")).toBeInTheDocument();
+    expect(row2.getByText("De baja")).toBeInTheDocument();
   });
 
   it("cada tipo dice para qué se gasta: reservas de pista o clases privadas", async () => {
     renderSection();
     await screen.findByText("Bono 10");
-    expect(screen.getByText(/Reservas de pista · 10 sesiones/)).toBeInTheDocument();
-    expect(screen.getByText(/Clases privadas · 5 sesiones/)).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Bono 10/ })).getByText("Reservas de pista")).toBeInTheDocument();
+    expect(within(screen.getByRole("row", { name: /Bono 5/ })).getByText("Clases privadas")).toBeInTheDocument();
   });
 
   it("un bono de clases privadas: el tipo elegido va en lo que se manda", async () => {
@@ -140,7 +144,7 @@ describe("VoucherTypesSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar Bono 10" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByLabelText("Precio del bono (€)")).toHaveValue("120");
-    expect(dialog.getByLabelText("Días de validez desde la venta")).toHaveValue(90);
+    expect(dialog.getByLabelText(/^Días de validez desde la venta/)).toHaveValue(90);
     await fillAndSave({ price: "99" });
     await waitFor(() =>
       expect(svc.types.update).toHaveBeenCalledWith("c1", "t1", { name: "Bono 10", kind: "COURT", sessions: 10, priceCents: 9900, validDays: 90 }),
@@ -160,11 +164,35 @@ describe("VoucherTypesSection", () => {
     renderSection();
     await screen.findByText("Bono 10");
     fireEvent.click(screen.getByRole("button", { name: "Borrar Bono 10" }));
-    const dialog = within(await screen.findByRole("dialog"));
+    const dialog = within(await screen.findByRole("alertdialog"));
     expect(dialog.getByText(/Los bonos ya vendidos conservan su nombre, sesiones, precio y saldo/)).toBeInTheDocument();
     expect(svc.types.remove).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole("button", { name: "Borrar bono" }));
     await waitFor(() => expect(svc.types.remove).toHaveBeenCalledWith("c1", "t1"));
+  });
+
+  it("un catálogo vacío lo dice", async () => {
+    svc.types.list.mockResolvedValueOnce([]);
+    renderSection();
+    expect(await screen.findByText("Aún no hay bonos en el catálogo")).toBeInTheDocument();
+  });
+
+  it("si no llegan los bonos, no enseña una lista vacía: error con «Reintentar»", async () => {
+    svc.types.list.mockRejectedValueOnce(new Error("caído"));
+    renderSection();
+    expect(await screen.findByText("No se han podido cargar los bonos.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Reintentar/ }));
+    expect(await screen.findByText("Bono 10")).toBeInTheDocument();
+  });
+
+  it("si el back rechaza el alta, lo dice y la ventana sigue abierta con lo escrito", async () => {
+    svc.types.create.mockRejectedValue({ response: { data: { message: "Ya existe un bono así" } } });
+    renderSection();
+    await screen.findByText("Bono 10");
+    fireEvent.click(screen.getByRole("button", { name: /Nuevo bono/ }));
+    await fillAndSave({ name: "Bono 20", sessions: "20", price: "210" });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ya existe un bono así"));
+    expect(within(screen.getByRole("dialog")).getByLabelText("Nombre")).toHaveValue("Bono 20");
   });
 
   it("sin permiso de escritura en la configuración, se lee pero no hay botones", async () => {

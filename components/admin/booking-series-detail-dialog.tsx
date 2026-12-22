@@ -24,9 +24,9 @@ import {
 } from "@/lib/utils/booking-series";
 
 const TONE = {
-  paid:   "text-green-600 dark:text-green-400",
-  unpaid: "font-medium text-red-600 dark:text-red-400",
-  money:  "text-orange-600 dark:text-orange-400",
+  paid:   "text-green-600",
+  unpaid: "font-medium text-red-600",
+  money:  "text-orange-600",
   muted:  "text-muted-foreground",
 } as const;
 
@@ -57,7 +57,7 @@ export function SeriesDetailDialog({
       wide
       onClose={onClose}
       footer={
-        <Button variant="outline" size="sm" onClick={onClose}>
+        <Button variant="secondary" size="sm" onClick={onClose}>
           Cerrar
         </Button>
       }
@@ -85,7 +85,7 @@ export function SeriesDetailDialog({
                 return (
                   <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
                     <span className="min-w-[6.5rem] font-medium tabular-nums">{bookingDayLabel(b.startsAt, timeZone)}</span>
-                    <span className={b.courtId === s.courtId ? "text-muted-foreground" : "text-amber-700 dark:text-amber-400"}>
+                    <span className={b.courtId === s.courtId ? "text-muted-foreground" : "text-amber-700"}>
                       {b.courtName}
                     </span>
                     <span className={`flex-1 ${TONE[state.tone]}`}>{state.text}</span>

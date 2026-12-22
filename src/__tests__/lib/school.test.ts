@@ -23,7 +23,7 @@ import {
   slotsSummary,
   type GroupFormValues,
 } from "@/lib/utils/school";
-import { schoolService } from "@/lib/services/school";
+import { schoolQK, schoolService } from "@/lib/services/school";
 import type { SchoolGroup, SchoolSlot } from "@/types/school";
 
 const slot = (over: Partial<SchoolSlot> = {}): SchoolSlot => ({
@@ -292,5 +292,16 @@ describe("schoolService", () => {
     });
     await schoolService.coaches.update("c1", "st1", null);
     expect(http.patch).toHaveBeenLastCalledWith("/admin/clubs/c1/school/coaches/st1", { coachBio: null });
+  });
+
+  it("sessions.list pide las clases entre dos días en una sola petición, y su clave cuelga de la escuela del club", async () => {
+    http.get.mockResolvedValue({ data: [{ id: "s1" }] });
+    await expect(schoolService.sessions.list("c1", "2026-10-28", "2026-10-28")).resolves.toEqual([{ id: "s1" }]);
+    expect(http.get).toHaveBeenCalledTimes(1);
+    expect(http.get).toHaveBeenCalledWith("/admin/clubs/c1/school/sessions", {
+      params: { from: "2026-10-28", to: "2026-10-28" },
+    });
+    // Guardar una lista invalida `schoolQK.all`: el bloque de Hoy se refresca solo
+    expect(schoolQK.sessions("c1", "2026-10-28", "2026-10-28").slice(0, 2)).toEqual(schoolQK.all("c1"));
   });
 });

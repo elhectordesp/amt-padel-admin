@@ -14,6 +14,10 @@ export function useClubAccounts(clubId: string | null, enabled = true) {
     queryKey: ["my-club", clubId],
     queryFn:  () => adminService.clubs.findOne(clubId!),
     enabled:  enabled && !!clubId,
+    // La cabecera de una pantalla de error observa esta misma consulta: si al
+    // montarse la volviera a pedir, error → cargando → error no pararía. Tras un
+    // fallo se vuelve a pedir con «Reintentar» (refetch) o al volver a la ventana.
+    retryOnMount: false,
   });
   return {
     on:      query.data?.accountsEnabled === true,

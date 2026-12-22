@@ -46,20 +46,26 @@ npm run test     # Tests (Vitest)
 
 ```
 app/
-  (admin)/       Rutas protegidas del panel admin
-    dashboard/   Dashboard con estadisticas y alertas
-    torneos/     Gestion de torneos (lista, detalle, wizard de creacion)
+  (a)/           Rutas protegidas del panel (AMT y clubes)
+    dashboard/   Hoy (club) y portada de AMT
+    torneos/     Gestion de torneos (lista, ficha, asistente de creacion)
+    ligas/       Ligas
+    ruedas/      Ruedas (americanas y pozos)
     inscripciones/ Gestion de inscripciones por torneo
     resultados/  Introduccion de resultados de partidos
     jugadores/   Gestion de jugadores (nivel, historial)
     rankings/    Rankings SPA y de circuito
     finanzas/    Estadisticas financieras
     configuracion/ Configuracion del sistema SPA
+    mi-club/     Gestion del club (reservas, escuela, cuentas, clientes...)
+    caja/        Caja del club
   player/[id]/   Perfil publico de jugador (sin auth)
   torneo/[id]/   Modo espectador del cuadro (sin auth)
   login/         Pagina de login
 components/
-  admin/         Componentes del panel (Header, Sidebar, ConfirmModal, etc.)
+  admin/         Componentes del panel por pantalla (ConfirmModal, tablas, dialogos...)
+  shell/         Armazon del panel (AppShell, Sidebar, Topbar, AuthFrame)
+  ui/            Piezas de interfaz (Button, Modal, Table, Menu...)
 lib/
   api.ts         Cliente axios con interceptores (refresh token, unwrap response)
   auth.ts        Login, logout, verificacion de rol en servidor

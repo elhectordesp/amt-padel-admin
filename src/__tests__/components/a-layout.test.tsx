@@ -3,7 +3,7 @@
  * su página. El catálogo de componentes, que ya vivía en (a), sigue
  * funcionando dentro de él, en el tema A (y en producción, 404).
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -26,7 +26,6 @@ vi.mock("@/lib/use-me", () => ({
   roleLabel: () => "",
   ME_QUERY_KEY: ["admin-me"],
 }));
-vi.mock("@/components/ui-copy-sync", () => ({ UiCopySync: () => null }));
 vi.mock("@/components/shell/notices-bell", () => ({ NoticesBell: () => null }));
 
 import ALayout from "../../../app/(a)/layout";
@@ -41,8 +40,20 @@ function renderInLayout(page: React.ReactNode) {
   );
 }
 
+beforeEach(() => {
+  // El ancho de la pantalla para `useMediaQuery` (jsdom no trae matchMedia): el PC.
+  // El catálogo pinta `Segmented`, que en el móvil pasa a `Select`
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("app/(a)/layout", () => {

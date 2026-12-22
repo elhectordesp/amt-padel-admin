@@ -45,16 +45,16 @@ describe('ConfirmModal', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it('llama a onClose al hacer clic en el botón Cancelar', () => {
+  it('llama a onClose al hacer clic en el botón Volver', () => {
     const onClose = vi.fn();
     render(<ConfirmModal {...baseProps({ onClose })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   // Cambio (E2): se busca por su nombre. base-ui pone en la ventana unas guardas
   // de foco con role="button" y sin texto, así que «el botón que no es Confirmar
-  // ni Cancelar» ya no es solo la X.
+  // ni Volver» ya no es solo la X.
   it('llama a onClose al hacer clic en el botón X («Cerrar»)', () => {
     const onClose = vi.fn();
     render(<ConfirmModal {...baseProps({ onClose })} />);
@@ -70,7 +70,7 @@ describe('ConfirmModal', () => {
     render(<ConfirmModal {...baseProps({ onClose })} />);
     await userEvent.click(screen.getByRole('presentation'));
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('muestra "..." y deshabilita el botón cuando loading=true', () => {
@@ -85,9 +85,7 @@ describe('ConfirmModal', () => {
     expect(confirmBtn.className).toContain('destructive');
   });
 
-  // Cambio (E2, spec §7-5 cita esta línea): el dorado sale del token `primary`,
-  // que en el tema actual vale #D4AF37 (el mismo color de antes) y en A es la tinta.
-  it('en modo normal (danger=false) el botón de confirmación usa el color principal (dorado en el tema actual)', () => {
+  it('en modo normal (danger=false) el botón de confirmación usa el color principal (la tinta)', () => {
     render(<ConfirmModal {...baseProps({ danger: false, confirmLabel: 'OK' })} />);
     const confirmBtn = screen.getByRole('button', { name: 'OK' });
     expect(confirmBtn.className).toContain('bg-primary');
@@ -97,7 +95,7 @@ describe('ConfirmModal', () => {
   it('el botón de cerrar sin hacer nada puede llamarse de otra forma (cancelLabel)', () => {
     render(<ConfirmModal {...baseProps({ cancelLabel: 'No, volver' })} />);
     expect(screen.getByRole('button', { name: 'No, volver' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument();
   });
 
   it('pinta lo que se le pasa dentro (children) entre la descripción y los botones', () => {
@@ -127,6 +125,18 @@ describe('ConfirmModal', () => {
     expect(screen.getByText('No se puede deshacer.')).toBeInTheDocument();
   });
 
+  it('dos consecuencias con el mismo texto salen las dos, sin aviso de claves repetidas (cancelar en bloque: el mismo jugador cobrado en dos parejas)', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <ConfirmModal
+        {...baseProps({ consequences: ['Había cobrado 15,00 € a Pedro: devuélveselo.', 'Había cobrado 15,00 € a Pedro: devuélveselo.'] })}
+      />,
+    );
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it('sin irreversible no dice «No se puede deshacer.»', () => {
     render(<ConfirmModal {...baseProps({ danger: true })} />);
     expect(screen.queryByText('No se puede deshacer.')).not.toBeInTheDocument();
@@ -136,7 +146,7 @@ describe('ConfirmModal', () => {
 describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
   it('es un diálogo modal con nombre (el título) y descripción', () => {
     render(<ConfirmModal {...baseProps()} />);
-    const dialog = screen.getByRole('dialog', { name: 'Título de prueba' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Título de prueba' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAccessibleDescription('Descripción de prueba');
   });
@@ -148,11 +158,11 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus();
   });
 
-  it('con focusCancel, el foco inicial va a «Cancelar» (la opción segura) y no al diálogo', () => {
+  it('con focusCancel, el foco inicial va a «Volver» (la opción segura) y no al diálogo', () => {
     const onConfirm = vi.fn();
     render(<ConfirmModal {...baseProps({ focusCancel: true, onConfirm })} />);
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(screen.getByRole('dialog')).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
+    expect(screen.getByRole('alertdialog')).not.toHaveFocus();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -187,22 +197,22 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
   });
 
   // Cambio (E2, spec §4.15 y revisión C6): con danger el foco empieza en
-  // «Cancelar» aunque no lleve focusCancel. Antes: «sin focusCancel nada cambia:
+  // «Volver» aunque no lleve focusCancel. Antes: «sin focusCancel nada cambia:
   // el foco sigue yendo al diálogo».
-  it('con danger, el foco va a «Cancelar» aunque no lleve focusCancel', () => {
+  it('con danger, el foco va a «Volver» aunque no lleve focusCancel', () => {
     render(<ConfirmModal {...baseProps({ danger: true })} />);
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(screen.getByRole('dialog')).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
+    expect(screen.getByRole('alertdialog')).not.toHaveFocus();
   });
 
   it.each([
     ['danger', { danger: true }],
     ['focusCancel', { focusCancel: true }],
-  ])('con %s, el foco está en «Cancelar» e Intro no confirma', async (_name, flags) => {
+  ])('con %s, el foco está en «Volver» e Intro no confirma', async (_name, flags) => {
     const onConfirm = vi.fn();
     const onClose = vi.fn();
     render(<ConfirmModal {...baseProps({ ...flags, onConfirm, onClose })} />);
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -217,16 +227,16 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
     expect(screen.getByLabelText('Motivo')).toHaveFocus();
   });
 
-  it('con la confirmación apagada y sin campos, el foco va a «Cancelar»', () => {
+  it('con la confirmación apagada y sin campos, el foco va a «Volver»', () => {
     render(<ConfirmModal {...baseProps({ confirmDisabled: true })} />);
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Volver' })).toHaveFocus();
   });
 
   // Cambio (E2): como arriba, ahora el foco va a la acción principal al abrir.
   it('si se abre después, el foco pasa a la acción principal en ese momento', () => {
     const props = baseProps({ open: false });
     const { rerender } = render(<ConfirmModal {...props} />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     rerender(<ConfirmModal {...props} open />);
     expect(screen.getByRole('button', { name: 'Confirmar' })).toHaveFocus();
   });
@@ -238,7 +248,7 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
         <ConfirmModal {...baseProps({ danger: true })} />
       </>,
     );
-    const layer = screen.getByRole('dialog').parentElement!;
+    const layer = screen.getByRole('alertdialog').parentElement!;
     const outside = screen.getByRole('button', { name: 'Fuera', hidden: true });
     for (const shift of [false, true]) {
       for (let i = 0; i < 6; i++) {
@@ -271,10 +281,10 @@ describe('ConfirmModal — accesibilidad: diálogo, foco y Escape', () => {
 
   // Revisión de E2: antes llamaban a onClose aunque la acción siguiera en marcha,
   // y parecía que se había echado atrás (p. ej. cancelar una reserva con devolución)
-  it('mientras trabaja (loading), «Cancelar» y la X están apagados y no llaman a onClose', () => {
+  it('mientras trabaja (loading), «Volver» y la X están apagados y no llaman a onClose', () => {
     const onClose = vi.fn();
     render(<ConfirmModal {...baseProps({ onClose, loading: true })} />);
-    const cancel = screen.getByRole('button', { name: 'Cancelar' });
+    const cancel = screen.getByRole('button', { name: 'Volver' });
     const close = screen.getByRole('button', { name: 'Cerrar' });
     expect(cancel).toBeDisabled();
     expect(close).toBeDisabled();
@@ -351,49 +361,45 @@ describe('ConfirmModal — dentro de otra ventana', () => {
         <ConfirmModal {...baseProps({ title: 'Deshacer este cobro' })} />
       </SchoolDialog>,
     );
-    const confirm = screen.getByRole('dialog', { name: 'Deshacer este cobro' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Deshacer este cobro' });
     // El fondo de la confirmación va en su portal, junto a ella (el de la ventana, en el suyo)
     const portal = confirm.closest('[data-base-ui-portal]')!;
-    const own = Array.from(portal.children).find((el) => el.classList.contains('bg-black/60'));
+    const own = Array.from(portal.children).find((el) => el.classList.contains('bg-backdrop'));
     expect(own).toBeDefined();
     expect(own).not.toHaveAttribute('hidden');
-    expect(document.querySelectorAll('[class~="bg-black/60"]')).toHaveLength(2);
+    expect(document.querySelectorAll('[class~="bg-backdrop"], [class~="bg-black/60"]')).toHaveLength(2);
   });
 });
 
-describe('ConfirmModal — en el tema A', () => {
+describe('ConfirmModal — contenedor y anchura', () => {
   it('se monta dentro del contenedor del tema y el botón de salida dice «Volver»', () => {
     render(
       <div data-ui="a" data-testid="tema-a">
         <ConfirmModal {...baseProps({ danger: true })} />
       </div>,
     );
-    const dialog = screen.getByRole('dialog', { name: 'Título de prueba' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Título de prueba' });
     expect(screen.getByTestId('tema-a').contains(dialog)).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Volver' })).toHaveFocus();
     expect(within(dialog).queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
   });
 
-  it('cancelLabel manda también en A', () => {
-    render(
-      <div data-ui="a">
-        <ConfirmModal {...baseProps({ cancelLabel: 'Seguir aquí' })} />
-      </div>,
-    );
+  it('cancelLabel manda sobre «Volver»', () => {
+    render(<ConfirmModal {...baseProps({ cancelLabel: 'Seguir aquí' })} />);
     expect(screen.getByRole('button', { name: 'Seguir aquí' })).toBeInTheDocument();
   });
 
-  it('en el tema actual se monta en <body>, fuera del árbol de la pantalla', () => {
+  it('sin contenedor del tema (una pantalla sin armazón), se monta en <body>, fuera del árbol de la pantalla', () => {
     const { container } = render(<ConfirmModal {...baseProps()} />);
-    expect(container.contains(screen.getByRole('dialog'))).toBe(false);
+    expect(container.contains(screen.getByRole('alertdialog'))).toBe(false);
   });
 
-  it('en A pasa a la anchura media si lleva algo dentro o más de 2 consecuencias', () => {
+  it('pasa a la anchura media si lleva algo dentro o más de 2 consecuencias', () => {
     const { rerender } = render(<ConfirmModal {...baseProps()} />);
-    expect(screen.getByRole('dialog').className).not.toContain('ui-a:max-w-md');
+    expect(screen.getByRole('alertdialog').className).toContain('max-w-sm');
+    expect(screen.getByRole('alertdialog').className).not.toContain('max-w-md');
     rerender(<ConfirmModal {...baseProps({ consequences: ['Uno', 'Dos', 'Tres'] })} />);
-    expect(screen.getByRole('dialog').className).toContain('ui-a:max-w-md');
-    // En el tema actual se queda la anchura de hoy
-    expect(screen.getByRole('dialog').className).toContain('max-w-sm');
+    expect(screen.getByRole('alertdialog').className).toContain('max-w-md');
+    expect(screen.getByRole('alertdialog').className).not.toContain('max-w-sm');
   });
 });

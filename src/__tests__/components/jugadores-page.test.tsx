@@ -1,11 +1,12 @@
 /**
- * Jugadores: un doble clic en «Crear jugador» creaba dos jugadores (P2-11).
+ * Jugadores en A (R5 E2): un doble clic en «Crear jugador» creaba dos jugadores (P2-11).
  * El botón se desactiva con isPending, que llega tarde para el segundo clic.
  * «Cuentas borradas» (anonimizar a petición) solo la ve AMT.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { stubWidth } from "./inscripciones-a/render-a";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -14,8 +15,9 @@ vi.mock("@/lib/use-role", async () => {
   const actual = await vi.importActual<typeof import("@/lib/use-role")>("@/lib/use-role");
   return { ...actual, useRole: (...args: unknown[]) => useRoleMock(...args) };
 });
-vi.mock("@/components/admin/header", () => ({
-  Header: ({ title }: { title: string }) => <div data-testid="header">{title}</div>,
+// La cabecera de la página lee el menú de quien tiene la sesión: aquí no hace falta
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
 }));
 
 const playersMock = vi.hoisted(() => ({
@@ -28,9 +30,10 @@ vi.mock("@/lib/services/admin", () => ({ adminService: { players: playersMock } 
 const downloadCsvMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/utils/csv", () => ({ downloadCsv: downloadCsvMock }));
 
-import JugadoresPage from "../../../app/(admin)/jugadores/page";
+import JugadoresPage from "../../../app/(a)/jugadores/page";
 
 function renderPage() {
+  stubWidth(1280);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
@@ -51,7 +54,7 @@ describe("JugadoresPage — crear jugador", () => {
     playersMock.create.mockReturnValue(new Promise(() => {}));
     renderPage();
 
-    fireEvent.click(await screen.findByTitle("Nuevo jugador"));
+    fireEvent.click(await screen.findByRole("button", { name: "Nuevo jugador" }));
     fireEvent.change(screen.getByPlaceholderText("Ej: Carlos"), { target: { value: "Ana" } });
     fireEvent.change(screen.getByPlaceholderText("Ej: García López"), { target: { value: "López" } });
 
@@ -77,15 +80,15 @@ describe("JugadoresPage — el género de cada jugador", () => {
     });
   });
 
-  it("quien no lo tiene sale «Sin género» en la tabla y en la tarjeta del móvil, no «Masc.»", async () => {
+  it("quien no lo tiene sale «Sin género» en la tabla y en la segunda línea del móvil, no «Masc.»", async () => {
     renderPage();
 
     await screen.findAllByText("Leo Martín");
     expect(screen.getByRole("row", { name: /Leo Martín/ })).toHaveTextContent("Sin género");
     expect(screen.getByRole("row", { name: /Leo Martín/ })).not.toHaveTextContent("Masc.");
-    // Una vez en la tabla y otra en la tarjeta del móvil
+    // Una vez en la columna Género y otra en la segunda línea del nombre, la que se ve cuando la columna se oculta
     expect(screen.getAllByText("Sin género")).toHaveLength(2);
-    // «Masc.» y «Fem.»: el botón del filtro, la tabla y la tarjeta
+    // «Masc.» y «Fem.»: el botón del filtro, la columna Género y la segunda línea
     expect(screen.getAllByText("Fem.")).toHaveLength(3);
     expect(screen.getAllByText("Masc.")).toHaveLength(3);
   });

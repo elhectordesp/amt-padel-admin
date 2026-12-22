@@ -1,7 +1,6 @@
 /**
- * Los datos de los avisos de «Hoy», un solo origen para los dos temas (spec R1
- * §2.9, «Congelación»): qué se pide y quién ve cada aviso. Los pintan
- * `club-today.tsx` (tema actual) y `today-notices.tsx` (tema A).
+ * Los datos de los avisos de «Hoy» (spec R1 §2.9): qué se pide y quién ve cada
+ * aviso. Los pinta `today-notices.tsx`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -9,12 +8,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
 
-const state = vi.hoisted(() => ({ accounts: true, roles: ["OWNER"] as string[] }));
+const state = vi.hoisted(() => ({ accounts: true, roles: ["OWNER"] as string[] | null, known: true }));
 vi.mock("@/lib/use-accounts-enabled", () => ({ useAccountsEnabled: () => state.accounts }));
 vi.mock("@/lib/use-club-access", () => ({
   useClubAccess: () => ({
     roles: state.roles,
-    can: (area: ClubArea, level: "read" | "write" = "read") => canAccess(state.roles as ClubStaffRole[], area, level),
+    // Sin saber los roles, `can` lo concede todo (como el de verdad): por eso lo que se pide mira `known`
+    can: (area: ClubArea, level: "read" | "write" = "read") =>
+      state.roles ? canAccess(state.roles as ClubStaffRole[], area, level) : true,
+    known: state.known,
   }),
 }));
 const api = vi.hoisted(() => ({
@@ -63,6 +65,32 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.accounts = true;
   state.roles = ["OWNER"];
+  state.known = true;
+});
+
+describe("antes de saber qué puede quien mira", () => {
+  it("sin los roles aún (`known` false, `can` lo concede todo): ningún aviso pide nada, ni siquiera a quien después lo vería", async () => {
+    state.roles = null;
+    state.known = false;
+    const hooks = renderHook(
+      () => ({
+        unclosed: useUnclosedDays("c1"),
+        warnings: useDebtWarnings("c1"),
+        stock: useLowStock("c1"),
+        attention: useAccountsAttention("c1"),
+      }),
+      { wrapper },
+    );
+    await settle();
+    expect(api.unclosed).not.toHaveBeenCalled();
+    expect(api.warnings).not.toHaveBeenCalled();
+    expect(api.products).not.toHaveBeenCalled();
+    expect(api.attention).not.toHaveBeenCalled();
+    expect(hooks.result.current.unclosed.visible).toBe(false);
+    expect(hooks.result.current.warnings).toMatchObject({ failed: false, visible: false });
+    expect(hooks.result.current.stock.visible).toBe(false);
+    expect(hooks.result.current.attention.visible).toBe(false);
+  });
 });
 
 describe("useUnclosedDays", () => {
@@ -152,6 +180,19 @@ describe("useAccountsAttention", () => {
     const { result } = renderHook(() => useAccountsAttention("c1"), { wrapper });
     await waitFor(() => expect(result.current.visible).toBe(true));
     expect(result.current.count).toBe(2);
+    expect(api.attention).toHaveBeenCalledWith("c1");
+  });
+
+  it("recepción (no lleva las cuentas del club) y gestor sin Cuentas: no se pide, que el back da 403", async () => {
+    state.roles = ["RECEPTION"];
+    const reception = renderHook(() => useAccountsAttention("c1"), { wrapper });
+    state.roles = ["OWNER"];
+    state.accounts = false;
+    const noAccounts = renderHook(() => useAccountsAttention("c1"), { wrapper });
+    await settle();
+    expect(api.attention).not.toHaveBeenCalled();
+    expect(reception.result.current).toEqual({ visible: false, count: 0 });
+    expect(noAccounts.result.current).toEqual({ visible: false, count: 0 });
   });
 
   it("solo con los que piden atención fuera de la portada: no se ve", async () => {

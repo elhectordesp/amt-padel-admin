@@ -82,8 +82,20 @@ export interface SchoolStudentMinor {
   guardianPhone?: string | null;
 }
 
+/**
+ * Qué es el alumno para el club, junto a su nombre: si tiene cuenta en la app y
+ * si es socio. Vienen con el back de R4; sin ellos no se sabe y no se dice nada
+ * (`PersonName` solo marca «Sin app» con `hasApp: false`).
+ */
+export interface SchoolStudentPerson {
+  /** Tiene cuenta de jugador (el cliente está enlazado a un usuario). */
+  hasApp?:   boolean;
+  /** Es socio del club. */
+  isMember?: boolean;
+}
+
 /** Un alumno en la ficha de su grupo (el alta y la baja devuelven solo SchoolMember). */
-export interface SchoolGroupMember extends SchoolMember, SchoolStudentMinor {
+export interface SchoolGroupMember extends SchoolMember, SchoolStudentMinor, SchoolStudentPerson {
   billing:         SchoolMemberBilling;
   /** Descuento fijo en cada cuota, en céntimos; null: sin descuento (y para quien no lleva el dinero de la escuela). */
   discountCents:   number | null;
@@ -137,13 +149,36 @@ export interface SchoolSession {
 /** Una clase dentro de la ficha de su grupo (el grupo ya se sabe). */
 export type SchoolGroupSession = Omit<SchoolSession, "groupId">;
 
+/**
+ * Una clase del listado por fechas (`GET school/sessions?from=&to=`, las «Clases
+ * de hoy»): sin nombres de alumnos, solo cuántos son y cómo va la lista.
+ */
+export interface SchoolSessionListItem {
+  id:             string;
+  groupId:        string;
+  groupName:      string;
+  startsAt:       string;
+  endsAt:         string;
+  status:         SchoolSessionStatus;
+  /** Quien da la clase (el del grupo o una sustitución); null: sin entrenador. */
+  coach:          { staffId: string; name: string } | null;
+  /** null: la clase está «sin pista». */
+  courtName:      string | null;
+  /** Los alumnos de la lista de la clase (los del grupo ese día y quien recupera en ella). */
+  activeStudents: number;
+  /** Lista ya apuntada, sin las ausencias avisadas por adelantado: 0 = lista sin pasar. */
+  attendanceCount: number;
+  /** De esos apuntes, los presentes; el resto son ausentes (justificadas en la clase incluidas). */
+  presentCount:   number;
+}
+
 export interface SchoolGroupDetail extends SchoolGroup {
   members:        SchoolGroupMember[];
   activeStudents: number;
   sessions:       SchoolGroupSession[];
 }
 
-export interface SchoolAttendanceStudent extends SchoolStudentMinor {
+export interface SchoolAttendanceStudent extends SchoolStudentMinor, SchoolStudentPerson {
   clubCustomerId: string;
   name:           string | null;
   /** null: aún sin apuntar. */

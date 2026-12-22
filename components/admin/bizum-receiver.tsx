@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import type { ClubPartner } from "@/lib/services/accounts";
 
 /**
@@ -43,44 +42,13 @@ export function BizumReceiverPicker({
             onClick={() => onChange(o.id)}
             className={`${CHOICE} ${
               value === o.id
-                ? "bg-[rgba(212,175,55,0.15)] text-[#D4AF37] border-[rgba(212,175,55,0.4)]"
-                : "bg-secondary text-muted-foreground border-border hover:border-[rgba(212,175,55,0.3)] hover:text-foreground"
+                ? "bg-primary-soft text-foreground border-primary"
+                : "bg-secondary text-muted-foreground border-border hover:border-primary hover:text-foreground"
             }`}
           >
             {o.name}
           </button>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** El mismo selector en su propio diálogo: pulsar uno cobra ya (para el «Bizum» de un botón grande). */
-export function BizumReceiverDialog({
-  partners, subtitle, onPick, onClose,
-}: {
-  partners: ClubPartner[];
-  /** Qué se cobra (la reserva o la parte y su importe). */
-  subtitle: string;
-  onPick:   (receiver: string | null) => void;
-  onClose:  () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-label="Bizum" className="relative w-full max-w-sm bg-card border border-border rounded-xl shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-          <div className="min-w-0">
-            <h2 className="font-heading text-lg text-foreground">Cobrar por Bizum</h2>
-            <p className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</p>
-          </div>
-          <button onClick={onClose} aria-label="Cerrar" className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground">
-            <X size={15} />
-          </button>
-        </div>
-        <div className="p-5">
-          <BizumReceiverPicker partners={partners} value={undefined} onChange={onPick} />
-        </div>
       </div>
     </div>
   );

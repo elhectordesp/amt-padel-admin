@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 /**
@@ -30,8 +31,10 @@ export interface CashMovement {
   amountCents: number;
   /** Solo BOOKING_PART y SALE: la reserva de la parte o de la venta, para abrirla. */
   bookingId?:  string;
-  /** Solo en un Bizum con el módulo Cuentas: el nombre del socio al que llegó, o «Club». */
+  /** Solo en un Bizum con el módulo Cuentas: el nombre del socio al que llegó, o «Móvil del club». */
   bizumReceiver?: string;
+  /** Solo en un Bizum: el socio que lo recibió está de baja (la Caja lo dice al lado de su nombre). */
+  bizumReceiverInactive?: boolean;
 }
 
 export interface CashOfDay {
@@ -86,6 +89,18 @@ export const cashQK = {
   day:   (clubId: string, date: string) => ["club-cash", clubId, "day", date] as const,
   debts: (clubId: string) => ["club-cash", clubId, "debts"] as const,
 };
+
+/**
+ * Tras cobrar una inscripción, corregir su cobro o quitarlo: la caja del club (cobros
+ * del día y «Sin cobrar») y el cierre de caja, cuyo esperado de cada día incluye los
+ * cobros de inscripciones. Sin esto, con el cierre de hoy ya abierto, un cobro de
+ * mostrador no entra en lo esperado y el cierre pide una nota de descuadre falsa.
+ * Sin el club a mano, las claves enteras (como `refreshBookingMoney`).
+ */
+export function invalidateRegistrationCash(qc: QueryClient): void {
+  qc.invalidateQueries({ queryKey: ["club-cash"] });
+  qc.invalidateQueries({ queryKey: ["cash-closure"] });
+}
 
 const base = (clubId: string) => `/admin/clubs/${clubId}`;
 

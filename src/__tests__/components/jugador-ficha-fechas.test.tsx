@@ -1,18 +1,22 @@
 /**
- * Ficha del jugador: las fechas de sus partidos en la zona de cada torneo
+ * Ficha del jugador en A (R5 E2): las fechas de sus partidos en la zona de cada torneo
  * (el back manda `timezone` en cada partido) y las de sus inscripciones como
  * fechas de calendario; antes, en la zona del navegador.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { stubWidth } from "./inscripciones-a/render-a";
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "p-1" }),
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
-vi.mock("@/components/admin/header", () => ({ Header: () => null }));
+// La cabecera de la página lee el menú de quien tiene la sesión: aquí no hace falta
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
+}));
 
 const playersMock = vi.hoisted(() => ({
   detail:           vi.fn(),
@@ -23,9 +27,10 @@ const playersMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/services/admin", () => ({ adminService: { players: playersMock } }));
 
-import JugadorDetailPage from "../../../app/(admin)/jugadores/[id]/page";
+import JugadorDetailPage from "../../../app/(a)/jugadores/[id]/page";
 
 function renderPage() {
+  stubWidth(1280);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>

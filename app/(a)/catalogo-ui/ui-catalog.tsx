@@ -21,6 +21,8 @@ import { ErrorState } from "@/components/admin/error-state";
 import { SchoolDialog } from "@/components/admin/school-dialog";
 import { STATUS_TONES } from "@/lib/status";
 import { toast } from "@/lib/toast";
+import { UiCatalogR2a } from "./ui-catalog-r2a";
+import { R2aCobroRejillaSections } from "./ui-catalog-r2a-cobro-rejilla";
 
 /*
  * Los datos de este catálogo son de ejemplo (fixtures, como los de los tests):
@@ -110,27 +112,6 @@ export function UiCatalog() {
           <IconButton label="Más acciones de Sergio Mora" icon={MoreHorizontal} size="sm" />
           <IconButton label="Editar la reserva de Sergio Mora" icon={Pencil} size="md" />
           <IconButton label="Borrar la reserva de Sergio Mora" icon={Trash2} size="lg" variant="secondary" />
-        </Row>
-        <p className="text-sm text-muted-foreground">
-          Alias del tema actual (hasta R5): <code>default</code>, <code>outline</code>, <code>destructive</code> y los
-          tamaños <code>icon-*</code>.
-        </p>
-        <Row>
-          <Button>default</Button>
-          <Button variant="outline">outline</Button>
-          <Button variant="destructive">destructive</Button>
-          <Button variant="outline" size="icon-xs" aria-label="icon-xs">
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="icon-sm">
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon" aria-label="icon">
-            <Pencil />
-          </Button>
-          <Button variant="outline" size="icon-lg" aria-label="icon-lg">
-            <Pencil />
-          </Button>
         </Row>
       </Section>
 
@@ -462,6 +443,10 @@ export function UiCatalog() {
           </Tooltip>
         </Row>
       </Section>
+
+      <UiCatalogR2a />
+      <R2aCobroRejillaSections />
+
     </div>
   );
 }

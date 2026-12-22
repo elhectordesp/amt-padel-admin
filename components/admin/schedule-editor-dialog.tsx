@@ -177,7 +177,7 @@ export function ScheduleEditorDialog({ open, onClose, tournamentId, initialDays,
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border sticky top-0 bg-card">
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-[#D4AF37]" />
+            <CalendarDays className="h-5 w-5 text-foreground" />
             <h2 className="text-sm font-semibold text-foreground">Jornadas y horarios</h2>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground" aria-label="Cerrar">
@@ -209,7 +209,7 @@ export function ScheduleEditorDialog({ open, onClose, tournamentId, initialDays,
                   ))}
                 </select>
                 <label className="flex items-center gap-1.5 text-xs text-foreground cursor-pointer">
-                  <input type="checkbox" checked={d.isFinal} onChange={(e) => update(i, { isFinal: e.target.checked })} className="accent-[#D4AF37]" />
+                  <input type="checkbox" checked={d.isFinal} onChange={(e) => update(i, { isFinal: e.target.checked })} className="accent-primary" />
                   Final
                 </label>
                 <button onClick={() => removeDay(i)} disabled={days.length <= 1} className="ml-auto p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive disabled:opacity-30" aria-label="Quitar jornada">
@@ -233,7 +233,7 @@ export function ScheduleEditorDialog({ open, onClose, tournamentId, initialDays,
                   onClick={() => addBlock(i)}
                   disabled={!nextFreeBlock(d.blocks)}
                   title={nextFreeBlock(d.blocks) ? undefined : "No queda hueco libre en el día"}
-                  className="flex items-center gap-1 text-xs text-[#D4AF37] hover:underline disabled:opacity-40 disabled:no-underline"
+                  className="flex items-center gap-1 text-xs text-foreground underline hover:decoration-2 disabled:opacity-40 disabled:no-underline"
                 >
                   <Plus className="h-3 w-3" /> Añadir tramo
                 </button>
@@ -254,7 +254,7 @@ export function ScheduleEditorDialog({ open, onClose, tournamentId, initialDays,
             </div>
           ))}
 
-          <button onClick={addDay} className="flex items-center gap-1.5 text-sm text-[#D4AF37] hover:underline">
+          <button onClick={addDay} className="flex items-center gap-1.5 text-sm text-foreground underline hover:decoration-2">
             <Plus className="h-4 w-4" /> Añadir jornada
           </button>
 
@@ -264,7 +264,7 @@ export function ScheduleEditorDialog({ open, onClose, tournamentId, initialDays,
         </div>
 
         <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-border sticky bottom-0 bg-card">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancelar</Button>
           <Button size="sm" onClick={submit} disabled={saving || !!error}>
             {saving && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
             Guardar jornadas

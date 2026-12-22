@@ -1,7 +1,6 @@
 /**
- * useClubDay: el día del club de «Hoy», un solo origen para los dos temas
- * (spec R1 §2.9, «Congelación»). Las mismas consultas; solo cambia el tope de
- * fecha de lo que se debe, que pide el tema A.
+ * useClubDay: el día del club de «Hoy» (spec R1 §2.9): sus consultas y el tope
+ * de fecha de lo que se debe.
  *
  * Hoy es el 28/10/2026 a las 11:00 de Madrid; el club está en Madrid.
  */
@@ -57,20 +56,10 @@ beforeEach(() => {
 });
 
 describe("useClubDay", () => {
-  it("tema actual: lo que se debe, sin tope de fecha y sin esperar a saber la zona del club", async () => {
-    admin.clubs.findOne.mockReturnValue(new Promise(() => {}));
-    const { result } = renderHook(() => useClubDay("c1"), { wrapper });
-    await waitFor(() =>
-      expect(bookings.bookings.list).toHaveBeenCalledWith({ clubId: "c1", unpaid: "true", limit: 1, offset: 0 }),
-    );
-    expect(Object.keys(bookings.bookings.list.mock.calls[0][0])).not.toContain("toDate");
-    await waitFor(() => expect(result.current.unpaid.data?.total).toBe(3));
-  });
-
-  it("tema A (`unpaidToDate`): espera a la zona del club y pide hasta el inicio de hoy", async () => {
+  it("lo que se debe espera a la zona del club y pide hasta el inicio de hoy", async () => {
     let resolveClub: (club: unknown) => void = () => {};
     admin.clubs.findOne.mockReturnValue(new Promise((resolve) => { resolveClub = resolve; }));
-    const { result } = renderHook(() => useClubDay("c1", { unpaidToDate: true }), { wrapper });
+    const { result } = renderHook(() => useClubDay("c1"), { wrapper });
     await new Promise((r) => setTimeout(r, 30));
     expect(bookings.bookings.list).not.toHaveBeenCalled();
 
@@ -83,21 +72,17 @@ describe("useClubDay", () => {
     await waitFor(() => expect(result.current.unpaid.data?.total).toBe(3));
   });
 
-  it("el mismo día en los dos temas: reservas, ocupación y próximas", async () => {
-    const actual = renderHook(() => useClubDay("c1"), { wrapper });
-    const a = renderHook(() => useClubDay("c1", { unpaidToDate: true }), { wrapper });
-    await waitFor(() => expect(actual.result.current.view).not.toBeNull());
-    await waitFor(() => expect(a.result.current.view).not.toBeNull());
+  it("el día del club: reservas, ocupación y próximas", async () => {
+    const { result } = renderHook(() => useClubDay("c1"), { wrapper });
+    await waitFor(() => expect(result.current.view).not.toBeNull());
 
-    for (const { result } of [actual, a]) {
-      expect(result.current.loading).toBe(false);
-      expect(result.current.failed).toBe(false);
-      expect(result.current.timeZone).toBe("Europe/Madrid");
-      expect(result.current.view?.count).toBe(1);
-      expect(result.current.view?.occupancy.percent).toBe(11);
-      expect(result.current.view?.next.map((b) => b.id)).toEqual(["b1"]);
-      expect(result.current.view?.courtNames.get("p1")).toBe("Pista 1");
-    }
+    expect(result.current.loading).toBe(false);
+    expect(result.current.failed).toBe(false);
+    expect(result.current.timeZone).toBe("Europe/Madrid");
+    expect(result.current.view?.count).toBe(1);
+    expect(result.current.view?.occupancy.percent).toBe(11);
+    expect(result.current.view?.next.map((b) => b.id)).toEqual(["b1"]);
+    expect(result.current.view?.courtNames.get("p1")).toBe("Pista 1");
     expect(bookings.bookings.listAll).toHaveBeenCalledWith({
       clubId: "c1", fromDate: "2026-10-27T23:00:00.000Z", toDate: "2026-10-28T22:59:59.999Z",
     });
@@ -105,7 +90,7 @@ describe("useClubDay", () => {
 
   it("si falla una consulta, `failed`; «Reintentar» vuelve a pedir solo lo que ha fallado", async () => {
     admin.courts.list.mockRejectedValueOnce(new Error("caída"));
-    const { result } = renderHook(() => useClubDay("c1", { unpaidToDate: true }), { wrapper });
+    const { result } = renderHook(() => useClubDay("c1"), { wrapper });
     await waitFor(() => expect(result.current.failed).toBe(true));
     expect(result.current.loading).toBe(false);
 

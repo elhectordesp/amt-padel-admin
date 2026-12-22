@@ -30,7 +30,9 @@ export const metadata: Metadata = {
   manifest:    "/manifest.json",
   appleWebApp: {
     capable:        true,
-    statusBarStyle: "black-translucent",
+    // «default»: la barra de estado de iOS (texto oscuro sobre fondo claro) se lee
+    // sobre el fondo de A; con «black-translucent» el texto es blanco y no se lee
+    statusBarStyle: "default",
     title:          "AMT Admin",
   },
   icons: {
@@ -39,14 +41,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor:   "#F5C842",
+  // El fondo de A (`--a-gray-50` en globals.css): la barra del navegador y de la app instalada
+  themeColor:   "#F4F5F7",
   viewportFit:  "cover",
+  // Se queda mientras haya campos hechos a mano que no lleven `--field-font`: con 14 px,
+  // Safari amplía la página al enfocarlos (R5 E3a: 157 al comprobarlo; se borra cuando den 0)
   maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`dark ${inter.variable} ${playfair.variable} ${geist.variable} h-full`}>
+    <html lang="es" className={`${inter.variable} ${playfair.variable} ${geist.variable} h-full`}>
       <body className="min-h-full antialiased" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>

@@ -179,13 +179,13 @@ describe("GenerateBracketDialog", () => {
         undefined,
         "grupos+eliminatoria",
         expect.objectContaining({ topNPerGroup: 2 }),
-        // Sin «Forzar» el bloqueo del cuadro publicado
+        // Sin «Cambiar sin avisar» el bloqueo del cuadro publicado
         undefined,
       );
     });
   });
 
-  it("con el cuadro publicado (409 GROUPS_LOCKED) ofrece ocultarlo o forzar; «Forzar» lo repite forzado una vez", async () => {
+  it("con el cuadro publicado (409 GROUPS_LOCKED) ofrece ocultarlo o forzar; «Cambiar sin avisar» lo repite forzado una vez", async () => {
     const generate = adminService.tournaments.generateBracket as ReturnType<typeof vi.fn>;
     generate
       .mockRejectedValueOnce(new ApiError("El cuadro de esta categoría está publicado", 409, "GROUPS_LOCKED"))
@@ -339,13 +339,13 @@ describe("GenerateBracketDialog", () => {
           "cat-1",
           expect.any(Object),
           "solo-eliminatoria",
-          // Sin «Forzar» el bloqueo del cuadro publicado
+          // Sin «Cambiar sin avisar» el bloqueo del cuadro publicado
           undefined,
         );
       });
     });
 
-    it("con «Forzar» en el bloqueo de grupos, lo manda al regenerar", async () => {
+    it("con «Cambiar sin avisar» en el bloqueo de grupos, lo manda al regenerar", async () => {
       wrap(
         <GenerateBracketDialog
           {...baseProps({ alreadyHasBracket: true, currentFormat: "eliminatoria" })}

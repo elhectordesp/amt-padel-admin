@@ -3,6 +3,8 @@
 import {
   CLUB_STAFF_ROLES, ROLE_DESCRIPTION, ROLE_LABEL, type ClubStaffRole,
 } from "@/lib/club-permissions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { StatusChip } from "@/components/ui/status-chip";
 
 /** Casillas de roles, cada una con una línea que explica qué puede hacer. */
 export function StaffRolePicker({
@@ -16,26 +18,25 @@ export function StaffRolePicker({
     onChange(value.includes(role) ? value.filter((r) => r !== role) : [...value, role]);
 
   return (
-    <fieldset className="space-y-1.5" disabled={disabled}>
-      <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
-        Roles (se pueden combinar)
+    <fieldset className="space-y-2">
+      <legend className="mb-1 text-sm font-medium text-foreground">
+        Roles <span className="font-normal text-muted-foreground">(se pueden combinar)</span>
       </legend>
       {CLUB_STAFF_ROLES.map((role) => (
-        <label
+        <Checkbox
           key={role}
-          className="flex items-start gap-3 rounded-md border border-border px-3 py-2.5 min-h-11 cursor-pointer hover:bg-secondary/40 has-[:checked]:border-[#D4AF37]/60 has-[:checked]:bg-[rgba(212,175,55,0.06)]"
-        >
-          <input
-            type="checkbox"
-            checked={value.includes(role)}
-            onChange={() => toggle(role)}
-            className="mt-0.5 size-4 accent-[#D4AF37]"
-          />
-          <span className="min-w-0">
-            <span className="block text-sm font-medium text-foreground">{ROLE_LABEL[role]}</span>
-            <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTION[role]}</span>
-          </span>
-        </label>
+          checked={value.includes(role)}
+          onCheckedChange={() => toggle(role)}
+          // Un `fieldset` deshabilitado no apaga la casilla: se le dice a cada una
+          disabled={disabled}
+          className="w-full items-start rounded-lg border border-border px-3 py-2 pointer-fine:hover:bg-muted/40"
+          label={
+            <>
+              <span className="block text-sm font-medium text-foreground">{ROLE_LABEL[role]}</span>
+              <span className="block text-sm text-muted-foreground">{ROLE_DESCRIPTION[role]}</span>
+            </>
+          }
+        />
       ))}
     </fieldset>
   );
@@ -46,12 +47,9 @@ export function RoleChips({ roles }: { roles: ClubStaffRole[] }) {
   return (
     <span className="flex flex-wrap gap-1">
       {roles.map((role) => (
-        <span
-          key={role}
-          className="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[rgba(212,175,55,0.3)] bg-[rgba(212,175,55,0.08)] text-[#D4AF37] whitespace-nowrap"
-        >
+        <StatusChip key={role} tone="neutral" icon={null}>
           {ROLE_LABEL[role]}
-        </span>
+        </StatusChip>
       ))}
     </span>
   );

@@ -1,15 +1,16 @@
 /**
- * Configuración, pestaña Temporada (revisión de C6): avanzar de temporada no
- * se deshace, así que su confirmación abre con el foco en «Cancelar» y un
- * Intro de más no la avanza.
+ * Configuración (A, R5 E2), sección Temporada (revisión de C6): avanzar de temporada
+ * no se deshace, así que su confirmación abre con el foco en el botón que no hace
+ * nada y un Intro de más no la avanza. En A ese botón se llama «Volver» (spec §5.2:
+ * en las confirmaciones, «Cancelar» choca con las acciones de cancelar).
  *
  * Hoy el botón está dentro de «Próximamente» (un fieldset apagado) y en el
  * navegador no se pulsa; jsdom sí entrega el clic, y así la confirmación queda
  * probada para cuando se encienda.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { screen, fireEvent, within } from "@testing-library/react";
+import { renderA } from "./inscripciones-a/render-a";
 
 const WAIT = { timeout: 5000 };
 
@@ -17,7 +18,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("tab=temporada"),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
-vi.mock("@/components/admin/header", () => ({ Header: () => null }));
+// La cabecera de página lee el menú de quien tiene la sesión: aquí no importa
+vi.mock("@/components/shell/use-shell-nav", () => ({
+  useShellNav: () => ({ role: "admin", groups: [], active: null }),
+}));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const adminMock = vi.hoisted(() => ({
@@ -31,15 +35,10 @@ const adminMock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/services/admin", () => ({ adminService: adminMock }));
 
-import ConfiguracionPage from "../../../app/(admin)/configuracion/page";
+import ConfiguracionPage from "../../../app/(a)/configuracion/page";
 
 function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(
-    <QueryClientProvider client={qc}>
-      <ConfiguracionPage />
-    </QueryClientProvider>,
-  );
+  renderA(<ConfiguracionPage />);
 }
 
 describe("Configuración — Temporada", () => {
@@ -51,11 +50,11 @@ describe("Configuración — Temporada", () => {
     adminMock.stats.mockResolvedValue({ season: 2026 });
   });
 
-  it("al abrir «¿Avanzar a temporada 2027?», el foco está en «Cancelar»", async () => {
+  it("al abrir «¿Avanzar a temporada 2027?», el foco está en «Volver»", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Avanzar a 2027" }, WAIT));
-    const dialog = screen.getByRole("dialog", { name: "¿Avanzar a temporada 2027?" });
-    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    const dialog = screen.getByRole("alertdialog", { name: "¿Avanzar a temporada 2027?" });
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toHaveFocus();
     expect(within(dialog).getByRole("button", { name: "Avanzar a 2027" })).not.toHaveFocus();
     expect(adminMock.config.advanceSeason).not.toHaveBeenCalled();
   });
