@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Los inscritos de la ficha de una rueda en A (R3 E5), trasladado de
  * `rueda-inscritos.test.tsx` con sus mismos casos: parejas, sueltos y lista de
@@ -10,6 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import type { AdminRegistration, RuedaView, Tournament } from "@/types";
 
 const registrations = vi.hoisted(() => ({
   list: vi.fn(), payPair: vi.fn(), updatePayment: vi.fn(), bulkStatus: vi.fn(), moveCategory: vi.fn(), replacePartner: vi.fn(),
@@ -41,7 +41,7 @@ import { registrationsQK, ruedaViewQK } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { renderA } from "../inscripciones-a/render-a";
 
-const reg = (id: string, name: string, over: Record<string, unknown> = {}): any => ({
+const reg = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id,
   tournamentId: "t1",
   categoryId: "k1",
@@ -55,7 +55,7 @@ const reg = (id: string, name: string, over: Record<string, unknown> = {}): any 
   partnerPayment: null,
   createdAt: "2026-12-01T10:00:00Z",
   ...over,
-});
+}) as AdminRegistration;
 
 /** Ana y Bea ya pagaron: en una rueda que no cambia queda su «⋯» con la corrección del cobro, y nada más. */
 const PAID_PAIR = reg("p1", "Ana López", {
@@ -72,25 +72,25 @@ const REGS = [
   reg("x1", "Gema Vidal", { status: "CANCELLED" }),
 ];
 
-const TOURNAMENT: any = {
+const TOURNAMENT = {
   id: "t1",
   name: "Pozo",
   kind: "RUEDA",
   status: "OPEN",
   club: { id: "club-1", name: "Helike" },
   categories: [{ id: "k1", gender: "G", level: "4a", totalSpots: 16, occupiedCount: 5, confirmedCount: 3, waitlistCount: 1, price: 15 }],
-};
+} as Tournament;
 
-const view = (over: Record<string, unknown> = {}): any => ({
-  config: { format: "POZO" }, phase: "REGISTRATION", roundMinutes: 20, maxRounds: 6, courts: [],
+const view = (over: Record<string, unknown> = {}) => ({
+  config: { format: "POZO", scoring: "GAMES_TO", scoringTarget: 6, allowDraw: false, ranking: "SCORE", roundsMode: "AUTO" }, phase: "REGISTRATION", roundMinutes: 20, maxRounds: 6, courts: [],
   pairs: [], rounds: [], queue: [], standings: [], start: { canStart: false, blockers: [] },
   ...over,
-});
+}) as RuedaView;
 
 let ctx: ReturnType<typeof renderA>;
 async function renderInscritos(
   props: Record<string, unknown> = {},
-  regs: any[] = REGS,
+  regs: AdminRegistration[] = REGS,
 ) {
   registrations.list.mockResolvedValue(regs);
   ctx = renderA(<RuedaInscritos tournament={TOURNAMENT} view={view()} {...props} />);

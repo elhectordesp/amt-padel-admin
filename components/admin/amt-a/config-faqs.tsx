@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageCircleQuestion, Plus, Trash2, X } from "lucide-react";
 import { ErrorState } from "@/components/admin/error-state";
@@ -28,13 +28,14 @@ export function ConfigFaqs() {
   const [cats, setCats] = useState<FaqCategory[]>([]);
   const [dirty, setDirty] = useState(false);
 
-  useEffect(() => {
-    if (data) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCats(data.categories ?? []);
-      setDirty(false);
-    }
-  }, [data]);
+  // Cada versión nueva de lo guardado (la primera, o tras guardar) sustituye al borrador:
+  // se ajusta durante el render, en vez de en un efecto que pinta antes lo viejo.
+  const [seen, setSeen] = useState<AppConfigFaqs | undefined>(undefined);
+  if (data && data !== seen) {
+    setSeen(data);
+    setCats(data.categories ?? []);
+    setDirty(false);
+  }
 
   const save = useMutation({
     mutationFn: () => adminService.config.updateFaqs({ categories: cats }),

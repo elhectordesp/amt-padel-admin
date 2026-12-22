@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
 
 import { cn } from "@/lib/utils"
@@ -44,7 +44,7 @@ function useScrollEdges() {
     },
     [measure]
   )
-  return { edges, ref, onScroll: (e: React.UIEvent<HTMLElement>) => measure(e.currentTarget) }
+  return { edges, ref, measure, onScroll: (e: React.UIEvent<HTMLElement>) => measure(e.currentTarget) }
 }
 
 function edgeMask({ start, end }: Edges): React.CSSProperties | undefined {
@@ -107,16 +107,22 @@ function TabsRoot<V extends string>({
   /** Los `Tabs.Panel`. */
   children?: React.ReactNode
 }) {
-  const { edges, ref, onScroll } = useScrollEdges()
-  // Cambia con `value`: React la vuelve a llamar y la activa nueva se lleva a la vista
-  const reveal = useCallback(
+  const { edges, ref, measure, onScroll } = useScrollEdges()
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const setBox = useCallback(
     (el: HTMLDivElement | null) => {
-      if (el) revealActive(el)
+      boxRef.current = el
       return ref(el)
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `value` es lo que provoca la nueva llamada
-    [ref, value]
+    [ref]
   )
+  // Al montar y cada vez que cambia `value` (también desde fuera), la activa nueva se lleva a la vista
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    revealActive(box)
+    measure(box)
+  }, [value, measure])
 
   return (
     <TabsPrimitive.Root
@@ -126,7 +132,7 @@ function TabsRoot<V extends string>({
       className={className}
     >
       <div
-        ref={reveal}
+        ref={setBox}
         onScroll={onScroll}
         data-fade-start={edges.start ? "" : undefined}
         data-fade-end={edges.end ? "" : undefined}

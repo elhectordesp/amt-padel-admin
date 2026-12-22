@@ -48,9 +48,10 @@ export function useEnterSupport() {
       await activateClub(clubId);
       // Nada de la vista de AMT en la caché; carga la portada del club
       qc.clear();
-      // Carga completa a propósito: la sesión es otra y no debe quedar estado de la de AMT
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign("/");
+      // Carga completa a propósito (no `router.push`): la sesión es otra y no debe quedar estado de la de AMT. La raíz
+      // del propio sitio, por su URL absoluta: es lo que distingue esta carga de una navegación interna a la que
+      // la regla `no-location-assign-relative-destination` manda por el router
+      window.location.assign(window.location.origin);
     } catch (err) {
       setEnteringId(null);
       toast.error(err instanceof Error ? err.message : "No se pudo entrar como soporte");

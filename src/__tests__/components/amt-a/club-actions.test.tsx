@@ -25,7 +25,7 @@ function setup() {
 }
 
 describe("useEnterSupport", () => {
-  const location = { href: "/clubes", assign: vi.fn() };
+  const location = { href: "/clubes", origin: "http://localhost:3001", assign: vi.fn() };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -43,7 +43,8 @@ describe("useEnterSupport", () => {
 
     expect(auth.activateClub).toHaveBeenCalledWith("c-1");
     expect(clear).toHaveBeenCalled();
-    expect(location.assign).toHaveBeenCalledWith("/");
+    // La portada del propio sitio, con carga completa, por su URL absoluta
+    expect(location.assign).toHaveBeenCalledWith("http://localhost:3001");
   });
 
   it("si falla, enseña el error, no cambia de página y libera la fila", async () => {

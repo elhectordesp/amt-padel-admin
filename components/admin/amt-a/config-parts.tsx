@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,8 +23,8 @@ import { useLeaveGuard } from "@/lib/use-leave-guard";
  */
 export function useSectionDraft<T>(data: T | undefined) {
   const [local, setLocal] = useState<T | null>(null);
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (data && !local) setLocal(structuredClone(data)); }, [data, local]);
+  // La copia se hace durante el render (la primera vez y tras `reset`), no en un efecto
+  if (data && !local) setLocal(structuredClone(data));
 
   const cfg = local ?? data;
   const dirty = !!local && !!data && JSON.stringify(local) !== JSON.stringify(data);

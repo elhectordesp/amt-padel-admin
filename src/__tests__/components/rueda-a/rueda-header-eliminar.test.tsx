@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Eliminar una rueda desde su ficha en A (R5 E3): como en torneos y ligas, eliminar
  * es lógico y solo AMT (rol `admin`) lo restaura (decisión D12), así que cambia
@@ -10,6 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import type { RuedaView, Tournament } from "@/types";
 
 vi.setConfig({ testTimeout: 30_000 });
 const WAIT = { timeout: 5000 };
@@ -35,7 +35,7 @@ vi.mock("@/lib/use-role", async (orig) => ({
 }));
 vi.mock("@/lib/use-club-access", () => ({ useClubAccess: () => ({ roles: null, can: () => true, known: true }) }));
 
-const tournament: any = {
+const tournament = {
   id: "t1",
   name: "Pozo de los viernes",
   kind: "RUEDA",
@@ -46,12 +46,12 @@ const tournament: any = {
   club: { id: "club-1", name: "Helike" },
   ruedaConfig: { format: "POZO", scoring: "GAMES_TO", scoringTarget: 6, allowDraw: false, ranking: "SCORE", roundsMode: "AUTO", courtIds: ["c1"] },
   categories: [{ id: "k1", gender: "G", level: "4a", totalSpots: 16, occupiedCount: 0, confirmedCount: 0, waitlistCount: 0, price: 15 }],
-};
-const view: any = {
+} as Tournament;
+const view = {
   config: { format: "POZO", scoring: "GAMES_TO", scoringTarget: 6, allowDraw: false, ranking: "SCORE", roundsMode: "AUTO" },
   phase: "REGISTRATION", roundMinutes: 20, maxRounds: 6, courts: [], pairs: [], rounds: [], queue: [], standings: [],
   start: { canStart: false, blockers: [] },
-};
+} as RuedaView;
 
 vi.mock("@/lib/services/admin", async (orig) => {
   const real = await orig<typeof import("@/lib/services/admin")>();
