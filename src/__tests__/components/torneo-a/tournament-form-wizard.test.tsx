@@ -214,7 +214,7 @@ describe("Nuevo torneo y nueva liga en A", { timeout: 60_000 }, () => {
         // Sin tocarlo, el del club (3 sets si no ha guardado otro) va en la categoría
         categories: [{ scoringFormat: "BEST_OF_3" }],
       });
-      // Creado, a la ficha (con la ruta real: el middleware la sirve en A)
+      // Creado, a la ficha (con la ruta real: el proxy la sirve en A)
       await waitFor(() => expect(nav.push).toHaveBeenCalledWith("/torneos/t-new"), WAIT);
       expect(toast.success).toHaveBeenCalledWith("Torneo creado correctamente");
     });

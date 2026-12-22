@@ -29,7 +29,7 @@ const SECTION: Record<ConfigSectionId, () => React.ReactNode> = {
 /**
  * /configuracion en el diseño nuevo (R5 E2, plantilla T4): solo AMT. La sección sale
  * de `?tab=` (una que no existe cae en la primera); cada una lleva su «Guardar» y avisa
- * al salir con cambios. El rol «club» no llega: lo para el middleware.
+ * al salir con cambios. El rol «club» no llega: lo para el proxy.
  */
 export default function ConfiguracionPage() {
   // ?tab= sale de la URL (useSearchParams): dentro de Suspense

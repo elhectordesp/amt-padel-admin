@@ -11,7 +11,7 @@ type SoporteTab = "mensajes" | "ayuda";
 
 /**
  * /soporte en A (T2, R5 E2): los mensajes que escriben los jugadores y la ayuda del
- * panel. Solo AMT; con un rol de club la ruta la bloquea el middleware. El número de
+ * panel. Solo AMT; con un rol de club la ruta la bloquea el proxy. El número de
  * mensajes nuevos lo calcula la lista y sube aquí para ir en la pestaña; la lista queda
  * montada al pasar a la ayuda, para no perder el filtro ni la búsqueda.
  */

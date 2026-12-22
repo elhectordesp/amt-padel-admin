@@ -31,7 +31,7 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 - **Camino único:** rama → commits → push → PR → CI verde → `/code-review` si aplica → merge (lo decide el usuario) → Vercel despliega. Nunca commit directo a `main`.
 - **Ramas** desde `origin/main` actualizado: `feat/`, `fix/`, `chore/`, `refactor/`, `test/` o `docs/` + descripción en kebab-case.
 - **Commits:** Conventional Commits en español y minúsculas, `tipo(ámbito): descripción`. El cuerpo explica el porqué y acaba con la verificación (p. ej. `tsc limpio, build OK, 204 tests verdes`). PRs con secciones Qué / Por qué / Verificación; se mergean con squash.
-- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`middleware.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/ui`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
+- **`/code-review` obligatorio antes de mergear** si el PR toca auth o permisos (`proxy.ts`, `lib/auth.ts`, `lib/api.ts`), dinero (finanzas, precios, pagos), código compartido entre pantallas (`lib/`, `components/ui`, tipos) o el contrato con el back. Opcional en cambios solo visuales de una pantalla.
 - **Antes de un cambio grande**, commit del estado actual en la rama para poder volver.
 - **Trabajo a medias de otra tarea:** no mezclarlo; usar `git worktree`.
 - Commit, push y PR solo dentro de una tarea autorizada por el usuario.
@@ -59,11 +59,11 @@ Estas reglas mandan sobre el comportamiento por defecto y están ordenadas por p
 
 ## 5. Convenciones y trampas
 
-- **Next 16 (ver `AGENTS.md`):** leer la guía de `node_modules/next/dist/docs/` antes de usar una API de Next. `params` y `searchParams` son Promise y se hace `await`. `middleware.ts` es una convención obsoleta en Next 16 (ahora `proxy.ts`): no migrarlo de paso, solo como tarea propia.
+- **Next 16 (ver `AGENTS.md`):** leer la guía de `node_modules/next/dist/docs/` antes de usar una API de Next. `params` y `searchParams` son Promise y se hace `await`. La protección de rutas vive en `proxy.ts` (antes `middleware.ts`, convención obsoleta en Next 16): corre en Node.js, no en edge, y no admite `runtime` propio.
 - **Datos:** `lib/api.ts` (axios) desenvuelve `{ data }` y renueva el token en un 401. Servicios en `lib/services/`. Lecturas y escrituras con TanStack Query, con las query keys en factorías (como `bookingsQK`). Avisos con `sonner`. Las páginas públicas SSR usan `fetch` directo.
 - **Convención "Confirma para…":** si el back devuelve un error que contiene "Confirma para", la UI pide confirmación y reintenta con `force: true`. Respetarla en las acciones nuevas que el back proteja así.
 - **Fechas:** nunca `toISOString().slice(0, 10)` para sacar el día local (cerca de medianoche da el día anterior en Madrid); usar `localDayKey()` de `lib/utils/date-keys.ts`. Quedan usos antiguos de ese patrón: no copiarlos. `formatDateRange` usa UTC a propósito (fechas de calendario guardadas). `Match.date` no tiene zona y se pinta con la hora del navegador.
-- **Roles:** ADMIN y CLUB usan el panel. `middleware.ts` solo redirige; la seguridad real está en el back. Trampa conocida: `PUBLIC_PATHS` compara con `startsWith`, y `"/torneo"` también deja pasar `/torneos`.
+- **Roles:** ADMIN y CLUB usan el panel. `proxy.ts` solo redirige; la seguridad real está en el back. Trampa conocida: `PUBLIC_PATHS` compara con `startsWith`, y `"/torneo"` también deja pasar `/torneos`.
 - **Género:** el género de la persona y el de la categoría (abierta, femenina, mixta) son cosas distintas: no reutilizar un tipo para el otro.
 - **Estructura:** las pantallas del panel viven en `app/(a)/` y son delgadas; su contenido va en componentes propios dentro de `components/admin/<pantalla>-a/`. El armazón está en `components/shell/` y las piezas de interfaz en `components/ui/`.
 - **UI:** todo el texto en español (no hay i18n). El panel y las pantallas de acceso usan un único tema, el de `[data-ui="a"]` (tinta sobre gris claro; tokens en `app/globals.css`); las páginas públicas (`/torneo`, `/ranking`, `/player`, `/privacidad`, `/ayuda`) siguen oscuras y doradas con colores propios. Formularios nuevos con react-hook-form + zod.

@@ -2,7 +2,7 @@
 
 import { FinanzasView } from "@/components/admin/amt-a/finanzas-view";
 
-/** /finanzas en A (T6): solo AMT; con un rol de club la ruta la bloquea el middleware. */
+/** /finanzas en A (T6): solo AMT; con un rol de club la ruta la bloquea el proxy. */
 export default function FinanzasPage() {
   return <FinanzasView />;
 }

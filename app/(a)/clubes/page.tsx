@@ -38,7 +38,7 @@ function plural(count: number, one: string, many: string) {
  * acción principal y «⋯» con pistas, reservas, administradores, modo soporte y
  * desactivar. Los «por configurar» se ven siempre (tienen cosas pendientes);
  * los desactivados, con «Ver inactivos». Solo `admin`: a un club lo para el
- * middleware.
+ * proxy.
  */
 export default function ClubesPage() {
   const qc = useQueryClient();

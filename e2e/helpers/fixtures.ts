@@ -81,7 +81,7 @@ export const MOCK_PLAYER_DETAIL = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Sets the auth cookie so the Next.js middleware lets the request through. */
+/** Sets the auth cookie so the Next.js proxy lets the request through. */
 export async function setupAuth(context: BrowserContext) {
   await context.addCookies([{
     name:   'amt_admin_token',
