@@ -76,6 +76,16 @@ describe("useRegistrationPayment: el final de punta a punta", () => {
     expect(row.notice.tone === "warning" ? toast.warning : toast.success).toHaveBeenCalledWith(row.notice.message);
   });
 
+  it("cobrar refresca también la caja y el cierre de caja, cuyo esperado incluye el cobro (con un error no se tocan: el recuento de abajo)", async () => {
+    vi.mocked(adminService.registrations.payPair).mockResolvedValue({ registrationId: REGISTRATION_ID, confirmed: true, status: "CONFIRMED" });
+    const { result } = setup(registrationFor({ status: "PENDING", paid: "none" }));
+
+    await act(async () => { await result.current.onSubmit(BOTH_CASH); });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
+  });
+
   it.each(ERROR_ROWS.map((row) => [row.name, row] as const))("%s", async (_name, row) => {
     const error = row.error();
     vi.mocked(adminService.registrations.payPair).mockRejectedValue(error);

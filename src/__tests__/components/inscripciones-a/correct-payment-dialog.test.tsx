@@ -73,6 +73,9 @@ describe("CorrectPaymentDialog", () => {
       player: "titular", playerId: TITULAR_ID,
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+    // Corregir un cobro mueve la caja del día y su cierre
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
     expect(toast.success).toHaveBeenCalledWith("Cobro actualizado");
   });
 

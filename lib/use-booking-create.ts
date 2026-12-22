@@ -24,8 +24,11 @@ export function useBookingCreate({ onCreated }: { onCreated: () => void }) {
     onSuccess: (_booking, payload) => {
       toast.success("Reserva creada");
       qc.invalidateQueries({ queryKey: ["bookings", "list"] });
-      // Nace cobrada: su cobro ya está en la caja del día
-      if (payload.payNow) qc.invalidateQueries({ queryKey: ["club-cash"] });
+      // Nace cobrada: su cobro ya está en la caja del día y en lo esperado de su cierre
+      if (payload.payNow) {
+        qc.invalidateQueries({ queryKey: ["club-cash"] });
+        qc.invalidateQueries({ queryKey: ["cash-closure"] });
+      }
       onCreated();
     },
     onError: (err: unknown) => {

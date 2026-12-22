@@ -16,6 +16,7 @@ import { useRegistrationMethods } from "@/components/admin/inscripciones-a/use-r
 import { categoryLabel } from "@/lib/category-gender";
 import { formatAmountCents } from "@/lib/format";
 import { adminService, registrationsQK } from "@/lib/services/admin";
+import { invalidateRegistrationCash } from "@/lib/services/cash";
 import { toast } from "@/lib/toast";
 import { localDayKey } from "@/lib/utils/date-keys";
 import { centsToEurosInput, eurosToCents, methodLabel, playerShareCents } from "@/lib/utils/payment-methods";
@@ -104,6 +105,8 @@ export function CorrectPaymentDialog({
       ),
     onSuccess: (_res, paid) => {
       reload();
+      // Corregir o quitar un cobro mueve la caja del día en que se cobró y su cierre
+      invalidateRegistrationCash(qc);
       toast.success(paid ? "Cobro actualizado" : "Cobro quitado");
       onClose();
     },

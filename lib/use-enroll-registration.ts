@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PaymentValues } from "@/components/admin/payment/use-payment-form";
 import { ApiError } from "@/lib/api";
 import { adminService, invalidateRegistrations } from "@/lib/services/admin";
+import { invalidateRegistrationCash } from "@/lib/services/cash";
 import { toast } from "@/lib/toast";
 import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
@@ -133,6 +134,8 @@ export function useEnrollRegistration({
         enrolled.id, buildPayPairRequest({ ...input, ...extra }),
       );
       reload();
+      // Ha entrado dinero: la caja y el cierre de caja
+      invalidateRegistrationCash(qc);
       const notice = paidNotice({ confirmed: res.confirmed, status: enrolled.status, single });
       const message = `${single ? "Suelto inscrito" : "Pareja inscrita"}. ${notice.message}`;
       if (notice.tone === "warning") toast.warning(message);

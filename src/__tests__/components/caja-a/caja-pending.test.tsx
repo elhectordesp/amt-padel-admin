@@ -409,7 +409,10 @@ describe("cobrar a un jugador de una inscripción", () => {
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado: 10,00 € en efectivo · Inscripción de Luis"));
     expect(toast.undo).not.toHaveBeenCalled();
-    expect(refreshed()).toEqual(expect.arrayContaining([JSON.stringify(["club-cash"]), JSON.stringify(["registrations"])]));
+    // La Caja, su cierre (lo esperado incluye este cobro) y las inscripciones
+    expect(refreshed()).toEqual(
+      expect.arrayContaining([JSON.stringify(["club-cash"]), JSON.stringify(["cash-closure", "club-1"]), JSON.stringify(["registrations"])]),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -729,6 +732,8 @@ describe("la escuela: cuotas y clases privadas, con las ventanas de Escuela", ()
     expect(bookings.markPaid).not.toHaveBeenCalled();
     await waitFor(() => expect(toast.undo).toHaveBeenCalledTimes(1));
     expect(refreshed()).toContain(JSON.stringify(["club-cash", "club-1"]));
+    // Y el cierre de caja: su esperado incluye la clase cobrada
+    expect(refreshed()).toContain(JSON.stringify(["cash-closure", "club-1"]));
   });
 
   it("409 en una clase privada (ya pagada o cancelada): recarga la Caja, lo dice y cierra", async () => {

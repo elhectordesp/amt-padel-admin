@@ -15,6 +15,7 @@ import { PersonName } from "@/components/ui/person-name";
 import { notifyPaid } from "@/lib/notify-paid";
 import { registrationsQK } from "@/lib/services/admin";
 import type { DebtItem, DebtPerson } from "@/lib/services/cash";
+import { closureQK } from "@/lib/services/cash-closure";
 import { toast } from "@/lib/toast";
 import { useClubAccounts } from "@/lib/use-accounts-enabled";
 import { useBizumReceivers } from "@/lib/use-bizum-receivers";
@@ -221,6 +222,8 @@ function RegistrationPay({ clubId, person, item, timeZone, onClose }: ItemPayPro
 
   const reload = () => {
     void qc.invalidateQueries({ queryKey: ["club-cash"] });
+    // Lo esperado del cierre de caja incluye los cobros de inscripciones
+    void qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
     void qc.invalidateQueries({ queryKey: registrationsQK.all });
   };
   const payers: Payer[] = [

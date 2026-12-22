@@ -62,8 +62,8 @@ function renderDialog() {
 
 /** Lo último que se pasó a `toast.undo`: el texto y su «Deshacer». */
 const lastUndo = () => vi.mocked(toast.undo).mock.calls.at(-1)![0];
-const refreshed = (invalidate: { mock: { calls: unknown[][] } }) =>
-  invalidate.mock.calls.some(([filters]) => JSON.stringify((filters as { queryKey: unknown }).queryKey) === '["school-billing","c1"]');
+const refreshed = (invalidate: { mock: { calls: unknown[][] } }, key = '["school-billing","c1"]') =>
+  invalidate.mock.calls.some(([filters]) => JSON.stringify((filters as { queryKey: unknown }).queryKey) === key);
 
 beforeAll(() => {
   // Solo el reloj: los temporizadores siguen siendo los de verdad (findBy, React Query)
@@ -113,8 +113,10 @@ describe("Cobrar una cuota", () => {
     });
     expect(onClose).toHaveBeenCalled();
     expect(onDone).toHaveBeenCalledTimes(1);
-    // Recarga la escuela y la Caja de una vez
+    // Recarga la escuela y la Caja de una vez, y el cierre de caja: su esperado incluye esta cuota
     expect(refreshed(invalidate)).toBe(true);
+    expect(refreshed(invalidate, '["club-cash","c1"]')).toBe(true);
+    expect(refreshed(invalidate, '["cash-closure","c1"]')).toBe(true);
 
     await lastUndo().onUndo();
     expect(billing.fees.undoCollection).toHaveBeenCalledWith("c1", "col-1");
