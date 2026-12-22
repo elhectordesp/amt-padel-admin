@@ -17,7 +17,7 @@ import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useBookingParts } from "@/lib/use-booking-parts";
 import { refreshBookingMoney, useBookingPayment } from "@/lib/use-booking-payment";
 import { useClubAccess } from "@/lib/use-club-access";
-import { bookingPaymentActions } from "@/lib/utils/booking-payment";
+import { bookingPaymentActions, cannotYet } from "@/lib/utils/booking-payment";
 import { isFixedBooking } from "@/lib/utils/booking-series";
 import type { Booking } from "@/types/bookings";
 import {
@@ -81,14 +81,15 @@ export function BookingSheet({
   });
   const b = detail.data ?? fromList;
 
-  const { can } = useClubAccess();
+  const { can, known } = useClubAccess();
   const accounts = useClubAccounts(clubId);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<Confirming>(null);
 
   const refresh = () => refreshBookingMoney(qc, bookingId);
   const payment = useBookingPayment({ clubId, bookingId, onChanged: refresh });
-  const actions = bookingPaymentActions(b, can, { accountsOn: accounts.on, timeZone, now: new Date() });
+  // Hasta saber los roles (el primer pintado) no hay cobro que ofrecer ni partes, bonos o socios que pedir: lo que el back niega al entrenador
+  const actions = bookingPaymentActions(b, known ? can : cannotYet, { accountsOn: accounts.on, timeZone, now: new Date() });
   // Si la reserva cambia por fuera con la confirmación abierta, se olvida (como la ficha)
   if ((confirming?.kind === "undo" && !actions.undo) || (confirming?.kind === "voucher" && !actions.removeVoucher)) {
     setConfirming(null);

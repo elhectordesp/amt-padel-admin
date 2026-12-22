@@ -26,7 +26,7 @@ import { useClubAccess } from "@/lib/use-club-access";
 import {
   PARTS_MAX_COUNT, PARTS_MIN_COUNT, accountsErrorText, canCollectWhole, partWho,
 } from "@/lib/utils/booking-parts";
-import { bookingPaymentActions, isPaymentConflict, partPaymentActions } from "@/lib/utils/booking-payment";
+import { bookingPaymentActions, cannotYet, isPaymentConflict, partPaymentActions } from "@/lib/utils/booking-payment";
 import type { Booking } from "@/types/bookings";
 
 /** De qué es el cobro, para los avisos, y dónde se deshace a mano si el aviso falla. */
@@ -40,9 +40,6 @@ function receiverName(receiver: string | null | undefined, partners: readonly Cl
   if (receiver === undefined || receiver === null) return receiver;
   return partners?.find((p) => p.id === receiver)?.name;
 }
-
-/** El `can` de quien aún no se sabe qué puede (el de verdad lo concede todo): no puede nada. */
-const cannotYet = () => false;
 
 /** Lo que se está confirmando: deshacer el cobro tal como se veía al abrirla, o quitar el bono. */
 type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;

@@ -81,6 +81,13 @@ export function isPaymentConflict(err: unknown): boolean {
 /** Lo que puede quien mira, en el club con el que trabaja (`useClubAccess().can`). */
 type Can = (area: ClubArea, level?: AccessLevel) => boolean;
 
+/**
+ * El `can` de quien aún no se sabe qué puede (`useClubAccess().known` es false): no puede nada. El de
+ * verdad lo concede todo mientras tanto y se montaría la hoja de cobro, con sus peticiones (partes, socios
+ * del Bizum, bonos), que el back niega con 403 al entrenador y a Torneos.
+ */
+export const cannotYet: Can = () => false;
+
 /** Qué ofrece la ficha para el cobro de una reserva entera. */
 export interface BookingPaymentActions {
   /** La hoja de cobro (`BookingPaymentSection`). */
