@@ -1,8 +1,8 @@
 /**
  * Lo que el servicio de cuotas de la escuela manda al back (R4, arreglos de la
- * revisión): el tope de «Cobrar todo lo pendiente» (`expectedTotalCents`) y la
- * cuota de un solo alumno (`clubCustomerId`). Los dos son opcionales: sin ellos
- * el cuerpo es el de siempre, por compatibilidad con el panel que ya hay.
+ * revisión): el tope de «Cobrar todo lo pendiente» (`expectedTotalCents`, siempre
+ * en el cuerpo) y la cuota de un solo alumno (`clubCustomerId`, opcional: sin él
+ * el cuerpo es el de siempre).
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -27,18 +27,19 @@ describe("fees.payPending", () => {
     });
   });
 
-  it("un tope de 0 también se manda (hay una diferencia entre 0 y no pedir guarda)", async () => {
+  it("un tope de 0 también se manda, no se omite", async () => {
     await schoolBillingService.fees.payPending("c1", "2026-12", "CASH", undefined, undefined, 0);
     expect(postMock.mock.calls[0][1]).toEqual({ month: "2026-12", paymentMethod: "CASH", expectedTotalCents: 0 });
   });
 
-  it("sin tope, el cuerpo es el de siempre", async () => {
-    await schoolBillingService.fees.payPending("c1", "2026-12", "BIZUM", "g1", null);
+  it("con Bizum, el receptor (null: la cuenta del club) va junto al tope", async () => {
+    await schoolBillingService.fees.payPending("c1", "2026-12", "BIZUM", "g1", null, 13500);
     expect(postMock).toHaveBeenCalledWith("/admin/clubs/c1/school/fees/pay-pending", {
       month: "2026-12",
       paymentMethod: "BIZUM",
       groupId: "g1",
       bizumPartnerId: null,
+      expectedTotalCents: 13500,
     });
   });
 });

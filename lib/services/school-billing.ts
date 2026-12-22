@@ -78,16 +78,16 @@ export const schoolBillingService = {
     /**
      * Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador.
      * Con Bizum y el módulo Cuentas, el socio que lo recibió (`null`: la cuenta del club).
-     * Con `expectedTotalCents` (el total que se ve), si lo pendiente ya no suma eso el back
+     * Siempre con `expectedTotalCents` (el total que se ve): si lo pendiente ya no suma eso el back
      * responde 409 `SCHOOL_FEE_PENDING_CHANGED` y no cobra nada.
      */
     payPending: (
       clubId: string,
       month: string,
       paymentMethod: string,
-      groupId?: string,
-      bizumPartnerId?: string | null,
-      expectedTotalCents?: number,
+      groupId: string | undefined,
+      bizumPartnerId: string | null | undefined,
+      expectedTotalCents: number,
     ) =>
       api
         .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, {
@@ -95,7 +95,7 @@ export const schoolBillingService = {
           paymentMethod,
           ...(groupId ? { groupId } : {}),
           ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
-          ...(expectedTotalCents !== undefined ? { expectedTotalCents } : {}),
+          expectedTotalCents,
         })
         .then((r) => r.data),
     /**

@@ -159,23 +159,22 @@ export const clubVouchersService = {
    * módulo Cuentas, `bizumPartnerId` es el socio a cuyo móvil llegó (null, «Móvil del club»). Quitar o cambiar el
    * cobro de un bono cobrado otro día es del área «accounts»: 403 CLUB_ROLE_FORBIDDEN al resto.
    *
-   * `expected` (R2b, guarda de cobro, opcional): el cobro tal como lo ve quien llama; si el bono ya no
+   * `expected` (R2b, guarda de cobro, obligatoria): el cobro tal como lo ve quien llama; si el bono ya no
    * está así, 409 PAYMENT_CHANGED y no se toca. Cobrarlo, `{ method: "PENDING" }` («solo si sigue sin
-   * cobrar»); quitar o cambiar un cobro hecho, ese cobro con su `paidAt` (o `null`: 400 si falta). Sin
-   * él, como siempre: lo mandan la escuela y Cuentas.
+   * cobrar»); quitar o cambiar un cobro hecho, ese cobro con su `paidAt` (o `null`: 400 si falta).
    */
   setPayment: (
     clubId: string,
     voucherId: string,
     method: CounterPaymentMethod | "PENDING",
-    bizumPartnerId?: string | null,
-    expected?: ExpectedBookingPayment,
+    bizumPartnerId: string | null | undefined,
+    expected: ExpectedBookingPayment,
   ) =>
     api
       .patch<ClubVoucher>(`${base(clubId)}/vouchers/${voucherId}/payment`, {
         method,
         ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
-        ...(expected ? { expected } : {}),
+        expected,
       })
       .then((r) => r.data),
 
