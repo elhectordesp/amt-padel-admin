@@ -176,7 +176,7 @@ describe("BookingCreateSheet · lo que trae el hueco", () => {
 });
 
 describe("BookingCreateSheet · «Cobrada ahora»", () => {
-  it("un toque en Efectivo: nace cobrada con el precio, y la caja se recarga", async () => {
+  it("un toque en Efectivo: nace cobrada con el precio, y la caja y su cierre se recargan", async () => {
     const { user, invalidate } = renderSheet();
     await slotReady();
     await pickCustomer(user, "Hugo");
@@ -187,6 +187,8 @@ describe("BookingCreateSheet · «Cobrada ahora»", () => {
       ...CREATE_BASE, clubCustomerId: "cc1", payNow: { method: "CASH", amountCents: 2000 }, matchMode: "ADMIN_MANUAL",
     });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash"] }));
+    // Lo esperado del cierre de caja incluye este cobro
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
   });
 
   it("con tarjeta y otro importe: un toque más el importe", async () => {
@@ -295,6 +297,15 @@ describe("BookingCreateSheet · lo que manda y lo que no", () => {
     const payload = svc.bookings.create.mock.calls[0][0];
     expect(payload).not.toHaveProperty("payNow");
     expect(payload).not.toHaveProperty("clubCustomerId");
+  });
+
+  it("sin cobro no entra dinero: ni la caja ni su cierre se recargan", async () => {
+    const { user, invalidate } = renderSheet();
+    await slotReady();
+    await user.click(create());
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["bookings", "list"] }));
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["club-cash"] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
   });
 
   it("«No avisar al jugador» viene desmarcada y, sin tocarla, no va en la petición; marcada, se manda", async () => {

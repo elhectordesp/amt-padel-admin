@@ -60,6 +60,9 @@ describe("inscribir sin cobrar", () => {
     expect(toast.success).toHaveBeenCalledWith("Pareja inscrita correctamente.", undefined);
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", "t1"] });
+    // No entra dinero: la caja y su cierre no se tocan
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["club-cash"] });
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
   });
 
   it("en la lista de espera lo avisa como atención", async () => {
@@ -97,7 +100,7 @@ describe("inscribir y cobrar, en dos llamadas", () => {
   it("cobra a los dos con el estado y los ids de la respuesta del alta y avisa «Pareja inscrita. Cobrado y pareja confirmada»", async () => {
     registrations.enroll.mockResolvedValue(enrolled());
     registrations.payPair.mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
-    const { result, onDone } = setup();
+    const { result, onDone, invalidate } = setup();
     await act(async () => { await result.current.submit({ payload: PAYLOAD, collect: BOTH_CASH }); });
 
     expect(registrations.payPair).toHaveBeenCalledWith("reg-1", {
@@ -105,6 +108,9 @@ describe("inscribir y cobrar, en dos llamadas", () => {
     });
     expect(toast.success).toHaveBeenCalledWith("Pareja inscrita. Cobrado y pareja confirmada", undefined);
     expect(onDone).toHaveBeenCalledTimes(1);
+    // Ha entrado dinero: la caja y el cierre de caja, cuyo esperado lo incluye
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure"] });
   });
 
   it("importes distintos van en la misma llamada (`partnerPaidAmountCents`)", async () => {

@@ -88,31 +88,38 @@ function allPaid(partsState: PartsState): BookingPartsView {
   };
 }
 
+/** La cuenta de quien mira (/auth/me) con ese rol en el club; sin rol (`null`), la que aún no ha llegado. */
+function setMe(role: ClubStaffRole | null) {
+  me.data = role
+    ? { id: "staff", name: "Equipo", activeClubId: "c1", clubs: [{ clubId: "c1", clubName: "Club Centro", roles: [role] }] }
+    : undefined;
+}
+
 function renderSheet({
   b = booking(),
   detail = b,
   role = "OWNER",
   withAccounts = true,
-}: { b?: Booking; detail?: Booking; role?: ClubStaffRole; withAccounts?: boolean } = {}) {
+}: { b?: Booking; detail?: Booking; role?: ClubStaffRole | null; withAccounts?: boolean } = {}) {
   const club = { id: "c1", name: "Club Centro", timezone: "Europe/Madrid", accountsEnabled: withAccounts, treasuryEnabled: false };
   admin.clubs.findOne.mockResolvedValue(club);
   svc.bookings.detail.mockResolvedValue(detail);
-  me.data = {
-    id: "staff", name: "Equipo", activeClubId: "c1",
-    clubs: [{ clubId: "c1", clubName: "Club Centro", roles: [role] }],
-  };
+  setMe(role);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   qc.setQueryData(["my-club", "c1"], club);
   const onClose = vi.fn();
   const user = userEvent.setup();
-  render(
+  const tree = () => (
     <QueryClientProvider client={qc}>
       <div data-ui="a">
         <BookingSheet clubId="c1" booking={b} timeZone="Europe/Madrid" backHref={BACK} onClose={onClose} />
       </div>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
-  return { user, onClose, qc };
+  const view = render(tree());
+  /** Vuelve a pintar la hoja con la cuenta como esté ahora (`setMe`): lo que pasa cuando llega /auth/me. */
+  const repaint = () => view.rerender(tree());
+  return { user, onClose, qc, repaint };
 }
 
 const sheet = () => screen.getByRole("dialog");
@@ -490,6 +497,57 @@ describe("BookingSheet · permisos y cambios por fuera", () => {
       expect(accounts.partners.list).not.toHaveBeenCalled();
     },
   );
+
+  describe("mientras aún no se sabe qué puede quien mira (/auth/me sin llegar: `can` lo concede todo)", () => {
+    /** Ni ventana de cobro ni nada de dinero pedido: partes, socios del Bizum o bonos (el back los niega con 403 al entrenador). */
+    const noMoneyRequested = () => {
+      expect(parts.view).not.toHaveBeenCalled();
+      expect(accounts.partners.list).not.toHaveBeenCalled();
+      expect(vouchers.booking.usable).not.toHaveBeenCalled();
+    };
+
+    it("sin partes: solo cómo está el cobro y ninguna petición de dinero; al llegar la cuenta, el gestor cobra y el entrenador no", async () => {
+      const coach = renderSheet({ role: null });
+      const dialog = await screen.findByRole("dialog", { name: "Carlos" });
+      expect(within(dialog).getByText("Sin cobrar · 20,00 €")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+      noMoneyRequested();
+
+      // Llega la cuenta de un entrenador: sigue sin nada de dinero
+      setMe("COACH");
+      coach.repaint();
+      expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+      noMoneyRequested();
+    });
+
+    it("sin partes, al llegar la cuenta de un gestor: ofrece los cinco métodos y pide los socios del Bizum", async () => {
+      const owner = renderSheet({ role: null });
+      const dialog = await screen.findByRole("dialog", { name: "Carlos" });
+      expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+      noMoneyRequested();
+
+      setMe("OWNER");
+      owner.repaint();
+      for (const name of ["Efectivo", "Tarjeta", "Bizum", "Transferencia", "Otro"]) {
+        expect(await within(dialog).findByRole("radio", { name })).toBeInTheDocument();
+      }
+      expect(accounts.partners.list).toHaveBeenCalledWith("c1");
+    });
+
+    it("con partes: el resumen, sin pedir las partes ni los socios; al llegar la cuenta, el gestor ve «Cobrar lo que queda»", async () => {
+      parts.view.mockResolvedValue(partsViewFor({ role: "OWNER", accounts: true, booking: "pending", parts: "pending" }));
+      const view = renderSheet({ b: booking("pending", "pending"), role: null });
+      const dialog = await screen.findByRole("dialog", { name: "Carlos" });
+      expect(within(dialog).getByText("4 sin cobrar")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("region", { name: "Cobrar lo que queda" })).not.toBeInTheDocument();
+      noMoneyRequested();
+
+      setMe("OWNER");
+      view.repaint();
+      expect(await within(dialog).findByRole("region", { name: "Cobrar lo que queda" })).toBeInTheDocument();
+      expect(parts.view).toHaveBeenCalledWith("c1", "b1");
+    });
+  });
 
   it("entrenador con una cobrada: lo ve, pero no la deshace", async () => {
     renderSheet({ b: booking("paidToday"), role: "COACH" });

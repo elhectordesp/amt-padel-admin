@@ -126,6 +126,32 @@ describe("Configuración — un solo «Guardar» por sección", () => {
     );
     expect(toastMock.success).toHaveBeenCalledWith("Preguntas frecuentes guardadas");
   });
+
+  it("las preguntas frecuentes, tras guardar, enseñan lo que devuelve el servidor y quitan el pie", async () => {
+    nav.tab = "faqs";
+    renderA(<ConfiguracionPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Añadir categoría" }, WAIT));
+    expect(screen.getAllByLabelText("Nombre de la categoría")).toHaveLength(2);
+
+    // Lo que el servidor guarda y devuelve en la siguiente lectura
+    adminMock.config.getSection.mockImplementation(async () => ({ categories: [{ category: "Del servidor", faqs: [] }] }));
+    fireEvent.click(saveButtons()[0]);
+
+    expect(await screen.findByDisplayValue("Del servidor", undefined, WAIT)).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Nombre de la categoría")).toHaveLength(1);
+    expect(saveButtons()).toHaveLength(0);
+  });
+
+  it("las preguntas frecuentes: «Descartar» devuelve lo guardado y quita el pie", async () => {
+    nav.tab = "faqs";
+    renderA(<ConfiguracionPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Añadir categoría" }, WAIT));
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+    await waitFor(() => expect(screen.getAllByLabelText("Nombre de la categoría")).toHaveLength(1));
+    expect(saveButtons()).toHaveLength(0);
+    expect(adminMock.config.updateFaqs).not.toHaveBeenCalled();
+  });
 });
 
 describe("Configuración — salir con cambios sin guardar", () => {

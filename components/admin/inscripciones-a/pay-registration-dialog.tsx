@@ -4,21 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { PaymentDialog } from "@/components/admin/payment/payment-dialog";
 import type { Payer } from "@/components/admin/payment/payer-lines";
 import type { PaymentNotice } from "@/components/admin/payment/payment-form";
-import type { PaymentMethod } from "@/components/admin/payment/payment-method-picker";
 import { CancelledPaymentPrompt } from "@/components/admin/inscripciones-a/cancelled-payment-prompt";
+import { useRegistrationMethods } from "@/components/admin/inscripciones-a/use-registration-methods";
 import { PersonName } from "@/components/ui/person-name";
 import { categoryLabel } from "@/lib/category-gender";
-import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useRegistrationPayment } from "@/lib/use-registration-payment";
-import { PAYMENT_METHOD_OPTIONS } from "@/lib/utils/payment-methods";
 import { pairNames } from "@/lib/utils/registration-cancel";
 import { registrationPayers } from "@/lib/utils/registration-payment";
 import { pairPlayers } from "@/lib/utils/registration-pairs";
 import { DEFAULT_TIME_ZONE } from "@/lib/utils/time-zone";
 import type { AdminRegistration } from "@/types";
-
-/** Los métodos con los que el club cobra en mano: una inscripción no se apunta a deber ni se paga con bono. */
-const METHODS: readonly PaymentMethod[] = PAYMENT_METHOD_OPTIONS.map((o) => o.value);
 
 /**
  * «Cobrar pareja» (o «Cobrar», un suelto de una rueda) en A (R3 E2, contrato
@@ -61,7 +56,8 @@ export function PayRegistrationDialog({
   onClose: () => void;
 }) {
   const { onSubmit, onSubmitError, cancelledPrompt } = useRegistrationPayment({ registration, tournamentId, perPlayer, href });
-  const receivers = useBizumReceivers(clubId);
+  // Los de mostrador (una inscripción no se apunta a deber ni se paga con bono); con Cuentas, sin Bizum hasta tener los socios
+  const { methods, receivers } = useRegistrationMethods(clubId);
   const [closed, setClosed] = useState(false);
   // Cerrada la ventana, el aviso de la cancelada (si lo hubo) sigue hasta resolverse; después, se desmonta
   const finished = closed && !cancelledPrompt.pending;
@@ -95,7 +91,7 @@ export function PayRegistrationDialog({
         concept={`${names} · ${categoryLabel(registration.category)}`}
         notice={notice}
         payers={payers}
-        methods={METHODS}
+        methods={methods}
         amountsEditable
         bizumPartners={receivers}
         subject={`Inscripción de ${names}`}

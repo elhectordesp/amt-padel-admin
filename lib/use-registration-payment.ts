@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PaymentResult, PaymentValues } from "@/components/admin/payment/use-payment-form";
 import { notifyPaid } from "@/lib/notify-paid";
 import { adminService, registrationsQK } from "@/lib/services/admin";
+import { invalidateRegistrationCash } from "@/lib/services/cash";
 import { toast } from "@/lib/toast";
 import { useCancelledPaymentPrompt } from "@/lib/use-cancelled-payment-prompt";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
@@ -94,6 +95,8 @@ export function useRegistrationPayment({ registration, tournamentId, perPlayer =
     try {
       const res = await adminService.registrations.payPair(registration.id, buildPayPairRequest(input));
       reload();
+      // Ha entrado dinero: la caja y el cierre de caja (un cobro que no llegó no los toca, por eso no va en `reload`)
+      invalidateRegistrationCash(qc);
       announce(paidNotice({ confirmed: res.confirmed, status: registration.status, single }));
       return null;
     } catch (err) {

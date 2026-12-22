@@ -16,6 +16,12 @@ vi.mock("@/lib/services/admin", async (orig) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 const receivers = vi.hoisted(() => ({ value: undefined as unknown }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => receivers.value }));
+// Lo que se sabe del módulo Cuentas del club: encendido o no, y si ya ha llegado
+const club = vi.hoisted(() => ({ value: { on: false, known: true } }));
+vi.mock("@/lib/use-accounts-enabled", async (orig) => ({
+  ...(await orig<typeof import("@/lib/use-accounts-enabled")>()),
+  useClubAccounts: () => club.value,
+}));
 
 import { PayRegistrationDialog } from "@/components/admin/inscripciones-a/pay-registration-dialog";
 import { ApiError } from "@/lib/api";
@@ -24,13 +30,15 @@ import type { RegistrationStatus } from "@/types";
 import { CANCELLED_PAYMENTS, PARTNER_ID, TITULAR_ID, TOURNAMENT_ID, registrationFor, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
-function show({ status = "PENDING", paid = "none", solo = false, perPlayer = false }: { status?: RegistrationStatus; paid?: PaidState; solo?: boolean; perPlayer?: boolean } = {}) {
+function show({
+  status = "PENDING", paid = "none", solo = false, perPlayer = false, clubId = "c1",
+}: { status?: RegistrationStatus; paid?: PaidState; solo?: boolean; perPlayer?: boolean; clubId?: string | null } = {}) {
   const onClose = vi.fn();
   const view = renderA(
     <PayRegistrationDialog
       registration={registrationFor({ status, paid, solo })}
       tournamentId={TOURNAMENT_ID}
-      clubId="c1"
+      clubId={clubId}
       perPlayer={perPlayer}
       href="/torneos/t1"
       onClose={onClose}
@@ -43,6 +51,7 @@ const dialog = (name = "Cobrar pareja") => screen.findByRole("dialog", { name })
 beforeEach(() => {
   vi.clearAllMocks();
   receivers.value = undefined;
+  club.value = { on: false, known: true };
   registrations.payPair.mockResolvedValue({ registrationId: "reg-1", confirmed: true, status: "CONFIRMED" });
   registrations.transferPayment.mockResolvedValue({});
 });
@@ -122,7 +131,37 @@ describe("PayRegistrationDialog", () => {
     expect(toast.success).toHaveBeenCalledWith("Cobrado y confirmado");
   });
 
+  it("sin Cuentas, el Bizum se ofrece y cobra sin preguntar a qué móvil llegó", async () => {
+    const { user, onClose } = show();
+    await dialog();
+    await user.click(screen.getByRole("radio", { name: "Bizum" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.payPair.mock.calls[0][1]).toMatchObject({ paymentMethod: "BIZUM" });
+    expect(registrations.payPair.mock.calls[0][1]).not.toHaveProperty("bizumPartnerId");
+  });
+
+  it.each([
+    ["con Cuentas y los socios sin cargar (o sin permiso para verlos)", { on: true, known: true }, "c1"],
+    ["sin saber aún si el club tiene Cuentas", { on: false, known: false }, "c1"],
+  ])("%s, el Bizum no se ofrece: se apuntaría sin móvil y el back lo daría al teléfono del club", async (_name, state, clubId) => {
+    club.value = state;
+    show({ clubId });
+    const d = await dialog();
+    for (const name of ["Efectivo", "Tarjeta", "Transferencia", "Otro"]) {
+      expect(within(d).getByRole("radio", { name })).toBeInTheDocument();
+    }
+    expect(within(d).queryByRole("radio", { name: "Bizum" })).not.toBeInTheDocument();
+  });
+
+  it("un torneo sin club (el circuito) no tiene Cuentas: el Bizum se ofrece como siempre", async () => {
+    club.value = { on: false, known: false };
+    show({ clubId: null });
+    expect(within(await dialog()).getByRole("radio", { name: "Bizum" })).toBeInTheDocument();
+  });
+
   it("con Cuentas, el Bizum pregunta a qué móvil llegó y lo manda", async () => {
+    club.value = { on: true, known: true };
     receivers.value = [{ id: "s1", name: "Miguel", active: true }];
     const { user, onClose } = show();
     await dialog();

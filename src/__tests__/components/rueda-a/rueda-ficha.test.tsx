@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * La ficha de una rueda en A (R3 E5), trasladado de `rueda-ficha-page.test.tsx`
  * con sus mismos casos: una página propia con su cabecera (estado y publicar,
@@ -9,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import type { AdminRegistration, RuedaView, Tournament } from "@/types";
 
 vi.setConfig({ testTimeout: 30_000 });
 const WAIT = { timeout: 5000 };
@@ -16,10 +16,10 @@ const WAIT = { timeout: 5000 };
 const state = vi.hoisted(() => ({
   role: "OWNER" as string,
   search: "",
-  tournament: {} as Record<string, unknown>,
-  view: {} as Record<string, unknown>,
+  tournament: {} as Tournament,
+  view: {} as RuedaView,
   viewError: null as Error | null,
-  registrations: [] as unknown[],
+  registrations: [] as AdminRegistration[],
   adminDetail: vi.fn(),
   publish: vi.fn(async () => ({})),
   update: vi.fn(async () => ({})),
@@ -80,7 +80,7 @@ import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { renderA } from "../inscripciones-a/render-a";
 
-const tournamentOf = (over: Record<string, unknown> = {}): any => ({
+const tournamentOf = (over: Record<string, unknown> = {}) => ({
   id: "t1",
   name: "Pozo de los viernes",
   kind: "RUEDA",
@@ -92,23 +92,23 @@ const tournamentOf = (over: Record<string, unknown> = {}): any => ({
   ruedaConfig: { format: "POZO", scoring: "GAMES_TO", scoringTarget: 6, allowDraw: false, ranking: "SCORE", roundsMode: "AUTO", courtIds: ["c1", "c2"] },
   categories: [{ id: "k1", gender: "G", level: "4a", totalSpots: 16, occupiedCount: 6, confirmedCount: 3, waitlistCount: 0, price: 15 }],
   ...over,
-});
-const viewOf = (over: Record<string, unknown> = {}): any => ({
+}) as Tournament;
+const viewOf = (over: Record<string, unknown> = {}) => ({
   config: { format: "POZO", scoring: "GAMES_TO", scoringTarget: 6, allowDraw: false, ranking: "SCORE", roundsMode: "AUTO" },
   phase: "REGISTRATION", roundMinutes: 20, maxRounds: 6, courts: [], pairs: [], rounds: [], queue: [], standings: [],
   start: { canStart: false, blockers: [] },
   ...over,
-});
-const regOf = (id: string, name: string, over: Record<string, unknown> = {}): any => ({
+}) as RuedaView;
+const regOf = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id, tournamentId: "t1", categoryId: "k1", userId: `u-${id}`, partnerId: null,
   user: { name, email: `${id}@x.es`, gender: null }, partner: null,
   category: { gender: "G", level: "4a", price: 15 }, status: "CONFIRMED", paid: false, partnerPayment: null,
   createdAt: "2026-12-01T10:00:00Z", ...over,
-});
+}) as AdminRegistration;
 
 async function show() {
   const view = renderA(<RuedaFicha id="t1" />);
-  await screen.findByRole("heading", { name: state.tournament.name as string, level: 1 }, WAIT);
+  await screen.findByRole("heading", { name: state.tournament.name, level: 1 }, WAIT);
   return view;
 }
 /** «⋯ Más acciones»: la cabecera lo pinta una vez para el PC y otra para el móvil (la primera es la del PC). */

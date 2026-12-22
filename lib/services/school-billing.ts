@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { closureQK } from "@/lib/services/cash-closure";
 import type { ClubVoucher } from "@/lib/services/club-vouchers";
 import type { SchoolCoach } from "@/types/school";
 import type {
@@ -32,12 +33,14 @@ export const schoolBillingQK = {
 
 /**
  * Refresca lo del cobro de la escuela y lo que cambia con él: la caja y lo
- * pendiente, los bonos (una sesión gastada o devuelta) y la ocupación del
- * calendario (la pista de una clase privada es un bloqueo).
+ * pendiente, el cierre de caja (su esperado de cada día incluye las cuotas y
+ * las clases privadas cobradas), los bonos (una sesión gastada o devuelta) y la
+ * ocupación del calendario (la pista de una clase privada es un bloqueo).
  */
 export function invalidateSchoolBilling(qc: QueryClient, clubId: string): void {
   void qc.invalidateQueries({ queryKey: schoolBillingQK.all(clubId) });
   void qc.invalidateQueries({ queryKey: ["club-cash", clubId] });
+  void qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
   void qc.invalidateQueries({ queryKey: ["club-vouchers", clubId] });
   void qc.invalidateQueries({ queryKey: ["bookings", "occupations", clubId] });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus } from "lucide-react";
@@ -348,8 +349,14 @@ export function ClubDataPage() {
           <div className="flex items-center gap-4">
             <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-muted">
               {club?.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={club.logoUrl} alt="Logo de tu club" className="size-full object-contain" />
+                <Image
+                  src={club.logoUrl}
+                  alt="Logo de tu club"
+                  width={80}
+                  height={80}
+                  unoptimized
+                  className="size-full object-contain"
+                />
               ) : (
                 <ImagePlus aria-hidden className="size-6 text-muted-foreground" />
               )}

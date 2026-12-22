@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * Duplicar un torneo, una liga o una rueda en A (R3 E4):
  * - torneo y liga: nombre y fechas opcionales; sin fechas, se manda sin ellas
@@ -30,7 +29,7 @@ import { adminService } from "@/lib/services/admin";
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { TOURNAMENT_END_BEFORE_START_MESSAGE } from "@/lib/utils/tournament-duplicate";
-import type { Tournament } from "@/types";
+import type { Court, Tournament } from "@/types";
 
 const duplicate = vi.mocked(adminService.tournaments.duplicate);
 const courtsList = vi.mocked(adminService.courts.list);
@@ -48,6 +47,10 @@ const tournament = (patch: Partial<Tournament> = {}): Tournament =>
     club: { id: "club-1", name: "Helike" },
     ...patch,
   }) as Tournament;
+
+const court = (id: string, name: string, order: number): Court => ({
+  id, clubId: "club-1", name, isIndoor: false, isCentral: false, order, active: true,
+});
 
 // 18:00 a 20:00 en Madrid (invierno)
 const RUEDA = tournament({
@@ -90,8 +93,8 @@ const submit = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.g
 beforeEach(() => {
   vi.clearAllMocks();
   stubDesktop();
-  duplicate.mockResolvedValue({ id: "t2", kind: "TOURNAMENT" } as any);
-  courtsList.mockResolvedValue([{ id: "c1", name: "Central" }, { id: "c2", name: "Lateral" }] as any);
+  duplicate.mockResolvedValue(tournament({ id: "t2", kind: "TOURNAMENT" }));
+  courtsList.mockResolvedValue([court("c1", "Central", 1), court("c2", "Lateral", 2)]);
 });
 
 describe("DuplicateDialog — torneo y liga", () => {
@@ -121,13 +124,13 @@ describe("DuplicateDialog — torneo y liga", () => {
     const { user, onClose } = renderDialog(tournament(), { onDone });
     await submit(user);
 
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith({ id: "t2", kind: "TOURNAMENT" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(tournament({ id: "t2", kind: "TOURNAMENT" })));
     expect(nav.push).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("una liga: su título, su aviso y su ficha", async () => {
-    duplicate.mockResolvedValue({ id: "l2", kind: "LEAGUE" } as any);
+    duplicate.mockResolvedValue(tournament({ id: "l2", kind: "LEAGUE" }));
     const { user } = renderDialog(tournament({ id: "l1", name: "Liga de invierno", kind: "LEAGUE" }));
     expect(screen.getByRole("heading", { name: "Duplicar la liga" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nombre de la nueva liga")).toHaveValue("Liga de invierno (Copia)");
@@ -258,7 +261,7 @@ describe("DuplicateDialog — rueda", () => {
   });
 
   it("con el día, la copia conserva la hora de inicio y de fin de la original y abre la rueda nueva", async () => {
-    duplicate.mockResolvedValue({ id: "r2", kind: "RUEDA" } as any);
+    duplicate.mockResolvedValue(tournament({ id: "r2", kind: "RUEDA" }));
     const { user } = renderDialog(RUEDA);
     setDate(screen.getByLabelText("Día de la nueva rueda"), "2026-12-11");
     await submit(user);

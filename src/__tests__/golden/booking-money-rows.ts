@@ -553,14 +553,15 @@ export const ROWS: GoldenRow[] = [
     refresh: [LISTS], toasts: [["success", "Reserva creada"]],
   },
   // Crearla ya cobrada recarga también la caja (arreglo de E1): antes solo las
-  // listas, y el cobro tardaba hasta medio minuto en salir en la Caja
+  // listas, y el cobro tardaba hasta medio minuto en salir en la Caja. Y el
+  // cierre de caja, que cuenta ese cobro en lo esperado del día
   {
     name: "alta cobrada ahora en efectivo",
     screen: "alta", context: ALTA, action: { kind: "create", customer: "Hugo", payNow: { method: "CASH" } },
     calls: [["bookings.create", {
       ...CREATE_BASE, clubCustomerId: "cc1", payNow: { method: "CASH", amountCents: 2000 }, matchMode: "ADMIN_MANUAL",
     }]],
-    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH, CLOSURES], toasts: [["success", "Reserva creada"]],
   },
   {
     // Sin receptor: el Bizum del alta va a «Club». En A, con Cuentas, pregunta a
@@ -569,14 +570,14 @@ export const ROWS: GoldenRow[] = [
     name: "alta cobrada ahora por Bizum: no pregunta a qué móvil",
     screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "BIZUM" } },
     calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000 }, matchMode: "ADMIN_MANUAL" }]],
-    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH, CLOSURES], toasts: [["success", "Reserva creada"]],
     a: { calls: [], refresh: [], toasts: [] },
   },
   {
     name: "alta cobrada ahora con otro importe",
     screen: "alta", context: ALTA, action: { kind: "create", payNow: { method: "CARD", euros: "15" } },
     calls: [["bookings.create", { ...CREATE_BASE, payNow: { method: "CARD", amountCents: 1500 }, matchMode: "ADMIN_MANUAL" }]],
-    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH, CLOSURES], toasts: [["success", "Reserva creada"]],
   },
   {
     name: "alta abierta con nivel mínimo",
@@ -793,7 +794,7 @@ export const A_ROWS: GoldenARow[] = [
     calls: [["bookings.create", {
       ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000, bizumPartnerId: "s1" }, matchMode: "ADMIN_MANUAL",
     }]],
-    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH, CLOSURES], toasts: [["success", "Reserva creada"]],
   },
   {
     name: "alta cobrada ahora por Bizum al móvil del club",
@@ -801,7 +802,7 @@ export const A_ROWS: GoldenARow[] = [
     calls: [["bookings.create", {
       ...CREATE_BASE, payNow: { method: "BIZUM", amountCents: 2000, bizumPartnerId: null }, matchMode: "ADMIN_MANUAL",
     }]],
-    refresh: [LISTS, CASH], toasts: [["success", "Reserva creada"]],
+    refresh: [LISTS, CASH, CLOSURES], toasts: [["success", "Reserva creada"]],
   },
   // Deshacer recarga lo mismo que cobrar
   {

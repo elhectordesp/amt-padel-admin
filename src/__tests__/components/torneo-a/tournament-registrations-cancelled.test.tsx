@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * «Canceladas con cobro» en la pestaña de inscripciones de la ficha de un torneo
  * o una liga (la tarjeta de la rueda, `RuedaCancelledPayments`): aparece con una
@@ -9,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import type { AdminRegistration, Tournament } from "@/types";
 
 const registrations = vi.hoisted(() => ({
   list: vi.fn(), payPair: vi.fn(), updatePayment: vi.fn(), bulkStatus: vi.fn(), moveCategory: vi.fn(), replacePartner: vi.fn(),
@@ -38,7 +38,7 @@ import { toast } from "@/lib/toast";
 import { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
 import { renderA } from "../inscripciones-a/render-a";
 
-const reg = (id: string, name: string, over: Record<string, unknown> = {}): any => ({
+const reg = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id,
   tournamentId: "t1",
   categoryId: "k1",
@@ -52,7 +52,7 @@ const reg = (id: string, name: string, over: Record<string, unknown> = {}): any 
   partnerPayment: null,
   createdAt: "2026-12-01T10:00:00Z",
   ...over,
-});
+}) as AdminRegistration;
 
 const LIVE = reg("p1", "Ana López", { partnerId: "u-bea", partner: { name: "Bea Ruiz" }, partnerPayment: { paid: false } });
 /** Alba y Carmen pagaron 10 € cada una en efectivo y la pareja se canceló. */
@@ -62,22 +62,22 @@ const CANCELLED_PAID = reg("x1", "Alba Ramos", {
 });
 const CANCELLED_UNPAID = reg("x2", "Paula Navarro", { status: "CANCELLED", partnerId: "u-nuria", partner: { name: "Nuria Sanz" }, partnerPayment: { paid: false } });
 
-const TOURNAMENT: any = {
+const TOURNAMENT = {
   id: "t1",
   name: "Open Navidad",
   kind: "TOURNAMENT",
   status: "OPEN",
   club: { id: "club-1", name: "Helike" },
   categories: [{ id: "k1", gender: "F", level: "3a", totalSpots: 16, occupiedCount: 1, confirmedCount: 1, waitlistCount: 0, price: 20 }],
-};
+} as Tournament;
 
 /** La pestaña con la lista de verdad (`useTournamentRegistrations`), como la monta la ficha. */
-function Harness({ tournament }: { tournament: any }) {
+function Harness({ tournament }: { tournament: Tournament }) {
   const reg = useTournamentRegistrations(tournament.id, true);
   return <TournamentRegistrationsTab tournament={tournament} registrations={reg} onAvailability={() => undefined} />;
 }
 
-async function renderTab(regs: any[], tournament: any = TOURNAMENT) {
+async function renderTab(regs: AdminRegistration[], tournament: Tournament = TOURNAMENT) {
   registrations.list.mockResolvedValue(regs);
   const ctx = renderA(<Harness tournament={tournament} />);
   await screen.findByRole("group", { name: "Filtrar inscripciones" });

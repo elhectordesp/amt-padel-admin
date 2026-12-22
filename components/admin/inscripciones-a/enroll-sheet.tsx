@@ -17,14 +17,14 @@ import { PaymentMethodPicker, type PaymentMethod } from "@/components/admin/paym
 import type { BizumReceiver } from "@/components/admin/bizum-receiver";
 import { CancelledPaymentPrompt } from "@/components/admin/inscripciones-a/cancelled-payment-prompt";
 import { EnrollPersonField, optionGender } from "@/components/admin/inscripciones-a/enroll-person-field";
+import { useRegistrationMethods } from "@/components/admin/inscripciones-a/use-registration-methods";
 import { categoryLabel } from "@/lib/category-gender";
 import { tournamentStatusLabel } from "@/lib/constants";
 import { alreadyEnrolledText, enrolledPlayerIds, type EnrollOption } from "@/lib/person-search";
 import { adminService, registrationsQK } from "@/lib/services/admin";
-import { useBizumReceivers } from "@/lib/use-bizum-receivers";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useEnrollRegistration } from "@/lib/use-enroll-registration";
-import { PAYMENT_METHOD_OPTIONS, eurosToCents, playerShareCents } from "@/lib/utils/payment-methods";
+import { eurosToCents, playerShareCents } from "@/lib/utils/payment-methods";
 import {
   buildEnrollPayload, defaultEnrollCategoryId, defaultShareText, enrollPaymentValues, waitlistWarning,
 } from "@/lib/utils/registration-enroll";
@@ -33,9 +33,6 @@ import type { Tournament } from "@/types";
 
 /** Lo que la hoja necesita saber del torneo, la liga o la rueda donde se inscribe. */
 export type EnrollTournament = Pick<Tournament, "id" | "name" | "status" | "kind" | "categories" | "schedule" | "timezone" | "club">;
-
-/** Los métodos con los que el club cobra en mano: una inscripción no se apunta a deber ni se paga con bono. */
-const METHODS: readonly PaymentMethod[] = PAYMENT_METHOD_OPTIONS.map((o) => o.value);
 
 type Collect = "later" | "now";
 
@@ -108,7 +105,8 @@ export function EnrollSheet({
   const timeZone = tournamentTimeZone(tournament);
   const { can } = useClubAccess();
   const canCustomers = can("customers", "write");
-  const receivers = useBizumReceivers(clubId);
+  // Los de mostrador (una inscripción no se apunta a deber ni se paga con bono); con Cuentas, sin Bizum hasta tener los socios
+  const { methods, receivers } = useRegistrationMethods(clubId);
 
   const [categoryId, setCategoryId] = useState(() => defaultEnrollCategoryId(categories, initialCategoryId));
   const [player1, setPlayer1] = useState<EnrollOption | null>(null);
@@ -402,7 +400,7 @@ export function EnrollSheet({
                 <>
                   <PaymentMethodPicker
                     id={IDS.method}
-                    methods={METHODS}
+                    methods={methods}
                     value={method}
                     onValueChange={(next) => {
                       setMethod(next);
