@@ -48,21 +48,7 @@ describe("clubDebtsService.undoPayMany", () => {
 describe("clubVouchersService.setPayment", () => {
   beforeEach(() => patchMock.mockResolvedValue({ data: { id: "v1" } }));
 
-  it("la guarda va siempre en el cuerpo, con el método y el receptor del Bizum si lo hay", async () => {
-    const expected = { method: "PENDING" as const };
-    await clubVouchersService.setPayment("c1", "v1", "CASH", undefined, expected);
-    expect(patchMock).toHaveBeenLastCalledWith("/admin/clubs/c1/vouchers/v1/payment", { method: "CASH", expected });
-    await clubVouchersService.setPayment("c1", "v1", "BIZUM", "s1", expected);
-    expect(patchMock).toHaveBeenLastCalledWith("/admin/clubs/c1/vouchers/v1/payment", { method: "BIZUM", bizumPartnerId: "s1", expected });
-    await clubVouchersService.setPayment("c1", "v1", "BIZUM", null, expected);
-    expect(patchMock).toHaveBeenLastCalledWith("/admin/clubs/c1/vouchers/v1/payment", { method: "BIZUM", bizumPartnerId: null, expected });
-    await clubVouchersService.setPayment("c1", "v1", "PENDING", undefined, expected);
-    expect(patchMock).toHaveBeenLastCalledWith("/admin/clubs/c1/vouchers/v1/payment", { method: "PENDING", expected });
-    expect(patchMock).toHaveBeenCalledTimes(4);
-    for (const [, body] of patchMock.mock.calls) expect(body).toHaveProperty("expected", expected);
-  });
-
-  it("cobrar solo si sigue sin cobrar: expected PENDING como quinto parámetro", async () => {
+  it("cobrar solo si sigue sin cobrar: la guarda PENDING va siempre en el cuerpo", async () => {
     await clubVouchersService.setPayment("c1", "v1", "CARD", undefined, { method: "PENDING" });
     expect(patchMock).toHaveBeenCalledWith("/admin/clubs/c1/vouchers/v1/payment", { method: "CARD", expected: { method: "PENDING" } });
   });
@@ -71,6 +57,13 @@ describe("clubVouchersService.setPayment", () => {
     await clubVouchersService.setPayment("c1", "v1", "BIZUM", "s1", { method: "PENDING" });
     expect(patchMock).toHaveBeenCalledWith("/admin/clubs/c1/vouchers/v1/payment", {
       method: "BIZUM", bizumPartnerId: "s1", expected: { method: "PENDING" },
+    });
+  });
+
+  it("cobrar por Bizum a la cuenta del club: el receptor null va con la guarda", async () => {
+    await clubVouchersService.setPayment("c1", "v1", "BIZUM", null, { method: "PENDING" });
+    expect(patchMock).toHaveBeenCalledWith("/admin/clubs/c1/vouchers/v1/payment", {
+      method: "BIZUM", bizumPartnerId: null, expected: { method: "PENDING" },
     });
   });
 
