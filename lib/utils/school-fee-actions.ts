@@ -171,10 +171,10 @@ export function collectionOf(
 /**
  * Los 409 de la escuela que dicen «esto ya no es lo que veías»: la cuota ya
  * está cobrada, anulada o archivada, el alumno de la clase privada ya pagó o
- * la clase se canceló, o lo pendiente del mes ya no suma el total que se veía
- * al «Cobrar todo» (`SCHOOL_FEE_PENDING_CHANGED`, la guarda de ese cobro). No hay
- * guarda `expected` como en las reservas: el back bloquea y comprueba el estado
- * al cobrar, y responde esto.
+ * la clase se canceló, o lo pendiente del mes ya no son las cuotas que se veían
+ * al «Cobrar todo», aunque sume lo mismo (`SCHOOL_FEE_PENDING_CHANGED`, la
+ * guarda de ese cobro). Salvo en «Cobrar todo», no hay guarda `expected` como en
+ * las reservas: el back bloquea y comprueba el estado al cobrar, y responde esto.
  */
 const SCHOOL_MONEY_CONFLICTS: ReadonlySet<unknown> = new Set([
   "SCHOOL_FEE_PAID",
@@ -228,7 +228,7 @@ export function isNothingPending(err: unknown): boolean {
 const SCHOOL_CHANGED_MESSAGES: Record<string, string> = {
   SCHOOL_FEE_PAID: "Esta cuota ya estaba cobrada: otro aparato la ha cobrado. Hemos recargado la lista.",
   SCHOOL_FEE_CANCELLED: "Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.",
-  SCHOOL_FEE_PENDING_CHANGED: "Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista.",
+  SCHOOL_FEE_PENDING_CHANGED: "Las cuotas pendientes han cambiado desde otro aparato; revísalas. Hemos recargado la lista.",
   SCHOOL_PRIVATE_CLASS_PAID: "Este alumno ya había pagado la clase: otro aparato la ha cobrado. Hemos recargado la lista.",
   SCHOOL_PRIVATE_CLASS_CANCELLED: "La clase se ha cancelado desde otro aparato. Hemos recargado la lista.",
 };

@@ -12,6 +12,7 @@ import { SCHOOL_MAX_PRICE_CENTS, centsToFieldText, type Checked } from "@/lib/ut
 import { addDaysToKey, capitalizeFirst, formatDayKey, formatInTimeZone, isBeforeToday, zonedDayKey, zonedTime } from "@/lib/utils/time-zone";
 import type { SchoolConfig } from "@/types/school-recovery";
 import type {
+  ExpectedPendingFee,
   SchoolFee,
   SchoolFeeCancelReason,
   SchoolFeeStatus,
@@ -99,20 +100,40 @@ export interface FeeTotals {
   paidCents:    number;
 }
 
+/** ¿Cuenta la cuota en los totales? Las anuladas y las archivadas no. */
+const countsInTotals = (f: Pick<SchoolFee, "status">): boolean => f.status !== "CANCELLED" && f.status !== "ARCHIVED";
+
+/**
+ * Las cuotas con algo pendiente de una lista (pendientes, parciales y atrasadas;
+ * ni las pagadas enteras, ni las anuladas, ni las archivadas). Es la selección de
+ * «Cobrar todo lo pendiente»: de ella salen el número, el total y la lista que se
+ * manda al back, y `feeTotals` cuenta lo pendiente con ella, para que lo que se
+ * ve y lo que se cobra no se separen.
+ */
+export function feesWithPending<T extends Pick<SchoolFee, "status">>(fees: readonly T[]): T[] {
+  return fees.filter((f) => countsInTotals(f) && f.status !== "PAID");
+}
+
+/** Lo que falta por cobrar de unas cuotas, en céntimos. */
+export function pendingCentsOf(fees: readonly Pick<SchoolFee, "pendingCents">[]): number {
+  return fees.reduce((sum, f) => sum + f.pendingCents, 0);
+}
+
+/** Las cuotas tal como se ven, en la forma que el back compara al cobrarlas todas (`expectedFees`). */
+export function expectedFeesOf(fees: readonly Pick<SchoolFee, "id" | "pendingCents">[]): ExpectedPendingFee[] {
+  return fees.map((f) => ({ feeId: f.id, pendingCents: f.pendingCents }));
+}
+
 /** Lo pendiente y lo cobrado de una lista de cuotas (las anuladas y las archivadas no cuentan). */
 export function feeTotals(
   fees: readonly Pick<SchoolFee, "status" | "paidCents" | "pendingCents">[],
 ): FeeTotals {
-  const totals: FeeTotals = { pendingCount: 0, pendingCents: 0, paidCount: 0, paidCents: 0 };
+  const pending = feesWithPending(fees);
+  const totals: FeeTotals = { pendingCount: pending.length, pendingCents: pendingCentsOf(pending), paidCount: 0, paidCents: 0 };
   for (const f of fees) {
-    if (f.status === "CANCELLED" || f.status === "ARCHIVED") continue;
+    if (!countsInTotals(f)) continue;
     totals.paidCents += f.paidCents;
-    if (f.status === "PAID") {
-      totals.paidCount += 1;
-    } else {
-      totals.pendingCount += 1;
-      totals.pendingCents += f.pendingCents;
-    }
+    if (f.status === "PAID") totals.paidCount += 1;
   }
   return totals;
 }

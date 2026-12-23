@@ -264,7 +264,7 @@ describe("los 409 de la escuela", () => {
     );
     expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_CANCELLED"))).toBe("Esta cuota se ha anulado desde otro aparato. Hemos recargado la lista.");
     expect(schoolMoneyErrorText(conflict("SCHOOL_FEE_PENDING_CHANGED"))).toBe(
-      "Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista.",
+      "Las cuotas pendientes han cambiado desde otro aparato; revísalas. Hemos recargado la lista.",
     );
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_PAID"))).toContain("ya había pagado la clase");
     expect(schoolMoneyErrorText(conflict("SCHOOL_PRIVATE_CLASS_CANCELLED"))).toContain("cancelado");

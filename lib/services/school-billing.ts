@@ -5,6 +5,7 @@ import type { ClubVoucher } from "@/lib/services/club-vouchers";
 import type { SchoolCoach } from "@/types/school";
 import type {
   CollectFeesPayload,
+  ExpectedPendingFee,
   GenerateFeesResult,
   PayPendingFeesResult,
   PaySchoolStudentPayload,
@@ -78,8 +79,10 @@ export const schoolBillingService = {
     /**
      * Cobra todo lo pendiente de las cuotas del mes (o de un grupo) con un mismo método del mostrador.
      * Con Bizum y el módulo Cuentas, el socio que lo recibió (`null`: la cuenta del club).
-     * Siempre con `expectedTotalCents` (el total que se ve): si lo pendiente ya no suma eso el back
-     * responde 409 `SCHOOL_FEE_PENDING_CHANGED` y no cobra nada.
+     * Siempre con lo que se ve: `expectedTotalCents` (el total) y `expectedFees` (las cuotas con su
+     * pendiente, que son las que se cobran). Si lo pendiente ya no es exactamente eso (no solo la suma:
+     * sale una cuota y entra otra del mismo importe) el back responde 409 `SCHOOL_FEE_PENDING_CHANGED`
+     * y no cobra nada.
      */
     payPending: (
       clubId: string,
@@ -88,6 +91,7 @@ export const schoolBillingService = {
       groupId: string | undefined,
       bizumPartnerId: string | null | undefined,
       expectedTotalCents: number,
+      expectedFees: readonly ExpectedPendingFee[],
     ) =>
       api
         .post<PayPendingFeesResult>(`${base(clubId)}/fees/pay-pending`, {
@@ -96,6 +100,7 @@ export const schoolBillingService = {
           ...(groupId ? { groupId } : {}),
           ...(paymentMethod === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
           expectedTotalCents,
+          expectedFees,
         })
         .then((r) => r.data),
     /**

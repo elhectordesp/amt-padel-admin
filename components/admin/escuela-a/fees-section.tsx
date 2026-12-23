@@ -39,8 +39,8 @@ import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { useSchoolPayment } from "@/lib/use-school-payment";
 import {
-  FEE_ARCHIVED_HINT, FEE_CANCEL_REASON_LABEL, currentMonth, feeBreakdownText, feeTotals, generateFeesText, monthLabel,
-  shiftMonth,
+  FEE_ARCHIVED_HINT, FEE_CANCEL_REASON_LABEL, currentMonth, feeBreakdownText, feeTotals, feesWithPending, generateFeesText,
+  monthLabel, shiftMonth,
 } from "@/lib/utils/school-billing";
 import { feeHasPayment, isFeeClosed, isPreviousMonthFee, schoolFeeActions } from "@/lib/utils/school-fee-actions";
 import type { SchoolFee } from "@/types/school-billing";
@@ -90,7 +90,8 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
   const [warnings, setWarnings] = useState<string[]>([]);
   const [collecting, setCollecting] = useState<SchoolFee | null>(null);
   const [studentOf, setStudentOf] = useState<SchoolFee | null>(null);
-  const [payingAll, setPayingAll] = useState(false);
+  // Las cuotas pendientes al pulsar «Cobrar todo»: la ventana cobra esas, aunque la lista se recargue con ella abierta
+  const [payingAll, setPayingAll] = useState<SchoolFee[] | null>(null);
   const [viewing, setViewing] = useState<SchoolFee | null>(null);
   const [editing, setEditing] = useState<SchoolFee | null>(null);
   const [toRecalc, setToRecalc] = useState<SchoolFee | null>(null);
@@ -214,7 +215,7 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
         {canWrite && (
           <div className="flex flex-wrap gap-2">
             {totals.pendingCount > 0 && (
-              <Button variant="secondary" onClick={() => setPayingAll(true)}>
+              <Button variant="secondary" onClick={() => setPayingAll(feesWithPending(list))}>
                 Cobrar todo lo pendiente ({totals.pendingCount})
               </Button>
             )}
@@ -387,9 +388,8 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
           month={month}
           groupId={groupId || undefined}
           groupName={groupName}
-          count={totals.pendingCount}
-          totalCents={totals.pendingCents}
-          onClose={() => setPayingAll(false)}
+          fees={payingAll}
+          onClose={() => setPayingAll(null)}
         />
       )}
       {viewing && <FeePaymentsDialog clubId={clubId} fee={viewing} timeZone={timeZone} onClose={() => setViewing(null)} />}

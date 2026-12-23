@@ -222,6 +222,14 @@ describe("Cobrar al alumno lo que debe", () => {
 });
 
 describe("Cobrar todo lo pendiente del mes", () => {
+  /** Las tres cuotas con algo pendiente que se veían: 135,00 € entre las tres. */
+  const SEEN_FEES = [fee("f-a", "2026-12", 4500), fee("f-b", "2026-12", 4500), fee("f-c", "2026-12", 4500)];
+  const SEEN_EXPECTED = [
+    { feeId: "f-a", pendingCents: 4500 },
+    { feeId: "f-b", pendingCents: 4500 },
+    { feeId: "f-c", pendingCents: 4500 },
+  ];
+
   const renderAll = (props: Partial<React.ComponentProps<typeof FeesPayAll>> = {}) => {
     const onClose = vi.fn();
     const onDone = vi.fn();
@@ -231,8 +239,7 @@ describe("Cobrar todo lo pendiente del mes", () => {
         month="2026-12"
         groupId="g1"
         groupName="Iniciación"
-        count={3}
-        totalCents={13500}
+        fees={SEEN_FEES}
         onClose={onClose}
         onDone={onDone}
         {...props}
@@ -250,6 +257,13 @@ describe("Cobrar todo lo pendiente del mes", () => {
     expect(screen.queryByRole("textbox", { name: /Importe/ })).not.toBeInTheDocument();
   });
 
+  it("el número de cuotas y el total salen de las cuotas que recibe, no de cifras sueltas", async () => {
+    renderAll({ fees: [fee("f-a", "2026-12", 3000), fee("f-b", "2026-12", 4500)] });
+    const dialog = await screen.findByRole("dialog", { name: "Cobrar todo lo pendiente" });
+    expect(within(dialog).getByText(/2 cuotas sin cobrar\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cobrar 75,00 €" })).toBeEnabled();
+  });
+
   it("sin grupo elegido habla de todos los grupos", async () => {
     renderAll({ groupId: undefined, groupName: undefined });
     expect(await screen.findByRole("dialog", { name: "Cobrar todo lo pendiente" })).toHaveAccessibleDescription(
@@ -262,7 +276,9 @@ describe("Cobrar todo lo pendiente del mes", () => {
     const { user, onClose, onDone, invalidate } = renderAll();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", "g1", undefined, 13500));
+    await waitFor(() =>
+      expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", "g1", undefined, 13500, SEEN_EXPECTED),
+    );
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Cobrado: 135,00 € en efectivo · Cuotas de diciembre de 2026 (Iniciación)"),
     );
@@ -276,7 +292,9 @@ describe("Cobrar todo lo pendiente del mes", () => {
     billing.fees.payPending.mockResolvedValue({ paid: 3, totalCents: 13500 });
     const { user } = renderAll({ groupId: undefined, groupName: undefined });
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", undefined, undefined, 13500));
+    await waitFor(() =>
+      expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "CASH", undefined, undefined, 13500, SEEN_EXPECTED),
+    );
   });
 
   it("con Cuentas, el Bizum pregunta a qué móvil llegó y lo manda (el club, como null)", async () => {
@@ -286,27 +304,33 @@ describe("Cobrar todo lo pendiente del mes", () => {
     expect(billing.fees.payPending).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("radiogroup", { name: "¿A qué móvil llegó?" })).getByRole("radio", { name: "Móvil del club" }));
 
-    await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "BIZUM", "g1", null, 13500));
+    await waitFor(() =>
+      expect(billing.fees.payPending).toHaveBeenCalledWith("c1", "2026-12", "BIZUM", "g1", null, 13500, SEEN_EXPECTED),
+    );
   });
 
-  it("manda el total que se veía como tope: es lo que enseña la ventana, no lo que haya luego", async () => {
-    billing.fees.payPending.mockResolvedValue({ paid: 3, totalCents: 13500 });
-    const { user } = renderAll({ totalCents: 13500 });
+  it("manda como guarda las cuotas que recibe: el total y lo que falta de cada una", async () => {
+    billing.fees.payPending.mockResolvedValue({ paid: 2, totalCents: 7500 });
+    const { user } = renderAll({ fees: [fee("f-a", "2026-12", 3000), fee("f-b", "2026-12", 4500)] });
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
     await waitFor(() => expect(billing.fees.payPending).toHaveBeenCalledTimes(1));
-    expect(billing.fees.payPending.mock.calls[0][5]).toBe(13500);
+    expect(billing.fees.payPending.mock.calls[0][5]).toBe(7500);
+    expect(billing.fees.payPending.mock.calls[0][6]).toEqual([
+      { feeId: "f-a", pendingCents: 3000 },
+      { feeId: "f-b", pendingCents: 4500 },
+    ]);
   });
 
   it("si otro aparato ha movido lo pendiente (409): lo dice en llano, recarga, cierra y no reintenta ni avisa de cobro", async () => {
     billing.fees.payPending.mockRejectedValueOnce(
-      new ApiError("Las cuotas pendientes han cambiado desde que viste el total: revísalo", 409, "SCHOOL_FEE_PENDING_CHANGED"),
+      new ApiError("Las cuotas pendientes han cambiado desde que las viste: revísalas", 409, "SCHOOL_FEE_PENDING_CHANGED"),
     );
     const { user, onClose, onDone, invalidate } = renderAll();
     await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Las cuotas pendientes han cambiado; revisa el total. Hemos recargado la lista."),
+      expect(toast.error).toHaveBeenCalledWith("Las cuotas pendientes han cambiado desde otro aparato; revísalas. Hemos recargado la lista."),
     );
     expect(onClose).toHaveBeenCalled();
     expect(refreshed(invalidate)).toBe(true);
