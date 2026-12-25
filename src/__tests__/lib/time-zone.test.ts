@@ -5,6 +5,7 @@ import {
   dateOnlyKey,
   formatDayKey,
   formatInTimeZone,
+  isToday,
   timeZoneLabel,
   timeZoneOptions,
   toZonedDateTimeInput,
@@ -109,6 +110,40 @@ describe("fechas de calendario", () => {
     expect(addDaysToKey("2026-10-24", 1)).toBe("2026-10-25");
     expect(addDaysToKey("2026-10-25", 1)).toBe("2026-10-26");
     expect(addDaysToKey("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("isToday: el día de hoy en la zona dada (ni anterior ni futuro)", () => {
+  // 17/12 a las 00:10 en Madrid; todavía 16/12 (23:10) en UTC
+  const now = new Date("2026-12-16T23:10:00.000Z");
+
+  it("del mismo día en la zona: sí; de ayer o de mañana: no", () => {
+    expect(isToday("2026-12-17T08:00:00.000Z", MADRID, now)).toBe(true);
+    expect(isToday("2026-12-16T22:59:59.000Z", MADRID, now)).toBe(false);
+    expect(isToday("2026-12-18T00:00:00.000Z", MADRID, now)).toBe(false);
+  });
+
+  it("depende de la zona: el mismo instante es de hoy en una y de otro día en otra", () => {
+    // Las 12:00 UTC del 16/12 son las 13:00 del 16/12 en Madrid (ayer, ya es 17) y las 12:00 del 16/12 en UTC (hoy)
+    expect(isToday("2026-12-16T12:00:00.000Z", MADRID, now)).toBe(false);
+    expect(isToday("2026-12-16T12:00:00.000Z", "UTC", now)).toBe(true);
+    // Las 23:30 UTC del 16/12 son ya el 17/12 en Madrid (hoy) y siguen en el 16/12 en UTC (también hoy: allí aún es 16)
+    expect(isToday("2026-12-16T23:30:00.000Z", MADRID, now)).toBe(true);
+    expect(isToday("2026-12-16T23:30:00.000Z", "UTC", now)).toBe(true);
+    // Las 00:30 UTC del 17/12 son las 01:30 del 17/12 en Madrid (hoy) y ya mañana en UTC
+    expect(isToday("2026-12-17T00:30:00.000Z", MADRID, now)).toBe(true);
+    expect(isToday("2026-12-17T00:30:00.000Z", "UTC", now)).toBe(false);
+  });
+
+  it("sin instante, sin zona o con un instante vacío: no (lo estricto)", () => {
+    expect(isToday(null, MADRID, now)).toBe(false);
+    expect(isToday(undefined, MADRID, now)).toBe(false);
+    expect(isToday("", MADRID, now)).toBe(false);
+    expect(isToday("2026-12-17T08:00:00.000Z", null, now)).toBe(false);
+  });
+
+  it("acepta una fecha además de un texto", () => {
+    expect(isToday(new Date("2026-12-17T08:00:00.000Z"), MADRID, now)).toBe(true);
   });
 });
 

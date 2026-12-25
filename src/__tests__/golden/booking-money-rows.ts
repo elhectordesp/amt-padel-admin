@@ -426,10 +426,12 @@ export const ROWS: GoldenRow[] = [
     // con «Quitar el bono»)
     a: { toasts: [["success", "Cobrado con bono · Reserva de Carlos"]], hoja: true },
   },
+  // Quitar el bono es dejar la reserva pendiente (`PATCH payment`), con el bono que se veía como guarda:
+  // sin ella, quitaba el que otro aparato hubiera puesto después
   {
     name: "quitar el bono",
     screen: "ficha", context: ctx({ booking: "voucher" }), action: { kind: "voucherRemove" },
-    calls: [["vouchers.remove", CLUB_ID, BOOKING_ID]],
+    calls: [["bookings.markPaid", BOOKING_ID, { method: "PENDING", expected: { method: "VOUCHER", amountCents: 0, paidAt: PAID_TODAY_AT } }]],
     refresh: [...BOOKING_MONEY, VOUCHERS],
     toasts: [["success", "Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar"]],
     a: { hoja: true },

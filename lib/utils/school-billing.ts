@@ -12,7 +12,9 @@ import { SCHOOL_MAX_PRICE_CENTS, centsToFieldText, type Checked } from "@/lib/ut
 import { addDaysToKey, capitalizeFirst, formatDayKey, formatInTimeZone, isBeforeToday, zonedDayKey, zonedTime } from "@/lib/utils/time-zone";
 import type { SchoolConfig } from "@/types/school-recovery";
 import type {
+  ExpectedFeePayments,
   ExpectedPendingFee,
+  ExpectedStudentPayment,
   SchoolFee,
   SchoolFeeCancelReason,
   SchoolFeeStatus,
@@ -122,6 +124,15 @@ export function pendingCentsOf(fees: readonly Pick<SchoolFee, "pendingCents">[])
 /** Las cuotas tal como se ven, en la forma que el back compara al cobrarlas todas (`expectedFees`). */
 export function expectedFeesOf(fees: readonly Pick<SchoolFee, "id" | "pendingCents">[]): ExpectedPendingFee[] {
   return fees.map((f) => ({ feeId: f.id, pendingCents: f.pendingCents }));
+}
+
+/**
+ * El cobro de una cuota tal como se ve, en la forma que el back compara al quitarlo
+ * (`expected`): los ids de sus pagos y su `paidAt`, sin tocar. Una cuota antigua cobrada
+ * sin pagos va con `paymentIds: []`; una cuota sin fecha de cobro, con `paidAt: null`.
+ */
+export function expectedFeePaymentsOf(fee: Pick<SchoolFee, "payments" | "paidAt">): ExpectedFeePayments {
+  return { paymentIds: fee.payments.map((p) => p.id), paidAt: fee.paidAt };
 }
 
 /** Lo pendiente y lo cobrado de una lista de cuotas (las anuladas y las archivadas no cuentan). */
@@ -256,6 +267,17 @@ export function classPaymentSummary(c: Pick<SchoolPrivateClass, "students">): st
 export function studentPaymentText(s: Pick<SchoolPrivateClassStudent, "paid" | "paymentMethod">): string {
   if (!s.paid) return "Sin cobrar";
   return s.paymentMethod === "VOUCHER" ? "Cobrado con bono" : `Cobrado · ${methodLabel(s.paymentMethod)}`;
+}
+
+/**
+ * El cobro de un alumno tal como se ve, en la forma que el back compara al quitárselo
+ * (`expected`): el método apuntado y su `paidAt`, sin tocar. `undefined` si no consta
+ * el método (no hay cobro que comparar: el back exige uno y, sin él, no se quita).
+ */
+export function expectedStudentPaymentOf(
+  s: Pick<SchoolPrivateClassStudent, "paymentMethod" | "paidAt">,
+): ExpectedStudentPayment | undefined {
+  return s.paymentMethod === null ? undefined : { method: s.paymentMethod, paidAt: s.paidAt };
 }
 
 /** «lun, 23 nov · 18:00–19:00» en la zona del club. */

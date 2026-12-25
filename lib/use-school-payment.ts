@@ -7,9 +7,9 @@ import { invalidateSchoolBilling, schoolBillingService } from "@/lib/services/sc
 import { toast } from "@/lib/toast";
 import { useSingleFlight } from "@/lib/use-single-flight";
 import { assertChargedTotal, counterPaymentOf } from "@/lib/utils/club-money-actions";
-import { expectedFeesOf, pendingCentsOf } from "@/lib/utils/school-billing";
+import { expectedFeePaymentsOf, expectedFeesOf, expectedStudentPaymentOf, pendingCentsOf } from "@/lib/utils/school-billing";
 import { collectionOf, isNothingPending, isSchoolMoneyConflict, isStaleCollect, schoolMoneyErrorText } from "@/lib/utils/school-fee-actions";
-import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
+import type { PayPendingFeesResult, SchoolFee, SchoolPrivateClassStudent } from "@/types/school-billing";
 
 /**
  * El dinero de la escuela en las pantallas A (R4, E2): cobrar cuotas y clases
@@ -18,8 +18,10 @@ import type { PayPendingFeesResult, SchoolFee } from "@/types/school-billing";
  * única que incluye la Caja (`invalidateSchoolBilling`) y una sola petición a la
  * vez por operación (un doble toque no cobra dos veces).
  *
- * Salvo «Cobrar todo lo pendiente», que manda como guarda las cuotas que se
- * veían, no hay guarda `expected` como en las reservas: el back bloquea las cuotas, mira
+ * «Cobrar todo lo pendiente» manda como guarda las cuotas que se veían, y quitar el
+ * cobro de una cuota o de un alumno (`unpayFee`, `unpayStudent`), el cobro que se
+ * veía (`expected`, como en las reservas): si ya no es ése, 409 PAYMENT_CHANGED. En
+ * lo demás no hay guarda: el back bloquea las cuotas, mira
  * lo que falta por cobrar en ese momento y no cobra de más. Si otro aparato ha
  * movido lo que se veía, responde 409 (la cuota o la clase ya cobrada, anulada o
  * archivada; en «Cobrar todo lo pendiente», que lleva las cuotas que se veían y
@@ -87,11 +89,16 @@ export function useSchoolPayment(clubId: string) {
       }
     });
 
-  /** Quita todos los pagos de una cuota: vuelve a estar sin cobrar. */
-  const unpayFee = (feeId: string): Promise<void> =>
-    once(`unpay:${feeId}`, async () => {
+  /**
+   * Quita todos los pagos de una cuota: vuelve a estar sin cobrar. Con el cobro tal como se veía
+   * (`seen`: la cuota al abrir la confirmación, no la lista recargada después): si otro aparato
+   * ha cobrado, deshecho o rehecho el cobro entretanto, el back da 409 PAYMENT_CHANGED y no borra
+   * nada. Rechaza con el error del back y recarga siempre; quien llama lo atiende con `onError`.
+   */
+  const unpayFee = (seen: Pick<SchoolFee, "id" | "payments" | "paidAt">): Promise<void> =>
+    once(`unpay:${seen.id}`, async () => {
       try {
-        await schoolBillingService.fees.unpay(clubId, feeId);
+        await schoolBillingService.fees.unpay(clubId, seen.id, expectedFeePaymentsOf(seen));
       } finally {
         refresh();
       }
@@ -174,11 +181,23 @@ export function useSchoolPayment(clubId: string) {
     });
   };
 
-  /** Quita el cobro de un alumno de una clase privada: sin cobrar otra vez (y, con bono, la sesión vuelve al bono). */
-  const unpayStudent = (classId: string, studentId: string): Promise<void> =>
+  /**
+   * Quita el cobro de un alumno de una clase privada: sin cobrar otra vez (y, con bono, la sesión
+   * vuelve al bono). Con el cobro tal como se veía (`seen`: el alumno al abrir la confirmación, o
+   * lo que devolvió el back al cobrarlo): si otro aparato lo ha quitado o rehecho entretanto, el
+   * back da 409 PAYMENT_CHANGED y no toca nada. Sin el método del cobro no hay con qué comparar y,
+   * sin guarda, no se quita.
+   */
+  const unpayStudent = (
+    classId: string,
+    studentId: string,
+    seen: Pick<SchoolPrivateClassStudent, "paymentMethod" | "paidAt">,
+  ): Promise<void> =>
     once(`class-unpay:${classId}:${studentId}`, async () => {
+      const expected = expectedStudentPaymentOf(seen);
+      if (!expected) throw new Error("No consta cómo se cobró a este alumno: no se puede quitar el cobro.");
       try {
-        await schoolBillingService.privateClasses.unpay(clubId, classId, studentId);
+        await schoolBillingService.privateClasses.unpay(clubId, classId, studentId, expected);
       } finally {
         refresh();
       }
@@ -188,8 +207,9 @@ export function useSchoolPayment(clubId: string) {
    * Cobra a un alumno de una clase privada: con un método del mostrador o con una
    * sesión de un bono suyo. El precio es el del alumno en la clase y no se
    * cambia al cobrar: el importe de la ventana tiene que ser ese. Con un método
-   * del mostrador, el «Deshacer» quita el cobro; el bono no es dinero y se
-   * quita desde la clase, como en las reservas.
+   * del mostrador, el «Deshacer» quita el cobro que apuntó el back (el del
+   * alumno que devuelve al cobrarlo, no el que haya después); el bono no es
+   * dinero y se quita desde la clase, como en las reservas.
    */
   const payStudent = async ({
     classId, studentId, priceCents, values,
@@ -211,12 +231,17 @@ export function useSchoolPayment(clubId: string) {
     }
     const payment = counterPaymentOf(values);
     return once(`class-pay:${classId}:${studentId}:${JSON.stringify(payment)}`, async () => {
-      await schoolBillingService.privateClasses.pay(clubId, classId, studentId, {
+      const paidClass = await schoolBillingService.privateClasses.pay(clubId, classId, studentId, {
         paymentMethod: payment.method,
         ...(payment.bizumPartnerId !== undefined ? { bizumPartnerId: payment.bizumPartnerId } : {}),
       });
       refresh();
-      return { undo: () => unpayStudent(classId, studentId) };
+      // Sin ver el cobro que se acaba de apuntar (el método que se mandó y su fecha) no se ofrece deshacerlo:
+      // antes eso que quitar el de otro
+      const student = paidClass.students.find((s) => s.id === studentId);
+      return student?.paymentMethod === payment.method && expectedStudentPaymentOf(student)
+        ? { undo: () => unpayStudent(classId, studentId, student) }
+        : {};
     });
   };
 

@@ -64,7 +64,7 @@ function usePaySetup(clubId: string) {
 
 /**
  * Como `withPayFormError` para el cobro de una inscripción, salvo los errores que `attend` sabe
- * atender (ya pagó en una cancelada, ya cobrado, la pareja cambió): esos pasan
+ * atender (ya pagó en una cancelada, ya cobrado, el cobro cambió, la pareja cambió): esos pasan
  * tal cual, con su código y sus datos, y la ventana no los pinta.
  */
 async function withRegistrationFormError<T>(request: Promise<T>): Promise<T> {
@@ -207,7 +207,8 @@ function BookingPay({ clubId, person, item, onClose }: ItemPayProps) {
  * Inscripciones). Si el back dice que ese jugador ya pagó en una inscripción
  * cancelada del torneo, la ventana se cierra y el aviso de traspasar o cobrar
  * igualmente, que este componente mantiene montado hasta que se resuelve.
- * Un 409 de las guardas (ya cobrado, la pareja cambió) recarga, avisa y cierra.
+ * Un 409 de las guardas (ya cobrado por otro aparato: PAYMENT_CHANGED; la pareja cambió) recarga, avisa
+ * con el mensaje del back y cierra.
  */
 function RegistrationPay({ clubId, person, item, timeZone, onClose }: ItemPayProps) {
   const qc = useQueryClient();
@@ -265,7 +266,11 @@ function RegistrationPay({ clubId, person, item, timeZone, onClose }: ItemPayPro
             reload();
             toast.success("Cobrado");
           },
-          (e: Error) => toast.error(e.message || "No se pudo cobrar"),
+          (e: Error) => {
+            // Ya no es lo que se veía (otro aparato lo cobró entretanto): se recarga antes de decirlo
+            if (isRegistrationConflict(e)) reload();
+            toast.error(e.message || "No se pudo cobrar");
+          },
         );
       },
     });

@@ -18,10 +18,11 @@ import { formatAmountCents } from "@/lib/format";
 import { adminService, registrationsQK } from "@/lib/services/admin";
 import { invalidateRegistrationCash } from "@/lib/services/cash";
 import { toast } from "@/lib/toast";
+import { useClubAccess } from "@/lib/use-club-access";
 import { localDayKey } from "@/lib/utils/date-keys";
 import { centsToEurosInput, eurosToCents, methodLabel, playerShareCents } from "@/lib/utils/payment-methods";
 import { pairPlayers, type PaymentPlayer } from "@/lib/utils/registration-pairs";
-import { buildUpdatePaymentRequest, registrationPaymentErrorKind } from "@/lib/utils/registration-payment";
+import { buildUpdatePaymentRequest, registrationPaymentErrorKind, registrationPaymentExpected } from "@/lib/utils/registration-payment";
 import type { AdminRegistration } from "@/types";
 
 /** `paidAt` es el instante real del pago: se enseña su día local, como el de hoy que rellena el formulario. */
@@ -37,7 +38,12 @@ const IDS = { method: "corregir-cobro-metodo", receiver: "corregir-cobro-bizum",
  * el back da 400 en vez de tocar a otro) y «Quitar el cobro» pide antes una
  * confirmación (`alertdialog`) que dice a quién y cuánto.
  *
- * - Sin tocar la fecha no se manda: el back conserva el instante del pago.
+ * - Con la guarda de cobro (`expected`): el cobro de ese jugador tal como se veía al abrir
+ *   la ventana, con los valores crudos del listado. Si otro aparato lo ha cobrado, quitado
+ *   o corregido entretanto, el back da 409 PAYMENT_CHANGED, se recarga la lista y se cierra.
+ * - Sin tocar la fecha no se manda: el back conserva el instante del pago. Sin el área
+ *   «accounts» (recepción y Torneos) no se puede tocar: solo se corrigen cobros de hoy y la
+ *   fecha no puede ser otra (el back da 403).
  * - Con Cuentas, un Bizum pregunta a qué móvil llegó; el móvil solo se manda si
  *   cambia (reenviarlo daría 400 si ese socio se dio de baja después).
  * - Si la inscripción cambió entretanto (otra pareja, sin pareja, ya no está) se
@@ -64,6 +70,11 @@ export function CorrectPaymentDialog({
   const qc = useQueryClient();
   const who = pairPlayers(registration).find((p) => p.player === player);
   const current = who?.payment;
+  // El cobro de ese jugador tal como se veía al abrir la ventana: es el que compara la guarda, aunque la lista se recargue después
+  const [seen] = useState(() => (who ? { playerId: who.id, expected: registrationPaymentExpected(who.payment) } : null));
+  // Sin las cuentas del club solo se corrige un cobro de hoy: no hay otra fecha a la que ponerlo
+  const { can } = useClubAccess();
+  const dateLocked = !can("accounts", "write");
   // Los de mostrador; con Cuentas, sin Bizum hasta tener los socios: un cobro que ya era Bizum se conserva (el hint lo dice)
   const { methods, receivers } = useRegistrationMethods(clubId);
   const isOffered = (m: string | null): m is PaymentMethod => methods.some((o) => o === m);
@@ -88,21 +99,25 @@ export function CorrectPaymentDialog({
   const reload = () => qc.invalidateQueries({ queryKey: registrationsQK.list(tournamentId) });
 
   const save = useMutation({
-    mutationFn: (paid: boolean) =>
-      adminService.registrations.updatePayment(
+    mutationFn: (paid: boolean) => {
+      // Sin ese jugador en la inscripción no hay cobro que corregir (los botones ya lo impiden)
+      if (!seen) throw new Error("La inscripción ha cambiado. Vuelve a abrirla.");
+      return adminService.registrations.updatePayment(
         registration.id,
         buildUpdatePaymentRequest({
           player,
-          playerId: who?.id ?? "",
+          playerId: seen.playerId,
+          expected: seen.expected,
           paid,
           method: method ?? undefined,
           ...(sendReceiver ? { bizumPartnerId: receiver as string | null } : {}),
           amountCents: eurosToCents(amount),
           // Solo si el usuario cambia la fecha se manda: sin tocarla, el back conserva el instante del pago
-          paidAt: paidAt !== initialPaidAt ? paidAt : undefined,
+          paidAt: !dateLocked && paidAt !== initialPaidAt ? paidAt : undefined,
           note,
         }),
-      ),
+      );
+    },
     onSuccess: (_res, paid) => {
       reload();
       // Corregir o quitar un cobro mueve la caja del día en que se cobró y su cierre
@@ -216,7 +231,12 @@ export function CorrectPaymentDialog({
               disabled={busy}
             />
           </Field>
-          <DateField label="Fecha de pago" value={paidAt} onChange={setPaidAt} disabled={busy} />
+          <div className="space-y-1.5">
+            <DateField label="Fecha de pago" value={paidAt} onChange={setPaidAt} disabled={busy || dateLocked} />
+            {dateLocked && (
+              <p className="text-xs text-muted-foreground">La fecha de un cobro solo la cambia el propietario o el gestor.</p>
+            )}
+          </div>
           <Field label="Nota" optional>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} disabled={busy} />
           </Field>

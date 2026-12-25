@@ -10,7 +10,7 @@
  * el club: las filas con la zona sin saber (`null`) son de la lógica pura.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { canAccess, type ClubArea, type ClubStaffRole } from "@/lib/club-permissions";
@@ -659,9 +659,68 @@ describe("Quitar un cobro y ver los pagos", () => {
     expect(within(dialog).getByRole("button", { name: "Quitar el cobro" })).not.toHaveFocus();
     await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
 
-    await waitFor(() => expect(billing.fees.unpay).toHaveBeenCalledWith("c1", "f1"));
+    // Con el cobro tal como se veía (la guarda): los ids de sus pagos y su `paidAt` (null: se cobra a trozos)
+    await waitFor(() => expect(billing.fees.unpay).toHaveBeenCalledWith("c1", "f1", { paymentIds: ["p1"], paidAt: null }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobro quitado: la cuota vuelve a estar por cobrar"));
     expect(refreshed(invalidate)).toBe(true);
+  });
+
+  /** Abre «Quitar cobro» de la fila de Luis y devuelve la confirmación. */
+  async function openUnpay(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(within(await rowOf("Luis")).getByRole("button", { name: "Más acciones de Luis" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Quitar cobro" }));
+    return screen.findByRole("alertdialog", { name: "¿Quitar el cobro de la cuota?" });
+  }
+
+  it("la guarda lleva todos los pagos de la cuota y su `paidAt` crudo (el ISO), tal como los da el listado", async () => {
+    const PAID_AT = "2026-12-15T09:30:00.000Z";
+    billing.fees.list.mockResolvedValue([
+      fee("f1", "Luis", {
+        status: "PAID", paidCents: 4500, pendingCents: 0, paidAt: PAID_AT,
+        payments: [payment({ id: "p7", amountCents: 2000 }), payment({ id: "p8", collectionId: "col-2", amountCents: 2500 })],
+      }),
+    ]);
+    const { user } = renderSection();
+    const dialog = await openUnpay(user);
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+    await waitFor(() =>
+      expect(billing.fees.unpay).toHaveBeenCalledWith("c1", "f1", { paymentIds: ["p7", "p8"], paidAt: PAID_AT }),
+    );
+    expect(billing.fees.unpay).toHaveBeenCalledTimes(1);
+  });
+
+  it("manda el cobro de la cuota al abrir la confirmación, no el de la lista que se recarga con ella abierta", async () => {
+    billing.fees.list.mockResolvedValue([OWED]);
+    const { user, qc } = renderSection();
+    const dialog = await openUnpay(user);
+
+    // Otro aparato quita ese cobro y cobra otro, y la lista se recarga mientras la confirmación sigue abierta
+    billing.fees.list.mockResolvedValue([
+      { ...OWED, payments: [payment({ id: "p9", collectionId: "col-9", amountCents: 500 })], paidCents: 500, pendingCents: 4000 },
+    ]);
+    await act(async () => { await qc.invalidateQueries({ queryKey: ["school-billing", "c1"] }); });
+    await waitFor(() => expect(billing.fees.list).toHaveBeenCalledTimes(2));
+
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+    await waitFor(() => expect(billing.fees.unpay).toHaveBeenCalledTimes(1));
+    expect(billing.fees.unpay).toHaveBeenCalledWith("c1", "f1", { paymentIds: ["p1"], paidAt: null });
+  });
+
+  it("409 PAYMENT_CHANGED (otro aparato cambió ese cobro): recarga, avisa con el mensaje del back y cierra la confirmación", async () => {
+    billing.fees.list.mockResolvedValue([OWED]);
+    billing.fees.unpay.mockRejectedValueOnce(
+      new ApiError("El cobro de esta cuota ha cambiado desde que lo viste: revísalo.", 409, "PAYMENT_CHANGED"),
+    );
+    const { user, invalidate } = renderSection();
+    const dialog = await openUnpay(user);
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el cobro" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("El cobro de esta cuota ha cambiado desde que lo viste")),
+    );
+    expect(refreshed(invalidate)).toBe(true);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("un cobro en efectivo se resta de la caja de hoy; el de otro día, de la caja de ese día", async () => {

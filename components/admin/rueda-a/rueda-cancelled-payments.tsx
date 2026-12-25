@@ -5,11 +5,12 @@ import { CorrectPaymentDialog } from "@/components/admin/inscripciones-a/correct
 import { RowActions } from "@/components/ui/row-actions";
 import { Table } from "@/components/ui/table";
 import { useClubAccess } from "@/lib/use-club-access";
+import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import { methodLabel } from "@/lib/utils/payment-methods";
 import { formatEuros } from "@/lib/utils/registration-amounts";
 import { pairNames } from "@/lib/utils/registration-cancel";
 import type { PaymentPlayer } from "@/lib/utils/registration-pairs";
-import { registrationPaymentActions } from "@/lib/utils/registration-payment";
+import { correctLockedText, registrationPaymentActions } from "@/lib/utils/registration-payment";
 import { cancelledPayers } from "@/lib/utils/rueda-cancelled";
 import type { AdminRegistration } from "@/types";
 
@@ -19,7 +20,8 @@ import type { AdminRegistration } from "@/types";
  * quien lleva el club decide si se devuelve y cómo. Una vez devuelto, el cobro
  * se quita con «Corregir cobro de {nombre}» (el mismo diálogo que en la tabla
  * de inscripciones), que es lo que deja borrar la rueda con cobros en canceladas;
- * solo lo ofrece quien puede cobrar (`registrationPaymentActions`). La usa también
+ * solo lo ofrece quien puede cobrar (`registrationPaymentActions`) y, de un cobro de
+ * otro día, quien lleva las cuentas: a los demás les dice por qué no. La usa también
  * la pestaña de inscripciones de un torneo o una liga: nada de ella es de la rueda.
  */
 export function RuedaCancelledPayments({
@@ -33,9 +35,12 @@ export function RuedaCancelledPayments({
   clubId?: string | null;
 }) {
   const { can } = useClubAccess();
+  // «Hoy» para corregir un cobro es el del CLUB, como lo cuenta su caja
+  const { timeZone } = useClubTimeZone(clubId);
+  const clock = { timeZone, now: new Date() };
   const [correcting, setCorrecting] = useState<{ reg: AdminRegistration; player: PaymentPlayer } | null>(null);
-  const canCorrect = (reg: AdminRegistration) => registrationPaymentActions(reg, can).correct;
-  const withActions = registrations.some(canCorrect);
+  const actionsOf = (reg: AdminRegistration) => registrationPaymentActions(reg, can, clock);
+  const withActions = registrations.some((reg) => actionsOf(reg).correct);
 
   return (
     <>
@@ -65,19 +70,24 @@ export function RuedaCancelledPayments({
                     {payer.estimated && <span className="text-muted-foreground"> (importe sin anotar)</span>}
                     {" · "}
                     <span className={payer.method ? "text-muted-foreground" : "text-warning"}>{methodLabel(payer.method)}</span>
+                    {actionsOf(reg).lockedPlayers.includes(payer.player) && (
+                      <span className="block text-xs text-muted-foreground">{correctLockedText([payer.name.trim()])}</span>
+                    )}
                   </li>
                 ))}
               </ul>
             </Table.Cell>
             {withActions && (
               <Table.Cell>
-                {canCorrect(reg) && (
+                {actionsOf(reg).correct && (
                   <RowActions
                     menuLabel={`Más acciones de ${pairNames(reg)}`}
-                    items={cancelledPayers(reg).map((payer) => ({
-                      label: `Corregir cobro de ${payer.name.trim()}`,
-                      onSelect: () => setCorrecting({ reg, player: payer.player }),
-                    }))}
+                    items={cancelledPayers(reg)
+                      .filter((payer) => actionsOf(reg).correctPlayers.includes(payer.player))
+                      .map((payer) => ({
+                        label: `Corregir cobro de ${payer.name.trim()}`,
+                        onSelect: () => setCorrecting({ reg, player: payer.player }),
+                      }))}
                   />
                 )}
               </Table.Cell>

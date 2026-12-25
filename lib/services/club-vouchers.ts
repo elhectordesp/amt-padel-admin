@@ -189,8 +189,5 @@ export const clubVouchersService = {
       api.get<ClubVoucher[]>(`${base(clubId)}/bookings/${bookingId}/vouchers`).then((r) => r.data),
     use: (clubId: string, bookingId: string, voucherId: string) =>
       api.post<Booking>(`${base(clubId)}/bookings/${bookingId}/voucher`, { voucherId }).then((r) => r.data),
-    /** Quita el bono: la sesión vuelve al bono y la reserva queda pendiente de pago. */
-    remove: (clubId: string, bookingId: string) =>
-      api.delete<Booking>(`${base(clubId)}/bookings/${bookingId}/voucher`).then((r) => r.data),
   },
 };

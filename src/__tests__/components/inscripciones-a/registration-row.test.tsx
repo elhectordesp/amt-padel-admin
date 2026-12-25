@@ -11,7 +11,9 @@ import { RegistrationRow } from "@/components/admin/inscripciones-a/registration
 import { canAccess, type ClubStaffRole } from "@/lib/club-permissions";
 import type { PairRegistration } from "@/lib/utils/registration-pairs";
 import type { AdminRegistration, RegistrationStatus } from "@/types";
-import { registrationFor, type PaidState } from "../../golden/registration-money-rows";
+import {
+  PAID_YESTERDAY, REGISTRATION_CLOCK, registrationFor, type PaidState, type RegistrationContext,
+} from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
 const can = (role: ClubStaffRole) => (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
@@ -34,13 +36,16 @@ interface Options {
   busy?: boolean;
   waitPosition?: number;
   invited?: boolean;
+  /** Cuándo cobró cada uno (de hoy, si no se dice). */
+  paidAt?: RegistrationContext["paidAt"];
+  partnerPaidAt?: RegistrationContext["partnerPaidAt"];
 }
 
 function show({
   role = "OWNER", status = "PENDING", paid = "none", price, solo, perPlayer = false, severalCategories = true,
-  selectable = false, selected = false, busy = false, waitPosition, invited = false,
+  selectable = false, selected = false, busy = false, waitPosition, invited = false, paidAt, partnerPaidAt,
 }: Options = {}) {
-  const base = registrationFor({ status, paid, price, solo });
+  const base = registrationFor({ status, paid, price, solo, paidAt, partnerPaidAt });
   const reg: AdminRegistration = invited
     ? ({ ...base, partnerId: null, partner: null, partnerPayment: null, invitedPartner: { id: "u-inv", name: "Carla Gil" } } as unknown as AdminRegistration)
     : base;
@@ -55,6 +60,7 @@ function show({
         pair={pair}
         waitPosition={waitPosition}
         can={can(role)}
+        clock={REGISTRATION_CLOCK}
         perPlayer={perPlayer}
         severalCategories={severalCategories}
         selectable={selectable}
@@ -254,5 +260,43 @@ describe("por rol (contrato §E2)", () => {
     const { user } = show({ role, status: "PENDING", paid: "titular" });
     expect(screen.queryByRole("button", { name: /^Cobrar/ })).not.toBeInTheDocument();
     expect(await openMenu(user)).toEqual(["Disponibilidad", "Separar pareja"]);
+  });
+});
+
+describe("el cobro de otro día (sin las cuentas, no se corrige)", () => {
+  const LOCKED = (names: string) => `Se cobró otro día: corregir el cobro de ${names} es del propietario o el gestor.`;
+
+  it("Recepción: sin «Corregir cobro» del de ayer y la fila dice que es del propietario o el gestor", async () => {
+    const { user } = show({ role: "RECEPTION", status: "CONFIRMED", paid: "both", paidAt: PAID_YESTERDAY, partnerPaidAt: PAID_YESTERDAY });
+    expect(screen.getByText(LOCKED("Ana López y Bea Ruiz"))).toBeInTheDocument();
+    const items = await openMenu(user);
+    expect(items.some((t) => /^Corregir cobro/.test(t ?? ""))).toBe(false);
+  });
+
+  it("Torneos: por jugador, corrige el de hoy y dice solo de quién es el de otro día", async () => {
+    const { user, onCorrect, reg } = show({ role: "TOURNAMENTS", status: "CONFIRMED", paid: "both", partnerPaidAt: PAID_YESTERDAY });
+    expect(screen.getByText(LOCKED("Bea Ruiz"))).toBeInTheDocument();
+    const items = await openMenu(user);
+    expect(items).toContain("Corregir cobro de Ana López");
+    expect(items).not.toContain("Corregir cobro de Bea Ruiz");
+    await user.click(screen.getByRole("menuitem", { name: "Corregir cobro de Ana López" }));
+    expect(onCorrect).toHaveBeenCalledWith(reg, "titular");
+  });
+
+  it("sin fecha del cobro tampoco se corrige", () => {
+    show({ role: "RECEPTION", status: "CONFIRMED", paid: "titular", paidAt: null });
+    expect(screen.getByText(LOCKED("Ana López"))).toBeInTheDocument();
+  });
+
+  it.each(["OWNER", "MANAGER"] as const)("%s lo corrige y la fila no dice nada de otro día", async (role) => {
+    const { user } = show({ role, status: "CONFIRMED", paid: "both", paidAt: PAID_YESTERDAY, partnerPaidAt: null });
+    expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
+    const items = await openMenu(user);
+    expect(items).toEqual(expect.arrayContaining(["Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz"]));
+  });
+
+  it("el cobro de hoy no dice nada de otro día", () => {
+    show({ role: "RECEPTION", status: "CONFIRMED", paid: "both" });
+    expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
   });
 });

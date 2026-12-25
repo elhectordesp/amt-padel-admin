@@ -9,10 +9,15 @@
  * `registration-payment-actions.test.ts` y `registration-states.test.ts`; esto
  * es la misma tabla, ahora en la pantalla.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 
 vi.setConfig({ testTimeout: 30_000 });
+
+// La zona del club, ya sabida: sin las cuentas, solo se corrige el cobro de hoy en ella
+vi.mock("@/lib/use-club-time-zone", () => ({
+  useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
+}));
 
 vi.mock("@/lib/services/admin", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/admin")>()),
@@ -38,7 +43,7 @@ import type { PairRegistration } from "@/lib/utils/registration-pairs";
 import type { TournamentCategory } from "@/types";
 import { renderA } from "../components/inscripciones-a/render-a";
 import {
-  EXTRA_PERMISSION_ROWS, PERMISSION_ROWS, registrationFor,
+  EXTRA_PERMISSION_ROWS, PERMISSION_ROWS, REGISTRATION_CLOCK, registrationFor,
   type PermissionRow, type RegistrationOffer,
 } from "./registration-money-rows";
 
@@ -84,6 +89,15 @@ async function offeredOf(context: PermissionRow["context"]): Promise<Registratio
 
 const PAID = { none: "sin cobros", titular: "cobró la titular", partner: "cobró la compañera", both: "cobraron las dos" };
 const RUEDA_ROWS = PERMISSION_ROWS.filter((row) => row.context.kind === "rueda");
+
+beforeAll(() => {
+  // «Ahora» es el día en que se hicieron los cobros de las filas (`registrationFor`)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(REGISTRATION_CLOCK.now);
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

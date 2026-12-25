@@ -42,7 +42,8 @@ export function bookingCollectRequest(bookingId: string, { method, priceCents, a
 }
 
 /**
- * La petición de deshacer el cobro de una reserva entera. Siempre con el cobro
+ * La petición de deshacer el cobro de una reserva entera, también el de una pagada con
+ * un bono (quitarlo: el back devuelve la sesión al bono). Siempre con el cobro
  * que se vio (`seen`: la ficha al abrir la confirmación, o lo que devolvió el
  * cobro), solo si sigue siendo ése: si otro aparato lo ha deshecho o cambiado,
  * 409 PAYMENT_CHANGED. Un cobro sin fecha (reservas antiguas) va con
@@ -102,9 +103,12 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
   };
 
   /** Un bono cambia también los bonos del club (sus sesiones). */
+  const refreshVouchers = () => {
+    if (clubId) qc.invalidateQueries({ queryKey: clubVouchersQK.all(clubId) });
+  };
   const voucherChanged = () => {
     onChanged();
-    if (clubId) qc.invalidateQueries({ queryKey: clubVouchersQK.all(clubId) });
+    refreshVouchers();
   };
 
   /**
@@ -182,13 +186,22 @@ export function useBookingPayment({ clubId, bookingId, onChanged }: Options) {
       return {};
     });
 
+  /**
+   * Quitar el bono desde la ficha: como deshacer un cobro (`PATCH …/payment` a «sin cobrar», que
+   * devuelve la sesión al bono), con la reserva tal como se veía al abrir la confirmación
+   * (`mutate(seen)`): solo si sigue pagada con ese bono. Si otro aparato lo ha quitado o cambiado
+   * entretanto, 409 PAYMENT_CHANGED: se recarga la reserva y los bonos y sale el mensaje del back.
+   */
   const removeVoucher = useMutation({
-    mutationFn: () => clubVouchersService.booking.remove(clubId!, bookingId),
+    mutationFn: (seen: BookingPaymentSeen) => bookingUndoRequest(bookingId, seen),
     onSuccess: () => {
       toast.success("Bono quitado: la sesión vuelve al bono y la reserva queda sin cobrar");
       voucherChanged();
     },
-    onError: (err: unknown) => toast.error(backMessage(err, "Error al quitar el bono")),
+    onError: (err: unknown) => {
+      if (onConflict(err)) refreshVouchers();
+      else toast.error(backMessage(err, "Error al quitar el bono"));
+    },
   });
 
   return { undo, removeVoucher, collectWithUndo, payWithVoucherInForm };
