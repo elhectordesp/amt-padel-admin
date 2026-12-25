@@ -76,7 +76,7 @@ import { InscripcionesPage } from "@/components/admin/inscripciones-a/inscripcio
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import type { AdminRegistration } from "@/types";
-import { registrationFor } from "../../golden/registration-money-rows";
+import { registrationFor, withoutPrivateData } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
 const CATEGORIES = [
@@ -489,15 +489,19 @@ describe("Inscripciones en A: por rol (contrato §E2)", () => {
   it.each(["RESULTS", "COACH"])("%s solo mira: ni inscribe, ni cobra, ni gestiona", async (role) => {
     state.role = role;
     state.search = "torneo=t1";
-    state.registrations = pending();
+    // Como las manda el back a quien no ve los cobros ni el contacto de los jugadores
+    state.registrations = pending().map(withoutPrivateData);
     const { user } = renderA(<InscripcionesPage />);
     await loaded();
 
     expect(screen.queryByRole("button", { name: "Inscribir pareja" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Cobrar|Confirmar)/ })).not.toBeInTheDocument();
-    // El estado del cobro se ve; la ficha del torneo también
-    expect(screen.getByRole("list", { name: `Cobro de ${NAMES}` })).toBeInTheDocument();
+    // Sin cobros que ver: ni columna ni chips ni «Sin cobrar» (ni en el filtro ni en los totales); la ficha del torneo sí
+    expect(screen.queryByRole("list", { name: `Cobro de ${NAMES}` })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Cobro" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Cobros del torneo" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sin cobrar|Cobrado/)).not.toBeInTheDocument();
     await user.click(moreOf(NAMES));
     const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
     expect(items).toEqual(["Disponibilidad"]);

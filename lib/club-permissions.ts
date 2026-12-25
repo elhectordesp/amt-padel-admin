@@ -82,6 +82,21 @@ const PERMISSIONS: Record<ClubStaffRole, Grant> = {
 export const REGISTRATION_PAYMENT_AREAS = ["cash", "tournaments"] as const satisfies readonly ClubArea[];
 
 /**
+ * Si quien mira ve el contacto (email, teléfono) y el cobro de los jugadores de
+ * un torneo: quien escribe en la caja o en los torneos (`REGISTRATION_PAYMENT_AREAS`),
+ * que es la regla `canSeeRegistrationPrivateData` del back. Resultados lee los
+ * torneos para poner resultados y solo recibe los nombres: el back no manda lo
+ * demás (ni como `false` ni como `null`), así que el panel no pinta ni sus
+ * columnas, ni sus chapas, ni sus totales. Recibe lo que da `useClubAccess()`:
+ * mientras no se sabe quién mira (`known`), no se enseña (`can` diría que sí a todo).
+ */
+export function canSeeRegistrationPrivateData(
+  access: { can: (area: ClubArea, level?: AccessLevel) => boolean; known: boolean },
+): boolean {
+  return access.known && REGISTRATION_PAYMENT_AREAS.some((area) => access.can(area, "write"));
+}
+
+/**
  * Las acciones del club sin área propia (como anonimizar a un cliente) solo las
  * abren el propietario y el gestor, igual que en el back. Sin saber los roles,
  * no: aquí es mejor no ofrecer que ofrecer algo que dará 403.

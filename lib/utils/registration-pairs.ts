@@ -63,11 +63,17 @@ const UNPAID: PlayerPayment = { paid: false, paymentMethod: null, paidAt: null, 
  * El pago de un jugador de la inscripción (se cobra por jugador): el del
  * titular, en la propia fila; el del compañero, el que el back ya resuelve
  * en `partnerPayment` (con filas espejo está en la fila del compañero).
+ *
+ * Quien no ve los cobros (Resultados, `canSeeRegistrationPrivateData`) recibe
+ * las inscripciones sin ellos: aquí salen como «sin pagar», que no es lo que
+ * pasó, solo que no se sabe. Por eso las pantallas que enseñan cobros, totales
+ * o filtros por cobro no se pintan para quien no los ve; no se llama a esto
+ * para enseñarle nada.
  */
 export function playerPayment(reg: AdminRegistration, player: PaymentPlayer): PlayerPayment {
   if (player === "titular") {
     return {
-      paid:          reg.paid,
+      paid:          reg.paid ?? false,
       paymentMethod: reg.paymentMethod ?? null,
       bizumPartnerId: reg.bizumPartnerId,
       paidAt:        reg.paidAt ?? null,

@@ -54,18 +54,18 @@ describe('printRegistrations', () => {
   });
 
   it('abre una ventana y escribe HTML', () => {
-    printRegistrations(makeTournament(), [makePair()]);
+    printRegistrations(makeTournament(), [makePair()], true);
     expect(openSpy).toHaveBeenCalledWith('', '_blank');
     expect(mockData.win.document.write).toHaveBeenCalled();
   });
 
   it('no hace nada si window.open devuelve null', () => {
     openSpy.mockReturnValue(null as unknown as Window);
-    expect(() => printRegistrations(makeTournament(), [makePair()])).not.toThrow();
+    expect(() => printRegistrations(makeTournament(), [makePair()], true)).not.toThrow();
   });
 
   it('el botón de imprimir va en su barra, encima de la cabecera y no flotando sobre ella (D10)', () => {
-    printRegistrations(makeTournament(), [makePair()]);
+    printRegistrations(makeTournament(), [makePair()], true);
     const html = mockData.getHtml();
     expect(html).toContain('<div class="print-bar"><button class="print-btn"');
     expect(html).not.toContain('position: fixed');
@@ -73,19 +73,19 @@ describe('printRegistrations', () => {
   });
 
   it('escapa < y > en el nombre del torneo', () => {
-    printRegistrations(makeTournament({ name: '<script>xss</script>' }), [makePair()]);
+    printRegistrations(makeTournament({ name: '<script>xss</script>' }), [makePair()], true);
     const html = mockData.getHtml();
     expect(html).toContain('&lt;script&gt;xss&lt;/script&gt;');
     expect(html).not.toContain('<script>xss');
   });
 
   it('escapa & en el nombre del torneo', () => {
-    printRegistrations(makeTournament({ name: 'Club A & B' }), [makePair()]);
+    printRegistrations(makeTournament({ name: 'Club A & B' }), [makePair()], true);
     expect(mockData.getHtml()).toContain('Club A &amp; B');
   });
 
   it('escapa " y \' en el nombre del torneo', () => {
-    printRegistrations(makeTournament({ name: 'It\'s "special"' }), [makePair()]);
+    printRegistrations(makeTournament({ name: 'It\'s "special"' }), [makePair()], true);
     const html = mockData.getHtml();
     expect(html).toContain('&#39;');
     expect(html).toContain('&quot;');
@@ -94,7 +94,7 @@ describe('printRegistrations', () => {
   it('escapa XSS en el nombre del jugador', () => {
     const pair = makePair();
     pair.primary.user.name = '<img src=x onerror=alert(1)>';
-    printRegistrations(makeTournament(), [pair]);
+    printRegistrations(makeTournament(), [pair], true);
     const html = mockData.getHtml();
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img src=x');
@@ -103,7 +103,7 @@ describe('printRegistrations', () => {
   it('escapa XSS en el nombre del partner', () => {
     const pair = makePair();
     pair.primary.partner = { name: '"><script>alert(1)</script>', spaPoints: null, categoryLevel: '4a' };
-    printRegistrations(makeTournament(), [pair]);
+    printRegistrations(makeTournament(), [pair], true);
     const html = mockData.getHtml();
     expect(html).toContain('&quot;&gt;&lt;script&gt;');
     expect(html).not.toContain('"><script>');
@@ -113,6 +113,7 @@ describe('printRegistrations', () => {
     printRegistrations(
       makeTournament({ club: { id: 'c1', name: '<bad>', city: 'Madrid' } }),
       [makePair()],
+      true,
     );
     const html = mockData.getHtml();
     expect(html).toContain('&lt;bad&gt;');
@@ -124,7 +125,7 @@ describe('printRegistrations', () => {
     pair.primary.user.categoryLevel = '<i>4a';
     pair.primary.partner = { name: 'Bea', spaPoints: null, categoryLevel: '<b>3a' };
     pair.primary.category.level = '<u>4a';
-    printRegistrations(makeTournament(), [pair]);
+    printRegistrations(makeTournament(), [pair], true);
     const html = mockData.getHtml();
     expect(html).toContain('&lt;i&gt;4a');
     expect(html).toContain('&lt;b&gt;3a');
@@ -137,7 +138,7 @@ describe('printRegistrations', () => {
       makePair(),
       makePair({ pairKey: 'u3', status: 'PENDING', primary: { ...makePair().primary, id: 'reg-2' } }),
       makePair({ pairKey: 'u4', status: 'WAITLIST', primary: { ...makePair().primary, id: 'reg-3' } }),
-    ]);
+    ], true);
     const html = mockData.getHtml();
     expect(html).toContain('Confirmada');
     expect(html).toContain('Por confirmar');
@@ -147,14 +148,14 @@ describe('printRegistrations', () => {
 
   it('filtra inscripciones CANCELLED', () => {
     const cancelled = makePair({ status: 'CANCELLED' });
-    printRegistrations(makeTournament(), [cancelled]);
+    printRegistrations(makeTournament(), [cancelled], true);
     const html = mockData.getHtml();
     // El section de categoría queda vacío → no se genera la tabla
     expect(html).not.toContain('<tbody>');
   });
 
   it('muestra "Sin pareja" si partner es null', () => {
-    printRegistrations(makeTournament(), [makePair()]);
+    printRegistrations(makeTournament(), [makePair()], true);
     expect(mockData.getHtml()).toContain('Sin pareja');
   });
 
@@ -167,16 +168,40 @@ describe('printRegistrations', () => {
       paid: false,
       partnerPayment: { paid: true },
     };
-    printRegistrations(makeTournament(), [pair]);
+    printRegistrations(makeTournament(), [pair], true);
     const html = mockData.getHtml();
     expect(html).toMatch(/<span class="cross">✗<\/span>\s*<br><span class="check">✓<\/span>/);
     expect(html).toContain('1 pareja<');
   });
 
   it('sin pareja, un solo pago', () => {
-    printRegistrations(makeTournament(), [makePair()]);
+    printRegistrations(makeTournament(), [makePair()], true);
     const html = mockData.getHtml();
     expect(html.match(/class="(check|cross)">/g)).toHaveLength(1);
+  });
+
+  it('sin ver los cobros (`withPayments` apagado) no imprime la columna «Pago» ni ninguna marca de pago', () => {
+    const pair = makePair();
+    // Como lo da el back a quien no ve los cobros: sin `paid` ni `partnerPayment`
+    delete pair.primary.paid;
+    pair.primary = { ...pair.primary, partnerId: 'u2', partner: { name: 'Bea Ruiz', spaPoints: null, categoryLevel: '4a' } };
+    printRegistrations(makeTournament(), [pair], false);
+    const html = mockData.getHtml();
+    expect(html).toContain('Ana López');
+    expect(html).toContain('Bea Ruiz');
+    expect(html).not.toContain('>Pago<');
+    expect(html).not.toMatch(/class="(check|cross)">/);
+    // Las columnas de cabecera y las celdas de cada fila siguen cuadrando: #, Pareja, Nivel, SPA, Estado, Notas
+    expect(html.match(/<th[ >]/g)).toHaveLength(6);
+    expect(html.match(/<td[ >]/g)).toHaveLength(6);
+  });
+
+  it('con `withPayments` encendido sí lleva la columna «Pago»', () => {
+    printRegistrations(makeTournament(), [makePair()], true);
+    const html = mockData.getHtml();
+    expect(html).toContain('>Pago<');
+    expect(html.match(/<th[ >]/g)).toHaveLength(7);
+    expect(html.match(/<td[ >]/g)).toHaveLength(7);
   });
 });
 

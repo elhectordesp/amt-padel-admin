@@ -40,7 +40,7 @@ import { RegistrationTable, type RegistrationCounts, type RegistrationTournament
 import type { RegFilter } from "@/lib/use-tournament-registrations";
 import type { PairRegistration } from "@/lib/utils/registration-pairs";
 import type { RegistrationStatus, TournamentCategory } from "@/types";
-import { PAID_YESTERDAY, REGISTRATION_CLOCK, registrationFor, type PaidState } from "../../golden/registration-money-rows";
+import { PAID_YESTERDAY, REGISTRATION_CLOCK, registrationFor, withoutPrivateData, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
 const CATEGORIES = [
@@ -385,5 +385,51 @@ describe("por rol (contrato §E2)", () => {
       const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
       expect(items).toEqual(["Disponibilidad"]);
     });
+  });
+});
+
+describe("quien no ve los cobros de los jugadores (Resultados)", () => {
+  const rows = () => {
+    const pair = pairFor("CONFIRMED", "titular");
+    return [{ ...pair, primary: withoutPrivateData(pair.primary) }];
+  };
+  const columns = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
+  const filters = () =>
+    within(screen.getByRole("group", { name: "Filtrar inscripciones" })).getAllByRole("button").map((b) => b.textContent);
+
+  it("RESULTS: sin columna Cobro, sin chips y sin el filtro «Sin cobrar», pero con los nombres y el estado", () => {
+    access.role = "RESULTS";
+    show({ pairs: rows() });
+    expect(columns()).toEqual(["Pareja", "Categoría", "Estado", "Acciones"]);
+    expect(filters()).toEqual(["Todas 7", "Confirmadas 3", "Por confirmar 2", "En espera 1"]);
+    expect(screen.queryByRole("list", { name: `Cobro de ${NAMES}` })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sin cobrar|Cobrado|Gratis/)).not.toBeInTheDocument();
+    expect(screen.getByText("Ana López")).toBeInTheDocument();
+    expect(screen.getByText("Bea Ruiz")).toBeInTheDocument();
+    expect(screen.getByText("Confirmada")).toBeInTheDocument();
+  });
+
+  it("COACH, que tampoco escribe en torneos ni en caja, igual", () => {
+    access.role = "COACH";
+    show({ pairs: rows() });
+    expect(columns()).not.toContain("Cobro");
+    expect(filters()).not.toContain("Sin cobrar 4");
+  });
+
+  it.each(["OWNER", "MANAGER", "TOURNAMENTS", "RECEPTION"])("%s: columna Cobro con el chip de cada jugador y el filtro «Sin cobrar»", (role) => {
+    access.role = role;
+    show({ pairs: [pairFor("CONFIRMED", "titular")] });
+    expect(columns()).toEqual(["Pareja", "Categoría", "Estado", "Cobro", "Acciones"]);
+    expect(filters()).toEqual(["Todas 7", "Confirmadas 3", "Por confirmar 2", "En espera 1", "Sin cobrar 4"]);
+    const chips = within(screen.getByRole("list", { name: `Cobro de ${NAMES}` })).getAllByRole("listitem").map((li) => li.textContent);
+    expect(chips).toEqual(["Ana López · Cobrado (Efectivo)", "Bea Ruiz · Sin cobrar"]);
+  });
+
+  it("aún sin saber quién mira (`known` falso) no se enseña el cobro, ni al propietario", () => {
+    access.known = false;
+    show({ pairs: [pairFor("CONFIRMED", "titular")] });
+    expect(columns()).not.toContain("Cobro");
+    expect(filters()).not.toContain("Sin cobrar 4");
+    expect(screen.queryByText(/Sin cobrar|Cobrado/)).not.toBeInTheDocument();
   });
 });

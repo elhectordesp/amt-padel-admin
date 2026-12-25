@@ -4,7 +4,8 @@
  * pareja cancelada en la que alguien pagó, con quién, cuánto y cómo; no aparece
  * sin ellas (ni con una cancelada sin cobro); y «Corregir cobro de {nombre}»
  * abre la ventana de su cobro. Los mismos permisos que en la rueda: corrige quien
- * cobra inscripciones; quien solo las ve, no tiene ninguna acción.
+ * cobra inscripciones; quien solo las ve (Resultados) no recibe los cobros y no ve
+ * la tarjeta.
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -40,6 +41,7 @@ import { TournamentRegistrationsTab } from "@/components/admin/torneo-a/tourname
 import { registrationsQK } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
 import { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
+import { withoutPrivateData } from "../../golden/registration-money-rows";
 import { renderA } from "../inscripciones-a/render-a";
 
 const reg = (id: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -162,17 +164,16 @@ describe("Inscripciones de un torneo: «Canceladas con cobro»", () => {
     expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
   });
 
-  it("en una liga también; quien cobra inscripciones (recepción) corrige las de hoy y quien solo las ve (Resultados) no tiene ninguna acción", async () => {
+  it("en una liga también; quien cobra inscripciones (recepción) corrige las de hoy y quien solo las ve (Resultados) no ve la tarjeta: no recibe los cobros", async () => {
     access.role = "RECEPTION";
     const reception = await renderTab([CANCELLED_PAID], { ...TOURNAMENT, kind: "LEAGUE" });
     expect(cancelledTable().getByRole("button", { name: "Más acciones de Alba Ramos y Carmen Ruiz" })).toBeInTheDocument();
     reception.unmount();
 
     access.role = "RESULTS";
-    await renderTab([CANCELLED_PAID]);
-    expect(cancelledTable().getByText("Alba Ramos", { selector: "p" })).toBeInTheDocument();
-    expect(cancelledTable().queryByRole("button")).toBeNull();
-    expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
+    await renderTab([withoutPrivateData(CANCELLED_PAID)]);
+    expect(screen.queryByRole("heading", { name: /Canceladas con cobro/ })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Canceladas con cobro" })).toBeNull();
   });
 
   it("Recepción no corrige un cobro de otro día: lo dice, y solo ofrece el de hoy", async () => {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  CLUB_AREAS, CLUB_STAFF_ROLES, REGISTRATION_PAYMENT_AREAS, areaForPath, canAccess,
+  CLUB_AREAS, CLUB_STAFF_ROLES, REGISTRATION_PAYMENT_AREAS, areaForPath, canAccess, canSeeRegistrationPrivateData,
   type ClubArea, type ClubStaffRole,
 } from "@/lib/club-permissions";
 
@@ -110,6 +110,39 @@ describe("canAccess", () => {
 
   it("todos los roles tienen etiqueta", () => {
     expect(CLUB_STAFF_ROLES).toHaveLength(6);
+  });
+});
+
+describe("canSeeRegistrationPrivateData", () => {
+  const as = (roles: ClubStaffRole[], known = true) => ({
+    can: (area: ClubArea, level: "read" | "write" = "read") => canAccess(roles, area, level),
+    known,
+  });
+
+  it("ven el contacto y el cobro de los jugadores quienes escriben en los torneos o en la caja, como en el back", () => {
+    for (const role of ["OWNER", "MANAGER", "TOURNAMENTS", "RECEPTION"] as const) {
+      expect(canSeeRegistrationPrivateData(as([role]))).toBe(true);
+    }
+  });
+
+  it("resultados y entrenador no: leer los torneos no basta", () => {
+    for (const role of ["RESULTS", "COACH"] as const) {
+      expect(canSeeRegistrationPrivateData(as([role]))).toBe(false);
+    }
+  });
+
+  it("con varios roles basta uno que escriba en la caja o en los torneos", () => {
+    expect(canSeeRegistrationPrivateData(as(["RESULTS", "RECEPTION"]))).toBe(true);
+    expect(canSeeRegistrationPrivateData(as(["RESULTS", "COACH"]))).toBe(false);
+  });
+
+  it("AMT (`can` lo permite todo) los ve", () => {
+    expect(canSeeRegistrationPrivateData({ can: () => true, known: true })).toBe(true);
+  });
+
+  it("mientras no se sabe quién mira, no se enseñan aunque `can` lo diga todo", () => {
+    expect(canSeeRegistrationPrivateData({ can: () => true, known: false })).toBe(false);
+    expect(canSeeRegistrationPrivateData(as(["OWNER"], false))).toBe(false);
   });
 });
 

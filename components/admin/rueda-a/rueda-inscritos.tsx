@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { MenuItem } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { canSeeRegistrationPrivateData } from "@/lib/club-permissions";
 import { useRuedaSync } from "@/lib/use-rueda-sync";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
@@ -63,7 +64,10 @@ export function RuedaInscritos({ tournament, view, highlight = [], onShowAll }: 
   // filtro, la selección y el cambio de estado. Solo se piden cuando se abre esta pestaña
   const reg = useTournamentRegistrations(id, true);
   const sync = useRuedaSync(id);
-  const { can } = useClubAccess();
+  const access = useClubAccess();
+  const { can } = access;
+  // Resultados no recibe los cobros de los jugadores: ni totales ni canceladas con cobro
+  const seePayments = canSeeRegistrationPrivateData(access);
   // Una rueda cancelada o terminada tampoco cambia sus inscripciones, aunque no hubiera empezado
   const locked = view.phase !== "REGISTRATION" || tournament.status === "CANCELLED" || tournament.status === "FINISHED";
   const frozenNotice = ruedaFrozenNotice(tournament.status, view.phase);
@@ -78,7 +82,7 @@ export function RuedaInscritos({ tournament, view, highlight = [], onShowAll }: 
   const paired = pairs.filter(isPaired);
   const waiting = pairs.filter((p) => p.status === "WAITLIST");
   // Canceladas, pero con dinero cobrado: se siguen enseñando y su cobro cuenta en «Cobrado»
-  const cancelledPaid = cancelledWithPayment(reg.registrations);
+  const cancelledPaid = seePayments ? cancelledWithPayment(reg.registrations) : [];
   const category = tournament.categories[0];
   const mixed = category?.gender === "MX";
 
@@ -193,23 +197,25 @@ export function RuedaInscritos({ tournament, view, highlight = [], onShowAll }: 
               {category.occupiedCount} de {category.totalSpots} plazas ocupadas (jugadores). Una pareja ocupa dos plazas y un suelto, una.
             </p>
           )}
-          <p
-            role="group"
-            aria-label="Cobros de la rueda"
-            title={collectedCancelled > 0 ? "«Cobrado» incluye lo cobrado en inscripciones canceladas" : "Sin las parejas canceladas"}
-            className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"
-          >
-            <span>
-              Cobrado <strong className="font-semibold text-success">{formatEuros(totals.collected + collectedCancelled)}</strong>
-              {collectedCancelled > 0 && <> (con {formatEuros(collectedCancelled)} de canceladas)</>}
-            </span>
-            <span>
-              Sin cobrar <strong className="font-semibold text-warning">{formatEuros(totals.pending)}</strong>
-            </span>
-            <span>
-              Total <strong className="font-semibold text-foreground">{formatEuros(totals.total)}</strong>
-            </span>
-          </p>
+          {seePayments && (
+            <p
+              role="group"
+              aria-label="Cobros de la rueda"
+              title={collectedCancelled > 0 ? "«Cobrado» incluye lo cobrado en inscripciones canceladas" : "Sin las parejas canceladas"}
+              className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground"
+            >
+              <span>
+                Cobrado <strong className="font-semibold text-success">{formatEuros(totals.collected + collectedCancelled)}</strong>
+                {collectedCancelled > 0 && <> (con {formatEuros(collectedCancelled)} de canceladas)</>}
+              </span>
+              <span>
+                Sin cobrar <strong className="font-semibold text-warning">{formatEuros(totals.pending)}</strong>
+              </span>
+              <span>
+                Total <strong className="font-semibold text-foreground">{formatEuros(totals.total)}</strong>
+              </span>
+            </p>
+          )}
         </div>
         {editable && (
           <Button variant="primary" size="md" iconStart={UserPlus} onClick={() => setEnrollOpen(true)}>
