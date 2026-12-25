@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm, type Path, type PathValue } from "react-hook-form";
+import { useForm, useWatch, type Path, type PathValue } from "react-hook-form";
 import { CalendarDays, ChevronRight, Lock } from "lucide-react";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { PageContainer } from "@/components/shell/page-container";
@@ -195,13 +195,25 @@ export function TournamentFormEdit({ id }: { id: string }) {
     if (isRueda) router.replace(`${base}/${id}`);
   }, [isRueda, base, id, router]);
 
-  const original = useRef<TournamentEditOriginal | null>(null);
-  const schema = useMemo(() => makeTournamentEditSchema(original), []);
+  // Lo que tenía el torneo al abrir el formulario (para saber qué se ha tocado)
+  const original = useMemo<TournamentEditOriginal | null>(() => {
+    if (!tournament) return null;
+    const tz = tournamentTimeZone(tournament);
+    return {
+      // En la hora del torneo, y al guardar se manda con su zona
+      // (zonedDateTimeToIso): sin zona, cada guardado lo movía 1-2 h
+      registrationDeadline: toZonedDateTimeInput(tournament.registrationDeadline, tz),
+      // Fechas de calendario: el día guardado, no el del navegador
+      startDate: dateOnlyKey(tournament.startDate),
+      timezone: tz,
+    };
+  }, [tournament]);
+  const schema = useMemo(() => makeTournamentEditSchema(original), [original]);
   const {
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     setValue,
     setError,
     trigger,
@@ -211,19 +223,14 @@ export function TournamentFormEdit({ id }: { id: string }) {
     // El foco lo lleva la pantalla al primer fallo que se ve: muchos campos no se registran con `register`
     shouldFocusError: false,
   });
+  const values = useWatch({ control });
   const leaveGuard = useLeaveGuard(isDirty);
 
   useEffect(() => {
-    if (!tournament) return;
+    if (!tournament || !original) return;
 
-    const tz = tournamentTimeZone(tournament);
-    // Fechas de calendario: el día guardado, no el del navegador
-    const startStr = dateOnlyKey(tournament.startDate);
+    const { timezone: tz, startDate: startStr, registrationDeadline: regDeadline } = original;
     const endStr = dateOnlyKey(tournament.endDate);
-    // En la hora del torneo, y al guardar se manda con su zona
-    // (zonedDateTimeToIso): sin zona, cada guardado lo movía 1-2 h
-    const regDeadline = toZonedDateTimeInput(tournament.registrationDeadline, tz);
-    original.current = { registrationDeadline: regDeadline, startDate: startStr, timezone: tz };
 
     reset(
       {
@@ -259,7 +266,7 @@ export function TournamentFormEdit({ id }: { id: string }) {
       // aparte), lo que se está editando se queda: solo se pone al día lo demás
       { keepDirtyValues: true },
     );
-  }, [tournament, reset]);
+  }, [tournament, original, reset]);
 
   const formShown = !!tournament && !isRueda && role !== null && canEdit;
   useEffect(() => {
@@ -353,8 +360,6 @@ export function TournamentFormEdit({ id }: { id: string }) {
     );
   }
 
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const values = watch();
   const zone = values.timezone ?? tournamentTimeZone(tournament);
   // El estado guardado: desde él se ve qué cambios son los habituales
   const savedStatus = (tournament.status?.toUpperCase() ?? "DRAFT") as TournamentStatus;
@@ -436,9 +441,11 @@ export function TournamentFormEdit({ id }: { id: string }) {
       <form
         ref={formRef}
         noValidate
-        onSubmit={handleSubmit(onValid, () => {
-          focusFirstError.current = true;
-        })}
+        onSubmit={(e) =>
+          void handleSubmit(onValid, () => {
+            focusFirstError.current = true;
+          })(e)
+        }
         aria-busy={save.isPending || undefined}
       >
         <div className="space-y-5">

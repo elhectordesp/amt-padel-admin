@@ -52,13 +52,15 @@ const page = (items: unknown[], totals = { incomeCents: 0, expenseCents: 8000, p
 });
 
 function renderSection() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(qc, "invalidateQueries");
   const user = userEvent.setup();
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <QueryClientProvider client={qc}>
       <LedgerEntries clubId="c1" />
     </QueryClientProvider>,
   );
-  return { user };
+  return { user, invalidate };
 }
 
 /** Abre el «⋯» de una fila y elige una de sus acciones. */
@@ -298,6 +300,15 @@ describe("borrar", () => {
     expect(toast.success).toHaveBeenCalledWith("Apunte borrado");
   });
 
+  it("borrar un apunte recarga la caja y el cierre de caja: si era en efectivo, cambia lo esperado", async () => {
+    ledger.entries.remove.mockResolvedValue(undefined);
+    const { user, invalidate } = renderSection();
+    await fromMenu(user, "Recibo de noviembre", "Borrar");
+    await user.click(within(await screen.findByRole("alertdialog", { name: "¿Borrar este apunte?" })).getByRole("button", { name: "Borrar" }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure", "c1"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash", "c1"] });
+  });
+
   it("el pago a un entrenador avisa de que borrarlo lo deshace", async () => {
     ledger.entries.list.mockResolvedValue(
       page([entry({ coachStaffId: "co1", coachName: "Marta", concept: "Entrenador: Marta" })]),
@@ -310,10 +321,10 @@ describe("borrar", () => {
 
 describe("nuevo gasto e ingreso", () => {
   const open = async (name: "Nuevo gasto" | "Nuevo ingreso") => {
-    const { user } = renderSection();
+    const { user, invalidate } = renderSection();
     await screen.findByText("Recibo de noviembre");
     await user.click(screen.getByRole("button", { name }));
-    return { user, dialog: await screen.findByRole("dialog") };
+    return { user, invalidate, dialog: await screen.findByRole("dialog") };
   };
 
   it("no guarda sin importe ni concepto y los marca", async () => {
@@ -339,6 +350,18 @@ describe("nuevo gasto e ingreso", () => {
       categoryId: "cat-luz", amountCents: 1250, payment: "CASH", concept: "Bombillas", partnerId: null, imputedMonth: null,
     });
     expect(toast.success).toHaveBeenCalledWith("Gasto apuntado");
+  });
+
+  it("guardar un apunte recarga la caja y el cierre de caja", async () => {
+    ledger.entries.create.mockResolvedValue(entry());
+    const { user, invalidate, dialog } = await open("Nuevo gasto");
+    fireEvent.change(within(dialog).getByLabelText("Importe"), { target: { value: "12,50" } });
+    fireEvent.change(within(dialog).getByLabelText("Concepto"), { target: { value: "Bombillas" } });
+    await user.click(within(dialog).getByRole("radio", { name: "Caja" }));
+    await user.click(within(dialog).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(ledger.entries.create).toHaveBeenCalled());
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure", "c1"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash", "c1"] });
   });
 
   it("«De su bolsillo» exige socio", async () => {

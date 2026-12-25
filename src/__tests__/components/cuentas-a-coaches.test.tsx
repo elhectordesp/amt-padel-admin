@@ -51,13 +51,15 @@ const overview = (list: unknown[]) => ({
 });
 
 function renderSection() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(qc, "invalidateQueries");
   const user = userEvent.setup();
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <QueryClientProvider client={qc}>
       <Coaches clubId="c1" />
     </QueryClientProvider>,
   );
-  return { user };
+  return { user, invalidate };
 }
 
 beforeAll(() => {
@@ -156,6 +158,18 @@ describe("pagar", () => {
     expect([club, id]).toEqual(["c1", "c1"]);
     expect(body).toMatchObject({ month: "2026-11", amountCents: 4500, payment: "CASH", partnerId: null, date: "2026-11-24" });
     expect(toast.success).toHaveBeenCalledWith("Pago a Marta apuntado");
+  });
+
+  it("un pago en efectivo recarga la caja y el cierre de caja: lo esperado de cada día cambia", async () => {
+    coaches.pay.mockResolvedValue({});
+    const { user, invalidate } = renderSection();
+    await user.click(await screen.findByRole("button", { name: "Pagar a Marta" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pagar a Marta · Noviembre de 2026" });
+    await user.click(within(dialog).getByRole("radio", { name: "Caja" }));
+    await user.click(within(dialog).getByRole("button", { name: "Apuntar el pago" }));
+    await waitFor(() => expect(coaches.pay).toHaveBeenCalled());
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["cash-closure", "c1"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["club-cash", "c1"] });
   });
 
   it("pagar más de lo que se debe avisa, pero se puede", async () => {

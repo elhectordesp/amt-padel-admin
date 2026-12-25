@@ -31,6 +31,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Table } from "@/components/ui/table";
 import { formatAmountCents } from "@/lib/format";
 import { cashQK } from "@/lib/services/cash";
+import { closureQK } from "@/lib/services/cash-closure";
 import {
   ledgerQK, ledgerService,
   type LedgerEntriesFilter, type LedgerEntry, type LedgerKind,
@@ -92,7 +93,9 @@ function Entries({ clubId, timeZone }: { clubId: string; timeZone: string }) {
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ledgerQK.all(clubId) });
+    // Un apunte en efectivo (pagarlo, borrarlo) mueve la caja y lo esperado de su cierre
     qc.invalidateQueries({ queryKey: cashQK.all(clubId) });
+    qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
   };
   const remove = useMutation({
     mutationFn: (e: LedgerEntry) => ledgerService.entries.remove(clubId, e.id),

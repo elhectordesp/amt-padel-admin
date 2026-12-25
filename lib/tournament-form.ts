@@ -250,7 +250,7 @@ export interface TournamentEditOriginal {
   timezone:             string;
 }
 
-export const makeTournamentEditSchema = (original: { current: TournamentEditOriginal | null }) => z.object({
+export const makeTournamentEditSchema = (original: TournamentEditOriginal | null) => z.object({
   name:                 z.string().min(3, "Nombre requerido"),
   clubId:               z.string().min(1, "Club requerido"),
   imageUrl:             z.string().nullable().optional(),
@@ -298,11 +298,10 @@ export const makeTournamentEditSchema = (original: { current: TournamentEditOrig
   // el cierre o el inicio, como el back: un cierre guardado con la regla de
   // antes (que dejaba las 00:00-02:00 del día de inicio) no impide guardar lo
   // demás. Cambiar la zona no cuenta: el cierre conserva su hora del reloj
-  const o = original.current;
   const touched =
-    !o ||
-    data.registrationDeadline !== o.registrationDeadline ||
-    data.startDate !== o.startDate;
+    !original ||
+    data.registrationDeadline !== original.registrationDeadline ||
+    data.startDate !== original.startDate;
   const issue = data.registrationDeadline && touched
     ? registrationDeadlineIssue(data.registrationDeadline, data.startDate, { timeZone: data.timezone })
     : null;
