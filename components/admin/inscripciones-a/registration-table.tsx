@@ -13,6 +13,7 @@ import { MoveCategorySheet } from "@/components/admin/inscripciones-a/move-categ
 import { PayRegistrationDialog } from "@/components/admin/inscripciones-a/pay-registration-dialog";
 import { RegistrationRow } from "@/components/admin/inscripciones-a/registration-row";
 import { ReplacePartnerSheet } from "@/components/admin/inscripciones-a/replace-partner-sheet";
+import { canSeeRegistrationPrivateData } from "@/lib/club-permissions";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import type { RegFilter } from "@/lib/use-tournament-registrations";
@@ -70,7 +71,9 @@ export interface RegistrationSelection {
  *
  * Lo que se ofrece depende del rol (`registrationRowPlan`): Recepción cobra y
  * corrige el cobro pero no ve las acciones de gestión ni las casillas; Resultados
- * solo mira. `extraItems(pair)` añade entradas a «⋯» (la rueda: «Separar»).
+ * solo mira y, como el back no le manda los cobros (`canSeeRegistrationPrivateData`),
+ * tampoco ve la columna Cobro ni el filtro «Sin cobrar». `extraItems(pair)` añade
+ * entradas a «⋯» (la rueda: «Separar»).
  * `locked` (una rueda empezada): las inscripciones ya no cambian, solo se cobra.
  */
 export function RegistrationTable({
@@ -113,9 +116,12 @@ export function RegistrationTable({
   onCancelError?: (err: Error) => void;
   extraItems?: (pair: PairRegistration) => readonly MenuItem[];
 }) {
-  const { can: canNow, known } = useClubAccess();
+  const access = useClubAccess();
+  const { can: canNow, known } = access;
   // Hasta saber los roles (el primer pintado) no se ofrece nada: tampoco corregir un cobro de otro día, que es de quien lleva las cuentas
   const can = known ? canNow : cannotYet;
+  // Sin ver los cobros (Resultados) el back no los manda: ni columna Cobro ni filtro «Sin cobrar»
+  const showPayment = canSeeRegistrationPrivateData(access);
   const manage = canManageRegistrations(can) && !locked;
   const selectable = !!selection && manage;
   const timeZone = tournamentTimeZone(tournament);
@@ -143,7 +149,7 @@ export function RegistrationTable({
             { value: "CONFIRMED", label: "Confirmadas", count: counts.confirmed },
             { value: "PENDING", label: "Por confirmar", count: counts.pending },
             { value: "WAITLIST", label: "En espera", count: counts.waitlist },
-            { value: "UNPAID", label: "Sin cobrar", count: counts.unpaid },
+            ...(showPayment ? [{ value: "UNPAID" as const, label: "Sin cobrar", count: counts.unpaid }] : []),
           ]}
         />
         {selectable && selection.onToggleAll && pairs.length > 0 && (
@@ -187,7 +193,7 @@ export function RegistrationTable({
             <Table.Col primary>Pareja</Table.Col>
             <Table.Col>Categoría</Table.Col>
             <Table.Col status>Estado</Table.Col>
-            <Table.Col>Cobro</Table.Col>
+            {showPayment && <Table.Col>Cobro</Table.Col>}
             <Table.Col actions>Acciones</Table.Col>
           </Table.Head>
           {pairs.map((pair) => (
@@ -198,6 +204,7 @@ export function RegistrationTable({
               can={can}
               clock={clock}
               perPlayer={perPlayer}
+              showPayment={showPayment}
               locked={locked}
               severalCategories={tournament.categories.length > 1}
               selectColumn={selectable}

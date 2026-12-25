@@ -84,6 +84,28 @@ export function registrationFor(
   };
 }
 
+const PAYMENT_KEYS = ["paid", "paymentMethod", "paidAt", "paidAmountCents", "paymentNote", "bizumPartnerId", "partnerPayment"] as const;
+
+/**
+ * La inscripción tal y como la da el back a quien no ve los datos privados
+ * (Resultados, `canSeeRegistrationPrivateData`): sin el cobro de ninguno de los
+ * dos jugadores ni su email o teléfono; los campos no vienen, no llegan a `false` ni a `null`.
+ */
+export function withoutPrivateData(reg: AdminRegistration): AdminRegistration {
+  const copy: AdminRegistration = {
+    ...reg,
+    user: { ...reg.user },
+    partner: reg.partner ? { ...reg.partner } : reg.partner,
+  };
+  for (const key of PAYMENT_KEYS) delete copy[key];
+  for (const player of [copy.user, copy.partner]) {
+    if (!player) continue;
+    delete player.email;
+    delete player.phone;
+  }
+  return copy;
+}
+
 // ── Qué ofrece la fila ──────────────────────────────────────────────────────
 
 export type RegistrationOffer = "collect" | "correct";

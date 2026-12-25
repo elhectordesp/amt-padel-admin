@@ -30,6 +30,7 @@ interface Options {
   price?: number;
   solo?: boolean;
   perPlayer?: boolean;
+  showPayment?: boolean;
   severalCategories?: boolean;
   selectable?: boolean;
   selected?: boolean;
@@ -42,7 +43,7 @@ interface Options {
 }
 
 function show({
-  role = "OWNER", status = "PENDING", paid = "none", price, solo, perPlayer = false, severalCategories = true,
+  role = "OWNER", status = "PENDING", paid = "none", price, solo, perPlayer = false, showPayment = true, severalCategories = true,
   selectable = false, selected = false, busy = false, waitPosition, invited = false, paidAt, partnerPaidAt,
 }: Options = {}) {
   const base = registrationFor({ status, paid, price, solo, paidAt, partnerPaidAt });
@@ -62,6 +63,7 @@ function show({
         can={can(role)}
         clock={REGISTRATION_CLOCK}
         perPlayer={perPlayer}
+        showPayment={showPayment}
         severalCategories={severalCategories}
         selectable={selectable}
         selected={selected}
@@ -92,6 +94,14 @@ describe("lo que se pinta", () => {
     expect(screen.getByText("Confirmada")).toBeInTheDocument();
     const chips = within(screen.getByRole("list", { name: `Cobro de ${NAMES}` })).getAllByRole("listitem").map((li) => li.textContent);
     expect(chips).toEqual(["Ana López · Cobrado (Efectivo)", "Bea Ruiz · Sin cobrar"]);
+  });
+
+  it("sin ver los cobros (`showPayment` apagado) no hay lista de cobro: ni «Sin cobrar» ni «Cobrado»", () => {
+    show({ status: "CONFIRMED", paid: "titular", showPayment: false });
+    expect(screen.getByText("Ana López")).toBeInTheDocument();
+    expect(screen.getByText("Confirmada")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: `Cobro de ${NAMES}` })).toBeNull();
+    expect(screen.queryByText(/Sin cobrar|Cobrado/)).toBeNull();
   });
 
   it("los dos jugadores van uno debajo del otro, no en línea (si caben, saldrían pegados: «Ana LópezBea Ruiz»)", () => {

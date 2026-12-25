@@ -35,7 +35,9 @@ export interface RegistrationRowHandlers {
  * («Cobrar a Pedro García», «Confirmar») y el resto en «⋯». Lo que se ofrece lo
  * decide `registrationRowPlan` según los permisos de quien mira; sin permiso, no
  * se pinta (de un cobro de otro día, sin el área `accounts`, dice por qué no). La
- * casilla de elegir solo sale si la tabla deja elegir.
+ * casilla de elegir solo sale si la tabla deja elegir; la columna Cobro, solo si
+ * quien mira ve los cobros (`showPayment`): sin ellos, los chips dirían «Sin
+ * cobrar» a quien el back no ha mandado el dato.
  */
 export function RegistrationRow({
   pair,
@@ -43,6 +45,7 @@ export function RegistrationRow({
   can,
   clock,
   perPlayer,
+  showPayment,
   locked = false,
   severalCategories,
   selectColumn = false,
@@ -60,6 +63,8 @@ export function RegistrationRow({
   /** La zona del club y el reloj, para saber si un cobro es de hoy. */
   clock: RegistrationClock;
   perPlayer: boolean;
+  /** La tabla lleva la columna Cobro: quien mira ve los cobros de los jugadores. */
+  showPayment: boolean;
   /** Las inscripciones ya no cambian (una rueda empezada): solo se cobra. */
   locked?: boolean;
   severalCategories: boolean;
@@ -138,18 +143,20 @@ export function RegistrationRow({
       <Table.Cell>
         <StatusChip tone={status.tone}>{status.label}</StatusChip>
       </Table.Cell>
-      <Table.Cell>
-        <ul aria-label={`Cobro de ${names}`} className="flex flex-wrap gap-1">
-          {registrationPaymentChips(reg).map((chip, i) => (
-            <li key={`${i}-${chip.label}`}>
-              <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
-            </li>
-          ))}
-        </ul>
-        {plan.lockedNames.length > 0 && (
-          <p className="mt-1 text-xs text-muted-foreground">{correctLockedText(plan.lockedNames)}</p>
-        )}
-      </Table.Cell>
+      {showPayment && (
+        <Table.Cell>
+          <ul aria-label={`Cobro de ${names}`} className="flex flex-wrap gap-1">
+            {registrationPaymentChips(reg).map((chip, i) => (
+              <li key={`${i}-${chip.label}`}>
+                <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
+              </li>
+            ))}
+          </ul>
+          {plan.lockedNames.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">{correctLockedText(plan.lockedNames)}</p>
+          )}
+        </Table.Cell>
+      )}
       <Table.Cell>
         <RowActions
           menuLabel={`Más acciones de ${names}`}

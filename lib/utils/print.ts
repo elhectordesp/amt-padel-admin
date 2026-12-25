@@ -28,7 +28,11 @@ function buildCategoryRows(pairs: PairReg[], gender: string, level: string): Pai
     .filter((p) => p.status !== "CANCELLED");
 }
 
-export function printRegistrations(tournament: Tournament, pairs: PairReg[]): void {
+/**
+ * La hoja imprimible de inscritos. `withPayments`: lleva la columna «Pago»; quien
+ * no ve los cobros de los jugadores (`canSeeRegistrationPrivateData`) la imprime sin ella.
+ */
+export function printRegistrations(tournament: Tournament, pairs: PairReg[], withPayments: boolean): void {
   const catKeys = [...new Set(pairs.map((p) => `${p.primary.category.gender}__${p.primary.category.level}`))];
 
   const categorySections = catKeys.map((key) => {
@@ -43,8 +47,12 @@ export function printRegistrations(tournament: Tournament, pairs: PairReg[]): vo
       const statusOk = pair.status === "CONFIRMED";
       // Se cobra por jugador: uno debajo del otro, como el nivel y el SPA
       const mark     = (paid: boolean) => `<span class="${paid ? "check" : "cross"}">${paid ? "✓" : "✗"}</span>`;
-      const paid1    = playerPayment(reg, "titular").paid;
-      const paid2    = playerPayment(reg, "partner").paid;
+      const paymentCell = withPayments
+        ? `<td class="center">
+            ${mark(playerPayment(reg, "titular").paid)}
+            ${reg.partnerId ? `<br>${mark(playerPayment(reg, "partner").paid)}` : ""}
+          </td>`
+        : "";
       return `
         <tr class="${i % 2 === 0 ? "row-alt" : ""}">
           <td class="num">${i + 1}</td>
@@ -63,10 +71,7 @@ export function printRegistrations(tournament: Tournament, pairs: PairReg[]): vo
           <td class="center">
             <span class="badge ${statusOk ? "badge-ok" : "badge-pend"}">${registrationStatusChip(pair.status).label}</span>
           </td>
-          <td class="center">
-            ${mark(paid1)}
-            ${reg.partnerId ? `<br>${mark(paid2)}` : ""}
-          </td>
+          ${paymentCell}
           <td class="notes"></td>
         </tr>`;
     }).join("");
@@ -85,7 +90,7 @@ export function printRegistrations(tournament: Tournament, pairs: PairReg[]): vo
               <th class="center">Nivel</th>
               <th class="center">SPA</th>
               <th class="center">Estado</th>
-              <th class="center">Pago</th>
+              ${withPayments ? `<th class="center">Pago</th>` : ""}
               <th>Notas</th>
             </tr>
           </thead>

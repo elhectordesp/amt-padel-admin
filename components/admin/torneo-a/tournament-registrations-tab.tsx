@@ -14,6 +14,7 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/admin/error-state";
 import { categoryLabel } from "@/lib/category-gender";
+import { canSeeRegistrationPrivateData } from "@/lib/club-permissions";
 import { useCancelRegistration } from "@/lib/use-cancel-registration";
 import { useClubAccess } from "@/lib/use-club-access";
 import type { useTournamentRegistrations } from "@/lib/use-tournament-registrations";
@@ -59,8 +60,11 @@ export function TournamentRegistrationsTab({
   registrations: ReturnType<typeof useTournamentRegistrations>;
   onAvailability: (registrationId: string) => void;
 }) {
-  const { can } = useClubAccess();
+  const access = useClubAccess();
+  const { can } = access;
   const manage = canManageRegistrations(can);
+  // Resultados no recibe el contacto ni el cobro de los jugadores: ni totales, ni columnas de cobro en el CSV y la hoja
+  const seePrivate = canSeeRegistrationPrivateData(access);
   const league = tournament.kind === "LEAGUE";
   const [notify, setNotify] = useState(true);
   const [cancelAsk, setCancelAsk] = useState<string[] | null>(null);
@@ -74,11 +78,11 @@ export function TournamentRegistrationsTab({
   });
 
   const totals = paymentTotals(reg.pairs, { perPlayer: false });
-  const cancelledPaid = cancelledWithPayment(reg.registrations);
+  const cancelledPaid = seePrivate ? cancelledWithPayment(reg.registrations) : [];
   const selectedPairs = reg.pairs.filter((p) => reg.selectedKeys.has(p.pairKey));
 
   // El email es un dato del cliente: sin ver clientes, el CSV no lo lleva
-  const withEmail = can("customers", "read");
+  const withEmail = seePrivate && can("customers", "read");
   const exportCsv = () => {
     const rows = reg.filteredPairs.map((p) => ({
       Jugador1: p.primary.user.name,
@@ -92,7 +96,7 @@ export function TournamentRegistrationsTab({
       Categoría: categoryLabel(p.primary.category),
       // Con el texto de A («Por confirmar»), no el código («WAITLIST») ni el de la pantalla vieja («Pendiente»)
       Estado: registrationStatusChip(p.status).label,
-      ...paymentCsvColumns(p.primary),
+      ...(seePrivate && paymentCsvColumns(p.primary)),
       Fecha: p.primary.createdAt,
     }));
     downloadCsv(`inscripciones-${tournament.id}`, rows);
@@ -109,11 +113,13 @@ export function TournamentRegistrationsTab({
         <div className="space-y-1">
           {/* Las que ocupan plaza y, aparte, las que esperan y las canceladas */}
           <p className="text-sm font-medium text-foreground">{pairsSummary(reg.pairs)}</p>
-          <p role="group" aria-label="Cobros del torneo" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" title="Sin las parejas canceladas">
-            <span>Cobrado <strong className="font-semibold text-success">{formatEuros(totals.collected)}</strong></span>
-            <span>Sin cobrar <strong className="font-semibold text-warning">{formatEuros(totals.pending)}</strong></span>
-            <span>Total <strong className="font-semibold text-foreground">{formatEuros(totals.total)}</strong></span>
-          </p>
+          {seePrivate && (
+            <p role="group" aria-label="Cobros del torneo" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" title="Sin las parejas canceladas">
+              <span>Cobrado <strong className="font-semibold text-success">{formatEuros(totals.collected)}</strong></span>
+              <span>Sin cobrar <strong className="font-semibold text-warning">{formatEuros(totals.pending)}</strong></span>
+              <span>Total <strong className="font-semibold text-foreground">{formatEuros(totals.total)}</strong></span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="md" iconStart={Download} onClick={exportCsv} disabled={reg.filteredPairs.length === 0}>
@@ -123,7 +129,7 @@ export function TournamentRegistrationsTab({
             variant="secondary"
             size="md"
             iconStart={Printer}
-            onClick={() => printRegistrations(tournament, reg.pairs)}
+            onClick={() => printRegistrations(tournament, reg.pairs, seePrivate)}
             disabled={reg.pairs.length === 0}
           >
             Imprimir lista

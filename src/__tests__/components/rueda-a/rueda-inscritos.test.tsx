@@ -44,6 +44,7 @@ import { RuedaInscritos } from "@/components/admin/rueda-a/rueda-inscritos";
 import { ApiError } from "@/lib/api";
 import { registrationsQK, ruedaViewQK } from "@/lib/services/admin";
 import { toast } from "@/lib/toast";
+import { withoutPrivateData } from "../../golden/registration-money-rows";
 import { renderA } from "../inscripciones-a/render-a";
 
 const reg = (id: string, name: string, over: Record<string, unknown> = {}) => ({
@@ -250,7 +251,7 @@ describe("RuedaInscritos", () => {
     const TODAY = "2026-12-16T10:00:00.000Z";
     const CANCELLED_PAID_TODAY = { ...CANCELLED_PAID, paidAt: TODAY, partnerPayment: { paid: true, paidAt: TODAY } } as AdminRegistration;
 
-    it("Recepción corrige las de hoy (caja); Resultados las ve sin ninguna acción", async () => {
+    it("Recepción corrige las de hoy (caja); Resultados no las ve: no recibe los cobros", async () => {
       access.role = "RECEPTION";
       const reception = await renderInscritos({}, [CANCELLED_PAID_TODAY]);
       expect(cancelledMenu()).toBeInTheDocument();
@@ -258,11 +259,9 @@ describe("RuedaInscritos", () => {
       reception.unmount();
 
       access.role = "RESULTS";
-      await renderInscritos({}, [CANCELLED_PAID_TODAY]);
-      expect(cancelledTable().getByText("Hugo Ríos", { selector: "p" })).toBeInTheDocument();
-      expect(cancelledTable().queryByRole("button")).toBeNull();
-      expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
-      expect(screen.queryByText(/Se cobró otro día/)).toBeNull();
+      await renderInscritos({}, [withoutPrivateData(CANCELLED_PAID_TODAY)]);
+      expect(screen.queryByRole("heading", { name: /^Canceladas con cobro/ })).toBeNull();
+      expect(screen.queryByRole("table", { name: /^Canceladas con cobro/ })).toBeNull();
     });
 
     it("Recepción no corrige las de otro día ni las sin fecha: no hay acciones y cada cobro dice que es del propietario o el gestor", async () => {
@@ -790,6 +789,31 @@ describe("RuedaInscritos", () => {
       access.role = "RECEPTION";
       await renderInscritos();
       expect(screen.getByRole("button", { name: "Cobrar a Carlos Gil" })).toBeEnabled();
+    });
+  });
+
+  describe("quien no ve los cobros de los jugadores (Resultados)", () => {
+    it("RESULTS: ni totales de cobro, ni columna Cobro, ni «Sin cobrar», pero sí los nombres, el estado y el resumen", async () => {
+      access.role = "RESULTS";
+      await renderInscritos({}, REGS.map(withoutPrivateData));
+      expect(screen.queryByRole("group", { name: "Cobros de la rueda" })).toBeNull();
+      expect(screen.queryByRole("columnheader", { name: "Cobro" })).toBeNull();
+      expect(screen.queryByText(/Sin cobrar|Cobrado|Gratis/)).toBeNull();
+      const group = screen.getByRole("group", { name: "Filtrar inscripciones" });
+      expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Todas 5", "Confirmadas 3", "Por confirmar 1", "En espera 1",
+      ]);
+      expect(rowOf("Ana López").getByText("Bea Ruiz")).toBeInTheDocument();
+      expect(rowOf("Fran Pérez").getByText("En espera · 1.ª")).toBeInTheDocument();
+      expect(screen.getByText(/^1 pareja · 3 sueltos/)).toHaveTextContent("1 pareja · 3 sueltos · 1 en espera");
+    });
+
+    it.each(["OWNER", "MANAGER", "TOURNAMENTS", "RECEPTION"])("%s sí: totales, columna Cobro y «Sin cobrar»", async (role) => {
+      access.role = role;
+      await renderInscritos();
+      expect(screen.getByRole("group", { name: "Cobros de la rueda" })).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Cobro" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sin cobrar 4" })).toBeInTheDocument();
     });
   });
 

@@ -504,7 +504,8 @@ export interface SpaConfig {
 
 export interface AdminRegistrationUser {
   name:          string;
-  email:         string;
+  /** Contacto del jugador: no viene para quien no ve los datos privados de las inscripciones (Resultados). */
+  email?:        string;
   phone?:        string | null;
   /** Tal cual: null si no lo tiene en su ficha. Solo en el listado. */
   gender?:       Gender | null;
@@ -552,8 +553,9 @@ export interface AdminRegistration {
   partner?:       AdminRegistrationUser | null;
   category:       { gender: string; level: string; price: number };
   status:         RegistrationStatus;
-  // El pago del titular (userId)
-  paid:           boolean;
+  // El pago del titular (userId) y el del compañero (`partnerPayment`): no vienen para quien
+  // no ve los datos privados de las inscripciones (Resultados); sin ellos no se sabe quién ha pagado
+  paid?:          boolean;
   paymentMethod?: string | null;
   bizumPartnerId?: string | null;
   paidAt?:        string | null;
