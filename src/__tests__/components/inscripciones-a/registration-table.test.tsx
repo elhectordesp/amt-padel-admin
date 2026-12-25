@@ -22,15 +22,16 @@ vi.mock("@/lib/services/admin", async (orig) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 vi.mock("@/lib/person-search", async (orig) => ({ ...(await orig<typeof import("@/lib/person-search")>()), searchPeopleForEnrollment: vi.fn(async () => []) }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => undefined }));
-const access = vi.hoisted(() => ({ role: "OWNER" as string }));
+const access = vi.hoisted(() => ({ role: "OWNER" as string, known: true }));
 vi.mock("@/lib/use-club-access", async () => {
   const { canAccess } = await import("@/lib/club-permissions");
   return {
+    // Sin saber aún los roles, `can` dice que sí a todo, como el hook de verdad
     useClubAccess: () => ({
       roles: null,
       can: (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
-        canAccess([access.role as Parameters<typeof canAccess>[0][number]], area, level),
-      known: true,
+        !access.known || canAccess([access.role as Parameters<typeof canAccess>[0][number]], area, level),
+      known: access.known,
     }),
   };
 });
@@ -120,6 +121,7 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   access.role = "OWNER";
+  access.known = true;
   registrations.list.mockResolvedValue([]);
 });
 
@@ -372,6 +374,16 @@ describe("por rol (contrato §E2)", () => {
       expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
       expect(await screen.findByRole("menuitem", { name: "Corregir cobro de Ana López" })).toBeInTheDocument();
+    });
+
+    it("sin saber aún los roles no se ofrece ni cobrar ni corregir: el cobro de otro día es de quien lleva las cuentas", async () => {
+      access.known = false;
+      const { user } = show({ pairs: yesterday });
+      expect(screen.queryByRole("button", { name: `Cobrar pareja de ${NAMES}` })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Disponibilidad"]);
     });
   });
 });

@@ -53,7 +53,8 @@ export interface RegistrationPaymentActions {
  *   ya está en una caja que pudo cerrarse. Sin ella (recepción y Torneos), solo el de
  *   **hoy**, en la zona del club; uno anterior, futuro o sin fecha (no se sabe de qué día
  *   es) no. Se decide por jugador: el titular y el compañero pueden haber pagado días
- *   distintos. Sin la zona del club (aún no se sabe), cuenta como de otro día.
+ *   distintos. Sin la zona del club (aún no se sabe qué día es hoy), no se ofrece,
+ *   pero tampoco se dice que sea de otro día (`lockedPlayers` vacío).
  * - «Cobrar» sale mientras a alguno le falte pagar, también con 0 €: con
  *   «exigir el pago para confirmar» el back no da por pagado un 0 € y cobrarlo
  *   es la única forma de confirmar la inscripción. Una en la lista de espera
@@ -70,7 +71,7 @@ export function registrationPaymentActions(reg: AdminRegistration, can: Can, clo
     collect: reg.status !== "CANCELLED" && canPay && players.some((p) => !p.payment.paid),
     correct: correctPlayers.length > 0,
     correctPlayers,
-    lockedPlayers: paid.filter((p) => !allowed(p)).map((p) => p.player),
+    lockedPlayers: clock.timeZone ? paid.filter((p) => !allowed(p)).map((p) => p.player) : [],
   };
 }
 

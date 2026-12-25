@@ -121,9 +121,9 @@ describe("registrationPaymentActions: corregir el cobro de otro día es de quien
     expect(actions("RECEPTION", { paidAt, partnerPaidAt: paidAt }, { timeZone: "UTC", now }).correctPlayers).toEqual([]);
   });
 
-  it("sin saber la zona del club, un cobro cuenta como de otro día para quien no lleva las cuentas; propietario y gestor no dependen de ella", () => {
+  it("sin saber la zona del club, quien no lleva las cuentas no corrige, pero no se le dice que sea de otro día; propietario y gestor no dependen de ella", () => {
     const clock = { ...REGISTRATION_CLOCK, timeZone: null };
-    expect(actions("RECEPTION", {}, clock).correctPlayers).toEqual([]);
+    expect(actions("RECEPTION", {}, clock)).toMatchObject({ correct: false, correctPlayers: [], lockedPlayers: [] });
     expect(actions("OWNER", {}, clock).correctPlayers).toEqual(["titular", "partner"]);
   });
 

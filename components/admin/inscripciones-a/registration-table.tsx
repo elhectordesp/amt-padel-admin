@@ -16,6 +16,7 @@ import { ReplacePartnerSheet } from "@/components/admin/inscripciones-a/replace-
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
 import type { RegFilter } from "@/lib/use-tournament-registrations";
+import { cannotYet } from "@/lib/utils/booking-payment";
 import { canManageRegistrations } from "@/lib/utils/registration-enroll";
 import { waitlistPositions, type PairRegistration, type PaymentPlayer } from "@/lib/utils/registration-pairs";
 import { tournamentTimeZone } from "@/lib/utils/time-zone";
@@ -112,7 +113,9 @@ export function RegistrationTable({
   onCancelError?: (err: Error) => void;
   extraItems?: (pair: PairRegistration) => readonly MenuItem[];
 }) {
-  const { can } = useClubAccess();
+  const { can: canNow, known } = useClubAccess();
+  // Hasta saber los roles (el primer pintado) no se ofrece nada: tampoco corregir un cobro de otro día, que es de quien lleva las cuentas
+  const can = known ? canNow : cannotYet;
   const manage = canManageRegistrations(can) && !locked;
   const selectable = !!selection && manage;
   const timeZone = tournamentTimeZone(tournament);

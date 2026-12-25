@@ -73,8 +73,8 @@ export function CorrectPaymentDialog({
   // El cobro de ese jugador tal como se veía al abrir la ventana: es el que compara la guarda, aunque la lista se recargue después
   const [seen] = useState(() => (who ? { playerId: who.id, expected: registrationPaymentExpected(who.payment) } : null));
   // Sin las cuentas del club solo se corrige un cobro de hoy: no hay otra fecha a la que ponerlo
-  const { can } = useClubAccess();
-  const dateLocked = !can("accounts", "write");
+  const { can, known } = useClubAccess();
+  const dateLocked = !(known && can("accounts", "write"));
   // Los de mostrador; con Cuentas, sin Bizum hasta tener los socios: un cobro que ya era Bizum se conserva (el hint lo dice)
   const { methods, receivers } = useRegistrationMethods(clubId);
   const isOffered = (m: string | null): m is PaymentMethod => methods.some((o) => o === m);

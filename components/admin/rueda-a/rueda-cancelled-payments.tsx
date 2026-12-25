@@ -6,6 +6,7 @@ import { RowActions } from "@/components/ui/row-actions";
 import { Table } from "@/components/ui/table";
 import { useClubAccess } from "@/lib/use-club-access";
 import { useClubTimeZone } from "@/lib/use-club-time-zone";
+import { cannotYet } from "@/lib/utils/booking-payment";
 import { methodLabel } from "@/lib/utils/payment-methods";
 import { formatEuros } from "@/lib/utils/registration-amounts";
 import { pairNames } from "@/lib/utils/registration-cancel";
@@ -34,7 +35,9 @@ export function RuedaCancelledPayments({
   /** El club de la rueda: con el módulo Cuentas, un Bizum pregunta a qué móvil llegó. */
   clubId?: string | null;
 }) {
-  const { can } = useClubAccess();
+  const { can: canNow, known } = useClubAccess();
+  // Hasta saber los roles no se ofrece corregir: un cobro de otro día es de quien lleva las cuentas
+  const can = known ? canNow : cannotYet;
   // «Hoy» para corregir un cobro es el del CLUB, como lo cuenta su caja
   const { timeZone } = useClubTimeZone(clubId);
   const clock = { timeZone, now: new Date() };
