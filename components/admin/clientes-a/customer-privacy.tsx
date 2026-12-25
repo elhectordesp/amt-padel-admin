@@ -28,10 +28,13 @@ export function CustomerPrivacy({
   clubId,
   customerId,
   anonymized,
+  hasAccount,
 }: {
   clubId: string;
   customerId: string;
   anonymized: boolean;
+  /** Tiene cuenta en la app: anonimizar no la borra (la borra la persona o AMT, que anonimiza también la ficha). */
+  hasAccount: boolean;
 }) {
   const qc = useQueryClient();
   const { roles } = useClubAccess();
@@ -68,7 +71,7 @@ export function CustomerPrivacy({
       <ConfirmModal
         open={open}
         title="Anonimizar cliente"
-        description="Se borran para siempre su nombre, contacto, fecha de nacimiento, tutor, notas y etiquetas, y se suelta su cuenta de la app (la cuenta no se toca). No se puede deshacer. Se conservan sus reservas, cobros, bonos, cuotas y asistencia."
+        description="Se borran para siempre su nombre, contacto, fecha de nacimiento, tutor, notas y etiquetas. No se puede deshacer. Se conservan sus reservas, cobros, bonos, cuotas y asistencia."
         confirmLabel="Anonimizar"
         danger
         loading={anonymize.isPending}
@@ -78,6 +81,12 @@ export function CustomerPrivacy({
         }}
         onConfirm={() => anonymize.mutate()}
       >
+        {hasAccount && (
+          <p className="text-sm">
+            Tiene cuenta en AMT Pádel y esto no la borra: solo la separa de la ficha. Si también quiere borrar la cuenta, puede
+            hacerlo desde la app o pedírselo a AMT.
+          </p>
+        )}
         <Field label={`Para confirmar, escribe ${ANONYMIZE_WORD}`}>
           <Input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
         </Field>

@@ -809,6 +809,22 @@ describe("Ficha de un cliente del club en A: anonimizar (RGPD)", () => {
     expect(confirm).toBeEnabled();
   });
 
+  it("con cuenta en la app avisa de que no se borra y de quién la borra; sin cuenta, no habla de ella", async () => {
+    service.detail.mockResolvedValue({ ...ANA, hasAccount: true, userId: "u1", email: "ana@ejemplo.com" });
+    const view = await ready(["OWNER"]);
+    fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
+    const ACCOUNT_TEXT =
+      "Tiene cuenta en AMT Pádel y esto no la borra: solo la separa de la ficha. Si también quiere borrar la cuenta, puede hacerlo desde la app o pedírselo a AMT.";
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(ACCOUNT_TEXT);
+    view.unmount();
+
+    service.detail.mockResolvedValue(ANA);
+    await ready(["OWNER"]);
+    fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).not.toHaveTextContent(/cuenta/i);
+  });
+
   it("con la palabra escrita anonimiza el cliente del club y cierra el diálogo", async () => {
     await ready(["MANAGER"]);
     fireEvent.click(await screen.findByRole("button", { name: /Anonimizar cliente/ }));

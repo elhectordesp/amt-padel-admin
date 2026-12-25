@@ -239,7 +239,7 @@ function CustomerView({
         <CustomerDebts clubId={clubId} customerId={c.id} timeZone={timeZone} />
         <CustomerOpenAccount clubId={clubId} customerId={c.id} openAccount={c.openAccount === true} />
         <CustomerHistory customer={c} timeZone={timeZone} />
-        <CustomerPrivacy clubId={clubId} customerId={c.id} anonymized={anonymized} />
+        <CustomerPrivacy clubId={clubId} customerId={c.id} anonymized={anonymized} hasAccount={c.hasAccount} />
 
         {/* El pie, lo último del contenido: así se pega abajo mientras se desplaza */}
         {canWrite && <CustomerFormBar form={form} />}
