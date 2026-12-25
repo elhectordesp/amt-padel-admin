@@ -185,8 +185,9 @@ export function PrivateClasses({ clubId, timeZone, canWrite }: { clubId: string;
     },
   });
 
+  // Con el alumno tal como se veía al abrir la confirmación (`unpaying`): el cobro que se quita es ése
   const unpay = useMutation({
-    mutationFn: ({ cls, student }: StudentRef) => payment.unpayStudent(cls.id, student.id),
+    mutationFn: ({ cls, student }: StudentRef) => payment.unpayStudent(cls.id, student.id, student),
     onSuccess: () => {
       toast.success("Cobro quitado: el alumno vuelve a estar sin cobrar");
       setUnpaying(null);

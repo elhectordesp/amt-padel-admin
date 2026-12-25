@@ -16,6 +16,7 @@ import type {
   Court, TournamentCourt, CourtBlock, CourtBlockKind,
   AuditLogEntry, PlayerRegistrationEntry, RegistrationAvailability,
   DeletedTournament, DeletedPlayer, CategoryGender, ScoringFormat, ScheduleDayPayload, RuedaView, RuedaRoundMatchInput,
+  ExpectedRegistrationPayment,
 } from "@/types";
 import type {
   TournamentPreparation, PublishAndNotifyResult, AvailabilityHeatmap,
@@ -539,6 +540,8 @@ export const adminService = {
      * El pago de un jugador: `player` dice de qué lado de la inscripción y
      * `playerId` quién cree el panel que está en él (si le cambiaron la
      * pareja entretanto, el back da 400 en vez de marcárselo a otro).
+     * `expected` (guarda de cobro, obligatoria): el cobro de ese jugador tal como se veía; si
+     * ya no es ése, 409 PAYMENT_CHANGED y no se toca nada.
      */
     updatePayment: (
       registrationId: string,
@@ -547,6 +550,7 @@ export const adminService = {
         /** Solo con Bizum y el módulo Cuentas: el socio a cuyo móvil llegó (del jugador de `player`), o null para «Club». */
         bizumPartnerId?: string | null;
         player: PaymentPlayer; playerId: string;
+        expected: ExpectedRegistrationPayment;
         /** Cobrar aunque ese jugador ya tenga un cobro en una inscripción anulada del torneo (PAYMENT_IN_CANCELLED_REGISTRATION). */
         confirmNewPayment?: boolean;
       },

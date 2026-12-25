@@ -6,10 +6,14 @@
  * abre la ventana de su cobro. Los mismos permisos que en la rueda: corrige quien
  * cobra inscripciones; quien solo las ve, no tiene ninguna acción.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { AdminRegistration, Tournament } from "@/types";
 
+// La zona del club, ya sabida: sin las cuentas, solo se corrige el cobro de hoy en ella
+vi.mock("@/lib/use-club-time-zone", () => ({
+  useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
+}));
 const registrations = vi.hoisted(() => ({
   list: vi.fn(), payPair: vi.fn(), updatePayment: vi.fn(), bulkStatus: vi.fn(), moveCategory: vi.fn(), replacePartner: vi.fn(),
 }));
@@ -55,10 +59,15 @@ const reg = (id: string, name: string, over: Record<string, unknown> = {}) => ({
 }) as AdminRegistration;
 
 const LIVE = reg("p1", "Ana López", { partnerId: "u-bea", partner: { name: "Bea Ruiz" }, partnerPayment: { paid: false } });
-/** Alba y Carmen pagaron 10 € cada una en efectivo y la pareja se canceló. */
+/** «Hoy» de las pruebas: el 16/12/2026 a las 12:00 de Madrid. */
+const NOW = new Date("2026-12-16T11:00:00.000Z");
+const TODAY = "2026-12-16T10:00:00.000Z";
+const YESTERDAY = "2026-12-15T10:00:00.000Z";
+/** Alba y Carmen pagaron 10 € cada una en efectivo, hoy, y la pareja se canceló. */
 const CANCELLED_PAID = reg("x1", "Alba Ramos", {
-  status: "CANCELLED", paid: true, paymentMethod: "CASH", paidAmountCents: 1000,
-  partnerId: "u-carmen", partner: { name: "Carmen Ruiz" }, partnerPayment: { paid: true, paymentMethod: "CASH", paidAmountCents: 1000 },
+  status: "CANCELLED", paid: true, paymentMethod: "CASH", paidAmountCents: 1000, paidAt: TODAY,
+  partnerId: "u-carmen", partner: { name: "Carmen Ruiz" },
+  partnerPayment: { paid: true, paymentMethod: "CASH", paidAmountCents: 1000, paidAt: TODAY },
 });
 const CANCELLED_UNPAID = reg("x2", "Paula Navarro", { status: "CANCELLED", partnerId: "u-nuria", partner: { name: "Nuria Sanz" }, partnerPayment: { paid: false } });
 
@@ -87,6 +96,13 @@ async function renderTab(regs: AdminRegistration[], tournament: Tournament = TOU
 const cancelledTable = () => within(screen.getByRole("table", { name: "Canceladas con cobro" }));
 
 describe("Inscripciones de un torneo: «Canceladas con cobro»", () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     access.role = "OWNER";
@@ -135,14 +151,18 @@ describe("Inscripciones de un torneo: «Canceladas con cobro»", () => {
     await user.click(
       within(await screen.findByRole("alertdialog", { name: "Quitar el cobro de Carmen Ruiz" })).getByRole("button", { name: "Quitar el cobro" }),
     );
+    // Con el cobro de Carmen tal como se veía (la guarda): método, fecha e importe crudos del listado
     await waitFor(() =>
-      expect(registrations.updatePayment).toHaveBeenCalledWith("x1", expect.objectContaining({ paid: false, player: "partner", playerId: "u-carmen" })),
+      expect(registrations.updatePayment).toHaveBeenCalledWith("x1", expect.objectContaining({
+        paid: false, player: "partner", playerId: "u-carmen",
+        expected: { paid: true, method: "CASH", paidAt: TODAY, amountCents: 1000 },
+      })),
     );
     expect(invalidate).toHaveBeenCalledWith({ queryKey: registrationsQK.list("t1") });
     expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
   });
 
-  it("en una liga también; quien cobra inscripciones (recepción) las corrige y quien solo las ve (Resultados) no tiene ninguna acción", async () => {
+  it("en una liga también; quien cobra inscripciones (recepción) corrige las de hoy y quien solo las ve (Resultados) no tiene ninguna acción", async () => {
     access.role = "RECEPTION";
     const reception = await renderTab([CANCELLED_PAID], { ...TOURNAMENT, kind: "LEAGUE" });
     expect(cancelledTable().getByRole("button", { name: "Más acciones de Alba Ramos y Carmen Ruiz" })).toBeInTheDocument();
@@ -153,5 +173,16 @@ describe("Inscripciones de un torneo: «Canceladas con cobro»", () => {
     expect(cancelledTable().getByText("Alba Ramos", { selector: "p" })).toBeInTheDocument();
     expect(cancelledTable().queryByRole("button")).toBeNull();
     expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
+  });
+
+  it("Recepción no corrige un cobro de otro día: lo dice, y solo ofrece el de hoy", async () => {
+    access.role = "RECEPTION";
+    const cancelled = { ...CANCELLED_PAID, partnerPayment: { ...CANCELLED_PAID.partnerPayment, paidAt: YESTERDAY } } as AdminRegistration;
+    const { user } = await renderTab([cancelled]);
+    await user.click(cancelledTable().getByRole("button", { name: "Más acciones de Alba Ramos y Carmen Ruiz" }));
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+    expect(items).toEqual(["Corregir cobro de Alba Ramos"]);
+    // En la tarjeta de canceladas (la fila de la tabla de arriba lo dice también)
+    expect(cancelledTable().getByText("Se cobró otro día: corregir el cobro de Carmen Ruiz es del propietario o el gestor.")).toBeInTheDocument();
   });
 });

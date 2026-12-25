@@ -7,9 +7,14 @@
  * Empezada la rueda solo queda cobrar. El cobro por jugador (el suelto se cobra
  * solo) se comprueba aquí y, con los dorados, en `golden/registration-rueda-table.test.tsx`.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { AdminRegistration, RuedaView, Tournament } from "@/types";
+
+// La zona del club, ya sabida: sin las cuentas, solo se corrige el cobro de hoy en ella
+vi.mock("@/lib/use-club-time-zone", () => ({
+  useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
+}));
 
 const registrations = vi.hoisted(() => ({
   list: vi.fn(), payPair: vi.fn(), updatePayment: vi.fn(), bulkStatus: vi.fn(), moveCategory: vi.fn(), replacePartner: vi.fn(),
@@ -103,6 +108,14 @@ const menuOf = (name: string) => screen.getByRole("button", { name: new RegExp(`
 const cancelledHeading = (re: RegExp = /^Canceladas con cobro/) => screen.getByRole("heading", { name: re });
 
 describe("RuedaInscritos", () => {
+  beforeAll(() => {
+    // «Hoy» es el 16/12/2026 a las 12:00 de Madrid: los cobros «de hoy» de las pruebas son de ese día
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-16T11:00:00.000Z"));
+  });
+  afterAll(() => {
+    vi.useRealTimers();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     access.role = "OWNER";
@@ -233,17 +246,54 @@ describe("RuedaInscritos", () => {
       expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
     });
 
-    it("Recepción también las corrige (caja); Resultados las ve sin ninguna acción", async () => {
+    // Los dos cobraron hoy (a las 11:00 de Madrid): sin las cuentas, solo se corrige el de hoy
+    const TODAY = "2026-12-16T10:00:00.000Z";
+    const CANCELLED_PAID_TODAY = { ...CANCELLED_PAID, paidAt: TODAY, partnerPayment: { paid: true, paidAt: TODAY } } as AdminRegistration;
+
+    it("Recepción corrige las de hoy (caja); Resultados las ve sin ninguna acción", async () => {
       access.role = "RECEPTION";
-      const reception = await renderInscritos({}, [CANCELLED_PAID]);
+      const reception = await renderInscritos({}, [CANCELLED_PAID_TODAY]);
       expect(cancelledMenu()).toBeInTheDocument();
+      expect(screen.queryByText(/Se cobró otro día/)).toBeNull();
       reception.unmount();
 
       access.role = "RESULTS";
-      await renderInscritos({}, [CANCELLED_PAID]);
+      await renderInscritos({}, [CANCELLED_PAID_TODAY]);
       expect(cancelledTable().getByText("Hugo Ríos", { selector: "p" })).toBeInTheDocument();
       expect(cancelledTable().queryByRole("button")).toBeNull();
       expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
+      expect(screen.queryByText(/Se cobró otro día/)).toBeNull();
+    });
+
+    it("Recepción no corrige las de otro día ni las sin fecha: no hay acciones y cada cobro dice que es del propietario o el gestor", async () => {
+      access.role = "RECEPTION";
+      // Hugo cobró ayer; Inés, sin fecha
+      await renderInscritos({}, [{ ...CANCELLED_PAID, paidAt: "2026-12-15T10:00:00.000Z", partnerPayment: { paid: true } } as AdminRegistration]);
+      expect(cancelledTable().queryByRole("button")).toBeNull();
+      expect(cancelledTable().queryByRole("columnheader", { name: "Acciones" })).toBeNull();
+      const lines = cancelledTable().getAllByRole("listitem").map((li) => li.textContent);
+      expect(lines).toEqual([
+        "Hugo Ríos · 7,50 € · BizumSe cobró otro día: corregir el cobro de Hugo Ríos es del propietario o el gestor.",
+        "Inés Cano · 7,50 € (importe sin anotar) · Sin métodoSe cobró otro día: corregir el cobro de Inés Cano es del propietario o el gestor.",
+      ]);
+    });
+
+    it("se decide por jugador: con el de hoy y el de ayer, solo ofrece corregir el de hoy", async () => {
+      access.role = "TOURNAMENTS";
+      const { user } = await renderInscritos({}, [{ ...CANCELLED_PAID, paidAt: TODAY, partnerPayment: { paid: true, paidAt: "2026-12-15T10:00:00.000Z" } } as AdminRegistration]);
+      await user.click(cancelledMenu());
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Corregir cobro de Hugo Ríos"]);
+      expect(screen.getByText("Se cobró otro día: corregir el cobro de Inés Cano es del propietario o el gestor.")).toBeInTheDocument();
+    });
+
+    it("el propietario las corrige todas, sea del día que sea, y no dice nada de otro día", async () => {
+      access.role = "OWNER";
+      const { user } = await renderInscritos({}, [{ ...CANCELLED_PAID, paidAt: "2026-12-10T10:00:00.000Z" } as AdminRegistration]);
+      await user.click(cancelledMenu());
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Corregir cobro de Hugo Ríos", "Corregir cobro de Inés Cano"]);
+      expect(screen.queryByText(/Se cobró otro día/)).toBeNull();
     });
   });
 

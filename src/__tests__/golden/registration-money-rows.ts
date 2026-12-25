@@ -8,15 +8,19 @@
  *
  * Hoy es el jueves 17/12/2026. La inscripción es la pareja Ana López (titular)
  * y Bea Ruiz de Femenina 3.ª, a 30 € la pareja (15 € cada una).
+ *
+ * Para lo que ofrece la fila, «ahora» es el 16/12 a mediodía (`REGISTRATION_CLOCK`):
+ * el día en que se hicieron los cobros de las filas. Sin el área `accounts`
+ * (Recepción, Torneos) solo se corrige el cobro de hoy.
  */
 import { ApiError } from "@/lib/api";
 import type { ClubStaffRole } from "@/lib/club-permissions";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
 import type {
-  BizumReceivers, PaidNotice, PayPairBody, RegistrationPaymentErrorKind,
+  BizumReceivers, PaidNotice, PayPairBody, RegistrationClock, RegistrationPaymentErrorKind,
 } from "@/lib/utils/registration-payment";
 import type { PaymentPlayer } from "@/lib/utils/registration-pairs";
-import type { AdminRegistration, RegistrationStatus } from "@/types";
+import type { AdminRegistration, ExpectedRegistrationPayment, RegistrationStatus } from "@/types";
 
 export const TOURNAMENT_ID = "t1";
 export const REGISTRATION_ID = "reg-1";
@@ -42,12 +46,26 @@ export interface RegistrationContext {
   price?: number;
   /** Sin compañero: un suelto de una rueda, o la inscripción de quien aún no tiene pareja. */
   solo?:  boolean;
+  /** Cuándo cobró el titular (`PAID_AT`, de «hoy», si no se dice; `null`, sin fecha). */
+  paidAt?: string | null;
+  /** Cuándo cobró la compañera (`PAID_AT`, de «hoy», si no se dice; `null`, sin fecha). */
+  partnerPaidAt?: string | null;
 }
 
 const PAID_AT = "2026-12-16T10:00:00.000Z";
 
+/** «Ahora» para decidir qué cobros se corrigen: el mismo día que `PAID_AT` en Madrid. */
+export const REGISTRATION_CLOCK: RegistrationClock = {
+  timeZone: "Europe/Madrid", now: new Date("2026-12-16T11:00:00.000Z"),
+};
+/** Un cobro de otro día que `PAID_AT`, antes y después (en Madrid). */
+export const PAID_YESTERDAY = "2026-12-15T10:00:00.000Z";
+export const PAID_TOMORROW = "2026-12-17T10:00:00.000Z";
+
 /** La inscripción tal y como la da el back en el listado. */
-export function registrationFor({ status, paid, price = 30, solo = false }: RegistrationContext): AdminRegistration {
+export function registrationFor(
+  { status, paid, price = 30, solo = false, paidAt = PAID_AT, partnerPaidAt = PAID_AT }: RegistrationContext,
+): AdminRegistration {
   const titularPaid = paid === "titular" || paid === "both";
   const partnerPaid = !solo && (paid === "partner" || paid === "both");
   return {
@@ -58,9 +76,9 @@ export function registrationFor({ status, paid, price = 30, solo = false }: Regi
     category: { gender: "F", level: "3a", price },
     status,
     paid: titularPaid,
-    ...(titularPaid ? { paymentMethod: "CASH", paidAt: PAID_AT, paidAmountCents: Math.round((price * 100) / 2) } : {}),
+    ...(titularPaid ? { paymentMethod: "CASH", paidAt, paidAmountCents: Math.round((price * 100) / 2) } : {}),
     partnerPayment: solo ? null : partnerPaid
-      ? { paid: true, paymentMethod: "BIZUM", bizumPartnerId: "s1", paidAt: PAID_AT, paidAmountCents: Math.round((price * 100) / 2) }
+      ? { paid: true, paymentMethod: "BIZUM", bizumPartnerId: "s1", paidAt: partnerPaidAt, paidAmountCents: Math.round((price * 100) / 2) }
       : { paid: false },
     createdAt: "2026-12-01T10:00:00.000Z",
   };
@@ -285,37 +303,58 @@ export interface UpdatePaymentRow {
   name:  string;
   /** Lo que escribe quien corrige. */
   input: {
-    player: PaymentPlayer; playerId: string; paid: boolean; method?: string; bizumPartnerId?: string | null;
-    amountCents?: number | null; paidAt?: string; note?: string; confirmNewPayment?: boolean;
+    player: PaymentPlayer; playerId: string; expected: ExpectedRegistrationPayment; paid: boolean; method?: string;
+    bizumPartnerId?: string | null; amountCents?: number | null; paidAt?: string; note?: string; confirmNewPayment?: boolean;
   };
   /** Lo que sale hacia `updatePayment` (sin las claves vacías: da igual `undefined` que ausente). */
   body: Record<string, unknown>;
 }
 
+/** Lo que se veía al abrir la ventana de un cobro en efectivo de Ana (el crudo del listado) y de uno en Bizum de Bea. */
+const SEEN_CASH_ANA: ExpectedRegistrationPayment = { paid: true, method: "CASH", paidAt: PAID_AT, amountCents: 1500 };
+const SEEN_BIZUM_BEA: ExpectedRegistrationPayment = {
+  paid: true, method: "BIZUM", paidAt: PAID_AT, amountCents: 1500, bizumPartnerId: "s1",
+};
+
 export const UPDATE_PAYMENT_ROWS: UpdatePaymentRow[] = [
   {
-    name: "cobrar a Ana en efectivo con su importe y la fecha de hoy",
-    input: { player: "titular", playerId: TITULAR_ID, paid: true, method: "CASH", amountCents: 1500, paidAt: "2026-12-17" },
-    body: { paid: true, paymentMethod: "CASH", paidAmountCents: 1500, paidAt: "2026-12-17", player: "titular", playerId: TITULAR_ID },
+    name: "cobrar a Ana en efectivo con su importe y la fecha de hoy: solo si seguía sin cobrar",
+    input: {
+      player: "titular", playerId: TITULAR_ID, expected: { paid: false }, paid: true, method: "CASH", amountCents: 1500, paidAt: "2026-12-17",
+    },
+    body: {
+      paid: true, paymentMethod: "CASH", paidAmountCents: 1500, paidAt: "2026-12-17", player: "titular", playerId: TITULAR_ID,
+      expected: { paid: false },
+    },
   },
   {
-    name: "quitar el cobro: sin método, importe ni fecha, y la nota se guarda",
+    name: "quitar el cobro: sin método, importe ni fecha, y la nota se guarda; la guarda lleva el cobro visto",
     input: {
-      player: "partner", playerId: PARTNER_ID, paid: false, method: "BIZUM", amountCents: 1500, paidAt: "2026-12-16",
+      player: "partner", playerId: PARTNER_ID, expected: SEEN_BIZUM_BEA, paid: false, method: "BIZUM", amountCents: 1500, paidAt: "2026-12-16",
       note: "  Se equivocó de Bizum  ",
     },
-    body: { paid: false, paymentNote: "Se equivocó de Bizum", player: "partner", playerId: PARTNER_ID },
+    body: {
+      paid: false, paymentNote: "Se equivocó de Bizum", player: "partner", playerId: PARTNER_ID, expected: SEEN_BIZUM_BEA,
+    },
   },
   {
-    name: "cambiar a Bizum con Cuentas: manda el móvil elegido (null, el del club)",
-    input: { player: "titular", playerId: TITULAR_ID, paid: true, method: "BIZUM", bizumPartnerId: null, amountCents: 1500 },
-    body: { paid: true, paymentMethod: "BIZUM", bizumPartnerId: null, paidAmountCents: 1500, player: "titular", playerId: TITULAR_ID },
+    name: "cambiar a Bizum con Cuentas: manda el móvil elegido (null, el del club) y la guarda del cobro en efectivo visto",
+    input: {
+      player: "titular", playerId: TITULAR_ID, expected: SEEN_CASH_ANA, paid: true, method: "BIZUM", bizumPartnerId: null, amountCents: 1500,
+    },
+    body: {
+      paid: true, paymentMethod: "BIZUM", bizumPartnerId: null, paidAmountCents: 1500, player: "titular", playerId: TITULAR_ID,
+      expected: SEEN_CASH_ANA,
+    },
   },
   {
     name: "cobrar igualmente tras el aviso de un cobro en una cancelada",
-    input: { player: "partner", playerId: PARTNER_ID, paid: true, method: "CASH", amountCents: 1500, confirmNewPayment: true },
+    input: {
+      player: "partner", playerId: PARTNER_ID, expected: { paid: false }, paid: true, method: "CASH", amountCents: 1500, confirmNewPayment: true,
+    },
     body: {
-      paid: true, paymentMethod: "CASH", paidAmountCents: 1500, player: "partner", playerId: PARTNER_ID, confirmNewPayment: true,
+      paid: true, paymentMethod: "CASH", paidAmountCents: 1500, player: "partner", playerId: PARTNER_ID, expected: { paid: false },
+      confirmNewPayment: true,
     },
   },
 ];
@@ -451,6 +490,11 @@ export const ERROR_ROWS: ErrorRow[] = [
   {
     name: "ya no existe (404 REGISTRATION_NOT_FOUND): cambió entretanto",
     error: () => new ApiError("Inscripción no encontrada", 404, "REGISTRATION_NOT_FOUND"),
+    kind: "changedMeanwhile", inDialog: { reloads: true, outcome: "rejects" },
+  },
+  {
+    name: "el cobro ya no es el que se veía: otro aparato lo cobró, lo corrigió o lo deshizo (409 PAYMENT_CHANGED, la guarda de cobro)",
+    error: () => new ApiError("El cobro de este jugador ha cambiado desde que lo viste: vuelve a cargarlo.", 409, "PAYMENT_CHANGED"),
     kind: "changedMeanwhile", inDialog: { reloads: true, outcome: "rejects" },
   },
   {

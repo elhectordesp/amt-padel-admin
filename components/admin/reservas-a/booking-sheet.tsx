@@ -29,8 +29,8 @@ import { bookingConcept, bookingHref, bookingTitle, paidLine } from "./calendar-
 /** Lo que reserva el calendario cada 60 s; con la hoja abierta, la reserva se refresca igual. */
 const REFRESH_MS = 60_000;
 
-/** Lo que se está confirmando: deshacer el cobro tal como se veía al abrirla, o quitar el bono. */
-type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;
+/** Lo que se está confirmando: deshacer el cobro o quitar el bono, los dos tal como se veían al abrirla. */
+type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher"; seen: Booking } | null;
 
 /**
  * La hoja de la reserva en el calendario de A (contrato de R2a, E3-3): lo que
@@ -193,7 +193,7 @@ export function BookingSheet({
         <p className="text-sm text-muted-foreground">Se cobró otro día: deshacer el cobro es del propietario o el gestor.</p>
       )}
       {actions.removeVoucher && (
-        <Button variant="secondary" size="md" onClick={() => setConfirming({ kind: "voucher" })} loading={payment.removeVoucher.isPending}>
+        <Button variant="secondary" size="md" onClick={() => setConfirming({ kind: "voucher", seen: b })} loading={payment.removeVoucher.isPending}>
           Quitar el bono
         </Button>
       )}
@@ -205,8 +205,7 @@ export function BookingSheet({
         onClose={() => setConfirming(null)}
       />
       <RemoveVoucherConfirm
-        open={confirming?.kind === "voucher"}
-        booking={b}
+        seen={confirming?.kind === "voucher" ? confirming.seen : null}
         payment={payment}
         onClose={() => setConfirming(null)}
       />

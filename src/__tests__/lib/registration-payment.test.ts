@@ -6,7 +6,11 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "@/lib/api";
-import { registrationPayers, registrationPaymentErrorKind } from "@/lib/utils/registration-payment";
+import {
+  registrationPayers, registrationPaymentErrorKind, registrationPaymentExpected, UNPAID_PLAYER_EXPECTED,
+} from "@/lib/utils/registration-payment";
+import { pairPlayers } from "@/lib/utils/registration-pairs";
+import type { PlayerPayment } from "@/types";
 import { CANCELLED_PAYMENTS, registrationFor } from "../golden/registration-money-rows";
 
 describe("registrationPayers", () => {
@@ -51,5 +55,42 @@ describe("registrationPaymentErrorKind", () => {
     expect(registrationPaymentErrorKind(new ApiError("x", 500, "OTHER_CODE"))).toBe("other");
     expect(registrationPaymentErrorKind(new ApiError("x", 500))).toBe("other");
     expect(registrationPaymentErrorKind("boom")).toBe("other");
+  });
+
+  it("409 PAYMENT_CHANGED (la guarda del cobro): cambió entretanto, se recarga y se dice", () => {
+    expect(registrationPaymentErrorKind(new ApiError("x", 409, "PAYMENT_CHANGED"))).toBe("changedMeanwhile");
+  });
+});
+
+describe("registrationPaymentExpected: el cobro visto, tal como lo da el listado (es lo que el back compara)", () => {
+  const SEEN = (side: "titular" | "partner", over: Partial<Parameters<typeof registrationFor>[0]> = {}) =>
+    pairPlayers(registrationFor({ status: "CONFIRMED", paid: "both", ...over })).find((p) => p.player === side)!.payment;
+
+  it("sin cobrar: solo `paid: false`", () => {
+    const unpaid = pairPlayers(registrationFor({ status: "CONFIRMED", paid: "none" }))[0].payment;
+    expect(registrationPaymentExpected(unpaid)).toEqual({ paid: false });
+    expect(registrationPaymentExpected(unpaid)).toBe(UNPAID_PLAYER_EXPECTED);
+  });
+
+  it("cobrado: método, fecha ISO exacta e importe apuntado, crudos; el móvil del Bizum si el listado lo trae", () => {
+    expect(registrationPaymentExpected(SEEN("titular"))).toEqual({
+      paid: true, method: "CASH", paidAt: "2026-12-16T10:00:00.000Z", amountCents: 1500,
+    });
+    expect(registrationPaymentExpected(SEEN("partner"))).toEqual({
+      paid: true, method: "BIZUM", paidAt: "2026-12-16T10:00:00.000Z", amountCents: 1500, bizumPartnerId: "s1",
+    });
+  });
+
+  it("sin fecha, sin método o sin importe: `null`, no se inventa (ni la mitad del precio, que es lo que pinta la pantalla)", () => {
+    const bare: PlayerPayment = { paid: true };
+    expect(registrationPaymentExpected(bare)).toEqual({ paid: true, method: null, paidAt: null, amountCents: null });
+    expect(registrationPaymentExpected({ ...bare, paidAmountCents: null, bizumPartnerId: null })).toEqual({
+      paid: true, method: null, paidAt: null, amountCents: null, bizumPartnerId: null,
+    });
+  });
+
+  it("el Bizum sin móvil conocido no manda `bizumPartnerId`: el back no compara lo que no se manda", () => {
+    expect(registrationPaymentExpected({ paid: true, paymentMethod: "BIZUM", paidAt: "2026-12-16T10:00:00.000Z" }))
+      .not.toHaveProperty("bizumPartnerId");
   });
 });

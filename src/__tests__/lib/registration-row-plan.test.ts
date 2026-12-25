@@ -7,17 +7,23 @@ import { describe, it, expect } from "vitest";
 import { canAccess, type ClubStaffRole } from "@/lib/club-permissions";
 import { registrationRowPlan } from "@/lib/utils/registration-row-plan";
 import type { RegistrationStatus } from "@/types";
-import { registrationFor, type PaidState } from "../golden/registration-money-rows";
+import {
+  PAID_YESTERDAY, REGISTRATION_CLOCK, registrationFor, type PaidState, type RegistrationContext,
+} from "../golden/registration-money-rows";
 
 const can = (role: ClubStaffRole) => (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
   canAccess([role], area, level);
 
-function plan(role: ClubStaffRole, status: RegistrationStatus, paid: PaidState, over: { price?: number; solo?: boolean; perPlayer?: boolean; locked?: boolean; severalCategories?: boolean } = {}) {
+function plan(
+  role: ClubStaffRole, status: RegistrationStatus, paid: PaidState,
+  over: { price?: number; solo?: boolean; perPlayer?: boolean; locked?: boolean; severalCategories?: boolean } & Pick<RegistrationContext, "paidAt" | "partnerPaidAt"> = {},
+) {
   const { perPlayer, locked, severalCategories = true, ...ctx } = over;
   return registrationRowPlan({
     reg: registrationFor({ status, paid, ...ctx }),
     status,
     can: can(role),
+    clock: REGISTRATION_CLOCK,
     perPlayer,
     locked,
     severalCategories,
@@ -157,5 +163,44 @@ describe("bloqueada: una rueda que ya empezó (las inscripciones ya no cambian, 
 
   it("sin bloquear (por defecto) todo sigue como antes", () => {
     expect(plan("OWNER", "PENDING", "both", { perPlayer: true, locked: false }).primary).toEqual({ id: "confirm", label: "Confirmar" });
+  });
+});
+
+describe("el cobro de otro día: sin las cuentas no se corrige (por jugador) y la fila lo dice", () => {
+  it.each(["RECEPTION", "TOURNAMENTS"] as const)("%s: del cobro de ayer de las dos no ofrece «Corregir cobro» y dice de quién es", (role) => {
+    const p = plan(role, "CONFIRMED", "both", { paidAt: PAID_YESTERDAY, partnerPaidAt: PAID_YESTERDAY });
+    expect(labels(p).some((l) => l.startsWith("Corregir cobro"))).toBe(false);
+    expect(p.lockedNames).toEqual(["Ana López", "Bea Ruiz"]);
+  });
+
+  it("se decide por jugador: el de hoy se corrige y el de ayer no", () => {
+    const p = plan("RECEPTION", "CONFIRMED", "both", { partnerPaidAt: PAID_YESTERDAY });
+    expect(labels(p)).toContain("Corregir cobro de Ana López");
+    expect(labels(p)).not.toContain("Corregir cobro de Bea Ruiz");
+    expect(p.lockedNames).toEqual(["Bea Ruiz"]);
+  });
+
+  it("sin fecha tampoco se corrige", () => {
+    const p = plan("TOURNAMENTS", "CONFIRMED", "titular", { paidAt: null });
+    expect(labels(p).some((l) => l.startsWith("Corregir cobro"))).toBe(false);
+    expect(p.lockedNames).toEqual(["Ana López"]);
+  });
+
+  it.each(["OWNER", "MANAGER"] as const)("%s las corrige todas, sea del día que sea, y no hay nada bloqueado", (role) => {
+    const p = plan(role, "CONFIRMED", "both", { paidAt: PAID_YESTERDAY, partnerPaidAt: null });
+    expect(labels(p)).toEqual(expect.arrayContaining(["Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz"]));
+    expect(p.lockedNames).toEqual([]);
+  });
+
+  it("el cobro de hoy se corrige con Recepción y no hay nada bloqueado", () => {
+    const p = plan("RECEPTION", "CONFIRMED", "both");
+    expect(labels(p)).toEqual(expect.arrayContaining(["Corregir cobro de Ana López", "Corregir cobro de Bea Ruiz"]));
+    expect(p.lockedNames).toEqual([]);
+  });
+
+  it("quien solo mira (Resultados) no corrige nada y tampoco ve el aviso de «otro día»", () => {
+    const p = plan("RESULTS", "CONFIRMED", "both", { paidAt: PAID_YESTERDAY, partnerPaidAt: PAID_YESTERDAY });
+    expect(labels(p).some((l) => l.startsWith("Corregir cobro"))).toBe(false);
+    expect(p.lockedNames).toEqual([]);
   });
 });

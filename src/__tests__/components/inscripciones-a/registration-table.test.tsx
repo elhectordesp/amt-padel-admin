@@ -5,9 +5,13 @@
  * gestiona lo ve todo; Recepción cobra y corrige pero no gestiona; Resultados
  * y Entrenador solo miran.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from "vitest";
 import { screen, within } from "@testing-library/react";
 
+// La zona del club, ya sabida: sin las cuentas, solo se corrige el cobro de hoy en ella
+vi.mock("@/lib/use-club-time-zone", () => ({
+  useClubTimeZone: () => ({ timeZone: "Europe/Madrid", isError: false, refetch: vi.fn() }),
+}));
 const registrations = vi.hoisted(() => ({
   list: vi.fn(), payPair: vi.fn(), updatePayment: vi.fn(), bulkStatus: vi.fn(), moveCategory: vi.fn(), replacePartner: vi.fn(),
 }));
@@ -18,15 +22,16 @@ vi.mock("@/lib/services/admin", async (orig) => ({
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), undo: vi.fn() } }));
 vi.mock("@/lib/person-search", async (orig) => ({ ...(await orig<typeof import("@/lib/person-search")>()), searchPeopleForEnrollment: vi.fn(async () => []) }));
 vi.mock("@/lib/use-bizum-receivers", () => ({ useBizumReceivers: () => undefined }));
-const access = vi.hoisted(() => ({ role: "OWNER" as string }));
+const access = vi.hoisted(() => ({ role: "OWNER" as string, known: true }));
 vi.mock("@/lib/use-club-access", async () => {
   const { canAccess } = await import("@/lib/club-permissions");
   return {
+    // Sin saber aún los roles, `can` dice que sí a todo, como el hook de verdad
     useClubAccess: () => ({
       roles: null,
       can: (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
-        canAccess([access.role as Parameters<typeof canAccess>[0][number]], area, level),
-      known: true,
+        !access.known || canAccess([access.role as Parameters<typeof canAccess>[0][number]], area, level),
+      known: access.known,
     }),
   };
 });
@@ -35,7 +40,7 @@ import { RegistrationTable, type RegistrationCounts, type RegistrationTournament
 import type { RegFilter } from "@/lib/use-tournament-registrations";
 import type { PairRegistration } from "@/lib/utils/registration-pairs";
 import type { RegistrationStatus, TournamentCategory } from "@/types";
-import { registrationFor, type PaidState } from "../../golden/registration-money-rows";
+import { PAID_YESTERDAY, REGISTRATION_CLOCK, registrationFor, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
 const CATEGORIES = [
@@ -104,9 +109,19 @@ function show(
 
 const NAMES = "Ana López y Bea Ruiz";
 
+beforeAll(() => {
+  // «Ahora» es el día en que se hicieron los cobros de las filas (`registrationFor`): se corrigen sin las cuentas
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(REGISTRATION_CLOCK.now);
+});
+afterAll(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   access.role = "OWNER";
+  access.known = true;
   registrations.list.mockResolvedValue([]);
 });
 
@@ -336,5 +351,39 @@ describe("por rol (contrato §E2)", () => {
     await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
     const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
     expect(items).toEqual(["Disponibilidad"]);
+  });
+
+  describe("un cobro de otro día (la zona del club y «hoy», de la tabla)", () => {
+    const yesterday: PairRegistration[] = [{
+      pairKey: "k-reg-1", ids: ["reg-1"], status: "CONFIRMED",
+      primary: { ...registrationFor({ status: "CONFIRMED", paid: "titular", paidAt: PAID_YESTERDAY }), id: "reg-1" },
+    }];
+
+    it("Recepción no lo corrige y la fila dice que es del propietario o el gestor", async () => {
+      access.role = "RECEPTION";
+      const { user } = show({ pairs: yesterday });
+      expect(screen.getByText("Se cobró otro día: corregir el cobro de Ana López es del propietario o el gestor.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).not.toContain("Corregir cobro de Ana López");
+    });
+
+    it("el propietario sí lo corrige, sin ningún aviso", async () => {
+      access.role = "OWNER";
+      const { user } = show({ pairs: yesterday });
+      expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+      expect(await screen.findByRole("menuitem", { name: "Corregir cobro de Ana López" })).toBeInTheDocument();
+    });
+
+    it("sin saber aún los roles no se ofrece ni cobrar ni corregir: el cobro de otro día es de quien lleva las cuentas", async () => {
+      access.known = false;
+      const { user } = show({ pairs: yesterday });
+      expect(screen.queryByRole("button", { name: `Cobrar pareja de ${NAMES}` })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Se cobró otro día/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: `Más acciones de ${NAMES}` }));
+      const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
+      expect(items).toEqual(["Disponibilidad"]);
+    });
   });
 });

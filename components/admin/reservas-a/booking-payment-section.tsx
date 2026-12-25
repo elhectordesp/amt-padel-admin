@@ -41,8 +41,8 @@ function receiverName(receiver: string | null | undefined, partners: readonly Cl
   return partners?.find((p) => p.id === receiver)?.name;
 }
 
-/** Lo que se está confirmando: deshacer el cobro tal como se veía al abrirla, o quitar el bono. */
-type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher" } | null;
+/** Lo que se está confirmando: deshacer el cobro o quitar el bono, los dos tal como se veían al abrirla. */
+type Confirming = { kind: "undo"; seen: Booking } | { kind: "voucher"; seen: Booking } | null;
 
 /**
  * La sección «Cobro» de la ficha A (R2a E3-5, spec §4.18). Lo que se puede
@@ -119,7 +119,7 @@ export function BookingPaymentSection({
               </Button>
             )}
             {actions.removeVoucher && (
-              <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "voucher" })} disabled={payment.removeVoucher.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setConfirm({ kind: "voucher", seen: b })} disabled={payment.removeVoucher.isPending}>
                 Quitar el bono
               </Button>
             )}
@@ -137,8 +137,7 @@ export function BookingPaymentSection({
         onClose={() => setConfirm(null)}
       />
       <RemoveVoucherConfirm
-        open={confirm?.kind === "voucher"}
-        booking={b}
+        seen={confirm?.kind === "voucher" ? confirm.seen : null}
         payment={payment}
         onClose={() => setConfirm(null)}
       />

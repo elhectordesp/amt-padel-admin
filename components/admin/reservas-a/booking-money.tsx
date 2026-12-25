@@ -128,27 +128,33 @@ export function UndoPaymentConfirm({
   );
 }
 
-/** «¿Quitar el bono de la reserva?»: la sesión vuelve al bono y la reserva queda sin cobrar. */
+/**
+ * «¿Quitar el bono de la reserva?»: la sesión vuelve al bono y la reserva queda sin cobrar. Como
+ * deshacer el cobro, se quita el bono que se veía al abrirla (`seen`), no el que haya al
+ * confirmar: si otro aparato lo ha cambiado entretanto, el back da 409, se recarga, se avisa y se
+ * cierra. Cerrada, `seen` es null.
+ */
 export function RemoveVoucherConfirm({
-  open, booking, payment, onClose,
+  seen, payment, onClose,
 }: {
-  open:    boolean;
-  booking: Booking;
+  seen:    Booking | null;
   payment: Payment;
   onClose: () => void;
 }) {
   return (
     <ConfirmModal
-      open={open}
+      open={seen !== null}
       title="¿Quitar el bono de la reserva?"
-      description={removeVoucherText(booking)}
+      description={seen ? removeVoucherText(seen) : ""}
       confirmLabel="Quitar el bono"
       focusCancel
       loading={payment.removeVoucher.isPending}
       onClose={() => {
         if (!payment.removeVoucher.isPending) onClose();
       }}
-      onConfirm={() => payment.removeVoucher.mutate(undefined, { onSettled: onClose })}
+      onConfirm={() => {
+        if (seen) payment.removeVoucher.mutate(seen, { onSettled: onClose });
+      }}
     />
   );
 }

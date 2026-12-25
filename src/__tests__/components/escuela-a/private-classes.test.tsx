@@ -6,7 +6,7 @@
  * el cobro y cancelar. Sin acceso de escritura, solo se lee.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -78,11 +78,14 @@ const COURTS = [
 
 function renderSection(canWrite = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
-      <PrivateClasses clubId="c1" timeZone="Europe/Madrid" canWrite={canWrite} />
-    </QueryClientProvider>,
-  );
+  return {
+    qc,
+    ...render(
+      <QueryClientProvider client={qc}>
+        <PrivateClasses clubId="c1" timeZone="Europe/Madrid" canWrite={canWrite} />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 const WAIT = { timeout: 5000 };
@@ -194,7 +197,63 @@ describe("Escuela A: clases privadas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
     expect(billing.privateClasses.unpay).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
-    await waitFor(() => expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2"), WAIT);
+    // Con el cobro tal como se veía (la guarda): su método y su fecha crudos
+    await waitFor(
+      () => expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2", { method: "CASH", paidAt: "2026-11-23T18:05:00Z" }),
+      WAIT,
+    );
+  });
+
+  it("quitar el cobro de un alumno pagado con bono manda el método VOUCHER como guarda", async () => {
+    billing.privateClasses.list.mockResolvedValue([
+      klass({ students: [student({ id: "st2", name: "Pablo", paymentMethod: "VOUCHER", paidAt: "2026-11-10T09:00:00Z", paid: true })] }),
+    ]);
+    renderSection();
+    await screen.findByText("Pablo", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
+    await waitFor(
+      () => expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2", { method: "VOUCHER", paidAt: "2026-11-10T09:00:00Z" }),
+      WAIT,
+    );
+  });
+
+  it("manda el cobro del alumno al abrir la confirmación, no el de la lista que se recarga con ella abierta", async () => {
+    const { qc } = renderSection();
+    await screen.findByText("Pablo", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+    const confirm = await screen.findByRole("button", { name: "Quitar el cobro" });
+
+    // Otro aparato le cambia el cobro (tarjeta, otra hora) y la lista se recarga con la confirmación abierta
+    billing.privateClasses.list.mockResolvedValue([
+      klass({ students: [student(), student({ id: "st2", name: "Pablo", paymentMethod: "CARD", paidAt: "2026-11-24T09:00:00Z", paid: true })] }),
+    ]);
+    const before = billing.privateClasses.list.mock.calls.length;
+    await act(async () => { await qc.invalidateQueries({ queryKey: ["school-billing", "c1"] }); });
+    await waitFor(() => expect(billing.privateClasses.list.mock.calls.length).toBeGreaterThan(before), WAIT);
+
+    fireEvent.click(confirm);
+    await waitFor(() => expect(billing.privateClasses.unpay).toHaveBeenCalledTimes(1), WAIT);
+    expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "pc1", "st2", { method: "CASH", paidAt: "2026-11-23T18:05:00Z" });
+  });
+
+  it("409 PAYMENT_CHANGED (otro aparato cambió ese cobro): recarga, avisa con el mensaje del back y cierra la confirmación", async () => {
+    billing.privateClasses.unpay.mockRejectedValueOnce(
+      new ApiError("El cobro de este alumno ha cambiado desde que lo viste: revísalo.", 409, "PAYMENT_CHANGED"),
+    );
+    renderSection();
+    await screen.findByText("Pablo", {}, WAIT);
+    const before = billing.privateClasses.list.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el cobro a Pablo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Quitar el cobro" }));
+
+    await waitFor(
+      () => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("El cobro de este alumno ha cambiado desde que lo viste")),
+      WAIT,
+    );
+    await waitFor(() => expect(billing.privateClasses.list.mock.calls.length).toBeGreaterThan(before), WAIT);
+    expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Quitar el cobro" })).not.toBeInTheDocument(), WAIT);
   });
 
   describe("quitar el cobro: la recepción solo el de hoy (como el back)", () => {

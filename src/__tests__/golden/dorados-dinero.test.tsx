@@ -65,7 +65,7 @@ vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
 }));
-const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn(), remove: vi.fn() } }));
+const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
   clubVouchersService: vouchers,
@@ -116,7 +116,6 @@ const WRITES = {
   "parts.undoPayments": parts.undoPayments,
   "parts.refund":       parts.refund,
   "vouchers.use":       vouchers.booking.use,
-  "vouchers.remove":    vouchers.booking.remove,
   "series.preview":     series.preview,
   "series.create":      series.create,
 };
@@ -191,7 +190,6 @@ function serve(c: GoldenContext) {
   });
   vouchers.booking.usable.mockResolvedValue(USABLE_VOUCHERS);
   vouchers.booking.use.mockResolvedValue({ id: BOOKING_ID });
-  vouchers.booking.remove.mockResolvedValue({ id: BOOKING_ID });
   accounts.partners.list.mockResolvedValue(PARTNERS);
   customers.list.mockResolvedValue({ items: CUSTOMERS, total: CUSTOMERS.length, page: 1, pageSize: 6 });
   series.preview.mockResolvedValue(SERIES_PREVIEW);

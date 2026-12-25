@@ -524,6 +524,24 @@ export interface PlayerPayment {
   paymentNote?:   string | null;
 }
 
+/**
+ * Guarda de cobro de UN jugador de una inscripción: su cobro tal como se veía. Si ya no
+ * es ése (otro aparato cobró, deshizo o corrigió), el back responde 409 PAYMENT_CHANGED
+ * y no toca nada. Cobrarle es `{ paid: false }` («solo si sigue sin cobrar»); corregir o
+ * quitar un cobro, ese cobro con los valores tal como los dio el listado: el método, la
+ * fecha (`paidAt`, ISO exacto) y el importe (`null` si no se apuntó) van siempre, también
+ * con `null`; el receptor del Bizum, solo si el listado lo trae (`null`: el móvil del club).
+ */
+export type ExpectedRegistrationPayment =
+  | { paid: false }
+  | {
+      paid:            true;
+      method:          string | null;
+      paidAt:          string | null;
+      amountCents:     number | null;
+      bizumPartnerId?: string | null;
+    };
+
 export interface AdminRegistration {
   id:             string;
   tournamentId:   string;

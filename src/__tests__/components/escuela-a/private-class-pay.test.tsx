@@ -80,7 +80,10 @@ beforeEach(() => {
   admin.clubs.findOne.mockImplementation(async () => ({ id: "c1", timezone: "Europe/Madrid", accountsEnabled: state.accounts }));
   accounts.partners.list.mockResolvedValue([{ id: "s1", name: "Marta", active: true }]);
   billing.privateClasses.vouchers.mockResolvedValue([]);
-  billing.privateClasses.pay.mockResolvedValue({ id: "cl1" });
+  // Lo que devuelve el back al cobrar: la clase con el cobro apuntado al alumno (el método que se mandó, ahora)
+  billing.privateClasses.pay.mockImplementation(async (_club: string, classId: string, studentId: string, body: { paymentMethod?: string }) => ({
+    id: classId, students: [{ id: studentId, paymentMethod: body.paymentMethod ?? "VOUCHER", paidAt: NOW }],
+  }));
   billing.privateClasses.unpay.mockResolvedValue({ id: "cl1" });
 });
 
@@ -109,8 +112,23 @@ describe("Cobrar una clase privada", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(refreshed(invalidate)).toBe(true);
 
+    // Quita el cobro que apuntó el back, con su método y su fecha como guarda
     await lastUndo().onUndo();
-    expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "cl1", "st1");
+    expect(billing.privateClasses.unpay).toHaveBeenCalledWith("c1", "cl1", "st1", { method: "CASH", paidAt: NOW });
+  });
+
+  it.each([
+    ["no trae al alumno", { id: "cl1", students: [] }],
+    ["trae otro cobro (otro método) del alumno", { id: "cl1", students: [{ id: "st1", paymentMethod: "CARD", paidAt: NOW }] }],
+    ["trae el cobro sin método", { id: "cl1", students: [{ id: "st1", paymentMethod: null, paidAt: NOW }] }],
+  ])("si lo que devuelve el back %s, no se ofrece «Deshacer»: antes eso que quitar el cobro de otro", async (_name, klass) => {
+    billing.privateClasses.pay.mockResolvedValue(klass);
+    const { user, onDone } = renderPay();
+    await user.click(await screen.findByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(toast.undo).not.toHaveBeenCalled();
+    expect(billing.privateClasses.unpay).not.toHaveBeenCalled();
   });
 
   it("con Cuentas, el Bizum pregunta a qué móvil llegó y manda el socio elegido", async () => {

@@ -52,7 +52,7 @@ vi.mock("@/lib/services/club-customers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-customers")>()),
   clubCustomersService: customers,
 }));
-const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn(), remove: vi.fn() } }));
+const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
   clubVouchersService: vouchers,
@@ -60,6 +60,7 @@ vi.mock("@/lib/services/club-vouchers", async (orig) => ({
 
 import { BookingPaymentSection } from "@/components/admin/reservas-a/booking-payment-section";
 import { ApiError } from "@/lib/api";
+import { clubVouchersQK } from "@/lib/services/club-vouchers";
 import { toast } from "@/lib/toast";
 import type { BookingPart, BookingPartsView } from "@/lib/services/booking-parts";
 import type { Booking } from "@/types/bookings";
@@ -162,7 +163,6 @@ beforeEach(() => {
   customers.list.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 6 });
   vouchers.booking.usable.mockResolvedValue([]);
   vouchers.booking.use.mockResolvedValue({ id: "b1" });
-  vouchers.booking.remove.mockResolvedValue({ id: "b1" });
 });
 
 describe("Cobro de una reserva sin partes", () => {
@@ -333,7 +333,12 @@ describe("Cobro de una reserva ya cobrada", () => {
     await user.click(screen.getByRole("button", { name: "Quitar el bono" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
     await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
-    await waitFor(() => expect(vouchers.booking.remove).toHaveBeenCalledWith("c1", "b1"));
+    // Como deshacer un cobro: `PATCH payment` a pendiente con el cobro que se ve (la guarda)
+    await waitFor(() =>
+      expect(markPaid).toHaveBeenCalledWith("b1", {
+        method: "PENDING", expected: { method: "VOUCHER", amountCents: 2000, paidAt: "2026-10-28T09:30:00.000Z" },
+      }),
+    );
   });
 });
 
@@ -1027,8 +1032,10 @@ describe("Deshacer el cobro de la reserva: la confirmación", () => {
 
 describe("Quitar el bono de la reserva: la confirmación", () => {
   const WITH_VOUCHER = { ...BOOKING, paymentMethod: "VOUCHER", paidAt: "2026-10-27T10:00:00.000Z", paidAmountCents: 0 } as Booking;
-  const openRemove = async () => {
-    const view = renderSection(WITH_VOUCHER);
+  // Quitar el bono es dejar la reserva pendiente (`PATCH payment`) con el cobro que se veía, como deshacer un cobro
+  const GUARD = { method: "VOUCHER", amountCents: 0, paidAt: "2026-10-27T10:00:00.000Z" };
+  const openRemove = async (booking: Booking = WITH_VOUCHER) => {
+    const view = renderSection(booking);
     expect(screen.queryByRole("button", { name: "Deshacer el cobro" })).not.toBeInTheDocument();
     await view.user.click(screen.getByRole("button", { name: "Quitar el bono" }));
     const dialog = await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
@@ -1040,7 +1047,7 @@ describe("Quitar el bono de la reserva: la confirmación", () => {
     expect(dialog).toHaveAccessibleDescription(
       "Reserva de 20,00 € pagada con una sesión de un bono. La sesión vuelve al bono y la reserva queda sin cobrar. El bono no movió dinero, así que la caja no cambia de importe. Podrás volver a cobrarla.",
     );
-    expect(vouchers.booking.remove).not.toHaveBeenCalled();
+    expect(markPaid).not.toHaveBeenCalled();
   });
 
   it("el foco inicial va a «Volver», la opción segura", async () => {
@@ -1052,24 +1059,56 @@ describe("Quitar el bono de la reserva: la confirmación", () => {
     const { user, dialog } = await openRemove();
     await user.click(within(dialog).getByRole("button", { name: "Volver" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(vouchers.booking.remove).not.toHaveBeenCalled();
-  });
-
-  it("«Quitar el bono» lo manda al back, avisa, recarga y cierra el diálogo; no toca el cobro de la reserva", async () => {
-    const { user, dialog, onChanged } = await openRemove();
-    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
-    await waitFor(() => expect(vouchers.booking.remove).toHaveBeenCalledWith("c1", "b1"));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado"));
-    expect(onChanged).toHaveBeenCalled();
     expect(markPaid).not.toHaveBeenCalled();
   });
 
-  it("si el back lo rechaza, enseña su motivo", async () => {
-    vouchers.booking.remove.mockRejectedValue(new ApiError("El bono ya se había quitado", 409));
-    const { user, dialog } = await openRemove();
+  it("«Quitar el bono» la deja pendiente por `PATCH payment` con el bono que se veía como guarda; avisa, recarga (también los bonos) y cierra", async () => {
+    const { user, dialog, onChanged, qc } = await openRemove();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
     await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El bono ya se había quitado"));
+    await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: GUARD }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(markPaid).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Bono quitado"));
+    expect(onChanged).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: clubVouchersQK.all("c1") });
+  });
+
+  it("manda el bono tal como se veía al abrir el diálogo, no el de la ficha recargada después", async () => {
+    const { user, dialog, update } = await openRemove();
+    // Otro gestor se lo quitó y le puso otro bono: la ficha se refresca con otra fecha de cobro, aún con bono
+    update({ ...WITH_VOUCHER, paidAt: "2026-10-28T08:00:00.000Z" } as Booking);
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(markPaid).toHaveBeenCalledTimes(1));
+    expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: GUARD });
+  });
+
+  it("un bono sin fecha de cobro (reserva antigua) va con `paidAt: null`", async () => {
+    const { user, dialog } = await openRemove({ ...WITH_VOUCHER, paidAt: null } as Booking);
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(markPaid).toHaveBeenCalledWith("b1", { method: "PENDING", expected: { ...GUARD, paidAt: null } }));
+  });
+
+  it("409 PAYMENT_CHANGED (otro aparato le quitó o cambió el bono): recarga la reserva, su hoja y los bonos, dice el mensaje del back y cierra", async () => {
+    markPaid.mockRejectedValue(CHANGED);
+    const { user, dialog, onChanged, qc } = await openRemove();
+    const invalidate = vi.spyOn(qc, "invalidateQueries");
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(onChanged).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: clubVouchersQK.all("c1") });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(markPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("si el back lo rechaza por otra causa, enseña su motivo y no recarga como si hubiera cambiado", async () => {
+    markPaid.mockRejectedValue(new ApiError("El día está cerrado", 400));
+    const { user, dialog, onChanged } = await openRemove();
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("El día está cerrado"));
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("si la reserva cambia con el diálogo abierto y ya no está pagada con bono, el diálogo se cierra y no se quita nada", async () => {
@@ -1078,7 +1117,7 @@ describe("Quitar el bono de la reserva: la confirmación", () => {
     update({ ...WITH_VOUCHER, paymentMethod: "PENDING", paidAt: null } as Booking);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Quitar el bono" })).not.toBeInTheDocument();
-    expect(vouchers.booking.remove).not.toHaveBeenCalled();
+    expect(markPaid).not.toHaveBeenCalled();
   });
 });
 

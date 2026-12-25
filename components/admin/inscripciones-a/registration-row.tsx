@@ -12,6 +12,7 @@ import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
 import { pairNames } from "@/lib/utils/registration-cancel";
 import { registrationPaymentChips, registrationStatusChip } from "@/lib/utils/registration-chips";
 import { pendingInviteLabel, type PairRegistration, type PaymentPlayer } from "@/lib/utils/registration-pairs";
+import { correctLockedText, type RegistrationClock } from "@/lib/utils/registration-payment";
 import { registrationRowPlan, type RowAction } from "@/lib/utils/registration-row-plan";
 import type { AdminRegistration } from "@/types";
 
@@ -33,12 +34,14 @@ export interface RegistrationRowHandlers {
  * jugador, con su nombre) y la acción: una principal según el estado
  * («Cobrar a Pedro García», «Confirmar») y el resto en «⋯». Lo que se ofrece lo
  * decide `registrationRowPlan` según los permisos de quien mira; sin permiso, no
- * se pinta. La casilla de elegir solo sale si la tabla deja elegir.
+ * se pinta (de un cobro de otro día, sin el área `accounts`, dice por qué no). La
+ * casilla de elegir solo sale si la tabla deja elegir.
  */
 export function RegistrationRow({
   pair,
   waitPosition,
   can,
+  clock,
   perPlayer,
   locked = false,
   severalCategories,
@@ -54,6 +57,8 @@ export function RegistrationRow({
   /** Su puesto en la cola de espera de la categoría (1 = la siguiente en subir). */
   waitPosition?: number;
   can: (area: ClubArea, level?: AccessLevel) => boolean;
+  /** La zona del club y el reloj, para saber si un cobro es de hoy. */
+  clock: RegistrationClock;
   perPlayer: boolean;
   /** Las inscripciones ya no cambian (una rueda empezada): solo se cobra. */
   locked?: boolean;
@@ -71,7 +76,7 @@ export function RegistrationRow({
 } & RegistrationRowHandlers) {
   const reg = pair.primary;
   const names = pairNames(reg);
-  const plan = registrationRowPlan({ reg, status: pair.status, can, perPlayer, locked, severalCategories });
+  const plan = registrationRowPlan({ reg, status: pair.status, can, clock, perPlayer, locked, severalCategories });
   const status = registrationStatusChip(pair.status, waitPosition);
   const invite = pendingInviteLabel(reg);
 
@@ -141,6 +146,9 @@ export function RegistrationRow({
             </li>
           ))}
         </ul>
+        {plan.lockedNames.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">{correctLockedText(plan.lockedNames)}</p>
+        )}
       </Table.Cell>
       <Table.Cell>
         <RowActions

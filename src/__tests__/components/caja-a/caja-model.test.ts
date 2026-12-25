@@ -137,7 +137,16 @@ describe("cobrar a un jugador de una inscripción (registrationCollectRequest)",
     await registrationCollectRequest(registration, "BIZUM", 1500, "s1");
     expect(adminService.registrations.updatePayment).toHaveBeenCalledWith("reg-1", {
       paid: true, paymentMethod: "BIZUM", paidAmountCents: 1500, bizumPartnerId: "s1", player: "partner", playerId: "u-bea",
+      expected: { paid: false },
     });
+  });
+
+  it("siempre cobra «solo si sigue sin cobrar» (`expected: { paid: false }`): si otro aparato lo cobró entretanto, el back da 409 en vez de pisarlo", async () => {
+    await registrationCollectRequest(registration, "CASH", 1500);
+    await registrationCollectRequest(item({ source: "REGISTRATION", refId: "reg-2", playerId: "u-ana" }), "BIZUM", 1000, null, true);
+    for (const call of vi.mocked(adminService.registrations.updatePayment).mock.calls) {
+      expect(call[1]).toHaveProperty("expected", { paid: false });
+    }
   });
 
   it("con efectivo o sin móvil elegido, no manda bizumPartnerId", async () => {
@@ -159,7 +168,8 @@ describe("cobrar a un jugador de una inscripción (registrationCollectRequest)",
   it("«Cobrar igualmente» (confirmNewPayment) lo manda solo cuando se pide", async () => {
     await registrationCollectRequest(registration, "CASH", 1500, undefined, true);
     expect(adminService.registrations.updatePayment).toHaveBeenCalledWith("reg-1", {
-      paid: true, paymentMethod: "CASH", paidAmountCents: 1500, player: "partner", playerId: "u-bea", confirmNewPayment: true,
+      paid: true, paymentMethod: "CASH", paidAmountCents: 1500, player: "partner", playerId: "u-bea", expected: { paid: false },
+      confirmNewPayment: true,
     });
     await registrationCollectRequest(registration, "CASH", 1500, undefined, false);
     expect(vi.mocked(adminService.registrations.updatePayment).mock.calls[1][1]).not.toHaveProperty("confirmNewPayment");

@@ -76,6 +76,18 @@ export interface ExpectedPendingFee {
   pendingCents: number;
 }
 
+/**
+ * Guarda de «Quitar el cobro» de una cuota: el cobro tal como se veía. `paymentIds`
+ * son los pagos que tenía (`payments[].id`; `[]` en una cuota antigua cobrada sin
+ * pagos) y `paidAt`, su fecha de cobro tal cual (`null` si no la tenía). Si la cuota
+ * ya no tiene exactamente eso (otro aparato cobró o rehízo el cobro), el back
+ * responde 409 PAYMENT_CHANGED y no borra nada.
+ */
+export interface ExpectedFeePayments {
+  paymentIds: string[];
+  paidAt:     string | null;
+}
+
 /** Qué ha pasado al cobrar de golpe las cuotas pendientes de un mes. */
 export interface PayPendingFeesResult {
   /** Cuántas cuotas se han cobrado. */
@@ -127,6 +139,17 @@ export interface SchoolPrivateClassStudent {
   paymentMethod:  string | null;
   paidAt:         string | null;
   paid:           boolean;
+}
+
+/**
+ * Guarda de «Quitar el cobro» de un alumno de una clase privada: el cobro tal como se
+ * veía, con el método apuntado (uno del mostrador o VOUCHER) y su fecha tal cual
+ * (`null` si no la tenía). Si el alumno ya no está cobrado así (otro aparato lo
+ * cobró, lo quitó o lo rehízo), el back responde 409 PAYMENT_CHANGED y no toca nada.
+ */
+export interface ExpectedStudentPayment {
+  method: string;
+  paidAt: string | null;
 }
 
 export interface SchoolPrivateClass {

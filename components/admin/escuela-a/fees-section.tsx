@@ -150,8 +150,9 @@ function FeesList({ clubId, timeZone, canWrite }: { clubId: string; timeZone: st
       setToCancel(null);
     },
   });
+  // Con la cuota tal como se veía al abrir la confirmación (`toUnpay`): el cobro que se quita es ése
   const unpay = useMutation({
-    mutationFn: (fee: SchoolFee) => payment.unpayFee(fee.id),
+    mutationFn: (fee: SchoolFee) => payment.unpayFee(fee),
     onSuccess: () => {
       toast.success("Cobro quitado: la cuota vuelve a estar por cobrar");
       setToUnpay(null);

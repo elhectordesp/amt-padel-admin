@@ -5,7 +5,9 @@ import type { ClubVoucher } from "@/lib/services/club-vouchers";
 import type { SchoolCoach } from "@/types/school";
 import type {
   CollectFeesPayload,
+  ExpectedFeePayments,
   ExpectedPendingFee,
+  ExpectedStudentPayment,
   GenerateFeesResult,
   PayPendingFeesResult,
   PaySchoolStudentPayload,
@@ -109,9 +111,13 @@ export const schoolBillingService = {
      */
     collect: (clubId: string, payload: CollectFeesPayload) =>
       api.post<SchoolFee[]>(`${base(clubId)}/fees/collect`, payload).then((r) => r.data),
-    /** Quita todos los pagos de la cuota: vuelve a estar sin pagar. */
-    unpay: (clubId: string, feeId: string) =>
-      api.post<SchoolFee>(`${base(clubId)}/fees/${feeId}/unpay`).then((r) => r.data),
+    /**
+     * Quita todos los pagos de la cuota: vuelve a estar sin pagar. Siempre con el cobro que se
+     * veía (`expected`: los ids de sus pagos y su `paidAt`): si la cuota ya no tiene exactamente
+     * eso, el back responde 409 PAYMENT_CHANGED y no borra nada.
+     */
+    unpay: (clubId: string, feeId: string, expected: ExpectedFeePayments) =>
+      api.post<SchoolFee>(`${base(clubId)}/fees/${feeId}/unpay`, { expected }).then((r) => r.data),
     /** Deshace un cobro entero: borra sus pagos en todas las cuotas que tocó. */
     undoCollection: (clubId: string, collectionId: string) =>
       api.delete<SchoolFee[]>(`${base(clubId)}/fees/collections/${collectionId}`).then((r) => r.data),
@@ -147,9 +153,14 @@ export const schoolBillingService = {
       api
         .post<SchoolPrivateClass>(`${base(clubId)}/private-classes/${classId}/students/${studentId}/pay`, payload)
         .then((r) => r.data),
-    unpay: (clubId: string, classId: string, studentId: string) =>
+    /**
+     * Quita el cobro de un alumno. Siempre con el cobro que se veía (`expected`: su método y su
+     * `paidAt`): si el alumno ya no está cobrado así, el back responde 409 PAYMENT_CHANGED y no
+     * toca nada.
+     */
+    unpay: (clubId: string, classId: string, studentId: string, expected: ExpectedStudentPayment) =>
       api
-        .post<SchoolPrivateClass>(`${base(clubId)}/private-classes/${classId}/students/${studentId}/unpay`)
+        .post<SchoolPrivateClass>(`${base(clubId)}/private-classes/${classId}/students/${studentId}/unpay`, { expected })
         .then((r) => r.data),
   },
 

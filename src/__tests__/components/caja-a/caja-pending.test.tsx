@@ -405,6 +405,8 @@ describe("cobrar a un jugador de una inscripción", () => {
     await waitFor(() =>
       expect(admin.registrations.updatePayment).toHaveBeenCalledWith("r9", {
         paid: true, paymentMethod: "CASH", paidAmountCents: 1000, player: "partner", playerId: "u-eva",
+        // Cobrar solo si sigue sin cobrar (la guarda): otro aparato que lo haya cobrado entretanto da 409
+        expected: { paid: false },
       }),
     );
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado: 10,00 € en efectivo · Inscripción de Luis"));
@@ -453,6 +455,20 @@ describe("cobrar a un jugador de una inscripción", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(refreshed()).toEqual(expect.arrayContaining([JSON.stringify(["club-cash"]), JSON.stringify(["registrations"])]));
     expect(admin.registrations.updatePayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("409 PAYMENT_CHANGED (la guarda: otro aparato cobró o cambió ese cobro): recarga, dice el mensaje del back y cierra, sin reintentar", async () => {
+    const message = "El cobro de este jugador ha cambiado desde que lo viste: vuelve a cargarlo.";
+    admin.registrations.updatePayment.mockRejectedValue(new ApiError(message, 409, "PAYMENT_CHANGED"));
+    const { user, refreshed } = renderPending();
+    await user.click(await collectOf("Inscripción Open"));
+    await user.click(within(await screen.findByRole("dialog", { name: "Cobrar inscripción" })).getByRole("radio", { name: "Efectivo" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(refreshed()).toEqual(expect.arrayContaining([JSON.stringify(["club-cash"]), JSON.stringify(["registrations"])]));
+    expect(admin.registrations.updatePayment).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("doble toque en el método: una sola petición", async () => {
@@ -519,9 +535,22 @@ describe("un jugador que ya pagó en una inscripción cancelada del torneo (409 
     expect(admin.registrations.updatePayment.mock.calls[0][1]).not.toHaveProperty("confirmNewPayment");
     expect(admin.registrations.updatePayment.mock.calls[1][1]).toEqual(expect.objectContaining({
       paid: true, paymentMethod: "CASH", player: "titular", playerId: "u-ana", confirmNewPayment: true,
+      expected: { paid: false },
     }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Cobrado"));
     expect(admin.registrations.transferPayment).not.toHaveBeenCalled();
+  });
+
+  it("«Cobrar igualmente» con 409 PAYMENT_CHANGED (otro aparato lo cobró entretanto): recarga la Caja y las inscripciones y dice el mensaje", async () => {
+    const message = "El cobro de este jugador ha cambiado desde que lo viste: vuelve a cargarlo.";
+    const { user, prompt, refreshed } = await chargeAna(ANA_OLD);
+    admin.registrations.updatePayment.mockRejectedValueOnce(new ApiError(message, 409, "PAYMENT_CHANGED"));
+    await user.click(prompt.getByRole("button", { name: "Cobrar igualmente" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(refreshed()).toEqual(expect.arrayContaining([JSON.stringify(["club-cash"]), JSON.stringify(["registrations"])]));
+    expect(admin.registrations.updatePayment).toHaveBeenCalledTimes(2);
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it("«Traspasar ese cobro aquí» lo mueve a esta inscripción, sin cobrar otra vez: avisa «Cobro traspasado»", async () => {
@@ -636,7 +665,11 @@ describe("la escuela: cuotas y clases privadas, con las ventanas de Escuela", ()
     cashMock.debts.mockResolvedValue(SCHOOL_DEBTS);
     school.fees.collect.mockResolvedValue(collected(paymentOf("col-1", 4500)));
     school.fees.undoCollection.mockResolvedValue([]);
-    school.privateClasses.pay.mockResolvedValue({});
+    // Lo que devuelve el back al cobrar a Marta con tarjeta: la clase con su cobro apuntado
+    school.privateClasses.pay.mockResolvedValue({
+      id: "pc9", students: [{ id: "st9", paymentMethod: "CARD", paidAt: "2026-11-10T10:00:00.000Z" }],
+    });
+    school.privateClasses.unpay.mockResolvedValue({});
   });
 
   it("las cuotas y las clases privadas sin cobrar salen en lo pendiente de su persona", async () => {
@@ -734,6 +767,12 @@ describe("la escuela: cuotas y clases privadas, con las ventanas de Escuela", ()
     expect(refreshed()).toContain(JSON.stringify(["club-cash", "club-1"]));
     // Y el cierre de caja: su esperado incluye la clase cobrada
     expect(refreshed()).toContain(JSON.stringify(["cash-closure", "club-1"]));
+
+    // El «Deshacer» quita el cobro que apuntó el back, con el método y la fecha que devolvió (la guarda)
+    await lastUndo().onUndo();
+    expect(school.privateClasses.unpay).toHaveBeenCalledWith("club-1", "pc9", "st9", {
+      method: "CARD", paidAt: "2026-11-10T10:00:00.000Z",
+    });
   });
 
   it("409 en una clase privada (ya pagada o cancelada): recarga la Caja, lo dice y cierra", async () => {

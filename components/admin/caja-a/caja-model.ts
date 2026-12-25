@@ -5,6 +5,7 @@ import type { DebtItem, DebtPerson } from "@/lib/services/cash";
 import { AREA_OF } from "@/lib/utils/club-money-actions";
 import type { AccessLevel, ClubArea } from "@/lib/club-permissions";
 import type { CounterPaymentMethod } from "@/lib/utils/payment-methods";
+import { UNPAID_PLAYER_EXPECTED } from "@/lib/utils/registration-payment";
 import { zonedDayKey } from "@/lib/utils/time-zone";
 
 /** La Caja y su vista de lo que se debe, que es donde enlazan los avisos de cobro. */
@@ -94,6 +95,9 @@ export function itemSubject(item: DebtItem, personName: string): string {
  * Cobra a un jugador de una inscripción con el método y el importe elegidos
  * (`updatePayment`): el lado de la inscripción al que se debe (`slot`) y su id.
  * Un Bizum lleva a qué móvil llegó si se preguntó (módulo Cuentas).
+ * Con la guarda de cobro: solo si ese jugador sigue sin cobrar. Si otro aparato lo ha
+ * cobrado entretanto, o es un segundo toque, el back da 409 PAYMENT_CHANGED y no pisa
+ * ese cobro; con `confirmNewPayment` también, es un cobro nuevo, no una corrección.
  * `confirmNewPayment`: cobrar aunque ese jugador ya tenga un cobro en una
  * cancelada del torneo (sin él, el back rechaza con
  * PAYMENT_IN_CANCELLED_REGISTRATION); solo se manda cuando se pide.
@@ -112,6 +116,7 @@ export function registrationCollectRequest(
     ...(method === "BIZUM" && bizumPartnerId !== undefined ? { bizumPartnerId } : {}),
     player: item.slot ?? "titular",
     playerId: item.playerId ?? "",
+    expected: UNPAID_PLAYER_EXPECTED,
     ...(confirmNewPayment ? { confirmNewPayment: true } : {}),
   });
 }

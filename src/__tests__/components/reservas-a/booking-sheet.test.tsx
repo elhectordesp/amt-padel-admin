@@ -48,7 +48,7 @@ vi.mock("@/lib/services/booking-parts", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/booking-parts")>()),
   bookingPartsService: parts,
 }));
-const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn(), remove: vi.fn() } }));
+const vouchers = vi.hoisted(() => ({ booking: { usable: vi.fn(), use: vi.fn() } }));
 vi.mock("@/lib/services/club-vouchers", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/club-vouchers")>()),
   clubVouchersService: vouchers,
@@ -460,15 +460,32 @@ describe("BookingSheet · cobrada", () => {
     expect(within(dialog).getByText("Se cobró otro día: deshacer el cobro es del propietario o el gestor.")).toBeInTheDocument();
   });
 
-  it("con bono: «Quitar el bono» con su confirmación", async () => {
-    vouchers.booking.remove.mockResolvedValue(undefined);
+  it("con bono: «Quitar el bono» con su confirmación, por `PATCH payment` con el bono que se veía como guarda", async () => {
     const { user } = renderSheet({ b: booking("voucher") });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Con bono")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
     const confirm = await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
+    expect(svc.bookings.markPaid).not.toHaveBeenCalled();
     await user.click(within(confirm).getByRole("button", { name: "Quitar el bono" }));
-    expect(vouchers.booking.remove).toHaveBeenCalledWith("c1", "b1");
+    await waitFor(() =>
+      expect(svc.bookings.markPaid).toHaveBeenCalledWith("b1", {
+        method: "PENDING", expected: { method: "VOUCHER", amountCents: 0, paidAt: PAID_TODAY.paidAt },
+      }),
+    );
+  });
+
+  it("quitar el bono con 409 (otro aparato ya lo había quitado): cierra la confirmación y avisa con el mensaje del back", async () => {
+    svc.bookings.markPaid.mockRejectedValue(CHANGED);
+    const { user } = renderSheet({ b: booking("voucher") });
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Quitar el bono" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "¿Quitar el bono de la reserva?" });
+    await user.click(within(confirm).getByRole("button", { name: "Quitar el bono" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(CHANGED.message));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });
 

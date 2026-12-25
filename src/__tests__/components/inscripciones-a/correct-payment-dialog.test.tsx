@@ -6,8 +6,22 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 const registrations = vi.hoisted(() => ({ updatePayment: vi.fn() }));
+// Con el área `accounts` (propietario y gestor) se cambia la fecha de un cobro; sin ella (recepción y Torneos), no
+const access = vi.hoisted(() => ({ role: "OWNER" as string }));
+vi.mock("@/lib/use-club-access", async () => {
+  const { canAccess } = await import("@/lib/club-permissions");
+  return {
+    useClubAccess: () => ({
+      roles: null,
+      can: (area: Parameters<typeof canAccess>[1], level: Parameters<typeof canAccess>[2] = "read") =>
+        canAccess([access.role as Parameters<typeof canAccess>[0][number]], area, level),
+      known: true,
+    }),
+  };
+});
 vi.mock("@/lib/services/admin", async (orig) => ({
   ...(await orig<typeof import("@/lib/services/admin")>()),
   adminService: { registrations },
@@ -26,26 +40,42 @@ import { CorrectPaymentDialog } from "@/components/admin/inscripciones-a/correct
 import { ApiError } from "@/lib/api";
 import { toast } from "@/lib/toast";
 import type { PaymentPlayer } from "@/lib/utils/registration-pairs";
+import type { AdminRegistration } from "@/types";
 import { PARTNER_ID, TITULAR_ID, TOURNAMENT_ID, registrationFor, type PaidState } from "../../golden/registration-money-rows";
 import { renderA } from "./render-a";
 
-function show({ paid = "both", player = "titular", clubId = "c1" }: { paid?: PaidState; player?: PaymentPlayer; clubId?: string | null } = {}) {
+/** Los cobros de `registrationFor`: de «hoy» (las 11:00 de Madrid), en efectivo el de Ana y por Bizum a `s1` el de Bea. */
+const PAID_AT = "2026-12-16T10:00:00.000Z";
+/** Lo que se veía del cobro de Ana y de Bea al abrir la ventana: la guarda, tal como lo da el listado. */
+const SEEN_ANA = { paid: true, method: "CASH", paidAt: PAID_AT, amountCents: 1500 };
+const SEEN_BEA = { paid: true, method: "BIZUM", paidAt: PAID_AT, amountCents: 1500, bizumPartnerId: "s1" };
+
+const tree = ({ registration, player, clubId, onClose }: {
+  registration: AdminRegistration; player: PaymentPlayer; clubId: string | null; onClose: () => void;
+}) => (
+  <CorrectPaymentDialog registration={registration} player={player} tournamentId={TOURNAMENT_ID} clubId={clubId} onClose={onClose} />
+);
+
+function show({
+  paid = "both", player = "titular", clubId = "c1", registration,
+}: { paid?: PaidState; player?: PaymentPlayer; clubId?: string | null; registration?: AdminRegistration } = {}) {
   const onClose = vi.fn();
-  const view = renderA(
-    <CorrectPaymentDialog
-      registration={registrationFor({ status: "CONFIRMED", paid })}
-      player={player}
-      tournamentId={TOURNAMENT_ID}
-      clubId={clubId}
-      onClose={onClose}
-    />,
-  );
-  return { ...view, onClose };
+  const props = { registration: registration ?? registrationFor({ status: "CONFIRMED", paid }), player, clubId, onClose };
+  const view = renderA(tree(props));
+  /** Vuelve a pintar la ventana con otra inscripción (la lista recargada por detrás), sin cerrarla: mismo árbol que `renderA`. */
+  const reloadWith = (next: AdminRegistration) =>
+    view.rerender(
+      <QueryClientProvider client={view.qc}>
+        <div data-ui="a">{tree({ ...props, registration: next })}</div>
+      </QueryClientProvider>,
+    );
+  return { ...view, onClose, reloadWith };
 }
 const dialog = () => screen.findByRole("dialog", { name: "Corregir cobro" });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  access.role = "OWNER";
   receivers.value = undefined;
   club.value = { on: false, known: true };
   registrations.updatePayment.mockResolvedValue({});
@@ -70,7 +100,7 @@ describe("CorrectPaymentDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(registrations.updatePayment).toHaveBeenCalledWith("reg-1", {
       paid: true, paymentMethod: "CARD", paidAmountCents: 1500, paidAt: undefined, paymentNote: undefined,
-      player: "titular", playerId: TITULAR_ID,
+      player: "titular", playerId: TITULAR_ID, expected: SEEN_ANA,
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
     // Corregir un cobro mueve la caja del día y su cierre
@@ -92,7 +122,7 @@ describe("CorrectPaymentDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({
       paid: true, paymentMethod: "BIZUM", paidAmountCents: 1250, paidAt: "2026-12-15", paymentNote: "Pagó en mano",
-      player: "partner", playerId: PARTNER_ID,
+      player: "partner", playerId: PARTNER_ID, expected: SEEN_BEA,
     });
   });
 
@@ -122,9 +152,106 @@ describe("CorrectPaymentDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(registrations.updatePayment).toHaveBeenCalledWith("reg-1", {
       paid: false, paymentMethod: undefined, paidAmountCents: undefined, paidAt: undefined, paymentNote: undefined,
-      player: "titular", playerId: TITULAR_ID,
+      player: "titular", playerId: TITULAR_ID, expected: SEEN_ANA,
     });
     expect(toast.success).toHaveBeenCalledWith("Cobro quitado");
+  });
+
+  it("quitar el cobro de Bea lleva su cobro por Bizum con el móvil como guarda, y su lado y su id", async () => {
+    const { user, onClose } = show({ player: "partner" });
+    await user.click(within(await dialog()).getByRole("button", { name: "Quitar el cobro" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitar el cobro" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({
+      paid: false, player: "partner", playerId: PARTNER_ID, expected: SEEN_BEA,
+    });
+  });
+
+  it("la guarda es el cobro que se veía al abrir la ventana, no el de la inscripción recargada después", async () => {
+    const { user, onClose, reloadWith } = show();
+    const d = await dialog();
+    // Otro aparato corrige el cobro de Ana (tarjeta, otro importe, otro día) y la lista se recarga con la ventana abierta
+    reloadWith({ ...registrationFor({ status: "CONFIRMED", paid: "both" }), paymentMethod: "CARD", paidAmountCents: 900, paidAt: "2026-12-17T08:00:00.000Z" });
+    await user.click(within(d).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({ playerId: TITULAR_ID, expected: SEEN_ANA });
+  });
+
+  it("un cobro antiguo sin fecha ni importe apuntado va con `null`: ni el día de hoy ni la mitad del precio, que son solo lo que enseña la ventana", async () => {
+    const old = { ...registrationFor({ status: "CONFIRMED", paid: "both" }), paidAt: null, paidAmountCents: null } as AdminRegistration;
+    const { user, onClose } = show({ registration: old });
+    const d = await dialog();
+    expect(within(d).getByRole("textbox", { name: "Importe cobrado" })).toHaveValue("15,00");
+    await user.click(within(d).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({
+      expected: { paid: true, method: "CASH", paidAt: null, amountCents: null },
+    });
+  });
+
+  it("409 PAYMENT_CHANGED (otro aparato cobró, quitó o corrigió ese cobro): recarga la lista, avisa con el mensaje del back y cierra", async () => {
+    const message = "El cobro de este jugador ha cambiado desde que lo viste: vuelve a cargarlo.";
+    registrations.updatePayment.mockRejectedValue(new ApiError(message, 409, "PAYMENT_CHANGED"));
+    const { user, onClose, invalidate } = show();
+    await user.click(within(await dialog()).getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+    expect(registrations.updatePayment).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("409 PAYMENT_CHANGED al quitar el cobro: igual, recarga, avisa y cierra", async () => {
+    const message = "El cobro de este jugador ha cambiado desde que lo viste: vuelve a cargarlo.";
+    registrations.updatePayment.mockRejectedValue(new ApiError(message, 409, "PAYMENT_CHANGED"));
+    const { user, onClose, invalidate } = show();
+    await user.click(within(await dialog()).getByRole("button", { name: "Quitar el cobro" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Quitar el cobro" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalledWith(message);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+  });
+
+  describe("la fecha del cobro: solo quien lleva las cuentas la cambia (el back da 403 al resto)", () => {
+    it.each(["OWNER", "MANAGER"])("%s: el campo está activo y sin aviso", async (role) => {
+      access.role = role;
+      show();
+      const d = await dialog();
+      expect(within(d).getByLabelText("Fecha de pago")).toBeEnabled();
+      expect(within(d).queryByText(/solo la cambia el propietario o el gestor/)).not.toBeInTheDocument();
+    });
+
+    it.each(["RECEPTION", "TOURNAMENTS"])("%s: el campo está desactivado, dice por qué y guardar no manda la fecha", async (role) => {
+      access.role = role;
+      const { user, onClose } = show();
+      const d = await dialog();
+      expect(within(d).getByLabelText("Fecha de pago")).toBeDisabled();
+      expect(within(d).getByLabelText("Fecha de pago")).toHaveValue("2026-12-16");
+      expect(within(d).getByText("La fecha de un cobro solo la cambia el propietario o el gestor.")).toBeInTheDocument();
+      await user.click(within(d).getByRole("radio", { name: "Tarjeta" }));
+      await user.click(within(d).getByRole("button", { name: "Guardar" }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      expect(registrations.updatePayment.mock.calls[0][1].paidAt).toBeUndefined();
+      expect(registrations.updatePayment.mock.calls[0][1]).toMatchObject({ paymentMethod: "CARD", expected: SEEN_ANA });
+    });
+
+    it("el 403 del back (un cobro que no es de hoy) se dice con su mensaje, en la ventana abierta y sin recargar", async () => {
+      access.role = "RECEPTION";
+      registrations.updatePayment.mockRejectedValue(
+        new ApiError("Solo el propietario o el gestor pueden corregir un cobro de otro día.", 403, "CLUB_ROLE_FORBIDDEN"),
+      );
+      const { user, onClose, invalidate } = show();
+      await user.click(within(await dialog()).getByRole("button", { name: "Guardar" }));
+
+      expect(await screen.findByText("Solo el propietario o el gestor pueden corregir un cobro de otro día.")).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["registrations", TOURNAMENT_ID] });
+    });
   });
 
   it("«Volver» en la confirmación no quita nada", async () => {

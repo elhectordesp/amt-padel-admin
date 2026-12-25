@@ -13,7 +13,9 @@ import {
   currentMonth,
   defaultPrivateClassRange,
   emptyPrivateClassForm,
+  expectedFeePaymentsOf,
   expectedFeesOf,
+  expectedStudentPaymentOf,
   feeBreakdownText,
   feeSettingsOf,
   feeStateText,
@@ -153,6 +155,28 @@ describe("cuotas: totales y textos", () => {
       { feeId: "f2", pendingCents: 2500 },
     ]);
     expect(expectedFeesOf([])).toEqual([]);
+  });
+
+  it("la guarda de quitar el cobro de una cuota: los ids de sus pagos y su `paidAt` crudo, tal como los da el listado", () => {
+    const payment = (id: string) => ({ id }) as never;
+    expect(expectedFeePaymentsOf({ payments: [payment("p1"), payment("p2")], paidAt: "2026-12-15T09:30:00.000Z" })).toEqual({
+      paymentIds: ["p1", "p2"], paidAt: "2026-12-15T09:30:00.000Z",
+    });
+    // Una cuota a trozos no tiene `paidAt`: `null`, no se quita la clave
+    expect(expectedFeePaymentsOf({ payments: [payment("p1")], paidAt: null })).toEqual({ paymentIds: ["p1"], paidAt: null });
+    // Una cuota antigua sin pagos apuntados: lista vacía (el back compara el conjunto de ids)
+    expect(expectedFeePaymentsOf({ payments: [], paidAt: "2026-01-10T10:00:00.000Z" })).toEqual({
+      paymentIds: [], paidAt: "2026-01-10T10:00:00.000Z",
+    });
+  });
+
+  it("la guarda de quitar el cobro de un alumno: su método y su `paidAt` crudos; sin método no hay con qué comparar", () => {
+    expect(expectedStudentPaymentOf({ paymentMethod: "CASH", paidAt: "2026-11-23T18:05:00Z" })).toEqual({
+      method: "CASH", paidAt: "2026-11-23T18:05:00Z",
+    });
+    expect(expectedStudentPaymentOf({ paymentMethod: "VOUCHER", paidAt: null })).toEqual({ method: "VOUCHER", paidAt: null });
+    expect(expectedStudentPaymentOf({ paymentMethod: null, paidAt: "2026-11-23T18:05:00Z" })).toBeUndefined();
+    expect(expectedStudentPaymentOf({ paymentMethod: null, paidAt: null })).toBeUndefined();
   });
 
   it("el estado de una cuota para leer", () => {

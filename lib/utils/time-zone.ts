@@ -122,6 +122,16 @@ export function isBeforeToday(value: string | Date, tz: string | null, now: Date
   return zonedDayKey(value, tz) < zonedDayKey(now, tz);
 }
 
+/**
+ * ¿Cae ese instante en el día de hoy, en la zona del club? Ni anterior ni futuro. Sin
+ * instante (no se sabe de qué día es) o sin la zona (aún no se sabe cuál es hoy), no: lo
+ * estricto, que es lo que pide permiso de más y no de menos.
+ */
+export function isToday(value: string | Date | null | undefined, tz: string | null, now: Date = new Date()): boolean {
+  if (!value || !tz) return false;
+  return zonedDayKey(value, tz) === zonedDayKey(now, tz);
+}
+
 /** «HH:mm» del instante en la zona. */
 export function zonedTime(value: string | Date, tz: string): string {
   const w = wallClock(new Date(value), tz);
