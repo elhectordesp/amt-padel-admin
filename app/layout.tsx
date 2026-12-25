@@ -24,7 +24,12 @@ const geist = Geist({
   preload:  false,
 });
 
+// La URL pública del panel: base de las URL relativas de las imágenes Open Graph y
+// Twitter (`opengraph-image`); sin ella Next las completa con localhost y avisa en el build
+const SITE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://admin.amtpadel.com";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title:       "AMT Admin",
   description: "Panel de administración AMT Pádel Tournaments",
   manifest:    "/manifest.json",

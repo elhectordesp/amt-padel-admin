@@ -27,6 +27,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Table } from "@/components/ui/table";
 import { formatAmountCents } from "@/lib/format";
 import { cashQK } from "@/lib/services/cash";
+import { closureQK } from "@/lib/services/cash-closure";
 import { coachesQK, coachesService, type CoachExtraHours, type CoachMonth } from "@/lib/services/coaches";
 import { ledgerQK } from "@/lib/services/ledger";
 import { toast } from "@/lib/toast";
@@ -65,7 +66,9 @@ function CoachesView({ clubId, timeZone }: { clubId: string; timeZone: string })
   const refresh = () => {
     qc.invalidateQueries({ queryKey: coachesQK.all(clubId) });
     qc.invalidateQueries({ queryKey: ledgerQK.all(clubId) });
+    // Un pago en efectivo (o deshacerlo) mueve la caja y lo esperado de su cierre
     qc.invalidateQueries({ queryKey: cashQK.all(clubId) });
+    qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
   };
   const removeExtra = useMutation({
     mutationFn: (h: CoachExtraHours) => coachesService.extraHours.remove(clubId, h.id),

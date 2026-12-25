@@ -20,6 +20,7 @@ import { Input, MoneyInput, Textarea } from "@/components/ui/input";
 import { Modal, ModalFooter } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { cashQK } from "@/lib/services/cash";
+import { closureQK } from "@/lib/services/cash-closure";
 import {
   ledgerQK, ledgerService,
   type LedgerCategory, type LedgerEntry, type LedgerKind, type LedgerPayment,
@@ -161,8 +162,9 @@ export function LedgerEntryDialog({
     },
     onSuccess: (failed) => {
       qc.invalidateQueries({ queryKey: ledgerQK.all(clubId) });
-      // Un apunte en efectivo mueve la caja
+      // Un apunte en efectivo mueve la caja y lo esperado de su cierre
       qc.invalidateQueries({ queryKey: cashQK.all(clubId) });
+      qc.invalidateQueries({ queryKey: closureQK.all(clubId) });
       toast.success(entry ? "Apunte guardado" : kind === "EXPENSE" ? "Gasto apuntado" : "Ingreso apuntado");
       if (failed.length > 0)
         toast.error(`El apunte está guardado, pero no se han subido estos justificantes: ${failed.join(" · ")}`);

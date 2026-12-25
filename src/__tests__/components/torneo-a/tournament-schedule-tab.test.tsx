@@ -194,6 +194,24 @@ const rowMenu = (title: string) => screen.getByRole("button", { name: `Más acci
 const PENDING_TITLE = "Ana López / Bea Ruiz vs Eva Mora / Fe Gil";
 const PLAYED_TITLE = "Gus Rey / Hugo Sol vs Iván Paz / Jon Mar";
 
+/**
+ * Los partidos ya han llegado. Hasta entonces la cabecera ya está pintada, pero «Asignar horarios»,
+ * «Publicar todo» y las acciones del «⋯» del horario están desactivadas: pulsarlas antes no hace nada.
+ */
+const loaded = (category: Parameters<typeof categoryLabel>[0] = CAT_M) => screen.findByRole("region", { name: categoryLabel(category) }, WAIT);
+
+/** Abre un «⋯» y espera a que esté abierto: base-ui lo abre un fotograma después del clic, no en él. */
+async function openMenu(user: ReturnType<typeof show>["user"], trigger: HTMLElement) {
+  await user.click(trigger);
+  await screen.findByRole("menu", {}, WAIT);
+}
+
+/** El «⋯» del horario, con los partidos ya cargados. */
+async function openScheduleMenu(user: ReturnType<typeof show>["user"], category: Parameters<typeof categoryLabel>[0] = CAT_M) {
+  await loaded(category);
+  await openMenu(user, screen.getByRole("button", { name: "Más acciones del horario" }));
+}
+
 let confirmSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -271,7 +289,7 @@ describe("Lista de partidos", () => {
       expect(screen.queryByRole("button", { name: /^Más acciones del partido/ })).not.toBeInTheDocument();
       return;
     }
-    await user.click(rowMenu(PLAYED_TITLE));
+    await openMenu(user, rowMenu(PLAYED_TITLE));
     expect(!!screen.queryByRole("menuitem", { name: "Corregir resultado" })).toBe(results);
     expect(!!screen.queryByRole("menuitem", { name: "Reabrir partido" })).toBe(results);
     expect(!!screen.queryByRole("menuitem", { name: "Editar fecha y pista" })).toBe(edit);
@@ -284,7 +302,7 @@ describe("Lista de partidos", () => {
     await user.click(await screen.findByRole("button", { name: `Meter resultado: ${PENDING_TITLE}` }, WAIT));
     expect(onEnterResult).toHaveBeenCalledWith(expect.objectContaining({ id: "m-1" }));
 
-    await user.click(rowMenu(PLAYED_TITLE));
+    await openMenu(user, rowMenu(PLAYED_TITLE));
     await user.click(screen.getByRole("menuitem", { name: "Corregir resultado" }));
     expect(onCorrectResult).toHaveBeenCalledWith(expect.objectContaining({ id: "m-2" }));
   });
@@ -346,6 +364,7 @@ describe("Publicar el horario", () => {
 
   it("«Publicar todo» publica todas las categorías", async () => {
     const { user } = show();
+    await loaded();
     await user.click(await screen.findByRole("button", { name: "Publicar todo" }, WAIT));
     await waitFor(() => expect(state.publishAll).toHaveBeenCalledWith("t-1", false));
   });
@@ -354,7 +373,7 @@ describe("Publicar el horario", () => {
 describe("Editar la fecha y la pista de un partido", () => {
   async function openEditor() {
     const view = show();
-    await view.user.click(await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
+    await openMenu(view.user, await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
     await view.user.click(screen.getByRole("menuitem", { name: "Editar fecha y pista" }));
     const dialog = await screen.findByRole("dialog", { name: "Editar fecha y pista" });
     return { ...view, dialog };
@@ -434,7 +453,7 @@ describe("Editar la fecha y la pista de un partido", () => {
 describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
   it("borrar pide confirmar en un diálogo del panel y borra ese partido", async () => {
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
+    await openMenu(user, await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
     await user.click(screen.getByRole("menuitem", { name: "Borrar partido" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Borrar partido" });
     expect(within(dialog).getByText("Se borra el partido del calendario del torneo.")).toBeInTheDocument();
@@ -449,7 +468,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
 
   it("un partido jugado avisa de que se borra también su resultado y lo borra forzado", async () => {
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: `Más acciones del partido ${PLAYED_TITLE}` }, WAIT));
+    await openMenu(user, await screen.findByRole("button", { name: `Más acciones del partido ${PLAYED_TITLE}` }, WAIT));
     await user.click(screen.getByRole("menuitem", { name: "Borrar partido" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Borrar partido" });
     expect(within(dialog).getByText(/ya tiene resultado/)).toBeInTheDocument();
@@ -463,7 +482,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
       .mockRejectedValueOnce(new ApiError("El cuadro está publicado", 409, "GROUPS_LOCKED"))
       .mockResolvedValueOnce({});
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
+    await openMenu(user, await screen.findByRole("button", { name: `Más acciones del partido ${PENDING_TITLE}` }, WAIT));
     await user.click(screen.getByRole("menuitem", { name: "Borrar partido" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Borrar partido" })).getByRole("button", { name: "Borrar partido" }));
 
@@ -479,7 +498,7 @@ describe("Borrar y reabrir un partido (sin el confirm() del navegador)", () => {
       .mockRejectedValueOnce(new Error("La ronda siguiente ya se ha jugado. Confirma para reabrir el partido."))
       .mockResolvedValueOnce({ success: true });
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: `Más acciones del partido ${PLAYED_TITLE}` }, WAIT));
+    await openMenu(user, await screen.findByRole("button", { name: `Más acciones del partido ${PLAYED_TITLE}` }, WAIT));
     await user.click(screen.getByRole("menuitem", { name: "Reabrir partido" }));
     await user.click(within(await screen.findByRole("alertdialog", { name: "Reabrir partido" })).getByRole("button", { name: "Reabrir partido" }));
     await waitFor(() => expect(state.unfinishMatch).toHaveBeenCalledWith("m-2", undefined));
@@ -500,6 +519,7 @@ describe("Asignar los horarios", () => {
       unscheduledPlayers: [{ pair: "Ana López / Bea Ruiz", phase: "Cuartos", category: "Masc. 4ª" }],
     });
     const { user } = show();
+    await loaded();
     await user.click(await screen.findByRole("button", { name: "Asignar horarios" }, WAIT));
     await waitFor(() => expect(state.autoSchedule).toHaveBeenCalledWith("t-1", false));
 
@@ -514,7 +534,7 @@ describe("Asignar los horarios", () => {
 
   it("«Reprogramar todo» está en «Más acciones», pide confirmar y repite con force", async () => {
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: "Más acciones del horario" }, WAIT));
+    await openScheduleMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Reprogramar todo" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Reprogramar todo el calendario" });
     expect(state.autoSchedule).not.toHaveBeenCalled();
@@ -527,7 +547,7 @@ describe("Asignar los horarios", () => {
 describe("Exportar e imprimir", () => {
   it("el CSV lleva los partidos con fecha en la hora de la zona del torneo", async () => {
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: "Más acciones del horario" }, WAIT));
+    await openScheduleMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Exportar CSV" }));
     expect(state.csv).toHaveBeenCalledTimes(1);
     const [name, rows] = state.csv.mock.calls[0] as [string, Array<Record<string, string>>];
@@ -537,19 +557,19 @@ describe("Exportar e imprimir", () => {
 
   it("imprimir y el informe llaman a lo de siempre", async () => {
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: "Más acciones del horario" }, WAIT));
+    await openScheduleMenu(user);
     await user.click(screen.getByRole("menuitem", { name: "Imprimir horario" }));
     expect(state.printSchedule).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Más acciones del horario" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Informe PDF del torneo" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument(), WAIT);
+    await openScheduleMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "Informe PDF del torneo" }));
     expect(state.printReport).toHaveBeenCalledTimes(1);
   });
 
   it("sin partidos con fecha, ni CSV ni imprimir", async () => {
     state.matches = [UNDATED];
     const { user } = show();
-    await user.click(await screen.findByRole("button", { name: "Más acciones del horario" }, WAIT));
+    await openScheduleMenu(user, CAT_F);
     expect(screen.getByRole("menuitem", { name: "Exportar CSV" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "Imprimir horario" })).toHaveAttribute("aria-disabled", "true");
   });

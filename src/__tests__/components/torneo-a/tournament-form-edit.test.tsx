@@ -209,6 +209,37 @@ describe("Editar torneo en A", { timeout: 30_000 }, () => {
     });
   });
 
+  describe("regla del cierre de inscripciones", () => {
+    // Un cierre guardado con la regla de antes: las 10:00 de Canarias del día de inicio, que pasa de las 00:00
+    const LATE_DEADLINE = "2026-11-20T10:00:00.000Z";
+    const openWithLateDeadline = async () => {
+      detail.mockImplementation(async () => ({ ...CANARY_TOURNAMENT, registrationDeadline: LATE_DEADLINE }) as never);
+      renderPage();
+      await screen.findByDisplayValue("2026-11-20T10:00", {}, WAIT);
+    };
+
+    it("un cierre guardado con la regla de antes no impide guardar lo demás", async () => {
+      await openWithLateDeadline();
+      fireEvent.change(nameInput(), { target: { value: "Open Gran Canaria II" } });
+      fireEvent.click(saveButton());
+
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(1), WAIT);
+      expect(screen.queryByText("El cierre de inscripciones debe ser antes del inicio del torneo")).toBeNull();
+      expect(update.mock.calls[0][1]).toMatchObject({ name: "Open Gran Canaria II" });
+    });
+
+    it("si se toca el cierre, la regla vuelve a valer y no guarda", async () => {
+      await openWithLateDeadline();
+      fireEvent.change(deadlineInput(), { target: { value: "2026-11-21T10:00" } });
+      fireEvent.click(saveButton());
+
+      expect(
+        await screen.findByText("El cierre de inscripciones debe ser antes del inicio del torneo", {}, WAIT),
+      ).toBeInTheDocument();
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Avanzado: el estado", () => {
     it("dice qué cambios son los habituales desde el estado guardado y marca, sin emojis, los que piden confirmar", async () => {
       renderPage();
